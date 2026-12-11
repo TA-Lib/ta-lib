@@ -1,0 +1,350 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090426 MF,CC  First version (issue #358).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
+ */
+
+import { EMAVariation } from '../../enums.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { fma } from '../../runtime/fma.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { emaLookbackPositional } from '../shared/ema.ts';
+import { rocpLookbackPositional } from '../shared/rocp.ts';
+import { PARAM_RANGES, cviLookbackPositional, cviOptionsOf } from '../shared/cvi.ts';
+import type { CviOptions, CviResult, cviLookback } from '../shared/cvi.ts';
+
+let cvi_emaRing_slot: Float64Array | null = null;
+
+/** @internal */
+export function cviImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInTimePeriod: number,
+  optInROCPeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let prevEMA = 0;
+  let laggedEMA = 0;
+  let tempReal = 0;
+  let optInK_1 = 0;
+  let emaBeta = 0;
+  let i = 0;
+  let today = 0;
+  let outIdx = 0;
+  let lookbackTotal = 0;
+  let emaRing!: Float64Array;
+  let emaRing_Idx = 0;
+  let maxIdx_emaRing = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 10;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInROCPeriod === Core.INTEGER_DEFAULT) {
+    optInROCPeriod = 10;
+  } else if (optInROCPeriod < 1 || optInROCPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* CVI[t] = 100 * (E[t] - E[t-optInROCPeriod]) / E[t-optInROCPeriod], with E
+   * an EMA of the high-low spread. The spread is never materialised and the
+   * EMA is anchored optInROCPeriod bars behind startIdx.
+   *
+   * The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
+   * accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
+   * 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
+   * bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
+   * holds it to memcmp-exact; reshaping any of it breaks that silently. The
+   * guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
+   * carries the quote unit and would zero the indicator for anything priced
+   * under it (issue #253).
+   */
+  outBegIdx.value = 0;
+  outNBElement.value = 0;
+  lookbackTotal = emaLookbackPositional(optInTimePeriod, core) + rocpLookbackPositional(optInROCPeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    return RetCode.SUCCESS;
+  }
+  if (optInROCPeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInROCPeriod <= 32) {
+    emaRing = cvi_emaRing_slot ?? new Float64Array(32);
+    cvi_emaRing_slot = null;
+  } else {
+    emaRing = new Float64Array(optInROCPeriod);
+  }
+  if (emaRing.length < optInROCPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  maxIdx_emaRing = optInROCPeriod - 1;
+  emaRing_Idx = 0;
+  emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
+  optInK_1 = 1.0 - emaBeta;
+  if (emaBeta < 0.5) {
+    emaBeta = 1.0 - optInK_1;
+  }
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    prevEMA = inHigh[0] - inLow[0];
+    today = 1;
+  } else {
+    today = startIdx - lookbackTotal;
+    i = optInTimePeriod;
+    tempReal = 0.0;
+    while (i-- > 0) {
+      tempReal += inHigh[today] - inLow[today];
+      today += 1;
+    }
+    prevEMA = tempReal / optInTimePeriod;
+  }
+  /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
+   * value from the seed bar on leaves exactly the lagged terms the output
+   * loop reads.
+   */
+  emaRing[emaRing_Idx] = prevEMA;
+  emaRing_Idx++;
+  if (emaRing_Idx > maxIdx_emaRing) {
+    emaRing_Idx = 0;
+  }
+  while (today < startIdx) {
+    tempReal = inHigh[today] - inLow[today];
+    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    today += 1;
+    emaRing[emaRing_Idx] = prevEMA;
+    emaRing_Idx++;
+    if (emaRing_Idx > maxIdx_emaRing) {
+      emaRing_Idx = 0;
+    }
+  }
+  /* Read the expiring slot before overwriting it: that is what makes the lag
+   * exactly optInROCPeriod rather than one less.
+   */
+  outIdx = 0;
+  while (today <= endIdx) {
+    tempReal = inHigh[today] - inLow[today];
+    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    today += 1;
+    laggedEMA = emaRing[emaRing_Idx];
+    emaRing[emaRing_Idx] = prevEMA;
+    emaRing_Idx++;
+    if (emaRing_Idx > maxIdx_emaRing) {
+      emaRing_Idx = 0;
+    }
+    /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+     * rounding noise: below the smallest normal double it answers 0. A NaN
+     * still reaches the divide.
+     */
+    if (!(Math.abs(laggedEMA) < 2.2250738585072014e-308)) {
+      outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+  }
+  if (emaRing.length === 32) {
+    cvi_emaRing_slot = emaRing;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cviPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInTimePeriod: number,
+  optInROCPeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CVI', 'startIdx', startIdx);
+  endIdx = requireInt32('CVI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CVI', 'timePeriod', optInTimePeriod);
+  optInROCPeriod = requireInt32('CVI', 'rocPeriod', optInROCPeriod);
+  requireIndexRange('CVI', startIdx, endIdx);
+  const guardLookback = cviLookbackPositional(optInTimePeriod, optInROCPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CVI', PARAM_RANGES, optInTimePeriod, optInROCPeriod);
+  }
+  const guardStart = clampedStart('CVI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CVI', 'prices.high', inHigh, guardInLen);
+  requireLength('CVI', 'prices.low', inLow, guardInLen);
+  requireOutput('CVI', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CVI', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CVI', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cviImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CVI', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Chaikin's Volatility: Marc Chaikin's reading of how fast a market's daily
+ * trading range is widening or narrowing. The high-low spread is smoothed by an
+ * exponential moving average, and the indicator reports the percent that average
+ * has changed over a lookback of its own. Read it as a rate of expansion. Positive
+ * means the smoothed range is wider than it was; negative means it has contracted.
+ * Chaikin's own interpretation is contrarian on the fast side: a range that widens
+ * sharply over a short span is typical of the panic near a market bottom, while a
+ * range that narrows steadily over a long span is typical of a market topping out.
+ * It measures range, not direction, so it says nothing about which way price is
+ * heading.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cvi](https://ta-lib.org/functions/cvi).
+ *
+ * **Notes**
+ * - The averaging length and the rate-of-change length are independent, as in
+ *   Achelis's relay of the author ("an exponential moving average of the
+ *   difference between the daily high and low prices ... then the percent that
+ *   this moving average has changed over a specified time period") and in the
+ *   MathWorks `chaikvolat` signature. Implementations that expose a single length
+ *   are the special case where both are set to the same value.
+ * - Some vendors default the rate-of-change length to 12 rather than to Achelis's
+ *   recommendation, which is the same for both lengths.
+ * - A window whose bars are all exactly flat, high equal to low, leaves the lagged
+ *   average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic
+ *   leave the division unguarded and emit NaN; trading-signals returns 0, as here.
+ * - Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own
+ *   EMA convention, the simple average of the first `timePeriod` spreads, where
+ *   Tulip Indicators and trading-signals seed from a single raw spread and
+ *   converge to these values only after many bars. Under the [EMA
+ *   variation](https://ta-lib.org/spec/settings-threads/#ema-variation)
+ *   `FIRST_BAR_SEED`, TA-Lib seeds it with the first spread instead.
+ * - CVI inherits EMA's unstable period rather than owning one:
+ *   `CoreBuilder.unstablePeriod(FuncUnstId.EMA, ...)` moves CVI's first output
+ *   too.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link cviLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price.
+ *   `low`: Low price.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CviOptions}.
+ * @returns `begIdx` and the values; see {@link CviResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { cvi } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = cvi({ high, low }, {
+ *   timePeriod: 10,
+ *   rocPeriod: 10,
+ * });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`atr`](https://ta-lib.org/functions/atr)
+ * @see [`natr`](https://ta-lib.org/functions/natr)
+ * @see [`trange`](https://ta-lib.org/functions/trange)
+ * @see [`ema`](https://ta-lib.org/functions/ema)
+ * @see [`rocp`](https://ta-lib.org/functions/rocp)
+ */
+export function cvi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CviOptions): CviResult {
+  requireArgument('CVI', 'prices', prices);
+  const o = cviOptionsOf('CVI', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CVI', 'prices.high', prices.high);
+    requireSeries('CVI', 'prices.low', prices.low);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInROCPeriod = orDefault(o.rocPeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('CVI', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('CVI', 'startIdx', startIdx);
+  endIdx = requireInt32('CVI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CVI', 'timePeriod', optInTimePeriod);
+  optInROCPeriod = requireInt32('CVI', 'rocPeriod', optInROCPeriod);
+  requireIndexRange('CVI', startIdx, endIdx);
+  const guardLookback = cviLookbackPositional(optInTimePeriod, optInROCPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CVI', PARAM_RANGES, optInTimePeriod, optInROCPeriod);
+  }
+  const guardStart = clampedStart('CVI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CVI', 'prices.high', inHigh, guardInLen);
+  requireLength('CVI', 'prices.low', inLow, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('CVI', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CVI', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CVI', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cviImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CVI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

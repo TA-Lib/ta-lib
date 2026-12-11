@@ -125,6 +125,24 @@ pub trait LanguageBackend {
     /// File name for the per-indicator file of `func` (e.g. `ta_SMA.c`).
     fn file_name(&self, func: &FuncDef) -> String;
 
+    /// Every file `func` writes, by path under
+    /// [`lib_output_dir`](Self::lib_output_dir), and its text.
+    fn generate_files(
+        &self,
+        func: &FuncDef,
+        enums: &HashMap<String, EnumDef>,
+        registry: &Registry,
+        helpers: &HelperRegistry,
+    ) -> Vec<(String, String)> {
+        vec![(self.file_name(func), self.generate(func, enums, registry, helpers))]
+    }
+
+    /// The paths [`generate_files`](Self::generate_files) writes for `func`,
+    /// which stale-cleanup keeps.
+    fn file_names(&self, func: &FuncDef) -> Vec<String> {
+        vec![self.file_name(func)]
+    }
+
     /// `(prefix, suffix)` identifying this backend's generated per-indicator
     /// files, used to remove stale artifacts before regenerating.
     fn clean_glob(&self) -> (&'static str, &'static str);
@@ -481,8 +499,8 @@ impl LanguageBackend for CSharpBackend {
     }
 }
 
-/// The TypeScript backend: one ES module per indicator (`<lowerCamel>.ts`) into
-/// the shipped library tree, plus a JSON-RPC server that compiles those exact
+/// The TypeScript backend: per indicator, its [`ts::Part`] modules and a
+/// facade over them (`<lowerCamel>.ts`) into the shipped library tree, plus a JSON-RPC server that compiles those exact
 /// library sources, as C#'s does.
 pub struct TsBackend;
 impl LanguageBackend for TsBackend {
@@ -508,6 +526,29 @@ impl LanguageBackend for TsBackend {
     }
     fn file_name(&self, func: &FuncDef) -> String {
         format!("{}.ts", ts::module_stem(func))
+    }
+    /// The facade, then each part under its own directory.
+    fn generate_files(
+        &self,
+        func: &FuncDef,
+        enums: &HashMap<String, EnumDef>,
+        registry: &Registry,
+        helpers: &HelperRegistry,
+    ) -> Vec<(String, String)> {
+        let module = ts::generate_module(func, enums, registry, helpers);
+        let mut files = vec![(self.file_name(func), module.facade())];
+        files.extend(module.parts().map(|(part, text)| (format!("{}/{}", part.dir(), self.file_name(func)), text.to_string())));
+        files
+    }
+    fn file_names(&self, func: &FuncDef) -> Vec<String> {
+        let mut names = vec![self.file_name(func)];
+        names.extend(
+            ts::Part::ALL
+                .into_iter()
+                .filter(|p| *p != ts::Part::Stream || func.streaming)
+                .map(|p| format!("{}/{}", p.dir(), self.file_name(func))),
+        );
+        names
     }
     fn clean_glob(&self) -> (&'static str, &'static str) {
         ("", ".ts")

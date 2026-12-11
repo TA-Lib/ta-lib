@@ -142,23 +142,28 @@ WebAssembly, when bundle size matters more than speed, or when you want one code
 ## One function per import
 
 Metro does not tree-shake by default, so an import from `ta-lib` or `ta-lib/js` keeps every
-function in a React Native bundle. Import each function from its own entry instead (Metro needs
-package exports, on by default since React Native 0.79):
+function in a React Native bundle. Import each function's batch or streaming half from its own
+entry instead (Metro needs package exports, on by default since React Native 0.79):
 
 ```ts
-import { sma, MAType } from 'ta-lib/js/sma'; // as from 'ta-lib/js'
-import { rsi, ready } from 'ta-lib/rsi';     // as from 'ta-lib'
+import { sma, MAType } from 'ta-lib/js/batch/sma'; // batch, as from 'ta-lib/js'
+import { rsiOpen } from 'ta-lib/js/stream/rsi';     // streaming
+import { macd, ready } from 'ta-lib/batch/macd';    // batch, as from 'ta-lib'
 ```
 
-Each one exports its function's names (`sma`, `smaLookback`, `SmaStream`, ...) and the shared
-ones (`Core`, `MAType`, `TALibError`, ..., and `ready()` where its package entry has it), so
-nothing else needs the whole package. The path is the function's name, without the trailing
-underscore of `var_`: `ta-lib/js/htDcperiod`, `ta-lib/js/var`.
+Each one exports its half of the function (`sma`, or `smaOpen`, `smaOpenAndFill` and
+`SmaStream`), what both halves share (`smaLookback`, `smaDisplayShift`, `SmaOptions`,
+`SmaResult`), and the package's shared names (`Core`, `MAType`, `TALibError`, ..., and `ready()`
+where its package entry has it); a file that needs both halves imports both. The path ends with
+the function's name, without the trailing underscore of `var_`: `ta-lib/js/batch/htDcperiod`,
+`ta-lib/js/batch/var`.
 
-`ta-lib/js/<function>` never includes the WebAssembly engine. `ta-lib/<function>` includes it,
-bytes and all, wherever `ta-lib` does: in every build but a `react-native`, `workerd` or
-`edge-light` one. In a React Native app, and in Jest under a React Native preset, both run
-TypeScript only; for a web build, prefer `ta-lib/js/<function>` unless you want the engine.
+`ta-lib/js/batch/<function>` and `ta-lib/js/stream/<function>` never include the WebAssembly
+engine. `ta-lib/batch/<function>` includes it, bytes and all, wherever `ta-lib` does: in every
+build but a `react-native`, `workerd` or `edge-light` one. The engine runs batch calls only, so
+`ta-lib/stream/<function>` is `ta-lib/js/stream/<function>`. In a React Native app, and in Jest
+under a React Native preset, every entry runs TypeScript only; for a web build, prefer
+`ta-lib/js/batch/<function>` unless you want the engine.
 
 ## Browsers, bundlers and edge runtimes
 

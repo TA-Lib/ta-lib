@@ -49,10 +49,10 @@
 // dirty for the next call, as C leaves its stack and heap.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { type Arr, N, series } from './corpus.ts';
+import { type Arr, N, functionFiles, series } from './corpus.ts';
 import { bytes } from './contract.ts';
 import { type FuncInfo, Functions, InputType, OptInputType, OutputType } from '../src/js/abstract/index.ts';
 
@@ -62,8 +62,8 @@ const FUNC_DIR = new URL('../src/func/', import.meta.url);
 function pooled(): FuncInfo[] {
   const byStem = new Map(Functions.all().map((f) => [f.name.replace(/_/g, '').toLowerCase(), f]));
   const out: FuncInfo[] = [];
-  for (const file of readdirSync(FUNC_DIR).sort()) {
-    if (!/^let \w+_slot: /m.test(readFileSync(new URL(file, FUNC_DIR), 'utf8'))) continue;
+  for (const file of functionFiles()) {
+    if (!/^let \w+_slot: /m.test(readFileSync(new URL(`batch/${file}`, FUNC_DIR), 'utf8'))) continue;
     const f = byStem.get(file.replace(/\.ts$/, '').toLowerCase());
     assert.ok(f !== undefined, `${file}: no registry row`);
     out.push(f);

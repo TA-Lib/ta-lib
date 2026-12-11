@@ -1,0 +1,270 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  AC       Angelo Ciceri
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  032005 AC     Creation
+ *  100426 MF,CC  Remove the outInteger comment, which misstated the values
+ *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { CandleSettingType, Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cdlsticksandwichLookbackPositional, cdlsticksandwichOptionsOf } from '../shared/cdlsticksandwich.ts';
+import type { CdlsticksandwichOptions, CdlsticksandwichResult, cdlsticksandwichLookback } from '../shared/cdlsticksandwich.ts';
+
+/** @internal */
+export function cdlsticksandwichImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): RetCode {
+  let EqualPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let EqualTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const Equal_rangeType: number = core.candleSettings[CandleSettingType.EQUAL].rangeType;
+  const Equal_avgPeriod = core.candleSettings[CandleSettingType.EQUAL].avgPeriod;
+  const Equal_factor = core.candleSettings[CandleSettingType.EQUAL].factor;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdlsticksandwichLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  EqualPeriodTotal = 0;
+  EqualTrailingIdx = startIdx - Equal_avgPeriod;
+  i = EqualTrailingIdx;
+  while (i < startIdx) {
+    EqualPeriodTotal += ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 2] - inOpen[i - 2])) : ((Equal_rangeType === 1) ? (inHigh[i - 2] - inLow[i - 2]) : ((Equal_rangeType === 2) ? ((inHigh[i - 2] - (((inClose[i - 2]) >= (inOpen[i - 2])) ? (inClose[i - 2]) : (inOpen[i - 2]))) + ((((inClose[i - 2]) >= (inOpen[i - 2])) ? (inOpen[i - 2]) : (inClose[i - 2])) - inLow[i - 2])) : 0.0)));
+    i += 1;
+  }
+  i = startIdx;
+  /* Proceed with the calculation for the requested range.
+   * Must have:
+   * - first candle: black candle
+   * - second candle: white candle that trades only above the prior close (low > prior close)
+   * - third candle: black candle with the close equal to the first candle's close
+   * The meaning of "equal" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  do {
+    if (((inClose[i - 2] >= inOpen[i - 2]) ? 1 : -1) === -1 && /* first black */
+        ((inClose[i - 1] >= inOpen[i - 1]) ? 1 : -1) === 1 &&  /* second white */
+        ((inClose[i] >= inOpen[i]) ? 1 : -1) === -1 &&         /* third black */
+        inLow[i - 1] > inClose[i - 2] &&                       /* 2nd low > prior close */
+        inClose[i] <= inClose[i - 2] + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 2] - inOpen[i - 2])) : ((Equal_rangeType === 1) ? (inHigh[i - 2] - inLow[i - 2]) : ((Equal_rangeType === 2) ? ((inHigh[i - 2] - (((inClose[i - 2]) >= (inOpen[i - 2])) ? (inClose[i - 2]) : (inOpen[i - 2]))) + ((((inClose[i - 2]) >= (inOpen[i - 2])) ? (inOpen[i - 2]) : (inClose[i - 2])) - inLow[i - 2])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st and 3rd same close */
+        inClose[i] >= inClose[i - 2] - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 2] - inOpen[i - 2])) : ((Equal_rangeType === 1) ? (inHigh[i - 2] - inLow[i - 2]) : ((Equal_rangeType === 2) ? ((inHigh[i - 2] - (((inClose[i - 2]) >= (inOpen[i - 2])) ? (inClose[i - 2]) : (inOpen[i - 2]))) + ((((inClose[i - 2]) >= (inOpen[i - 2])) ? (inOpen[i - 2]) : (inClose[i - 2])) - inLow[i - 2])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
+    {
+      outInteger[outIdx++] = 100;
+    } else {
+      outInteger[outIdx++] = 0;
+    }
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    EqualPeriodTotal += ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 2] - inOpen[i - 2])) : ((Equal_rangeType === 1) ? (inHigh[i - 2] - inLow[i - 2]) : ((Equal_rangeType === 2) ? ((inHigh[i - 2] - (((inClose[i - 2]) >= (inOpen[i - 2])) ? (inClose[i - 2]) : (inOpen[i - 2]))) + ((((inClose[i - 2]) >= (inOpen[i - 2])) ? (inOpen[i - 2]) : (inClose[i - 2])) - inLow[i - 2])) : 0.0))) - ((Equal_rangeType === 0) ? (Math.abs(inClose[EqualTrailingIdx - 2] - inOpen[EqualTrailingIdx - 2])) : ((Equal_rangeType === 1) ? (inHigh[EqualTrailingIdx - 2] - inLow[EqualTrailingIdx - 2]) : ((Equal_rangeType === 2) ? ((inHigh[EqualTrailingIdx - 2] - (((inClose[EqualTrailingIdx - 2]) >= (inOpen[EqualTrailingIdx - 2])) ? (inClose[EqualTrailingIdx - 2]) : (inOpen[EqualTrailingIdx - 2]))) + ((((inClose[EqualTrailingIdx - 2]) >= (inOpen[EqualTrailingIdx - 2])) ? (inOpen[EqualTrailingIdx - 2]) : (inClose[EqualTrailingIdx - 2])) - inLow[EqualTrailingIdx - 2])) : 0.0)));
+    i += 1;
+    EqualTrailingIdx += 1;
+  } while (i <= endIdx);
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cdlsticksandwichPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outInteger: Int32Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CDLSTICKSANDWICH', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLSTICKSANDWICH', 'endIdx', endIdx);
+  requireIndexRange('CDLSTICKSANDWICH', startIdx, endIdx);
+  const guardStart = clampedStart('CDLSTICKSANDWICH', startIdx, cdlsticksandwichLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLSTICKSANDWICH', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.low', inLow, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.close', inClose, guardInLen);
+  requireOutput('CDLSTICKSANDWICH', 'outInteger', outInteger, guardOutLen, Int32Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.open');
+  }
+  if (overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.high');
+  }
+  if (overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.low');
+  }
+  if (overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlsticksandwichImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLSTICKSANDWICH', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * A three-candle bullish reversal pattern: two black candles (1st and 3rd)
+ * sandwiching a white candle, where the 3rd black candle closes at the same level
+ * as the 1st (the "bread"). A hit signals a bullish reversal (significant in a
+ * downtrend, which the function does not verify).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cdlsticksandwich](https://ta-lib.org/functions/cdlsticksandwich).
+ *
+ * **Notes**
+ * - Although classically a bullish reversal (and TA-Lib only emits +100),
+ *   Bulkowski's testing found it actually acts as a bearish continuation 62% of
+ *   the time — despite that, it still ranks a respectable 14th of 103 patterns for
+ *   overall performance.
+ *   ([thepatternsite.com](https://thepatternsite.com/StickSandwich.html))
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link cdlsticksandwichLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CdlsticksandwichOptions}.
+ * @returns `begIdx` and the values; see {@link CdlsticksandwichResult}. Each
+ *   output is a view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { cdlsticksandwich } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = cdlsticksandwich({ open, high, low, close });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0] + ', ..., ' + values[values.length - 1] + ']');
+ * ```
+ * @see [`cdlmatchinglow`](https://ta-lib.org/functions/cdlmatchinglow)
+ * @see [`cdlhomingpigeon`](https://ta-lib.org/functions/cdlhomingpigeon)
+ */
+export function cdlsticksandwich(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlsticksandwichOptions): CdlsticksandwichResult {
+  requireArgument('CDLSTICKSANDWICH', 'prices', prices);
+  const o = cdlsticksandwichOptionsOf('CDLSTICKSANDWICH', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CDLSTICKSANDWICH', 'prices.open', prices.open);
+    requireSeries('CDLSTICKSANDWICH', 'prices.high', prices.high);
+    requireSeries('CDLSTICKSANDWICH', 'prices.low', prices.low);
+    requireSeries('CDLSTICKSANDWICH', 'prices.close', prices.close);
+  }
+  const core = coreOf('CDLSTICKSANDWICH', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
+  startIdx = requireInt32('CDLSTICKSANDWICH', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLSTICKSANDWICH', 'endIdx', endIdx);
+  requireIndexRange('CDLSTICKSANDWICH', startIdx, endIdx);
+  const guardStart = clampedStart('CDLSTICKSANDWICH', startIdx, cdlsticksandwichLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLSTICKSANDWICH', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.low', inLow, guardInLen);
+  requireLength('CDLSTICKSANDWICH', 'prices.close', inClose, guardInLen);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLSTICKSANDWICH', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
+  }
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.open');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.high');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.low');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLSTICKSANDWICH', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlsticksandwichImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLSTICKSANDWICH', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
+}

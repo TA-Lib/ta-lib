@@ -1,0 +1,205 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY   Description
+ *  -------------------------------------------------------------------
+ *  112400 MF   Template creation.
+ *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  112605 MF   Fix outBegIdx when startIdx != 0
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { wclpriceLookbackPositional, wclpriceOptionsOf } from '../shared/wclprice.ts';
+import type { WclpriceOptions, WclpriceResult, wclpriceLookback } from '../shared/wclprice.ts';
+
+/** @internal */
+export function wclpriceImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let outIdx = 0;
+  let i = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Weighted Close Price = (High + Low + (Close*2) ) / 4 */
+  outIdx = 0;
+  i = startIdx;
+  if (i <= endIdx) {
+    const _wn = endIdx - i + 1;
+    const _w3_0 = outIdx;
+    const _w1_0 = i;
+    const _w2_0 = i;
+    const _w0_0 = i;
+    for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+      outReal[(_w3_0 + _wk) | 0] = (inHigh[(_w1_0 + _wk) | 0] + inLow[(_w2_0 + _wk) | 0] + inClose[(_w0_0 + _wk) | 0] * 2.0) / 4.0;
+      outReal[(_w3_0 + _wk + 1) | 0] = (inHigh[(_w1_0 + _wk + 1) | 0] + inLow[(_w2_0 + _wk + 1) | 0] + inClose[(_w0_0 + _wk + 1) | 0] * 2.0) / 4.0;
+      outReal[(_w3_0 + _wk + 2) | 0] = (inHigh[(_w1_0 + _wk + 2) | 0] + inLow[(_w2_0 + _wk + 2) | 0] + inClose[(_w0_0 + _wk + 2) | 0] * 2.0) / 4.0;
+      outReal[(_w3_0 + _wk + 3) | 0] = (inHigh[(_w1_0 + _wk + 3) | 0] + inLow[(_w2_0 + _wk + 3) | 0] + inClose[(_w0_0 + _wk + 3) | 0] * 2.0) / 4.0;
+    }
+    for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+      outReal[(_w3_0 + _wk) | 0] = (inHigh[(_w1_0 + _wk) | 0] + inLow[(_w2_0 + _wk) | 0] + inClose[(_w0_0 + _wk) | 0] * 2.0) / 4.0;
+    }
+    i += _wn;
+    outIdx += _wn;
+  }
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function wclpricePositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
+  endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
+  requireIndexRange('WCLPRICE', startIdx, endIdx);
+  const guardStart = clampedStart('WCLPRICE', startIdx, wclpriceLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
+  requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
+  requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
+  requireOutput('WCLPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = wclpriceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('WCLPRICE', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Weighted Close Price: a per-bar price average giving the close double weight
+ * relative to high and low.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/wclprice](https://ta-lib.org/functions/wclprice).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link wclpriceLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link WclpriceOptions}.
+ * @returns `begIdx` and the values; see {@link WclpriceResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { wclprice } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = wclprice({ high, low, close });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`typprice`](https://ta-lib.org/functions/typprice)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`avgprice`](https://ta-lib.org/functions/avgprice)
+ */
+export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WclpriceOptions): WclpriceResult {
+  requireArgument('WCLPRICE', 'prices', prices);
+  const o = wclpriceOptionsOf('WCLPRICE', options);
+  if (o.endIdx === undefined) {
+    requireSeries('WCLPRICE', 'prices.high', prices.high);
+    requireSeries('WCLPRICE', 'prices.low', prices.low);
+    requireSeries('WCLPRICE', 'prices.close', prices.close);
+  }
+  const core = coreOf('WCLPRICE', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
+  endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
+  requireIndexRange('WCLPRICE', startIdx, endIdx);
+  const guardStart = clampedStart('WCLPRICE', startIdx, wclpriceLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
+  requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
+  requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('WCLPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('WCLPRICE', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = wclpriceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('WCLPRICE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

@@ -1,0 +1,254 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  AC       Angelo Ciceri
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  071804 AC     Creation
+ *  100426 MF,CC  Remove the outInteger comment, which misstated the values
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { CandleSettingType, Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cdlspinningtopLookbackPositional, cdlspinningtopOptionsOf } from '../shared/cdlspinningtop.ts';
+import type { CdlspinningtopOptions, CdlspinningtopResult, cdlspinningtopLookback } from '../shared/cdlspinningtop.ts';
+
+/** @internal */
+export function cdlspinningtopImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): RetCode {
+  let BodyPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let BodyTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const BodyShort_rangeType: number = core.candleSettings[CandleSettingType.BODY_SHORT].rangeType;
+  const BodyShort_avgPeriod = core.candleSettings[CandleSettingType.BODY_SHORT].avgPeriod;
+  const BodyShort_factor = core.candleSettings[CandleSettingType.BODY_SHORT].factor;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdlspinningtopLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  BodyPeriodTotal = 0;
+  BodyTrailingIdx = startIdx - BodyShort_avgPeriod;
+  i = BodyTrailingIdx;
+  while (i < startIdx) {
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Must have:
+   * - small real body
+   * - shadows longer than the real body
+   * The meaning of "short" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  do {
+    if ((inHigh[i] - ((inClose[i] >= inOpen[i]) ? inClose[i] : inOpen[i])) > Math.abs(inClose[i] - inOpen[i]) && (((inClose[i] >= inOpen[i]) ? inOpen[i] : inClose[i]) - inLow[i]) > Math.abs(inClose[i] - inOpen[i]) && Math.abs(inClose[i] - inOpen[i]) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0))))) {
+      outInteger[outIdx++] = ((((inClose[i] >= inOpen[i]) ? 1 : -1) * 100) | 0);
+    } else {
+      outInteger[outIdx++] = 0;
+    }
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((BodyShort_rangeType === 0) ? (Math.abs(inClose[BodyTrailingIdx] - inOpen[BodyTrailingIdx])) : ((BodyShort_rangeType === 1) ? (inHigh[BodyTrailingIdx] - inLow[BodyTrailingIdx]) : ((BodyShort_rangeType === 2) ? ((inHigh[BodyTrailingIdx] - (((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inClose[BodyTrailingIdx]) : (inOpen[BodyTrailingIdx]))) + ((((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inOpen[BodyTrailingIdx]) : (inClose[BodyTrailingIdx])) - inLow[BodyTrailingIdx])) : 0.0)));
+    i += 1;
+    BodyTrailingIdx += 1;
+  } while (i <= endIdx);
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cdlspinningtopPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outInteger: Int32Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CDLSPINNINGTOP', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLSPINNINGTOP', 'endIdx', endIdx);
+  requireIndexRange('CDLSPINNINGTOP', startIdx, endIdx);
+  const guardStart = clampedStart('CDLSPINNINGTOP', startIdx, cdlspinningtopLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLSPINNINGTOP', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.low', inLow, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.close', inClose, guardInLen);
+  requireOutput('CDLSPINNINGTOP', 'outInteger', outInteger, guardOutLen, Int32Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.open');
+  }
+  if (overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.high');
+  }
+  if (overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.low');
+  }
+  if (overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlspinningtopImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLSPINNINGTOP', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Single-candle pattern: a small real body with both an upper and a lower shadow
+ * longer than the body. Signals indecision; the code does not classify it as
+ * bullish or bearish.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cdlspinningtop](https://ta-lib.org/functions/cdlspinningtop).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link cdlspinningtopLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CdlspinningtopOptions}.
+ * @returns `begIdx` and the values; see {@link CdlspinningtopResult}. Each output
+ *   is a view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { cdlspinningtop } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = cdlspinningtop({ open, high, low, close });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0] + ', ..., ' + values[values.length - 1] + ']');
+ * ```
+ * @see [`cdldoji`](https://ta-lib.org/functions/cdldoji)
+ * @see [`cdlhighwave`](https://ta-lib.org/functions/cdlhighwave)
+ * @see [`cdllongleggeddoji`](https://ta-lib.org/functions/cdllongleggeddoji)
+ */
+export function cdlspinningtop(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlspinningtopOptions): CdlspinningtopResult {
+  requireArgument('CDLSPINNINGTOP', 'prices', prices);
+  const o = cdlspinningtopOptionsOf('CDLSPINNINGTOP', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CDLSPINNINGTOP', 'prices.open', prices.open);
+    requireSeries('CDLSPINNINGTOP', 'prices.high', prices.high);
+    requireSeries('CDLSPINNINGTOP', 'prices.low', prices.low);
+    requireSeries('CDLSPINNINGTOP', 'prices.close', prices.close);
+  }
+  const core = coreOf('CDLSPINNINGTOP', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
+  startIdx = requireInt32('CDLSPINNINGTOP', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLSPINNINGTOP', 'endIdx', endIdx);
+  requireIndexRange('CDLSPINNINGTOP', startIdx, endIdx);
+  const guardStart = clampedStart('CDLSPINNINGTOP', startIdx, cdlspinningtopLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLSPINNINGTOP', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.low', inLow, guardInLen);
+  requireLength('CDLSPINNINGTOP', 'prices.close', inClose, guardInLen);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLSPINNINGTOP', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
+  }
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.open');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.high');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.low');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLSPINNINGTOP', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlspinningtopImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLSPINNINGTOP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
+}

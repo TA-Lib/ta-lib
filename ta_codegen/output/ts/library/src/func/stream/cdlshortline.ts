@@ -1,0 +1,704 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { CandleSettingType, Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cdlshortlineLookbackPositional, cdlshortlineOptionsOf } from '../shared/cdlshortline.ts';
+import type { CdlshortlineOptions, CdlshortlineResult } from '../shared/cdlshortline.ts';
+import type { cdlshortline } from '../batch/cdlshortline.ts';
+
+/**** Streaming API *****/
+
+/**
+ * A live CDLSHORTLINE stream: one value per closed bar, bit-identical to
+ * {@link cdlshortline} over the same series. Open it with {@link cdlshortlineOpen}
+ * or {@link cdlshortlineOpenAndFill}; there is nothing to close.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cdlshortline](https://ta-lib.org/functions/cdlshortline).
+ */
+export class CdlshortlineStream {
+  /** @internal */
+  core: Core;
+  /** @internal */
+  BodyPeriodTotal: number = 0;
+  /** @internal */
+  ShadowPeriodTotal: number = 0;
+  /** @internal */
+  ringPos_BodyTrailingIdx: number = 0;
+  /** @internal */
+  ringCap_BodyTrailingIdx: number = 0;
+  /** @internal */
+  ring_BodyTrailingIdx_derived: Float64Array = new Float64Array(1);
+  /** @internal */
+  ringPos_ShadowTrailingIdx: number = 0;
+  /** @internal */
+  ringCap_ShadowTrailingIdx: number = 0;
+  /** @internal */
+  ring_ShadowTrailingIdx_derived: Float64Array = new Float64Array(1);
+  /** @internal */
+  cs_BodyShort_rangeType: number = 0;
+  /** @internal */
+  cs_BodyShort_avgPeriod: number = 0;
+  /** @internal */
+  cs_BodyShort_factor: number = 0;
+  /** @internal */
+  cs_ShadowShort_rangeType: number = 0;
+  /** @internal */
+  cs_ShadowShort_avgPeriod: number = 0;
+  /** @internal */
+  cs_ShadowShort_factor: number = 0;
+  /** @internal */
+  cur_outInteger: number = 0;
+  /** @internal */
+  outRangeBegIdx: number = 0;
+  /** @internal */
+  outRangeCount: number = 0;
+
+  private constructor(core: Core) {
+    this.core = core;
+  }
+
+  /** @internal */
+  static of(core: Core): CdlshortlineStream {
+    return new CdlshortlineStream(core);
+  }
+
+  /**
+   * The bars this stream has an output for, `[begIdx, begIdx + count)`, as
+   * {@link cdlshortline} reports them over the same bars. Each accepted `update` and
+   * each `advance` adds one to `count`.
+   */
+  outRange(): OutRange {
+    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+  }
+
+  /**
+   * Counts one bar this stream was not fed: `outRange()` advances by one and
+   * `value()` keeps answering the previous output.
+   *
+   * @throws `TALibError` with code `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has
+   *   reached bar `Core.INDEX_MAX`.
+   */
+  advance(): void {
+    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+      throw streamFailure('CDLSHORTLINE advance', RetCode.OUT_OF_RANGE_END_INDEX);
+    }
+    this.outRangeCount++;
+  }
+
+  /**
+   * Commits one closed bar and returns the new value.
+   *
+   * @param open - The bar's `open` value: Open price of each bar.
+   * @param high - The bar's `high` value: High price of each bar.
+   * @param low - The bar's `low` value: Low price of each bar.
+   * @param close - The bar's `close` value: Close price of each bar.
+   * @returns The new value.
+   * @throws `TALibError` with code `TA_BAD_PARAM` for a bar value that is not
+   *   finite, before anything moves. `TALibError` with code
+   *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
+   */
+  update(open: number, high: number, low: number, close: number): number {
+    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+      throw streamFailure('CDLSHORTLINE update', RetCode.OUT_OF_RANGE_END_INDEX);
+    }
+    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+      throw nonFiniteBar('CDLSHORTLINE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    }
+    cdlshortlineStepImpl(this, open, high, low, close);
+    this.outRangeCount++;
+    return this.cur_outInteger;
+  }
+
+  /**
+   * What the next `update` with the same bar would return, committing nothing.
+   *
+   * @param open - The bar's `open` value: Open price of each bar.
+   * @param high - The bar's `high` value: High price of each bar.
+   * @param low - The bar's `low` value: Low price of each bar.
+   * @param close - The bar's `close` value: Close price of each bar.
+   * @returns The value `update` would return.
+   * @throws `TALibError` with code `TA_BAD_PARAM` for a bar value that is not
+   *   finite.
+   */
+  peek(open: number, high: number, low: number, close: number): number {
+    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+      throw nonFiniteBar('CDLSHORTLINE peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    }
+    const sp = this;
+    const inOpen = open;
+    const inHigh = high;
+    const inLow = low;
+    const inClose = close;
+    let cur_outInteger = 0;
+    const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
+    const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
+    const BodyShort_factor = sp.cs_BodyShort_factor;
+    const ShadowShort_rangeType = sp.cs_ShadowShort_rangeType;
+    const ShadowShort_avgPeriod = sp.cs_ShadowShort_avgPeriod;
+    const ShadowShort_factor = sp.cs_ShadowShort_factor;
+    if (Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0))))) {
+      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
+    } else {
+      cur_outInteger = 0;
+    }
+    return cur_outInteger;
+  }
+
+  /** The value at the last bar this stream counted; `peek` does not change it. */
+  value(): number {
+    return this.cur_outInteger;
+  }
+
+  /**
+   * An independent fork: both streams evolve separately from here. Buffers are
+   * copied and sub-streams cloned; the `Core` is shared.
+   *
+   * @returns A stream at the same bar.
+   */
+  clone(): CdlshortlineStream {
+    const c = new CdlshortlineStream(this.core);
+    c.BodyPeriodTotal = this.BodyPeriodTotal;
+    c.ShadowPeriodTotal = this.ShadowPeriodTotal;
+    c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
+    c.ringCap_BodyTrailingIdx = this.ringCap_BodyTrailingIdx;
+    c.ring_BodyTrailingIdx_derived = this.ring_BodyTrailingIdx_derived.slice();
+    c.ringPos_ShadowTrailingIdx = this.ringPos_ShadowTrailingIdx;
+    c.ringCap_ShadowTrailingIdx = this.ringCap_ShadowTrailingIdx;
+    c.ring_ShadowTrailingIdx_derived = this.ring_ShadowTrailingIdx_derived.slice();
+    c.cs_BodyShort_rangeType = this.cs_BodyShort_rangeType;
+    c.cs_BodyShort_avgPeriod = this.cs_BodyShort_avgPeriod;
+    c.cs_BodyShort_factor = this.cs_BodyShort_factor;
+    c.cs_ShadowShort_rangeType = this.cs_ShadowShort_rangeType;
+    c.cs_ShadowShort_avgPeriod = this.cs_ShadowShort_avgPeriod;
+    c.cs_ShadowShort_factor = this.cs_ShadowShort_factor;
+    c.cur_outInteger = this.cur_outInteger;
+    c.outRangeBegIdx = this.outRangeBegIdx;
+    c.outRangeCount = this.outRangeCount;
+    return c;
+  }
+}
+
+function cdlshortlineStepImpl(sp: CdlshortlineStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
+  let ringPosL_BodyTrailingIdx = 0;
+  let ringPosL_ShadowTrailingIdx = 0;
+  const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
+  const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
+  const BodyShort_factor = sp.cs_BodyShort_factor;
+  const ShadowShort_rangeType = sp.cs_ShadowShort_rangeType;
+  const ShadowShort_avgPeriod = sp.cs_ShadowShort_avgPeriod;
+  const ShadowShort_factor = sp.cs_ShadowShort_factor;
+  if (sp.ringCap_BodyTrailingIdx === 0) {
+    sp.ring_BodyTrailingIdx_derived[0] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  }
+  if (sp.ringCap_ShadowTrailingIdx === 0) {
+    sp.ring_ShadowTrailingIdx_derived[0] = ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  }
+  if (Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0))))) {
+    sp.cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
+  } else {
+    sp.cur_outInteger = 0;
+  }
+  /* add the current range and subtract the first range: this is done after the pattern recognition
+   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+   */
+  sp.BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx];
+  sp.ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_ShadowTrailingIdx_derived[sp.ringPos_ShadowTrailingIdx];
+  ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
+  sp.ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx + 1;
+  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx & (ringPosL_BodyTrailingIdx - sp.ringCap_BodyTrailingIdx >> 31);
+  sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
+  ringPosL_ShadowTrailingIdx = sp.ringPos_ShadowTrailingIdx;
+  sp.ring_ShadowTrailingIdx_derived[ringPosL_ShadowTrailingIdx] = ((ShadowShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  ringPosL_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx + 1;
+  ringPosL_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx & (ringPosL_ShadowTrailingIdx - sp.ringCap_ShadowTrailingIdx >> 31);
+  sp.ringPos_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx;
+}
+
+function cdlshortlineOpenImpl(
+  sp: CdlshortlineStream,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  startIdx: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+  outStride: number,
+): RetCode {
+  const core = sp.core;
+  let BodyPeriodTotal = 0;
+  let ShadowPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let BodyTrailingIdx = 0;
+  let ShadowTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const historyLen = inOpen.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  const BodyShort_rangeType: number = core.candleSettings[CandleSettingType.BODY_SHORT].rangeType;
+  const BodyShort_avgPeriod = core.candleSettings[CandleSettingType.BODY_SHORT].avgPeriod;
+  const BodyShort_factor = core.candleSettings[CandleSettingType.BODY_SHORT].factor;
+  const ShadowShort_rangeType: number = core.candleSettings[CandleSettingType.SHADOW_SHORT].rangeType;
+  const ShadowShort_avgPeriod = core.candleSettings[CandleSettingType.SHADOW_SHORT].avgPeriod;
+  const ShadowShort_factor = core.candleSettings[CandleSettingType.SHADOW_SHORT].factor;
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdlshortlineLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  BodyPeriodTotal = 0;
+  BodyTrailingIdx = startIdx - BodyShort_avgPeriod;
+  ShadowPeriodTotal = 0;
+  ShadowTrailingIdx = startIdx - ShadowShort_avgPeriod;
+  i = BodyTrailingIdx;
+  while (i < startIdx) {
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  i = ShadowTrailingIdx;
+  while (i < startIdx) {
+    ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Must have:
+   * - short real body
+   * - short upper and lower shadow
+   * The meaning of "short" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  do {
+    if (Math.abs(inClose[i] - inOpen[i]) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh[i] - ((inClose[i] >= inOpen[i]) ? inClose[i] : inOpen[i])) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose[i] >= inOpen[i]) ? inOpen[i] : inClose[i]) - inLow[i]) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0))))) {
+      outInteger[((outIdx++ * outStride) | 0)] = ((((inClose[i] >= inOpen[i]) ? 1 : -1) * 100) | 0);
+    } else {
+      outInteger[((outIdx++ * outStride) | 0)] = 0;
+    }
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((BodyShort_rangeType === 0) ? (Math.abs(inClose[BodyTrailingIdx] - inOpen[BodyTrailingIdx])) : ((BodyShort_rangeType === 1) ? (inHigh[BodyTrailingIdx] - inLow[BodyTrailingIdx]) : ((BodyShort_rangeType === 2) ? ((inHigh[BodyTrailingIdx] - (((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inClose[BodyTrailingIdx]) : (inOpen[BodyTrailingIdx]))) + ((((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inOpen[BodyTrailingIdx]) : (inClose[BodyTrailingIdx])) - inLow[BodyTrailingIdx])) : 0.0)));
+    ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[ShadowTrailingIdx] - inOpen[ShadowTrailingIdx])) : ((ShadowShort_rangeType === 1) ? (inHigh[ShadowTrailingIdx] - inLow[ShadowTrailingIdx]) : ((ShadowShort_rangeType === 2) ? ((inHigh[ShadowTrailingIdx] - (((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inClose[ShadowTrailingIdx]) : (inOpen[ShadowTrailingIdx]))) + ((((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inOpen[ShadowTrailingIdx]) : (inClose[ShadowTrailingIdx])) - inLow[ShadowTrailingIdx])) : 0.0)));
+    i += 1;
+    BodyTrailingIdx += 1;
+    ShadowTrailingIdx += 1;
+  } while (i <= endIdx);
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  const cap_BodyTrailingIdx = i - BodyTrailingIdx;
+  if (cap_BodyTrailingIdx < 0 || cap_BodyTrailingIdx > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const allocN_BodyTrailingIdx = cap_BodyTrailingIdx > 0 ? cap_BodyTrailingIdx : 1;
+  const capRing_BodyTrailingIdx_derived = new Float64Array(allocN_BodyTrailingIdx);
+  for (let fillJ = historyLen - cap_BodyTrailingIdx; fillJ < historyLen; fillJ++) {
+    capRing_BodyTrailingIdx_derived[fillJ - (historyLen - cap_BodyTrailingIdx)] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose[fillJ] - inOpen[fillJ])) : ((BodyShort_rangeType === 1) ? (inHigh[fillJ] - inLow[fillJ]) : ((BodyShort_rangeType === 2) ? ((inHigh[fillJ] - (((inClose[fillJ]) >= (inOpen[fillJ])) ? (inClose[fillJ]) : (inOpen[fillJ]))) + ((((inClose[fillJ]) >= (inOpen[fillJ])) ? (inOpen[fillJ]) : (inClose[fillJ])) - inLow[fillJ])) : 0.0)));
+  }
+  const cap_ShadowTrailingIdx = i - ShadowTrailingIdx;
+  if (cap_ShadowTrailingIdx < 0 || cap_ShadowTrailingIdx > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const allocN_ShadowTrailingIdx = cap_ShadowTrailingIdx > 0 ? cap_ShadowTrailingIdx : 1;
+  const capRing_ShadowTrailingIdx_derived = new Float64Array(allocN_ShadowTrailingIdx);
+  for (let fillJ = historyLen - cap_ShadowTrailingIdx; fillJ < historyLen; fillJ++) {
+    capRing_ShadowTrailingIdx_derived[fillJ - (historyLen - cap_ShadowTrailingIdx)] = ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[fillJ] - inOpen[fillJ])) : ((ShadowShort_rangeType === 1) ? (inHigh[fillJ] - inLow[fillJ]) : ((ShadowShort_rangeType === 2) ? ((inHigh[fillJ] - (((inClose[fillJ]) >= (inOpen[fillJ])) ? (inClose[fillJ]) : (inOpen[fillJ]))) + ((((inClose[fillJ]) >= (inOpen[fillJ])) ? (inOpen[fillJ]) : (inClose[fillJ])) - inLow[fillJ])) : 0.0)));
+  }
+  sp.BodyPeriodTotal = BodyPeriodTotal;
+  sp.ShadowPeriodTotal = ShadowPeriodTotal;
+  sp.ringPos_BodyTrailingIdx = 0;
+  sp.ringCap_BodyTrailingIdx = cap_BodyTrailingIdx;
+  sp.ring_BodyTrailingIdx_derived = capRing_BodyTrailingIdx_derived;
+  sp.ringPos_ShadowTrailingIdx = 0;
+  sp.ringCap_ShadowTrailingIdx = cap_ShadowTrailingIdx;
+  sp.ring_ShadowTrailingIdx_derived = capRing_ShadowTrailingIdx_derived;
+  sp.cs_BodyShort_rangeType = BodyShort_rangeType;
+  sp.cs_BodyShort_avgPeriod = BodyShort_avgPeriod;
+  sp.cs_BodyShort_factor = BodyShort_factor;
+  sp.cs_ShadowShort_rangeType = ShadowShort_rangeType;
+  sp.cs_ShadowShort_avgPeriod = ShadowShort_avgPeriod;
+  sp.cs_ShadowShort_factor = ShadowShort_factor;
+  sp.cur_outInteger = outInteger[(outNBElement.value - 1) * outStride];
+  return RetCode.SUCCESS;
+}
+
+function cdlshortlineOpenSinkFrame(
+  sp: CdlshortlineStream,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  startIdx: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): RetCode {
+  const core = sp.core;
+  let BodyPeriodTotal = 0;
+  let ShadowPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let BodyTrailingIdx = 0;
+  let ShadowTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const historyLen = inOpen.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  const BodyShort_rangeType: number = core.candleSettings[CandleSettingType.BODY_SHORT].rangeType;
+  const BodyShort_avgPeriod = core.candleSettings[CandleSettingType.BODY_SHORT].avgPeriod;
+  const BodyShort_factor = core.candleSettings[CandleSettingType.BODY_SHORT].factor;
+  const ShadowShort_rangeType: number = core.candleSettings[CandleSettingType.SHADOW_SHORT].rangeType;
+  const ShadowShort_avgPeriod = core.candleSettings[CandleSettingType.SHADOW_SHORT].avgPeriod;
+  const ShadowShort_factor = core.candleSettings[CandleSettingType.SHADOW_SHORT].factor;
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdlshortlineLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  BodyPeriodTotal = 0;
+  BodyTrailingIdx = startIdx - BodyShort_avgPeriod;
+  ShadowPeriodTotal = 0;
+  ShadowTrailingIdx = startIdx - ShadowShort_avgPeriod;
+  i = BodyTrailingIdx;
+  while (i < startIdx) {
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  i = ShadowTrailingIdx;
+  while (i < startIdx) {
+    ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Must have:
+   * - short real body
+   * - short upper and lower shadow
+   * The meaning of "short" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  while (i < endIdx) {
+    outIdx += 1;
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((BodyShort_rangeType === 0) ? (Math.abs(inClose[BodyTrailingIdx] - inOpen[BodyTrailingIdx])) : ((BodyShort_rangeType === 1) ? (inHigh[BodyTrailingIdx] - inLow[BodyTrailingIdx]) : ((BodyShort_rangeType === 2) ? ((inHigh[BodyTrailingIdx] - (((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inClose[BodyTrailingIdx]) : (inOpen[BodyTrailingIdx]))) + ((((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inOpen[BodyTrailingIdx]) : (inClose[BodyTrailingIdx])) - inLow[BodyTrailingIdx])) : 0.0)));
+    ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[ShadowTrailingIdx] - inOpen[ShadowTrailingIdx])) : ((ShadowShort_rangeType === 1) ? (inHigh[ShadowTrailingIdx] - inLow[ShadowTrailingIdx]) : ((ShadowShort_rangeType === 2) ? ((inHigh[ShadowTrailingIdx] - (((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inClose[ShadowTrailingIdx]) : (inOpen[ShadowTrailingIdx]))) + ((((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inOpen[ShadowTrailingIdx]) : (inClose[ShadowTrailingIdx])) - inLow[ShadowTrailingIdx])) : 0.0)));
+    i += 1;
+    BodyTrailingIdx += 1;
+    ShadowTrailingIdx += 1;
+  }
+  if (Math.abs(inClose[i] - inOpen[i]) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh[i] - ((inClose[i] >= inOpen[i]) ? inClose[i] : inOpen[i])) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose[i] >= inOpen[i]) ? inOpen[i] : inClose[i]) - inLow[i]) < ((ShadowShort_factor * (((ShadowShort_avgPeriod !== 0) ? (ShadowPeriodTotal / ShadowShort_avgPeriod) : ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowShort_rangeType === 2) ? 2.0 : 1.0))))) {
+    outInteger[0] = ((((inClose[i] >= inOpen[i]) ? 1 : -1) * 100) | 0);
+    outIdx += 1;
+  } else {
+    outInteger[0] = 0;
+    outIdx += 1;
+  }
+  /* add the current range and subtract the first range: this is done after the pattern recognition
+   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+   */
+  BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((BodyShort_rangeType === 0) ? (Math.abs(inClose[BodyTrailingIdx] - inOpen[BodyTrailingIdx])) : ((BodyShort_rangeType === 1) ? (inHigh[BodyTrailingIdx] - inLow[BodyTrailingIdx]) : ((BodyShort_rangeType === 2) ? ((inHigh[BodyTrailingIdx] - (((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inClose[BodyTrailingIdx]) : (inOpen[BodyTrailingIdx]))) + ((((inClose[BodyTrailingIdx]) >= (inOpen[BodyTrailingIdx])) ? (inOpen[BodyTrailingIdx]) : (inClose[BodyTrailingIdx])) - inLow[BodyTrailingIdx])) : 0.0)));
+  ShadowPeriodTotal += ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[ShadowTrailingIdx] - inOpen[ShadowTrailingIdx])) : ((ShadowShort_rangeType === 1) ? (inHigh[ShadowTrailingIdx] - inLow[ShadowTrailingIdx]) : ((ShadowShort_rangeType === 2) ? ((inHigh[ShadowTrailingIdx] - (((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inClose[ShadowTrailingIdx]) : (inOpen[ShadowTrailingIdx]))) + ((((inClose[ShadowTrailingIdx]) >= (inOpen[ShadowTrailingIdx])) ? (inOpen[ShadowTrailingIdx]) : (inClose[ShadowTrailingIdx])) - inLow[ShadowTrailingIdx])) : 0.0)));
+  i += 1;
+  BodyTrailingIdx += 1;
+  ShadowTrailingIdx += 1;
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  const cap_BodyTrailingIdx = i - BodyTrailingIdx;
+  if (cap_BodyTrailingIdx < 0 || cap_BodyTrailingIdx > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const allocN_BodyTrailingIdx = cap_BodyTrailingIdx > 0 ? cap_BodyTrailingIdx : 1;
+  const capRing_BodyTrailingIdx_derived = new Float64Array(allocN_BodyTrailingIdx);
+  for (let fillJ = historyLen - cap_BodyTrailingIdx; fillJ < historyLen; fillJ++) {
+    capRing_BodyTrailingIdx_derived[fillJ - (historyLen - cap_BodyTrailingIdx)] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose[fillJ] - inOpen[fillJ])) : ((BodyShort_rangeType === 1) ? (inHigh[fillJ] - inLow[fillJ]) : ((BodyShort_rangeType === 2) ? ((inHigh[fillJ] - (((inClose[fillJ]) >= (inOpen[fillJ])) ? (inClose[fillJ]) : (inOpen[fillJ]))) + ((((inClose[fillJ]) >= (inOpen[fillJ])) ? (inOpen[fillJ]) : (inClose[fillJ])) - inLow[fillJ])) : 0.0)));
+  }
+  const cap_ShadowTrailingIdx = i - ShadowTrailingIdx;
+  if (cap_ShadowTrailingIdx < 0 || cap_ShadowTrailingIdx > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const allocN_ShadowTrailingIdx = cap_ShadowTrailingIdx > 0 ? cap_ShadowTrailingIdx : 1;
+  const capRing_ShadowTrailingIdx_derived = new Float64Array(allocN_ShadowTrailingIdx);
+  for (let fillJ = historyLen - cap_ShadowTrailingIdx; fillJ < historyLen; fillJ++) {
+    capRing_ShadowTrailingIdx_derived[fillJ - (historyLen - cap_ShadowTrailingIdx)] = ((ShadowShort_rangeType === 0) ? (Math.abs(inClose[fillJ] - inOpen[fillJ])) : ((ShadowShort_rangeType === 1) ? (inHigh[fillJ] - inLow[fillJ]) : ((ShadowShort_rangeType === 2) ? ((inHigh[fillJ] - (((inClose[fillJ]) >= (inOpen[fillJ])) ? (inClose[fillJ]) : (inOpen[fillJ]))) + ((((inClose[fillJ]) >= (inOpen[fillJ])) ? (inOpen[fillJ]) : (inClose[fillJ])) - inLow[fillJ])) : 0.0)));
+  }
+  sp.BodyPeriodTotal = BodyPeriodTotal;
+  sp.ShadowPeriodTotal = ShadowPeriodTotal;
+  sp.ringPos_BodyTrailingIdx = 0;
+  sp.ringCap_BodyTrailingIdx = cap_BodyTrailingIdx;
+  sp.ring_BodyTrailingIdx_derived = capRing_BodyTrailingIdx_derived;
+  sp.ringPos_ShadowTrailingIdx = 0;
+  sp.ringCap_ShadowTrailingIdx = cap_ShadowTrailingIdx;
+  sp.ring_ShadowTrailingIdx_derived = capRing_ShadowTrailingIdx_derived;
+  sp.cs_BodyShort_rangeType = BodyShort_rangeType;
+  sp.cs_BodyShort_avgPeriod = BodyShort_avgPeriod;
+  sp.cs_BodyShort_factor = BodyShort_factor;
+  sp.cs_ShadowShort_rangeType = ShadowShort_rangeType;
+  sp.cs_ShadowShort_avgPeriod = ShadowShort_avgPeriod;
+  sp.cs_ShadowShort_factor = ShadowShort_factor;
+  sp.cur_outInteger = outInteger[0];
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cdlshortlineOpenAndFillInternal(
+  core: Core,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  startIdx: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): CdlshortlineStream {
+  const sp = CdlshortlineStream.of(core);
+  const retCode = cdlshortlineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  sp.outRangeBegIdx = outBegIdx.value;
+  sp.outRangeCount = outNBElement.value;
+  if (retCode === RetCode.SUCCESS) {
+    return sp;
+  }
+  if (retCode === RetCode.INSUFFICIENT_HISTORY) {
+    throw insufficientHistory('CDLSHORTLINE openAndFill', inOpen.length, startIdx, cdlshortlineLookbackPositional(core));
+  }
+  throw streamFailure('CDLSHORTLINE openAndFill', retCode);
+}
+
+/** @internal */
+export function cdlshortlineOpenInternal(
+  core: Core,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  startIdx: number,
+): CdlshortlineStream {
+  const sp = CdlshortlineStream.of(core);
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const sink_outInteger = new Int32Array(1);
+  const retCode = cdlshortlineOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  sp.outRangeBegIdx = outBegIdx.value;
+  sp.outRangeCount = outNBElement.value;
+  if (retCode === RetCode.SUCCESS) {
+    return sp;
+  }
+  if (retCode === RetCode.INSUFFICIENT_HISTORY) {
+    throw insufficientHistory('CDLSHORTLINE open', inOpen.length, startIdx, cdlshortlineLookbackPositional(core));
+  }
+  throw streamFailure('CDLSHORTLINE open', retCode);
+}
+
+/** @internal */
+export function cdlshortlineOpenPositional(
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  core: Core = Core.DEFAULT,
+): CdlshortlineStream {
+  requireArgument('CDLSHORTLINE open', 'prices.open', inOpen);
+  requireHistory('CDLSHORTLINE open', 'prices.open', inOpen.length);
+  requireArgument('CDLSHORTLINE open', 'prices.high', inHigh);
+  requireArgument('CDLSHORTLINE open', 'prices.low', inLow);
+  requireArgument('CDLSHORTLINE open', 'prices.close', inClose);
+  requireHistoryLength('CDLSHORTLINE open', 'prices.high', inHigh.length, inOpen.length);
+  requireHistoryLength('CDLSHORTLINE open', 'prices.low', inLow.length, inOpen.length);
+  requireHistoryLength('CDLSHORTLINE open', 'prices.close', inClose.length, inOpen.length);
+  return cdlshortlineOpenInternal(core, float64(inOpen), float64(inHigh), float64(inLow), float64(inClose), 0);
+}
+
+/** @internal */
+export function cdlshortlineOpenAndFillPositional(
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outInteger: Int32Array,
+  core: Core = Core.DEFAULT,
+): CdlshortlineStream {
+  requireArgument('CDLSHORTLINE openAndFill', 'prices.open', inOpen);
+  requireHistory('CDLSHORTLINE openAndFill', 'prices.open', inOpen.length);
+  requireArgument('CDLSHORTLINE openAndFill', 'prices.high', inHigh);
+  requireArgument('CDLSHORTLINE openAndFill', 'prices.low', inLow);
+  requireArgument('CDLSHORTLINE openAndFill', 'prices.close', inClose);
+  const guardOutLen = openFillCount('CDLSHORTLINE openAndFill', inOpen.length, cdlshortlineLookbackPositional(core));
+  requireHistoryLength('CDLSHORTLINE openAndFill', 'prices.high', inHigh.length, inOpen.length);
+  requireHistoryLength('CDLSHORTLINE openAndFill', 'prices.low', inLow.length, inOpen.length);
+  requireHistoryLength('CDLSHORTLINE openAndFill', 'prices.close', inClose.length, inOpen.length);
+  requireOutput('CDLSHORTLINE openAndFill', 'outInteger', outInteger, guardOutLen, Int32Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outInteger.buffer === inOpenF64.buffer && outInteger.byteOffset === inOpenF64.byteOffset) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.open');
+  }
+  if (outInteger.buffer === inHighF64.buffer && outInteger.byteOffset === inHighF64.byteOffset) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.high');
+  }
+  if (outInteger.buffer === inLowF64.buffer && outInteger.byteOffset === inLowF64.byteOffset) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.low');
+  }
+  if (outInteger.buffer === inCloseF64.buffer && outInteger.byteOffset === inCloseF64.byteOffset) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.close');
+  }
+  if (guardOutLen > 0 && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.open');
+  }
+  if (guardOutLen > 0 && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.high');
+  }
+  if (guardOutLen > 0 && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.low');
+  }
+  if (guardOutLen > 0 && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLSHORTLINE openAndFill', 'outInteger', 'prices.close');
+  }
+  return cdlshortlineOpenAndFillInternal(core, inOpenF64, inHighF64, inLowF64, inCloseF64, 0, new MInteger(), new MInteger(), outInteger);
+}
+
+/**
+ * Opens a live CDLSHORTLINE stream over the warm-up history: `value()` starts at
+ * the last history bar, bit-identical to {@link cdlshortline} there.
+ *
+ * @param prices - Warm-up history. One series per price component this function
+ *   reads, all of one length; other components may be present and are ignored.
+ *   `open`: Open price of each bar. `high`: High price of each bar. `low`: Low price
+ *   of each bar. `close`: Close price of each bar.
+ * @param options - The parameters and `core`; the function's other option keys are
+ *   ignored. See {@link CdlshortlineOptions}.
+ * @returns The stream, positioned on the last history bar.
+ * @throws `TALibError` with code `TA_INSUFFICIENT_HISTORY` for a history shorter
+ *   than `cdlshortlineLookback(...) + 1` bars, an empty one included, and
+ *   `TA_BAD_PARAM` for options that are not a plain object, an option key the
+ *   function does not have, a `core` that is not a `Core`, an absent input or
+ *   histories of different lengths.
+ *
+ * @example
+ * ```ts
+ * import { cdlshortlineOpen } from 'ta-lib';
+ *
+ * const open = Float64Array.from({ length: 252 }, (_, i) =>
+ *   90 + ((i + 39) % 40 - 20) * ((i + 39) % 40 - 20) / 20.0);
+ * const high = Float64Array.from({ length: 252 }, (_, i) =>
+ *   92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+ * const low = Float64Array.from({ length: 252 }, (_, i) =>
+ *   88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+ * const close = Float64Array.from({ length: 252 }, (_, i) =>
+ *   88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+ * const stream = cdlshortlineOpen({ open, high, low, close });
+ * const peeked = stream.peek(100.2, 101.4, 99.1, 100.9); // a forming bar: commits nothing
+ * const updated = stream.update(100.2, 101.4, 99.1, 100.9); // the bar closes
+ * ```
+ */
+export function cdlshortlineOpen(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlshortlineOptions): CdlshortlineStream {
+  requireArgument('CDLSHORTLINE open', 'prices', prices);
+  const o = cdlshortlineOptionsOf('CDLSHORTLINE open', options);
+  const core = coreOf('CDLSHORTLINE open', o.core);
+  return cdlshortlineOpenPositional(prices.open, prices.high, prices.low, prices.close, core);
+}
+
+/**
+ * {@link cdlshortlineOpen} that also computes the outputs over the whole history
+ * in the same pass, bit-identically to {@link cdlshortline}.
+ *
+ * @param prices - Warm-up history. One series per price component this function
+ *   reads, all of one length; other components may be present and are ignored.
+ *   `open`: Open price of each bar. `high`: High price of each bar. `low`: Low price
+ *   of each bar. `close`: Close price of each bar.
+ * @param options - The parameters, `core` and output buffers; the function's other
+ *   option keys are ignored. See {@link CdlshortlineOptions}.
+ * @returns The stream, positioned on the last history bar, with `begIdx` and the
+ *   values over the history as {@link cdlshortline} returns them; the range is the
+ *   stream's `outRange()`.
+ * @throws `TALibError` with code `TA_INSUFFICIENT_HISTORY` for a history shorter
+ *   than `cdlshortlineLookback(...) + 1` bars, an empty one included, and
+ *   `TA_BAD_PARAM` for options that are not a plain object, an option key the
+ *   function does not have, a `core` that is not a `Core`, an absent input,
+ *   histories of different lengths or a buffer too short, of the wrong type or
+ *   starting where another buffer or a `Float64Array` input starts, or, on a history
+ *   long enough to open, one sharing memory with another buffer or a `Float64Array`
+ *   input.
+ *
+ * @example
+ * ```ts
+ * import { cdlshortlineOpenAndFill } from 'ta-lib';
+ *
+ * const open = Float64Array.from({ length: 252 }, (_, i) =>
+ *   90 + ((i + 39) % 40 - 20) * ((i + 39) % 40 - 20) / 20.0);
+ * const high = Float64Array.from({ length: 252 }, (_, i) =>
+ *   92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+ * const low = Float64Array.from({ length: 252 }, (_, i) =>
+ *   88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+ * const close = Float64Array.from({ length: 252 }, (_, i) =>
+ *   88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+ * const { stream, begIdx, values } = cdlshortlineOpenAndFill({ open, high, low, close });
+ * // values[k] is the value at bar begIdx + k
+ * ```
+ */
+export function cdlshortlineOpenAndFill(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlshortlineOptions): CdlshortlineResult & { stream: CdlshortlineStream } {
+  requireArgument('CDLSHORTLINE openAndFill', 'prices', prices);
+  const o = cdlshortlineOptionsOf('CDLSHORTLINE openAndFill', options);
+  const core = coreOf('CDLSHORTLINE openAndFill', o.core);
+  const capacity = fillCapacity(cdlshortlineLookbackPositional(core), prices.open, prices.high, prices.low, prices.close);
+  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
+  const stream = cdlshortlineOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, outInteger, core);
+  const range = stream.outRange();
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
+}

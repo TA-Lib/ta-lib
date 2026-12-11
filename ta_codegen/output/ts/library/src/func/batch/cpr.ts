@@ -1,0 +1,358 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  112826 MF,CC  First version (#626).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cprLookbackPositional, cprOptionsOf } from '../shared/cpr.ts';
+import type { CprOptions, CprResult, cprLookback } from '../shared/cpr.ts';
+
+/** @internal */
+export function cprImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+): RetCode {
+  let i = 0;
+  let outIdx = 0;
+  let h = 0;
+  let l = 0;
+  let c = 0;
+  let p = 0;
+  let bc = 0;
+  let tc = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx < 1) {
+    startIdx = 1;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  outIdx = 0;
+  i = startIdx;
+  if (i <= endIdx) {
+    const _wn = endIdx - i + 1;
+    const _w1_0 = i - 1;
+    const _w2_0 = i - 1;
+    const _w0_0 = i - 1;
+    const _w4_0 = outIdx;
+    const _w5_0 = outIdx;
+    const _w3_0 = outIdx;
+    for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = inHigh[(_w1_0 + _wk) | 0];
+      l = inLow[(_w2_0 + _wk) | 0];
+      c = inClose[(_w0_0 + _wk) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 1) | 0];
+      l = inLow[(_w2_0 + _wk + 1) | 0];
+      c = inClose[(_w0_0 + _wk + 1) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 1) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 1) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 1) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 2) | 0];
+      l = inLow[(_w2_0 + _wk + 2) | 0];
+      c = inClose[(_w0_0 + _wk + 2) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 2) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 2) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 2) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 3) | 0];
+      l = inLow[(_w2_0 + _wk + 3) | 0];
+      c = inClose[(_w0_0 + _wk + 3) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 3) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 3) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 3) | 0] = (tc < bc) ? tc : bc;
+    }
+    for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = inHigh[(_w1_0 + _wk) | 0];
+      l = inLow[(_w2_0 + _wk) | 0];
+      c = inClose[(_w0_0 + _wk) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk) | 0] = (tc < bc) ? tc : bc;
+    }
+    i += _wn;
+    outIdx += _wn;
+  }
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cprPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CPR', 'startIdx', startIdx);
+  endIdx = requireInt32('CPR', 'endIdx', endIdx);
+  requireIndexRange('CPR', startIdx, endIdx);
+  const guardStart = clampedStart('CPR', startIdx, cprLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CPR', 'prices.high', inHigh, guardInLen);
+  requireLength('CPR', 'prices.low', inLow, guardInLen);
+  requireLength('CPR', 'prices.close', inClose, guardInLen);
+  requireOutput('CPR', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  requireOutput('CPR', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  requireOutput('CPR', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.close');
+  }
+  if (overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'outMiddleBand');
+  }
+  if (overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'outLowerBand');
+  }
+  if (overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cprImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CPR', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Central Pivot Range: a central pivot and two lines straddling it, computed from
+ * the previous bar's high, low and close and held for the current bar. The
+ * distance between the outer lines is the reading: an unusually narrow range tends
+ * to precede a trending bar, an unusually wide one a rangebound bar.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cpr](https://ta-lib.org/functions/cpr).
+ *
+ * **Notes**
+ * - The levels come from the previous bar, so the bars fed in set the period of
+ *   the range: daily bars give the daily range drawn over an intraday session,
+ *   weekly bars the weekly one.
+ * - The two outer lines are the midpoint of the previous bar's high and low, and
+ *   that midpoint mirrored across the pivot. The mirrored line is the higher one
+ *   when the previous close is above the midpoint and the lower one when it is
+ *   below, so the outputs are ordered at every bar: the upper output is always the
+ *   higher line. Ochoa labels the levels the same way.
+ * - The first bar produces no value because it has no previous bar.
+ *
+ * `outUpperBand[k]` is the value at input bar `begIdx + k`; every output is
+ * exactly as long as the number of values written, and nothing is padded. A range
+ * that ends before {@link cprLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CprOptions}.
+ * @returns `begIdx` and the values; see {@link CprResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type, two buffers
+ *   sharing memory or a buffer sharing memory with a `Float64Array` input it is not.
+ *   Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { cpr } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const {
+ *   begIdx,
+ *   outUpperBand,
+ *   outMiddleBand,
+ *   outLowerBand,
+ * } = cpr({ high, low, close });
+ * console.log(outUpperBand.length + ' values from bar ' + begIdx + ':');
+ * console.log('outUpperBand = [' + outUpperBand[0]?.toFixed(4) + ', ..., ' + outUpperBand[outUpperBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`typprice`](https://ta-lib.org/functions/typprice)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`donchian`](https://ta-lib.org/functions/donchian)
+ */
+export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CprOptions): CprResult {
+  requireArgument('CPR', 'prices', prices);
+  const o = cprOptionsOf('CPR', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CPR', 'prices.high', prices.high);
+    requireSeries('CPR', 'prices.low', prices.low);
+    requireSeries('CPR', 'prices.close', prices.close);
+  }
+  const core = coreOf('CPR', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealUpperBandArg = o.outUpperBand;
+  const outRealMiddleBandArg = o.outMiddleBand;
+  const outRealLowerBandArg = o.outLowerBand;
+  startIdx = requireInt32('CPR', 'startIdx', startIdx);
+  endIdx = requireInt32('CPR', 'endIdx', endIdx);
+  requireIndexRange('CPR', startIdx, endIdx);
+  const guardStart = clampedStart('CPR', startIdx, cprLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CPR', 'prices.high', inHigh, guardInLen);
+  requireLength('CPR', 'prices.low', inLow, guardInLen);
+  requireLength('CPR', 'prices.close', inClose, guardInLen);
+  if (outRealUpperBandArg !== undefined) {
+    requireOutput('CPR', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealMiddleBandArg !== undefined) {
+    requireOutput('CPR', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealLowerBandArg !== undefined) {
+    requireOutput('CPR', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
+  const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
+  const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.high');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.low');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'prices.close');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.high');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.low');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'prices.close');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.high');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.low');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('CPR', 'outLowerBand', 'prices.close');
+  }
+  if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'outMiddleBand');
+  }
+  if (outRealUpperBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('CPR', 'outUpperBand', 'outLowerBand');
+  }
+  if (outRealMiddleBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('CPR', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cprImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CPR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
+}

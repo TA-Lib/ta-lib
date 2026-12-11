@@ -1,0 +1,265 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  AC       Angelo Ciceri
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  032605 AC     Creation
+ *  100426 MF,CC  Remove the outInteger comment, which misstated the values
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { CandleSettingType, Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cdlmatchinglowLookbackPositional, cdlmatchinglowOptionsOf } from '../shared/cdlmatchinglow.ts';
+import type { CdlmatchinglowOptions, CdlmatchinglowResult, cdlmatchinglowLookback } from '../shared/cdlmatchinglow.ts';
+
+/** @internal */
+export function cdlmatchinglowImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): RetCode {
+  let EqualPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let EqualTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const Equal_rangeType: number = core.candleSettings[CandleSettingType.EQUAL].rangeType;
+  const Equal_avgPeriod = core.candleSettings[CandleSettingType.EQUAL].avgPeriod;
+  const Equal_factor = core.candleSettings[CandleSettingType.EQUAL].factor;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdlmatchinglowLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  EqualPeriodTotal = 0;
+  EqualTrailingIdx = startIdx - Equal_avgPeriod;
+  i = EqualTrailingIdx;
+  while (i < startIdx) {
+    EqualPeriodTotal += ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)));
+    i += 1;
+  }
+  i = startIdx;
+  /* Proceed with the calculation for the requested range.
+   * Must have:
+   * - first candle: black candle
+   * - second candle: black candle with the close equal to the previous close
+   * The meaning of "equal" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  do {
+    if (((inClose[i - 1] >= inOpen[i - 1]) ? 1 : -1) === -1 && /* first black */
+        ((inClose[i] >= inOpen[i]) ? 1 : -1) === -1 &&         /* second black */
+        inClose[i] <= inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st and 2nd same close */
+        inClose[i] >= inClose[i - 1] - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
+    {
+      outInteger[outIdx++] = 100;
+    } else {
+      outInteger[outIdx++] = 0;
+    }
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    EqualPeriodTotal += ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0))) - ((Equal_rangeType === 0) ? (Math.abs(inClose[EqualTrailingIdx - 1] - inOpen[EqualTrailingIdx - 1])) : ((Equal_rangeType === 1) ? (inHigh[EqualTrailingIdx - 1] - inLow[EqualTrailingIdx - 1]) : ((Equal_rangeType === 2) ? ((inHigh[EqualTrailingIdx - 1] - (((inClose[EqualTrailingIdx - 1]) >= (inOpen[EqualTrailingIdx - 1])) ? (inClose[EqualTrailingIdx - 1]) : (inOpen[EqualTrailingIdx - 1]))) + ((((inClose[EqualTrailingIdx - 1]) >= (inOpen[EqualTrailingIdx - 1])) ? (inOpen[EqualTrailingIdx - 1]) : (inClose[EqualTrailingIdx - 1])) - inLow[EqualTrailingIdx - 1])) : 0.0)));
+    i += 1;
+    EqualTrailingIdx += 1;
+  } while (i <= endIdx);
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cdlmatchinglowPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outInteger: Int32Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CDLMATCHINGLOW', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLMATCHINGLOW', 'endIdx', endIdx);
+  requireIndexRange('CDLMATCHINGLOW', startIdx, endIdx);
+  const guardStart = clampedStart('CDLMATCHINGLOW', startIdx, cdlmatchinglowLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLMATCHINGLOW', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.low', inLow, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.close', inClose, guardInLen);
+  requireOutput('CDLMATCHINGLOW', 'outInteger', outInteger, guardOutLen, Int32Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.open');
+  }
+  if (overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.high');
+  }
+  if (overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.low');
+  }
+  if (overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlmatchinglowImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLMATCHINGLOW', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * A two-candle pattern of two consecutive black (bearish) candles with equal
+ * closes (within a tolerance). Treated as a bullish reversal signal. A hit signals
+ * a potential bullish reversal (shared support close after two down candles).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cdlmatchinglow](https://ta-lib.org/functions/cdlmatchinglow).
+ *
+ * **Notes**
+ * - The bullish-reversal reading assumes a prior downtrend, which is not verified.
+ * - Although classically read as a bullish reversal (and TA-Lib only emits +100),
+ *   Bulkowski's testing found it actually acts as a bearish continuation 61% of
+ *   the time — even so, it still ranks a strong 8th of 103 patterns for overall
+ *   performance.
+ *   ([thepatternsite.com](https://thepatternsite.com/MatchingLow.html))
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link cdlmatchinglowLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CdlmatchinglowOptions}.
+ * @returns `begIdx` and the values; see {@link CdlmatchinglowResult}. Each output
+ *   is a view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { cdlmatchinglow } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = cdlmatchinglow({ open, high, low, close });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0] + ', ..., ' + values[values.length - 1] + ']');
+ * ```
+ * @see [`cdlhomingpigeon`](https://ta-lib.org/functions/cdlhomingpigeon)
+ */
+export function cdlmatchinglow(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlmatchinglowOptions): CdlmatchinglowResult {
+  requireArgument('CDLMATCHINGLOW', 'prices', prices);
+  const o = cdlmatchinglowOptionsOf('CDLMATCHINGLOW', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CDLMATCHINGLOW', 'prices.open', prices.open);
+    requireSeries('CDLMATCHINGLOW', 'prices.high', prices.high);
+    requireSeries('CDLMATCHINGLOW', 'prices.low', prices.low);
+    requireSeries('CDLMATCHINGLOW', 'prices.close', prices.close);
+  }
+  const core = coreOf('CDLMATCHINGLOW', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
+  startIdx = requireInt32('CDLMATCHINGLOW', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLMATCHINGLOW', 'endIdx', endIdx);
+  requireIndexRange('CDLMATCHINGLOW', startIdx, endIdx);
+  const guardStart = clampedStart('CDLMATCHINGLOW', startIdx, cdlmatchinglowLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLMATCHINGLOW', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.low', inLow, guardInLen);
+  requireLength('CDLMATCHINGLOW', 'prices.close', inClose, guardInLen);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLMATCHINGLOW', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
+  }
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.open');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.high');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.low');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLMATCHINGLOW', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlmatchinglowImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLMATCHINGLOW', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
+}

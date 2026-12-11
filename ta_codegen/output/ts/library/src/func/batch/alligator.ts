@@ -1,0 +1,395 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  110726 MF,CC  First version (issue #584).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { medpricePositional } from '../batch/medprice.ts';
+import { rmaPositional } from '../batch/rma.ts';
+import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
+import type { AlligatorOptions, AlligatorResult, alligatorLookback } from '../shared/alligator.ts';
+
+let alligator_tempMP_slot: Float64Array | null = null;
+
+/** @internal */
+export function alligatorImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInJawPeriod: number,
+  optInJawShift: number,
+  optInTeethPeriod: number,
+  optInTeethShift: number,
+  optInLipsPeriod: number,
+  optInLipsShift: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outJaw: Float64Array,
+  outTeeth: Float64Array,
+  outLips: Float64Array,
+): RetCode {
+  let retCode: RetCode = RetCode.SUCCESS;
+  let lookbackTotal = 0;
+  let mpStartIdx = 0;
+  const tempBegIdx = new MInteger();
+  const tempNbElement = new MInteger();
+  let tempMP!: Float64Array;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInJawPeriod === Core.INTEGER_DEFAULT) {
+    optInJawPeriod = 13;
+  } else if (optInJawPeriod < 1 || optInJawPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInJawShift === Core.INTEGER_DEFAULT) {
+    optInJawShift = 8;
+  } else if (optInJawShift < 0 || optInJawShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInTeethPeriod === Core.INTEGER_DEFAULT) {
+    optInTeethPeriod = 8;
+  } else if (optInTeethPeriod < 1 || optInTeethPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInTeethShift === Core.INTEGER_DEFAULT) {
+    optInTeethShift = 5;
+  } else if (optInTeethShift < 0 || optInTeethShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInLipsPeriod === Core.INTEGER_DEFAULT) {
+    optInLipsPeriod = 5;
+  } else if (optInLipsPeriod < 1 || optInLipsPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInLipsShift === Core.INTEGER_DEFAULT) {
+    optInLipsShift = 3;
+  } else if (optInLipsShift < 0 || optInLipsShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outJaw.buffer === outTeeth.buffer && outJaw.byteOffset === outTeeth.byteOffset) || (outJaw.buffer === outLips.buffer && outJaw.byteOffset === outLips.byteOffset) || (outTeeth.buffer === outLips.buffer && outTeeth.byteOffset === outLips.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  lookbackTotal = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  /* Return before touching anything, so that an input which stops short of
+   * endIdx is never read past its end.
+   */
+  if (lookbackTotal > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  mpStartIdx = startIdx - lookbackTotal;
+  tempMP = scratchF64(alligator_tempMP_slot, endIdx - mpStartIdx + 1);
+  alligator_tempMP_slot = null;
+  /* Every price is consumed here, before any output is written: an output
+   * may be aliased onto inHigh or inLow.
+   */
+  const _xr0 = medpricePositional(mpStartIdx, endIdx, inHigh, inLow, tempMP, core);
+  tempBegIdx.value = _xr0.begIdx;
+  tempNbElement.value = _xr0.count;
+  retCode = RetCode.SUCCESS;
+  /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
+   * its OWN lookback before it, so each is exactly TA_RMA over the bars it
+   * reads and no leg moves when another leg's period changes. A caller who
+   * wants the short legs converged sets TA_FUNC_UNST_RMA.
+   */
+  const _xr1 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw, core);
+  tempBegIdx.value = _xr1.begIdx;
+  tempNbElement.value = _xr1.count;
+  retCode = RetCode.SUCCESS;
+  if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return retCode;
+  }
+  const _xr2 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth, core);
+  tempBegIdx.value = _xr2.begIdx;
+  tempNbElement.value = _xr2.count;
+  retCode = RetCode.SUCCESS;
+  if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return retCode;
+  }
+  const _xr3 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips, core);
+  tempBegIdx.value = _xr3.begIdx;
+  tempNbElement.value = _xr3.count;
+  retCode = RetCode.SUCCESS;
+  if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return retCode;
+  }
+  alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
+  outBegIdx.value = startIdx;
+  outNBElement.value = tempNbElement.value;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function alligatorPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInJawPeriod: number,
+  optInJawShift: number,
+  optInTeethPeriod: number,
+  optInTeethShift: number,
+  optInLipsPeriod: number,
+  optInLipsShift: number,
+  outJaw: Float64Array,
+  outTeeth: Float64Array,
+  outLips: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  }
+  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
+  requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
+  requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outJaw, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+  }
+  if (overlapsPartly(outJaw, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+  }
+  if (overlapsPartly(outTeeth, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+  }
+  if (overlapsPartly(outTeeth, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+  }
+  if (overlapsPartly(outLips, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+  }
+  if (overlapsPartly(outLips, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+  }
+  if (overlaps(outJaw, outTeeth)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
+  }
+  if (overlaps(outJaw, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outLips');
+  }
+  if (overlaps(outTeeth, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'outLips');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ALLIGATOR', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Bill Williams' Alligator (*Trading Chaos*, 1995): three smoothed moving averages
+ * of the median price. The Jaw, Teeth and Lips are each drawn a few bars ahead of
+ * the bar that computed it. When the three lines are intertwined the alligator
+ * sleeps and the market has no trend; when they fan out in order, Lips above Teeth
+ * above Jaw or the reverse, it is feeding and a trend is under way. Price crossing
+ * back into the lines is read as the trend tiring. The Alligator is a leg of
+ * Williams' Profitunity system, alongside the Awesome Oscillator
+ * ([`AO`](https://ta-lib.org/functions/ao)) and the Accelerator/Decelerator
+ * ([`AC`](https://ta-lib.org/functions/ac)).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/alligator](https://ta-lib.org/functions/alligator).
+ *
+ * **Notes**
+ * - Each line is `rma` of `medprice` over its own period. Williams draws the lines
+ *   ahead of price; that is a display shift: `alligatorDisplayShift` reports each
+ *   line's shift, and it changes nothing about the values, the lookback or the
+ *   returned range. Every output is written at the bar that computed it, so the
+ *   last `shift` values of a line are the part a chart draws past the last bar.
+ * - All three lines start at the bar of the longest period, and each shorter line
+ *   seeds over the bars its own lookback reaches back from there, not at the first
+ *   bar of the series. A chart that seeds every line at the first bar draws
+ *   different short lines until the seed has decayed; setting the `RMA` unstable
+ *   period closes the gap.
+ *
+ * `outJaw[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link alligatorLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AlligatorOptions}.
+ * @returns `begIdx` and the values; see {@link AlligatorResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type, two buffers sharing memory
+ *   or a buffer sharing memory with a `Float64Array` input it is not. Checked before
+ *   anything is written.
+ *
+ * @example
+ * ```ts
+ * import { alligator } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, outJaw, outTeeth, outLips } = alligator({ high, low }, {
+ *   jawPeriod: 13,
+ *   jawShift: 8,
+ *   teethPeriod: 8,
+ *   teethShift: 5,
+ *   lipsPeriod: 5,
+ *   lipsShift: 3,
+ * });
+ * console.log(outJaw.length + ' values from bar ' + begIdx + ':');
+ * console.log('outJaw = [' + outJaw[0]?.toFixed(4) + ', ..., ' + outJaw[outJaw.length - 1]?.toFixed(4) + ']');
+ * console.log('outTeeth = [' + outTeeth[0]?.toFixed(4) + ', ..., ' + outTeeth[outTeeth.length - 1]?.toFixed(4) + ']');
+ * console.log('outLips = [' + outLips[0]?.toFixed(4) + ', ..., ' + outLips[outLips.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`rma`](https://ta-lib.org/functions/rma)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`ao`](https://ta-lib.org/functions/ao)
+ * @see [`ac`](https://ta-lib.org/functions/ac)
+ * @see [`ichimoku`](https://ta-lib.org/functions/ichimoku)
+ */
+export function alligator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AlligatorOptions): AlligatorResult {
+  requireArgument('ALLIGATOR', 'prices', prices);
+  const o = alligatorOptionsOf('ALLIGATOR', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ALLIGATOR', 'prices.high', prices.high);
+    requireSeries('ALLIGATOR', 'prices.low', prices.low);
+  }
+  let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
+  let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
+  let optInTeethPeriod = orDefault(o.teethPeriod, Core.INTEGER_DEFAULT);
+  let optInTeethShift = orDefault(o.teethShift, Core.INTEGER_DEFAULT);
+  let optInLipsPeriod = orDefault(o.lipsPeriod, Core.INTEGER_DEFAULT);
+  let optInLipsShift = orDefault(o.lipsShift, Core.INTEGER_DEFAULT);
+  const core = coreOf('ALLIGATOR', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outJawArg = o.outJaw;
+  const outTeethArg = o.outTeeth;
+  const outLipsArg = o.outLips;
+  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  }
+  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  if (outJawArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outJaw', outJawArg, guardOutLen, Float64Array);
+  }
+  if (outTeethArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outTeeth', outTeethArg, guardOutLen, Float64Array);
+  }
+  if (outLipsArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outLips', outLipsArg, guardOutLen, Float64Array);
+  }
+  const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;
+  const outTeeth = outTeethArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTeethArg;
+  const outLips = outLipsArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLipsArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outJawArg !== undefined && overlapsPartly(outJaw, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+  }
+  if (outJawArg !== undefined && overlapsPartly(outJaw, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+  }
+  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+  }
+  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+  }
+  if (outLipsArg !== undefined && overlapsPartly(outLips, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+  }
+  if (outLipsArg !== undefined && overlapsPartly(outLips, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+  }
+  if (outJawArg !== undefined && outTeethArg !== undefined && overlaps(outJaw, outTeeth)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
+  }
+  if (outJawArg !== undefined && outLipsArg !== undefined && overlaps(outJaw, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outLips');
+  }
+  if (outTeethArg !== undefined && outLipsArg !== undefined && overlaps(outTeeth, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'outLips');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ALLIGATOR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outJaw: count === outJaw.length ? outJaw : outJaw.subarray(0, count), outTeeth: count === outTeeth.length ? outTeeth : outTeeth.subarray(0, count), outLips: count === outLips.length ? outLips : outLips.subarray(0, count) };
+}

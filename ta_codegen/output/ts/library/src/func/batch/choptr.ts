@@ -1,0 +1,288 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  092926 MF,CC  Initial version (#469).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, choptrLookbackPositional, choptrOptionsOf } from '../shared/choptr.ts';
+import type { ChoptrOptions, ChoptrResult, choptrLookback } from '../shared/choptr.ts';
+
+/** @internal */
+export function choptrImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let today = 0;
+  let outIdx = 0;
+  let lookbackTotal = 0;
+  let i = 0;
+  let highest = 0;
+  let lowest = 0;
+  let sumTR = 0;
+  let logPeriod = 0;
+  let tempHT = 0;
+  let tempLT = 0;
+  let prevClose = 0;
+  let trueHigh = 0;
+  let trueLow = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  outBegIdx.value = 0;
+  outNBElement.value = 0;
+  lookbackTotal = choptrLookbackPositional(optInTimePeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    return RetCode.SUCCESS;
+  }
+  logPeriod = Math.log10(optInTimePeriod);
+  outIdx = 0;
+  today = startIdx;
+  while (today <= endIdx) {
+    /* Re-summed oldest to newest every bar, never a running total: a
+     * running total leaves a residue on a window of zero true ranges, which
+     * the exact guard below would then read as a trend.
+     */
+    highest = inHigh[today];
+    lowest = inLow[today];
+    sumTR = 0.0;
+    prevClose = 0.0;
+    for (i = optInTimePeriod; i >= 0; i -= 1) {
+      if (i < optInTimePeriod) {
+        tempHT = inHigh[today - i];
+        tempLT = inLow[today - i];
+        trueHigh = tempHT;
+        if (prevClose > trueHigh) {
+          trueHigh = prevClose;
+        }
+        trueLow = tempLT;
+        if (prevClose < trueLow) {
+          trueLow = prevClose;
+        }
+        sumTR += trueHigh - trueLow;
+        if (trueHigh > highest) {
+          highest = trueHigh;
+        }
+        if (trueLow < lowest) {
+          lowest = trueLow;
+        }
+      }
+      prevClose = inClose[today - i];
+    }
+    /* The seeds are the raw extrema of today's bar, which its own true
+     * high and low always enclose, so they never outrun the true box.
+     *
+     * Exact test, never an epsilon band (issue #253). Every true range lies
+     * inside the box, so a positive sum implies a positive box. Keep the
+     * "<=" form: a NaN sum must fall through to the log, not read as 100.
+     * Keep the parenthesised quotient: it returns exactly 100 whenever the
+     * computed ratio is exactly the period.
+     */
+    if (sumTR <= 0.0) {
+      outReal[outIdx] = 100.0;
+    } else {
+      outReal[outIdx] = 100.0 * (Math.log10(sumTR / (highest - lowest)) / logPeriod);
+    }
+    outIdx += 1;
+    today += 1;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function choptrPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CHOPTR', 'startIdx', startIdx);
+  endIdx = requireInt32('CHOPTR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CHOPTR', 'timePeriod', optInTimePeriod);
+  requireIndexRange('CHOPTR', startIdx, endIdx);
+  const guardLookback = choptrLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CHOPTR', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('CHOPTR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CHOPTR', 'prices.high', inHigh, guardInLen);
+  requireLength('CHOPTR', 'prices.low', inLow, guardInLen);
+  requireLength('CHOPTR', 'prices.close', inClose, guardInLen);
+  requireOutput('CHOPTR', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = choptrImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CHOPTR', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Choppiness Index with a true-range box: the true range travelled over a window
+ * against the span from its highest true high to its lowest true low. Bill
+ * Dreiss's form as published in 1993. Log-scaled so that a straight run reads 0
+ * and bars that each fill the whole box read 100. Measures whether the market is
+ * trending, not in which direction: low values mean a directional run, high values
+ * sideways chop.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/choptr](https://ta-lib.org/functions/choptr).
+ *
+ * **Notes**
+ * - The box reaches the close just before each bar. Most charting platforms
+ *   instead use the window's highest high minus its lowest low; that form is CHOP.
+ *   The two differ only on bars where the close before the window lies outside the
+ *   window's high-low range: a gap into the window.
+ * - With every close inside its own bar's high-low range, the value stays within 0
+ *   to 100, up to rounding.
+ * - A window with no true range reports 100.
+ * - Dreiss's 3-bar smoothing of the index is not built in; apply a moving average
+ *   to `outReal` to obtain it.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link choptrLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link ChoptrOptions}.
+ * @returns `begIdx` and the values; see {@link ChoptrResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { choptr } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = choptr({ high, low, close }, { timePeriod: 14 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`chop`](https://ta-lib.org/functions/chop)
+ * @see [`vhf`](https://ta-lib.org/functions/vhf)
+ * @see [`adx`](https://ta-lib.org/functions/adx)
+ * @see [`trange`](https://ta-lib.org/functions/trange)
+ */
+export function choptr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: ChoptrOptions): ChoptrResult {
+  requireArgument('CHOPTR', 'prices', prices);
+  const o = choptrOptionsOf('CHOPTR', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CHOPTR', 'prices.high', prices.high);
+    requireSeries('CHOPTR', 'prices.low', prices.low);
+    requireSeries('CHOPTR', 'prices.close', prices.close);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('CHOPTR', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('CHOPTR', 'startIdx', startIdx);
+  endIdx = requireInt32('CHOPTR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CHOPTR', 'timePeriod', optInTimePeriod);
+  requireIndexRange('CHOPTR', startIdx, endIdx);
+  const guardLookback = choptrLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CHOPTR', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('CHOPTR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CHOPTR', 'prices.high', inHigh, guardInLen);
+  requireLength('CHOPTR', 'prices.low', inLow, guardInLen);
+  requireLength('CHOPTR', 'prices.close', inClose, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('CHOPTR', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('CHOPTR', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = choptrImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CHOPTR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

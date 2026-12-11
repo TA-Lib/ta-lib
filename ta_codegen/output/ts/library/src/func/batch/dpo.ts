@@ -1,0 +1,231 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090426 MF,CC  Initial version (#363).
+ *  100126 MF,CC  Display shift (#489).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, dpoLookbackPositional, dpoOptionsOf } from '../shared/dpo.ts';
+import type { DpoOptions, DpoResult, dpoLookback } from '../shared/dpo.ts';
+
+/** @internal */
+export function dpoImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inReal: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let periodTotal = 0;
+  let tempReal = 0;
+  let dispVal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let dispIdx = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 20;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* The running sum is accumulated, snapshot and divided in exactly the order
+   * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
+   * to a TA_SMA anchored at the same startIdx. That equality is what makes
+   * the composite differential in test_dpo.c a memcmp instead of a tolerance
+   * argument, and it is lost by dividing once into a reciprocal or by
+   * reordering the add/snapshot/subtract.
+   */
+  lookbackTotal = dpoLookbackPositional(optInTimePeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  periodTotal = 0.0;
+  trailingIdx = startIdx - (optInTimePeriod - 1);
+  dispIdx = startIdx - (((optInTimePeriod / 2) | 0) + 1);
+  i = trailingIdx;
+  while (i < startIdx) {
+    periodTotal += inReal[i];
+    i = i + 1;
+  }
+  outIdx = 0;
+  while (i <= endIdx) {
+    periodTotal += inReal[i];
+    i = i + 1;
+    tempReal = periodTotal;
+    periodTotal -= inReal[trailingIdx];
+    trailingIdx = trailingIdx + 1;
+    /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+     * displaced one whenever startIdx equals the displacement, the trailing
+     * one whenever startIdx sits at the lookback -- so a store hoisted above
+     * them would read back what it had just overwritten when the caller
+     * aliases outReal over inReal.
+     */
+    dispVal = inReal[dispIdx];
+    dispIdx = dispIdx + 1;
+    outReal[outIdx] = dispVal - tempReal / optInTimePeriod;
+    outIdx = outIdx + 1;
+  }
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function dpoPositional(
+  startIdx: number,
+  endIdx: number,
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('DPO', 'startIdx', startIdx);
+  endIdx = requireInt32('DPO', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
+  requireIndexRange('DPO', startIdx, endIdx);
+  const guardLookback = dpoLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('DPO', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('DPO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('DPO', 'real', inReal, guardInLen);
+  requireOutput('DPO', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('DPO', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = dpoImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('DPO', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Detrended Price Oscillator: the price a half-cycle back, less the moving average
+ * that spans the cycle. Removing the average removes the trend, leaving the
+ * shorter oscillation that the trend was hiding. It crosses zero as price crosses
+ * its own average, so peaks and troughs mark the cycle rather than the direction
+ * of the market. The distance between successive peaks estimates the cycle length,
+ * and the amplitude is in price units, so it is comparable across time only for
+ * one instrument.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/dpo](https://ta-lib.org/functions/dpo).
+ *
+ * **Notes**
+ * - The value is emitted at the bar whose moving average produced it. Charting
+ *   packages usually draw it `t` bars to the left instead, which is a plotting
+ *   convention rather than a different series; a caller wanting that view shifts
+ *   `outReal` itself, by the display shift the function reports, `-t`.
+ * - A causal variant, `P[i] - SMA(P, timePeriod)[i - t]`, displaces the average
+ *   instead of the price. It is a genuinely different series, not a re-indexing of
+ *   this one, and is not implemented here.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link dpoLookback} is a success with empty outputs.
+ *
+ * @param real - Source price/value series, canonically the close.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link DpoOptions}.
+ * @returns `begIdx` and the values; see {@link DpoResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { dpo } from 'ta-lib';
+ *
+ * const series = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = dpo(series, { timePeriod: 20 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`sma`](https://ta-lib.org/functions/sma)
+ * @see [`mom`](https://ta-lib.org/functions/mom)
+ * @see [`apo`](https://ta-lib.org/functions/apo)
+ */
+export function dpo(real: ArrayLike<number>, options?: DpoOptions): DpoResult {
+  const o = dpoOptionsOf('DPO', options);
+  if (o.endIdx === undefined) {
+    requireSeries('DPO', 'real', real);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('DPO', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('DPO', 'startIdx', startIdx);
+  endIdx = requireInt32('DPO', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
+  requireIndexRange('DPO', startIdx, endIdx);
+  const guardLookback = dpoLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('DPO', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('DPO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('DPO', 'real', inReal, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('DPO', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inRealF64 = float64(inReal);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('DPO', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = dpoImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('DPO', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

@@ -1,0 +1,333 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  KL       Kevin Lin (@kevinlincg)
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  092826 KL,CC  First version (#465).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, emvLookbackPositional, emvOptionsOf } from '../shared/emv.ts';
+import type { EmvOptions, EmvResult, emvLookback } from '../shared/emv.ts';
+
+let emv_rawBuffer_slot: Float64Array | null = null;
+
+/** @internal */
+export function emvImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inVolume: Float64Array,
+  optInTimePeriod: number,
+  optInVolumeDivisor: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let periodTotal = 0;
+  let prevMid = 0;
+  let mid = 0;
+  let range = 0;
+  let boxRatio = 0;
+  let raw = 0;
+  let tempReal = 0;
+  let lookbackTotal = 0;
+  let outIdx = 0;
+  let i = 0;
+  let rawBuffer!: Float64Array;
+  let rawBuffer_Idx = 0;
+  let maxIdx_rawBuffer = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInVolumeDivisor === Core.REAL_DEFAULT) {
+    optInVolumeDivisor = 10000.0;
+  } else if ((optInVolumeDivisor = +optInVolumeDivisor, !(optInVolumeDivisor >= 1e0 && optInVolumeDivisor <= Core.REAL_MAX))) {
+    return RetCode.BAD_PARAM;
+  }
+  /* The one-bar values are kept in a ring rather than recomputed at the
+   * trailing index: outReal may alias an input, and those bars may already
+   * hold outputs.
+   */
+  lookbackTotal = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 50) {
+    rawBuffer = emv_rawBuffer_slot ?? new Float64Array(50);
+    emv_rawBuffer_slot = null;
+  } else {
+    rawBuffer = new Float64Array(optInTimePeriod);
+  }
+  if (rawBuffer.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  maxIdx_rawBuffer = optInTimePeriod - 1;
+  rawBuffer_Idx = 0;
+  /* Keep the operand order and sma.c's add / snapshot / subtract order: the
+   * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
+   * compares bitwise.
+   *
+   * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
+   * scale follows the volume and the divisor, so no absolute band fits. A
+   * nonzero range with a box ratio that underflows to 0 takes the guard too.
+   */
+  i = startIdx - lookbackTotal;
+  prevMid = (inHigh[i] + inLow[i]) / 2.0;
+  i = i + 1;
+  periodTotal = 0.0;
+  while (i < startIdx) {
+    mid = (inHigh[i] + inLow[i]) / 2.0;
+    range = inHigh[i] - inLow[i];
+    raw = 0.0;
+    if (range !== 0.0) {
+      boxRatio = inVolume[i] / optInVolumeDivisor / range;
+      if (boxRatio !== 0.0) {
+        raw = (mid - prevMid) / boxRatio;
+      }
+    }
+    prevMid = mid;
+    i = i + 1;
+    rawBuffer[rawBuffer_Idx] = raw;
+    periodTotal += raw;
+    rawBuffer_Idx++;
+    if (rawBuffer_Idx > maxIdx_rawBuffer) {
+      rawBuffer_Idx = 0;
+    }
+  }
+  outIdx = 0;
+  while (i <= endIdx) {
+    mid = (inHigh[i] + inLow[i]) / 2.0;
+    range = inHigh[i] - inLow[i];
+    raw = 0.0;
+    if (range !== 0.0) {
+      boxRatio = inVolume[i] / optInVolumeDivisor / range;
+      if (boxRatio !== 0.0) {
+        raw = (mid - prevMid) / boxRatio;
+      }
+    }
+    prevMid = mid;
+    i = i + 1;
+    rawBuffer[rawBuffer_Idx] = raw;
+    periodTotal += raw;
+    tempReal = periodTotal;
+    rawBuffer_Idx++;
+    if (rawBuffer_Idx > maxIdx_rawBuffer) {
+      rawBuffer_Idx = 0;
+    }
+    periodTotal -= rawBuffer[rawBuffer_Idx];
+    outReal[outIdx] = tempReal / optInTimePeriod;
+    outIdx = outIdx + 1;
+  }
+  if (rawBuffer.length === 50) {
+    emv_rawBuffer_slot = rawBuffer;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function emvPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inVolume: ArrayLike<number>,
+  optInTimePeriod: number,
+  optInVolumeDivisor: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  requireIndexRange('EMV', startIdx, endIdx);
+  const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
+  }
+  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  requireLength('EMV', 'prices.low', inLow, guardInLen);
+  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  requireOutput('EMV', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inVolumeF64 = float64(inVolume);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('EMV', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Ease of Movement: the bar-to-bar move of the high-low midpoint divided by a box
+ * ratio of volume to range, averaged over a trailing window. It is the numeric
+ * form of Richard W. Arms, Jr.'s Equivolume box. The box ratio is positive
+ * whenever the bar traded and has a range, so the sign follows the midpoint move.
+ * A large positive value means price rose easily, on light volume relative to its
+ * range; a large negative value means it fell easily. Values near zero mean volume
+ * was heavy for the distance travelled, or price hardly moved. The output scales
+ * with the instrument's volume and with the volume divisor, so its level is
+ * comparable only within one instrument at one divisor. Traders mostly watch its
+ * sign and its zero crossings.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/emv](https://ta-lib.org/functions/emv).
+ *
+ * **Notes**
+ * - The range is in price points. Achelis's text gives it in eighths of a point,
+ *   the pre-decimal US quote unit; that reading is reached by multiplying the
+ *   divisor by 8.
+ * - The divisor is a pure output scale: doubling it doubles every value. Pick one
+ *   that suits the instrument's volume.
+ * - A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple
+ *   moving average; for an exponential one, apply `EMA` to this function's output
+ *   at a period of 1.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link emvLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `volume`: Volume of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link EmvOptions}.
+ * @returns `begIdx` and the values; see {@link EmvResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a real parameter that is not a number, a parameter outside its
+ *   range, an input too short for the range, a buffer that is empty, too short or of
+ *   the wrong type or a buffer sharing memory with a `Float64Array` input it is not.
+ *   Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { emv } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const volume = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = emv({ high, low, volume }, {
+ *   timePeriod: 14,
+ *   volumeDivisor: 10000,
+ * });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`marketfi`](https://ta-lib.org/functions/marketfi)
+ * @see [`efi`](https://ta-lib.org/functions/efi)
+ * @see [`sma`](https://ta-lib.org/functions/sma)
+ * @see [`ema`](https://ta-lib.org/functions/ema)
+ */
+export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EmvOptions): EmvResult {
+  requireArgument('EMV', 'prices', prices);
+  const o = emvOptionsOf('EMV', options);
+  if (o.endIdx === undefined) {
+    requireSeries('EMV', 'prices.high', prices.high);
+    requireSeries('EMV', 'prices.low', prices.low);
+    requireSeries('EMV', 'prices.volume', prices.volume);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInVolumeDivisor = orDefault(o.volumeDivisor, Core.REAL_DEFAULT);
+  const core = coreOf('EMV', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inVolume = prices.volume;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  requireIndexRange('EMV', startIdx, endIdx);
+  const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
+  }
+  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  requireLength('EMV', 'prices.low', inLow, guardInLen);
+  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('EMV', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inVolumeF64 = float64(inVolume);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('EMV', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

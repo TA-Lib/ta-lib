@@ -1,0 +1,162 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090807 MF     Initial Version
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { expLookbackPositional, expOptionsOf } from '../shared/exp.ts';
+import type { ExpOptions, ExpResult, expLookback } from '../shared/exp.ts';
+
+/** @internal */
+export function expImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inReal: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let outIdx = 0;
+  let i = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  i = startIdx;
+  outIdx = 0;
+  if (i <= endIdx) {
+    const _wn = endIdx - i + 1;
+    const _w1_0 = outIdx;
+    const _w0_0 = i;
+    for (let _wk = 0; _wk < _wn; _wk++) {
+      outReal[_w1_0 + _wk] = Math.exp(inReal[_w0_0 + _wk]);
+    }
+    i += _wn;
+    outIdx += _wn;
+  }
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function expPositional(
+  startIdx: number,
+  endIdx: number,
+  inReal: ArrayLike<number>,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('EXP', 'startIdx', startIdx);
+  endIdx = requireInt32('EXP', 'endIdx', endIdx);
+  requireIndexRange('EXP', startIdx, endIdx);
+  const guardStart = clampedStart('EXP', startIdx, expLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('EXP', 'real', inReal, guardInLen);
+  requireOutput('EXP', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('EXP', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = expImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('EXP', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Element-wise base-e exponential of the input series.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/exp](https://ta-lib.org/functions/exp).
+ *
+ * **Notes**
+ * - An input above about 709.78 has a result too large for a double, so those
+ *   elements come out positive infinity.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link expLookback} is a success with empty outputs.
+ *
+ * @param real - Input values.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link ExpOptions}.
+ * @returns `begIdx` and the values; see {@link ExpResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { exp } from 'ta-lib';
+ *
+ * const series = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = exp(series);
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`ln`](https://ta-lib.org/functions/ln)
+ * @see [`sqrt`](https://ta-lib.org/functions/sqrt)
+ */
+export function exp(real: ArrayLike<number>, options?: ExpOptions): ExpResult {
+  const o = expOptionsOf('EXP', options);
+  if (o.endIdx === undefined) {
+    requireSeries('EXP', 'real', real);
+  }
+  const core = coreOf('EXP', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('EXP', 'startIdx', startIdx);
+  endIdx = requireInt32('EXP', 'endIdx', endIdx);
+  requireIndexRange('EXP', startIdx, endIdx);
+  const guardStart = clampedStart('EXP', startIdx, expLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('EXP', 'real', inReal, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('EXP', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inRealF64 = float64(inReal);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('EXP', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = expImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('EXP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

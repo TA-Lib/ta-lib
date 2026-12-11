@@ -1,0 +1,344 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  JP       John Price <jp_talib@gcfl.net>
+ *  MF       Mario Fortier
+ *  AM       Adrian Michel <http://amichel.com>
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY      Description
+ *  -------------------------------------------------------------------
+ *  070203 JP      Initial.
+ *  072106 MF,AM   Fix #1526632. Add missing atan().
+ *  071326 MF,CC   O(period) per-bar rescan -> O(1) sliding-sum recurrence
+ *                 (numerics-changing). See issue #103.
+ *  072026 MF,CC   Read the departing value before the output write so in-place
+ *                 (outReal==inReal) calls stay correct. See issue #130.
+ *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
+ *                and on the bar a large value leaves the window.
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, linearregAngleLookbackPositional, linearregAngleOptionsOf } from '../shared/linearregAngle.ts';
+import type { LinearregAngleOptions, LinearregAngleResult, linearregAngleLookback } from '../shared/linearregAngle.ts';
+
+/** @internal */
+export function linearregAngleImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inReal: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let outIdx = 0;
+  let today = 0;
+  let lookbackTotal = 0;
+  let trailingIdx = 0;
+  let SumX = 0;
+  let SumXY = 0;
+  let SumY = 0;
+  let SumXSqr = 0;
+  let Divisor = 0;
+  let m = 0;
+  let i = 0;
+  let j = 0;
+  let windowStart = 0;
+  let barsSinceReseed = 0;
+  let tempValue1 = 0;
+  let tempValue2 = 0;
+  let trailingValue = 0;
+  let weightedTrailing = 0;
+  let sumAbs = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* Linear Regression is a concept also known as the
+   * "least squares method" or "best fit." Linear
+   * Regression attempts to fit a straight line between
+   * several data points in such a way that distance
+   * between each data point and the line is minimized.
+   *
+   * For each point, a straight line over the specified
+   * previous bar period is determined in terms
+   * of y = b + m*x:
+   *
+   * TA_LINEARREG          : Returns b+m*(period-1)
+   * TA_LINEARREG_SLOPE    : Returns 'm'
+   * TA_LINEARREG_ANGLE    : Returns 'm' in degree.
+   * TA_LINEARREG_INTERCEPT: Returns 'b'
+   * TA_TSF                : Returns b+m*(period)
+   */
+  /* Adjust startIdx to account for the lookback period. */
+  lookbackTotal = linearregAngleLookbackPositional(optInTimePeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  outIdx = 0;
+  /* Index into the output. */
+  today = startIdx;
+  trailingIdx = startIdx - lookbackTotal;
+  SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
+  SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
+  Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* Prime the two data-dependent window sums for the first output with a
+   * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
+   * SumY = sum of the window, SumXY = sum of i*value (i the reversed
+   * 0..period-1 position).
+   */
+  SumXY = 0;
+  SumY = 0;
+  sumAbs = 0;
+  for (i = optInTimePeriod; i-- !== 0; ) {
+    tempValue1 = inReal[today - i];
+    SumY += tempValue1;
+    SumXY += i * tempValue1;
+    sumAbs += Math.abs(tempValue1);
+  }
+  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+  barsSinceReseed = ((32 * optInTimePeriod) | 0);
+  trailingValue = inReal[trailingIdx];
+  trailingIdx += 1;
+  outReal[outIdx++] = Math.atan(m) * (180.0 / 3.141592653589793);
+  today += 1;
+  /* Slide the window one bar at a time, keeping both sums in O(1): advancing
+   * the window raises every retained value's weight by 1 (adds SumY) and drops
+   * the departing value at full weight (subtracts period*trailingValue). Same
+   * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+   * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
+   * Each departing value is read before the output write of the same bar:
+   * with outReal==inReal (in-place, #130) that write lands on the cell the
+   * next iteration departs from.
+   */
+  while (today <= endIdx) {
+    weightedTrailing = optInTimePeriod * trailingValue;
+    SumXY = SumXY + SumY - weightedTrailing;
+    SumY = SumY - trailingValue + inReal[today];
+    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal[today]);
+    /* Re-anchor: rebuild both sums from the window itself. #103 left them as
+     * running totals that are never rebuilt, so each bar's rounding joins a
+     * residue no later bar can subtract -- unbounded in the length of the
+     * call, and scaled by the largest value the sums have EVER held rather
+     * than by what the window holds now. Two triggers, and they cover
+     * different failures (issue #254):
+     *
+     *   - every 32*period bars, so a slow drift stays bounded however long
+     *     the series runs. Same interval as TA_VAR / TA_CORREL / TA_BETA.
+     *
+     *   - when the value the window just dropped carries more weight than
+     *     everything left in it. That is the one the interval cannot cover:
+     *     one large print inflates the residue for up to 32*period bars
+     *     after it is gone (measured 31x at period 5), and this rebuilds on
+     *     the bar it leaves instead.
+     *
+     * The threshold compares two DEGREE-1 quantities, so it is 100 rather
+     * than the 1e6 a degree-2 ratio would take. On ordinary prices it is ~1 and this
+     * never fires; it is a compare, not work. The constant is 100 rather than
+     * 10 because at 10 a zero-mean oscillator rebuilds on 8.8% of bars for no
+     * measured accuracy gain.
+     *
+     * THE DENOMINATOR IS sumAbs, NOT SumY, AND THAT IS THE WHOLE POINT.
+     * SumY is a CANCELLING sum: on a zero-mean window it collapses toward 0
+     * while the departing value does not, so |weightedTrailing|/|SumY| is
+     * unbounded and the rebuild fires on EVERY bar -- an alternating +/-1
+     * series measured 10.9x slower at period 30, which is precisely the
+     * O(n*period) cost #103 removed. Same shape of error as #242's absolute
+     * guard on a quartic quantity: a ratio test is ill-posed when its
+     * denominator can cancel. sumAbs is a sum of magnitudes, so it is 0 only
+     * when every value in the window is 0 -- and then the numerator is 0 too
+     * and the test is false. There is no window it can misjudge.
+     *
+     * It is also the RIGHT quantity on the merits, not just the safe one: a
+     * fresh rebuild's own error is ~eps*sum|y|, so comparing the departing
+     * term against sum|y| asks exactly "would rebuilding beat what we are
+     * carrying?".
+     *
+     * Carrying it is free in practice. Measured on the shipped libta-lib.a it
+     * costs nothing against the |SumY| form on a price series (1.541 vs 1.605
+     * ns/bar at period 14) because the update is INDEPENDENT of the serial
+     * SumXY -> SumY dependency chain and fills slots that were idle. The
+     * rejected alternative -- keeping |SumY| and rate-limiting the trigger to
+     * once per `period` bars -- bounded the cliff at 1.2x rather than removing
+     * it, and silently dropped any print departing within `period` bars of a
+     * rebuild (~3% of them).
+     *
+     * The scan walks the window oldest-first with the weight counting DOWN,
+     * which is the priming scan's order and weighting -- so a reseeded bar is
+     * bit-identical to the same bar computed by a call that started there.
+     * That identity is the whole point: it is what the range-stability
+     * contract measures.
+     *
+     * Reading the window is safe when outReal aliases inReal (#130): the
+     * outputs written so far occupy [0, outIdx-1], and windowStart is
+     * today-lookbackTotal, which is >= outIdx because startIdx was clamped
+     * to at least lookbackTotal.
+     */
+    barsSinceReseed -= 1;
+    if (barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sumAbs) {
+      barsSinceReseed = ((32 * optInTimePeriod) | 0);
+      windowStart = today - lookbackTotal;
+      SumY = 0;
+      SumXY = 0;
+      sumAbs = 0;
+      tempValue2 = lookbackTotal;
+      for (j = windowStart; j <= today; j += 1) {
+        tempValue1 = inReal[j];
+        SumY += tempValue1;
+        SumXY += tempValue2 * tempValue1;
+        sumAbs += Math.abs(tempValue1);
+        tempValue2 -= 1.0;
+      }
+    }
+    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+    trailingValue = inReal[trailingIdx];
+    trailingIdx += 1;
+    outReal[outIdx++] = Math.atan(m) * (180.0 / 3.141592653589793);
+    today += 1;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function linearregAnglePositional(
+  startIdx: number,
+  endIdx: number,
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('LINEARREG_ANGLE', 'startIdx', startIdx);
+  endIdx = requireInt32('LINEARREG_ANGLE', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('LINEARREG_ANGLE', 'timePeriod', optInTimePeriod);
+  requireIndexRange('LINEARREG_ANGLE', startIdx, endIdx);
+  const guardLookback = linearregAngleLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('LINEARREG_ANGLE', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('LINEARREG_ANGLE', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('LINEARREG_ANGLE', 'real', inReal, guardInLen);
+  requireOutput('LINEARREG_ANGLE', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('LINEARREG_ANGLE', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = linearregAngleImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('LINEARREG_ANGLE', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * The angle, in degrees, of the least-squares best-fit line over the last N
+ * points. It is the LINEARREG_SLOPE value passed through atan and converted to
+ * degrees. Positive angle = rising fit line, negative = falling; magnitude
+ * reflects steepness.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/linearreg_angle](https://ta-lib.org/functions/linearreg_angle).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link linearregAngleLookback} is a success with empty outputs.
+ *
+ * @param real - Input series to regress.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link LinearregAngleOptions}.
+ * @returns `begIdx` and the values; see {@link LinearregAngleResult}. Each output
+ *   is a view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { linearregAngle } from 'ta-lib';
+ *
+ * const series = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = linearregAngle(series, { timePeriod: 14 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`linearreg`](https://ta-lib.org/functions/linearreg)
+ * @see [`linearregSlope`](https://ta-lib.org/functions/linearreg_slope)
+ * @see [`linearregIntercept`](https://ta-lib.org/functions/linearreg_intercept)
+ * @see [`tsf`](https://ta-lib.org/functions/tsf)
+ */
+export function linearregAngle(real: ArrayLike<number>, options?: LinearregAngleOptions): LinearregAngleResult {
+  const o = linearregAngleOptionsOf('LINEARREG_ANGLE', options);
+  if (o.endIdx === undefined) {
+    requireSeries('LINEARREG_ANGLE', 'real', real);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('LINEARREG_ANGLE', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('LINEARREG_ANGLE', 'startIdx', startIdx);
+  endIdx = requireInt32('LINEARREG_ANGLE', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('LINEARREG_ANGLE', 'timePeriod', optInTimePeriod);
+  requireIndexRange('LINEARREG_ANGLE', startIdx, endIdx);
+  const guardLookback = linearregAngleLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('LINEARREG_ANGLE', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('LINEARREG_ANGLE', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('LINEARREG_ANGLE', 'real', inReal, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('LINEARREG_ANGLE', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inRealF64 = float64(inReal);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('LINEARREG_ANGLE', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = linearregAngleImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('LINEARREG_ANGLE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

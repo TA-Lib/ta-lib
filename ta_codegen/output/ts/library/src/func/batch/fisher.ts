@@ -1,0 +1,440 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  KL       Kevin Lin (@kevinlincg)
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  100626 KL,CC  Creation (#485).
+ *  100626 MF,CC  Batch tier: block scan of the channel (#485).
+ *  100626 MF,CC  Auto rule sized on the slope under the limit (#485).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { fma } from '../../runtime/fma.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, fisherLookbackPositional, fisherOptionsOf } from '../shared/fisher.ts';
+import type { FisherOptions, FisherResult, fisherLookback } from '../shared/fisher.ts';
+
+let fisher_sufHighest_slot: Float64Array | null = null;
+let fisher_preHighest_slot: Float64Array | null = null;
+let fisher_sufLowest_slot: Float64Array | null = null;
+let fisher_preLowest_slot: Float64Array | null = null;
+
+/** @internal */
+export function fisherImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outFisher: Float64Array,
+  outTrigger: Float64Array,
+): RetCode {
+  let sufHighest!: Float64Array;
+  let preHighest!: Float64Array;
+  let sufLowest!: Float64Array;
+  let preLowest!: Float64Array;
+  let price = 0;
+  let highest = 0;
+  let lowest = 0;
+  let ratio = 0;
+  let smoothed = 0;
+  let fish = 0;
+  let prevFish = 0;
+  let tempReal = 0;
+  let tempHigh = 0;
+  let tempLow = 0;
+  let outIdx = 0;
+  let lookbackTotal = 0;
+  let unstablePeriod = 0;
+  let nbInitialElementNeeded = 0;
+  let today = 0;
+  let i = 0;
+  let m = 0;
+  let blockStart = 0;
+  let blockNext = 0;
+  let nAvail = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 10;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outFisher.buffer === outTrigger.buffer && outFisher.byteOffset === outTrigger.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  nbInitialElementNeeded = fisherLookbackPositional(optInTimePeriod, core);
+  if (startIdx < nbInitialElementNeeded) {
+    startIdx = nbInitialElementNeeded;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  lookbackTotal = optInTimePeriod - 1;
+  unstablePeriod = nbInitialElementNeeded - lookbackTotal;
+  /* Same values as fisher_ALT1 below, which carries the formula. Only the
+   * channel differs: a Van Herk / Gil-Werman block scan (WILLR's, issue
+   * #147) over the midpoints, so the cost per bar does not depend on the
+   * period or on the shape of the input, where the cached extremum of
+   * fisher_ALT1 rescans its whole window on every bar of a flat or
+   * trending stretch. Every scratch array holds copies, so an output may
+   * alias an input.
+   */
+  smoothed = 0.0;
+  prevFish = 0.0;
+  today = startIdx - unstablePeriod;
+  blockStart = today - lookbackTotal;
+  outIdx = 0;
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 30) {
+    sufHighest = fisher_sufHighest_slot ?? new Float64Array(30);
+    fisher_sufHighest_slot = null;
+  } else {
+    sufHighest = new Float64Array(optInTimePeriod);
+  }
+  if (sufHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 30) {
+    preHighest = fisher_preHighest_slot ?? new Float64Array(30);
+    fisher_preHighest_slot = null;
+  } else {
+    preHighest = new Float64Array(optInTimePeriod);
+  }
+  if (preHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 30) {
+    sufLowest = fisher_sufLowest_slot ?? new Float64Array(30);
+    fisher_sufLowest_slot = null;
+  } else {
+    sufLowest = new Float64Array(optInTimePeriod);
+  }
+  if (sufLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 30) {
+    preLowest = fisher_preLowest_slot ?? new Float64Array(30);
+    fisher_preLowest_slot = null;
+  } else {
+    preLowest = new Float64Array(optInTimePeriod);
+  }
+  if (preLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  while (today <= endIdx) {
+    /* Suffix extrema of the block [blockStart, today]. */
+    i = today;
+    tempHigh = inHigh[i];
+    tempLow = inLow[i];
+    highest = (tempHigh + tempLow) / 2.0;
+    lowest = highest;
+    sufHighest[optInTimePeriod - 1] = highest;
+    sufLowest[optInTimePeriod - 1] = lowest;
+    while (i > blockStart) {
+      i -= 1;
+      tempHigh = inHigh[i];
+      tempLow = inLow[i];
+      tempReal = (tempHigh + tempLow) / 2.0;
+      if (tempReal > highest) {
+        highest = tempReal;
+      }
+      if (tempReal < lowest) {
+        lowest = tempReal;
+      }
+      sufHighest[i - blockStart] = highest;
+      sufLowest[i - blockStart] = lowest;
+    }
+    /* Prefix extrema of the next block, clamped to what remains, stored
+     * one slot up: slot 0 repeats the suffix so that bar 'today', whose
+     * window is the block itself, runs the same combine as the others.
+     */
+    blockNext = blockStart + optInTimePeriod;
+    nAvail = endIdx + 1 - blockNext;
+    if (nAvail > optInTimePeriod - 1) {
+      nAvail = optInTimePeriod - 1;
+    }
+    preHighest[0] = sufHighest[0];
+    preLowest[0] = sufLowest[0];
+    if (nAvail > 0) {
+      tempHigh = inHigh[blockNext];
+      tempLow = inLow[blockNext];
+      highest = (tempHigh + tempLow) / 2.0;
+      lowest = highest;
+      preHighest[1] = highest;
+      preLowest[1] = lowest;
+      i = 1;
+      while (i < nAvail) {
+        tempHigh = inHigh[blockNext + i];
+        tempLow = inLow[blockNext + i];
+        tempReal = (tempHigh + tempLow) / 2.0;
+        if (tempReal > highest) {
+          highest = tempReal;
+        }
+        if (tempReal < lowest) {
+          lowest = tempReal;
+        }
+        preHighest[i + 1] = highest;
+        preLowest[i + 1] = lowest;
+        i += 1;
+      }
+    }
+    m = 0;
+    while (m <= nAvail) {
+      highest = sufHighest[m];
+      if (preHighest[m] > highest) {
+        highest = preHighest[m];
+      }
+      lowest = sufLowest[m];
+      if (preLowest[m] < lowest) {
+        lowest = preLowest[m];
+      }
+      tempHigh = inHigh[today + m];
+      tempLow = inLow[today + m];
+      price = (tempHigh + tempLow) / 2.0;
+      tempReal = highest - lowest;
+      if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
+        ratio = (price - lowest) / tempReal;
+      } else {
+        ratio = 0.5;
+      }
+      smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+      if (smoothed > 0.99) {
+        smoothed = 0.999;
+      }
+      if (smoothed < -0.99) {
+        smoothed = -0.999;
+      }
+      fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * prevFish);
+      if (today + m >= startIdx) {
+        outFisher[outIdx] = fish;
+        outTrigger[outIdx] = prevFish;
+        outIdx = outIdx + 1;
+      }
+      prevFish = fish;
+      m += 1;
+    }
+    today = today + nAvail + 1;
+    blockStart = blockNext;
+  }
+  if (sufHighest.length === 30) {
+    fisher_sufHighest_slot = sufHighest;
+  }
+  if (preHighest.length === 30) {
+    fisher_preHighest_slot = preHighest;
+  }
+  if (sufLowest.length === 30) {
+    fisher_sufLowest_slot = sufLowest;
+  }
+  if (preLowest.length === 30) {
+    fisher_preLowest_slot = preLowest;
+  }
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function fisherPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInTimePeriod: number,
+  outFisher: Float64Array,
+  outTrigger: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('FISHER', 'startIdx', startIdx);
+  endIdx = requireInt32('FISHER', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
+  requireIndexRange('FISHER', startIdx, endIdx);
+  const guardLookback = fisherLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('FISHER', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('FISHER', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('FISHER', 'prices.high', inHigh, guardInLen);
+  requireLength('FISHER', 'prices.low', inLow, guardInLen);
+  requireOutput('FISHER', 'outFisher', outFisher, guardOutLen, Float64Array);
+  requireOutput('FISHER', 'outTrigger', outTrigger, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outFisher, inHighF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+  }
+  if (overlapsPartly(outFisher, inLowF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+  }
+  if (overlapsPartly(outTrigger, inHighF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+  }
+  if (overlapsPartly(outTrigger, inLowF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+  }
+  if (overlaps(outFisher, outTrigger)) {
+    throw sharedMemory('FISHER', 'outFisher', 'outTrigger');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('FISHER', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Ehlers' Fisher Transform: an oscillator that reshapes the midpoint's position in
+ * its rolling channel into a near-normal distribution. Extreme values become rare
+ * and turning points sharp, where a plain channel position spends much of its time
+ * pinned near the edges. The output is centred on zero and stays within about
+ * ±7.6: the smoothed position is limited to ±0.999 before the transform. A peak or
+ * trough marks a likely turn, and the Fisher line crossing its Trigger, the same
+ * line one bar later, is the author's entry signal.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/fisher](https://ta-lib.org/functions/fisher).
+ *
+ * **Notes**
+ * - A window whose midpoints are all equal takes the neutral position, so a market
+ *   that does not move decays toward 0. The original divides by the zero range
+ *   there.
+ *
+ * `outFisher[k]` is the value at input bar `begIdx + k`; every output is exactly
+ * as long as the number of values written, and nothing is padded. A range that
+ * ends before {@link fisherLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link FisherOptions}.
+ * @returns `begIdx` and the values; see {@link FisherResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type, two buffers sharing memory
+ *   or a buffer sharing memory with a `Float64Array` input it is not. Checked before
+ *   anything is written.
+ *
+ * @example
+ * ```ts
+ * import { fisher } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, outFisher, outTrigger } = fisher({ high, low }, {
+ *   timePeriod: 10,
+ * });
+ * console.log(outFisher.length + ' values from bar ' + begIdx + ':');
+ * console.log('outFisher = [' + outFisher[0]?.toFixed(4) + ', ..., ' + outFisher[outFisher.length - 1]?.toFixed(4) + ']');
+ * console.log('outTrigger = [' + outTrigger[0]?.toFixed(4) + ', ..., ' + outTrigger[outTrigger.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`stochf`](https://ta-lib.org/functions/stochf)
+ * @see [`willr`](https://ta-lib.org/functions/willr)
+ * @see [`midprice`](https://ta-lib.org/functions/midprice)
+ * @see [`ibs`](https://ta-lib.org/functions/ibs)
+ */
+export function fisher(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: FisherOptions): FisherResult {
+  requireArgument('FISHER', 'prices', prices);
+  const o = fisherOptionsOf('FISHER', options);
+  if (o.endIdx === undefined) {
+    requireSeries('FISHER', 'prices.high', prices.high);
+    requireSeries('FISHER', 'prices.low', prices.low);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('FISHER', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outFisherArg = o.outFisher;
+  const outTriggerArg = o.outTrigger;
+  startIdx = requireInt32('FISHER', 'startIdx', startIdx);
+  endIdx = requireInt32('FISHER', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
+  requireIndexRange('FISHER', startIdx, endIdx);
+  const guardLookback = fisherLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('FISHER', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('FISHER', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('FISHER', 'prices.high', inHigh, guardInLen);
+  requireLength('FISHER', 'prices.low', inLow, guardInLen);
+  if (outFisherArg !== undefined) {
+    requireOutput('FISHER', 'outFisher', outFisherArg, guardOutLen, Float64Array);
+  }
+  if (outTriggerArg !== undefined) {
+    requireOutput('FISHER', 'outTrigger', outTriggerArg, guardOutLen, Float64Array);
+  }
+  const outFisher = outFisherArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFisherArg;
+  const outTrigger = outTriggerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTriggerArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outFisherArg !== undefined && overlapsPartly(outFisher, inHighF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+  }
+  if (outFisherArg !== undefined && overlapsPartly(outFisher, inLowF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+  }
+  if (outTriggerArg !== undefined && overlapsPartly(outTrigger, inHighF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+  }
+  if (outTriggerArg !== undefined && overlapsPartly(outTrigger, inLowF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+  }
+  if (outFisherArg !== undefined && outTriggerArg !== undefined && overlaps(outFisher, outTrigger)) {
+    throw sharedMemory('FISHER', 'outFisher', 'outTrigger');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('FISHER', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outFisher: count === outFisher.length ? outFisher : outFisher.subarray(0, count), outTrigger: count === outTrigger.length ? outTrigger : outTrigger.subarray(0, count) };
+}

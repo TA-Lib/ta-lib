@@ -1213,28 +1213,35 @@ struct BuildStep {
     ok: bool,
 }
 
-/// The two emits' proof: every shipped `.js` opens with the `/*!` licence block
-/// and holds no other comment, and every function's `.d.ts` keeps its TSDoc.
-/// Floored, so an empty `dist/` cannot pass.
+/// The two emits' proof: no shipped `.js` holds a comment but the one licence
+/// notice, which opens `enums.js`, and every part of a function's
+/// `.d.ts` keeps its TSDoc. Floored, so an empty `dist/` cannot pass.
 fn check_dist_comments(dist: &Path) -> bool {
-    let label = "  Checking dist/ for the licence alone in each .js and the TSDoc in each function's .d.ts, once...";
+    let label = "  Checking dist/ for the one licence notice in the .js and the TSDoc in each function's .d.ts, once...";
     let mut js = Vec::new();
     collect_files(dist, "js", &[], &mut js);
     let mut dts = Vec::new();
-    collect_files(&dist.join("func"), "ts", &[], &mut dts);
+    for part in backends::ts::Part::ALL {
+        collect_files(&dist.join("func").join(part.dir()), "ts", &[], &mut dts);
+    }
     let mut routed = Vec::new();
     collect_files(&dist.join("engine/func"), "ts", &[], &mut routed);
     let rel = |p: &PathBuf| p.strip_prefix(dist).unwrap_or(p).display().to_string();
+    let notice = dist.join("enums.js");
     let mut bad: Vec<String> = js
         .iter()
         .filter(|p| {
             let text = std::fs::read_to_string(p).unwrap_or_default();
-            !text.starts_with("/*! TA-LIB Copyright")
-                || text.matches("/*").count() != 1
+            let comments = usize::from(*p == &notice);
+            (comments == 1 && (!text.starts_with("/*! TA-Lib | Copyright") || text.contains("import ")))
+                || text.matches("/*").count() != comments
                 || text.lines().any(|l| l.trim_start().starts_with("//"))
         })
         .map(rel)
         .collect();
+    if !notice.is_file() {
+        bad.push(rel(&notice));
+    }
     bad.extend(
         dts.iter()
             .filter(|p| !std::fs::read_to_string(p).unwrap_or_default().contains("/**"))
@@ -1246,7 +1253,7 @@ fn check_dist_comments(dist: &Path) -> bool {
             .filter(|p| std::fs::read_to_string(p).unwrap_or_default().contains("/**"))
             .map(rel),
     );
-    if js.len() < 240 || dts.len() < 200 || routed.len() < 200 {
+    if js.len() < 240 || dts.len() < 600 || routed.len() < 200 {
         println!(
             "{label} FAILED ({} .js, {} func .d.ts, {} routed .d.ts; expected every module)",
             js.len(),
@@ -4187,20 +4194,24 @@ fn remove_stale_generated_files(out_base: &Path, backend: &str, funcs: &[ir::Fun
     let (prefix, suffix) = backend.clean_glob();
     // Hand-written / scaffolding files (types.rs, mod.rs, ...) are preserved.
     let keep = backend.clean_keep();
-    // `generate_backend` writes exactly one file per function, named by
-    // `file_name`, so this is the complete set this run is entitled to leave
-    // behind. Anything else matching the glob belonged to an indicator that is
-    // gone.
+    // `file_names` is the complete set this run is entitled to leave behind,
+    // in `dir` and in each directory under it those names reach. Anything else
+    // matching the glob belonged to an indicator that is gone.
     let written: std::collections::BTreeSet<String> =
-        funcs.iter().map(|f| backend.file_name(f)).collect();
+        funcs.iter().flat_map(|f| backend.file_names(f)).collect();
+    let mut subdirs: std::collections::BTreeSet<String> =
+        written.iter().filter_map(|n| n.rsplit_once('/').map(|(d, _)| format!("{d}/"))).collect();
+    subdirs.insert(String::new());
     let mut count = 0;
-    if let Ok(entries) = std::fs::read_dir(&dir) {
+    for sub in &subdirs {
+        let Ok(entries) = std::fs::read_dir(dir.join(sub)) else { continue };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(prefix)
+            if entry.path().is_file()
+                && name.starts_with(prefix)
                 && name.ends_with(suffix)
                 && !keep.contains(&name.as_str())
-                && !written.contains(&name)
+                && !written.contains(&format!("{sub}{name}"))
             {
                 std::fs::remove_file(entry.path()).ok();
                 count += 1;
@@ -4232,10 +4243,11 @@ fn generate_backend(
     if !backend.emits_lib_files() {
         return;
     }
-    let output = backend.generate(func_def, enums, registry, helpers);
     let dir = backend.lib_output_dir(out_base);
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(backend.file_name(func_def));
-    write_if_changed(&path, &output).unwrap();
-    println!("  {} -> {}", func_def.name, path.display());
+    for (name, output) in backend.generate_files(func_def, enums, registry, helpers) {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap_or(&dir)).unwrap();
+        write_if_changed(&path, &output).unwrap();
+        println!("  {} -> {}", func_def.name, path.display());
+    }
 }

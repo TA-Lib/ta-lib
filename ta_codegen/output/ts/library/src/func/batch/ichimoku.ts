@@ -1,0 +1,396 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  KL       Kevin Lin (@kevinlincg)
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  100726 KL,CC  Creation (#490).
+ *  101126 MF,CC  Two scratch buffers; Senkou B is written in place (#490).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { medpricePositional } from '../batch/medprice.ts';
+import { midpricePositional } from '../batch/midprice.ts';
+import { PARAM_RANGES, ichimokuLookbackPositional, ichimokuOptionsOf } from '../shared/ichimoku.ts';
+import type { IchimokuOptions, IchimokuResult, ichimokuLookback } from '../shared/ichimoku.ts';
+
+let ichimoku_tempK_slot: Float64Array | null = null;
+let ichimoku_tempT_slot: Float64Array | null = null;
+
+/** @internal */
+export function ichimokuImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInTenkanPeriod: number,
+  optInKijunPeriod: number,
+  optInSenkouBPeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outTenkanSen: Float64Array,
+  outKijunSen: Float64Array,
+  outSenkouSpanA: Float64Array,
+  outSenkouSpanB: Float64Array,
+): RetCode {
+  let lookbackTotal = 0;
+  let n = 0;
+  let i = 0;
+  const tempBegIdx = new MInteger();
+  const tempNbElement = new MInteger();
+  let tempT!: Float64Array;
+  let tempK!: Float64Array;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTenkanPeriod === Core.INTEGER_DEFAULT) {
+    optInTenkanPeriod = 9;
+  } else if (optInTenkanPeriod < 2 || optInTenkanPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInKijunPeriod === Core.INTEGER_DEFAULT) {
+    optInKijunPeriod = 26;
+  } else if (optInKijunPeriod < 2 || optInKijunPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInSenkouBPeriod === Core.INTEGER_DEFAULT) {
+    optInSenkouBPeriod = 52;
+  } else if (optInSenkouBPeriod < 2 || optInSenkouBPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outTenkanSen.buffer === outKijunSen.buffer && outTenkanSen.byteOffset === outKijunSen.byteOffset) || (outTenkanSen.buffer === outSenkouSpanA.buffer && outTenkanSen.byteOffset === outSenkouSpanA.byteOffset) || (outTenkanSen.buffer === outSenkouSpanB.buffer && outTenkanSen.byteOffset === outSenkouSpanB.byteOffset) || (outKijunSen.buffer === outSenkouSpanA.buffer && outKijunSen.byteOffset === outSenkouSpanA.byteOffset) || (outKijunSen.buffer === outSenkouSpanB.buffer && outKijunSen.byteOffset === outSenkouSpanB.byteOffset) || (outSenkouSpanA.buffer === outSenkouSpanB.buffer && outSenkouSpanA.byteOffset === outSenkouSpanB.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  outBegIdx.value = 0;
+  outNBElement.value = 0;
+  lookbackTotal = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  if (startIdx > endIdx) {
+    return RetCode.SUCCESS;
+  }
+  n = endIdx - startIdx + 1;
+  tempT = scratchF64(ichimoku_tempT_slot, n);
+  ichimoku_tempT_slot = null;
+  tempK = scratchF64(ichimoku_tempK_slot, n);
+  ichimoku_tempK_slot = null;
+  /* An output may alias inHigh or inLow: no output is written before the
+   * last midprice call, which is the last read of either input.
+   */
+  const _xr0 = midpricePositional(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, tempT, core);
+  tempBegIdx.value = _xr0.begIdx;
+  tempNbElement.value = _xr0.count;
+  const _xr1 = midpricePositional(startIdx, endIdx, inHigh, inLow, optInKijunPeriod, tempK, core);
+  tempBegIdx.value = _xr1.begIdx;
+  tempNbElement.value = _xr1.count;
+  const _xr2 = midpricePositional(startIdx, endIdx, inHigh, inLow, optInSenkouBPeriod, outSenkouSpanB, core);
+  tempBegIdx.value = _xr2.begIdx;
+  tempNbElement.value = _xr2.count;
+  /* Span A halves the two rounded midpoints. (hh+ll+hh+ll)/4 is a different
+   * double in the last bit.
+   */
+  const _xr3 = medpricePositional(0, n - 1, tempT, tempK, outSenkouSpanA, core);
+  tempBegIdx.value = _xr3.begIdx;
+  tempNbElement.value = _xr3.count;
+  for (i = 0; i < n; i += 1) {
+    outTenkanSen[i] = tempT[i];
+    outKijunSen[i] = tempK[i];
+  }
+  ichimoku_tempT_slot = keepScratch(ichimoku_tempT_slot, tempT);
+  ichimoku_tempK_slot = keepScratch(ichimoku_tempK_slot, tempK);
+  outBegIdx.value = startIdx;
+  outNBElement.value = n;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function ichimokuPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInTenkanPeriod: number,
+  optInKijunPeriod: number,
+  optInSenkouBPeriod: number,
+  outTenkanSen: Float64Array,
+  outKijunSen: Float64Array,
+  outSenkouSpanA: Float64Array,
+  outSenkouSpanB: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ICHIMOKU', 'startIdx', startIdx);
+  endIdx = requireInt32('ICHIMOKU', 'endIdx', endIdx);
+  optInTenkanPeriod = requireInt32('ICHIMOKU', 'tenkanPeriod', optInTenkanPeriod);
+  optInKijunPeriod = requireInt32('ICHIMOKU', 'kijunPeriod', optInKijunPeriod);
+  optInSenkouBPeriod = requireInt32('ICHIMOKU', 'senkouBPeriod', optInSenkouBPeriod);
+  requireIndexRange('ICHIMOKU', startIdx, endIdx);
+  const guardLookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ICHIMOKU', PARAM_RANGES, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
+  }
+  const guardStart = clampedStart('ICHIMOKU', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ICHIMOKU', 'prices.high', inHigh, guardInLen);
+  requireLength('ICHIMOKU', 'prices.low', inLow, guardInLen);
+  requireOutput('ICHIMOKU', 'outTenkanSen', outTenkanSen, guardOutLen, Float64Array);
+  requireOutput('ICHIMOKU', 'outKijunSen', outKijunSen, guardOutLen, Float64Array);
+  requireOutput('ICHIMOKU', 'outSenkouSpanA', outSenkouSpanA, guardOutLen, Float64Array);
+  requireOutput('ICHIMOKU', 'outSenkouSpanB', outSenkouSpanB, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outTenkanSen, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+  }
+  if (overlapsPartly(outTenkanSen, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+  }
+  if (overlapsPartly(outKijunSen, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+  }
+  if (overlapsPartly(outKijunSen, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+  }
+  if (overlapsPartly(outSenkouSpanA, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+  }
+  if (overlapsPartly(outSenkouSpanA, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+  }
+  if (overlapsPartly(outSenkouSpanB, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+  }
+  if (overlapsPartly(outSenkouSpanB, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+  }
+  if (overlaps(outTenkanSen, outKijunSen)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outKijunSen');
+  }
+  if (overlaps(outTenkanSen, outSenkouSpanA)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outSenkouSpanA');
+  }
+  if (overlaps(outTenkanSen, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outSenkouSpanB');
+  }
+  if (overlaps(outKijunSen, outSenkouSpanA)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'outSenkouSpanA');
+  }
+  if (overlaps(outKijunSen, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'outSenkouSpanB');
+  }
+  if (overlaps(outSenkouSpanA, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'outSenkouSpanB');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ICHIMOKU', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Ichimoku Kinko Hyo, "one glance equilibrium chart": four lines built from highs
+ * and lows alone. Goichi Hosoda's reading is that a market's balance is visible
+ * without any smoothing — each line is the midpoint of a window, the mean of its
+ * highest high and its lowest low, so it marks the level at which that stretch of
+ * trading was evenly divided. The conversion line turns fastest, the base line is
+ * the reference, and the two leading spans are drawn ahead of price, where the
+ * band between them is read as support or resistance before it is reached.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/ichimoku](https://ta-lib.org/functions/ichimoku).
+ *
+ * **Notes**
+ * - Each line is `midprice` over its own period, and Span A is `medprice` of the
+ *   Tenkan and Kijun lines: it halves two midpoints that are already rounded.
+ *   Averaging the four extremes in one step is the same number in real arithmetic
+ *   and can differ in the last bit.
+ * - The two spans are drawn `kijunPeriod` bars ahead of the bar that computed
+ *   them. That is a display shift: `ichimokuDisplayShift` reports it, and it
+ *   changes nothing about the values, the lookback or the returned range. Every
+ *   output is written at the bar that computed it, so the last `kijunPeriod` span
+ *   values are the cloud a chart draws past the last bar.
+ * - Hosoda's 26 counts the current bar, which is a chart offset of 25.
+ *   QuantConnect LEAN, pandas-ta and MetaTrader offset by 26, and that is what the
+ *   display shift reports at the default periods; a caller who wants Hosoda's
+ *   count draws the spans one bar earlier.
+ * - The lookback is the longest of the three periods less one. Nothing orders the
+ *   three, so any of them can be the longest.
+ * - The Chikou span is the close drawn `kijunPeriod` bars back. It carries no
+ *   computation and is not an output. Its usual signal, the close above the close
+ *   `n` bars earlier, is `mom(close, n) > 0`.
+ *
+ * `outTenkanSen[k]` is the value at input bar `begIdx + k`; every output is
+ * exactly as long as the number of values written, and nothing is padded. A range
+ * that ends before {@link ichimokuLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price
+ *   series. `low`: Low price series.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link IchimokuOptions}.
+ * @returns `begIdx` and the values; see {@link IchimokuResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type, two buffers sharing memory
+ *   or a buffer sharing memory with a `Float64Array` input it is not. Checked before
+ *   anything is written.
+ *
+ * @example
+ * ```ts
+ * import { ichimoku } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const {
+ *   begIdx,
+ *   outTenkanSen,
+ *   outKijunSen,
+ *   outSenkouSpanA,
+ *   outSenkouSpanB,
+ * } = ichimoku({ high, low }, {
+ *   tenkanPeriod: 9,
+ *   kijunPeriod: 26,
+ *   senkouBPeriod: 52,
+ * });
+ * console.log(outTenkanSen.length + ' values from bar ' + begIdx + ':');
+ * console.log('outTenkanSen = [' + outTenkanSen[0]?.toFixed(4) + ', ..., ' + outTenkanSen[outTenkanSen.length - 1]?.toFixed(4) + ']');
+ * console.log('outKijunSen = [' + outKijunSen[0]?.toFixed(4) + ', ..., ' + outKijunSen[outKijunSen.length - 1]?.toFixed(4) + ']');
+ * console.log('outSenkouSpanA = [' + outSenkouSpanA[0]?.toFixed(4) + ', ..., ' + outSenkouSpanA[outSenkouSpanA.length - 1]?.toFixed(4) + ']');
+ * console.log('outSenkouSpanB = [' + outSenkouSpanB[0]?.toFixed(4) + ', ..., ' + outSenkouSpanB[outSenkouSpanB.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`midprice`](https://ta-lib.org/functions/midprice)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`sar`](https://ta-lib.org/functions/sar)
+ * @see [`bbands`](https://ta-lib.org/functions/bbands)
+ */
+export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: IchimokuOptions): IchimokuResult {
+  requireArgument('ICHIMOKU', 'prices', prices);
+  const o = ichimokuOptionsOf('ICHIMOKU', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ICHIMOKU', 'prices.high', prices.high);
+    requireSeries('ICHIMOKU', 'prices.low', prices.low);
+  }
+  let optInTenkanPeriod = orDefault(o.tenkanPeriod, Core.INTEGER_DEFAULT);
+  let optInKijunPeriod = orDefault(o.kijunPeriod, Core.INTEGER_DEFAULT);
+  let optInSenkouBPeriod = orDefault(o.senkouBPeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ICHIMOKU', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outTenkanSenArg = o.outTenkanSen;
+  const outKijunSenArg = o.outKijunSen;
+  const outSenkouSpanAArg = o.outSenkouSpanA;
+  const outSenkouSpanBArg = o.outSenkouSpanB;
+  startIdx = requireInt32('ICHIMOKU', 'startIdx', startIdx);
+  endIdx = requireInt32('ICHIMOKU', 'endIdx', endIdx);
+  optInTenkanPeriod = requireInt32('ICHIMOKU', 'tenkanPeriod', optInTenkanPeriod);
+  optInKijunPeriod = requireInt32('ICHIMOKU', 'kijunPeriod', optInKijunPeriod);
+  optInSenkouBPeriod = requireInt32('ICHIMOKU', 'senkouBPeriod', optInSenkouBPeriod);
+  requireIndexRange('ICHIMOKU', startIdx, endIdx);
+  const guardLookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ICHIMOKU', PARAM_RANGES, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
+  }
+  const guardStart = clampedStart('ICHIMOKU', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ICHIMOKU', 'prices.high', inHigh, guardInLen);
+  requireLength('ICHIMOKU', 'prices.low', inLow, guardInLen);
+  if (outTenkanSenArg !== undefined) {
+    requireOutput('ICHIMOKU', 'outTenkanSen', outTenkanSenArg, guardOutLen, Float64Array);
+  }
+  if (outKijunSenArg !== undefined) {
+    requireOutput('ICHIMOKU', 'outKijunSen', outKijunSenArg, guardOutLen, Float64Array);
+  }
+  if (outSenkouSpanAArg !== undefined) {
+    requireOutput('ICHIMOKU', 'outSenkouSpanA', outSenkouSpanAArg, guardOutLen, Float64Array);
+  }
+  if (outSenkouSpanBArg !== undefined) {
+    requireOutput('ICHIMOKU', 'outSenkouSpanB', outSenkouSpanBArg, guardOutLen, Float64Array);
+  }
+  const outTenkanSen = outTenkanSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTenkanSenArg;
+  const outKijunSen = outKijunSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKijunSenArg;
+  const outSenkouSpanA = outSenkouSpanAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanAArg;
+  const outSenkouSpanB = outSenkouSpanBArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanBArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outTenkanSenArg !== undefined && overlapsPartly(outTenkanSen, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+  }
+  if (outTenkanSenArg !== undefined && overlapsPartly(outTenkanSen, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+  }
+  if (outKijunSenArg !== undefined && overlapsPartly(outKijunSen, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+  }
+  if (outKijunSenArg !== undefined && overlapsPartly(outKijunSen, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+  }
+  if (outSenkouSpanAArg !== undefined && overlapsPartly(outSenkouSpanA, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+  }
+  if (outSenkouSpanAArg !== undefined && overlapsPartly(outSenkouSpanA, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+  }
+  if (outSenkouSpanBArg !== undefined && overlapsPartly(outSenkouSpanB, inHighF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+  }
+  if (outSenkouSpanBArg !== undefined && overlapsPartly(outSenkouSpanB, inLowF64)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+  }
+  if (outTenkanSenArg !== undefined && outKijunSenArg !== undefined && overlaps(outTenkanSen, outKijunSen)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outKijunSen');
+  }
+  if (outTenkanSenArg !== undefined && outSenkouSpanAArg !== undefined && overlaps(outTenkanSen, outSenkouSpanA)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outSenkouSpanA');
+  }
+  if (outTenkanSenArg !== undefined && outSenkouSpanBArg !== undefined && overlaps(outTenkanSen, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outSenkouSpanB');
+  }
+  if (outKijunSenArg !== undefined && outSenkouSpanAArg !== undefined && overlaps(outKijunSen, outSenkouSpanA)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'outSenkouSpanA');
+  }
+  if (outKijunSenArg !== undefined && outSenkouSpanBArg !== undefined && overlaps(outKijunSen, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'outSenkouSpanB');
+  }
+  if (outSenkouSpanAArg !== undefined && outSenkouSpanBArg !== undefined && overlaps(outSenkouSpanA, outSenkouSpanB)) {
+    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'outSenkouSpanB');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ICHIMOKU', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outTenkanSen: count === outTenkanSen.length ? outTenkanSen : outTenkanSen.subarray(0, count), outKijunSen: count === outKijunSen.length ? outKijunSen : outKijunSen.subarray(0, count), outSenkouSpanA: count === outSenkouSpanA.length ? outSenkouSpanA : outSenkouSpanA.subarray(0, count), outSenkouSpanB: count === outSenkouSpanB.length ? outSenkouSpanB : outSenkouSpanB.subarray(0, count) };
+}

@@ -1,0 +1,469 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090526 MF,CC  First version (issue #373).
+ *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { haLookbackPositional, haOptionsOf } from '../shared/ha.ts';
+import type { HaOptions, HaResult, haLookback } from '../shared/ha.ts';
+
+/** @internal */
+export function haImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outHAOpen: Float64Array,
+  outHAHigh: Float64Array,
+  outHALow: Float64Array,
+  outHAClose: Float64Array,
+): RetCode {
+  let i = 0;
+  let outIdx = 0;
+  let today = 0;
+  let lookbackTotal = 0;
+  let haOpen = 0;
+  let haClose = 0;
+  let haHigh = 0;
+  let haLow = 0;
+  let tempOpen = 0;
+  let tempHigh = 0;
+  let tempLow = 0;
+  let tempClose = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if ((outHAOpen.buffer === outHAHigh.buffer && outHAOpen.byteOffset === outHAHigh.byteOffset) || (outHAOpen.buffer === outHALow.buffer && outHAOpen.byteOffset === outHALow.byteOffset) || (outHAOpen.buffer === outHAClose.buffer && outHAOpen.byteOffset === outHAClose.byteOffset) || (outHAHigh.buffer === outHALow.buffer && outHAHigh.byteOffset === outHALow.byteOffset) || (outHAHigh.buffer === outHAClose.buffer && outHAHigh.byteOffset === outHAClose.byteOffset) || (outHALow.buffer === outHAClose.buffer && outHALow.byteOffset === outHAClose.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  outBegIdx.value = 0;
+  outNBElement.value = 0;
+  lookbackTotal = haLookbackPositional(core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    return RetCode.SUCCESS;
+  }
+  /* The summation order ((O+H)+L)+C is the bit-exactness contract with every
+   * external implementation of this indicator. TA_AVGPRICE is documented as
+   * the same quantity but sums ((H+L)+C)+O, which is a different double on
+   * some bars; the two are deliberately not unified.
+   */
+  today = startIdx - lookbackTotal;
+  haOpen = (inOpen[today] + inClose[today]) / 2.0;
+  haClose = (inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0;
+  today += 1;
+  /* Skip the unstable period. */
+  i = lookbackTotal;
+  while (i !== 0) {
+    /* haOpen consumes the PREVIOUS candle on both sides of the midpoint, so
+     * it must advance before haClose is overwritten. Swapping these two
+     * still yields a plausible smoothed series.
+     */
+    haOpen = (haOpen + haClose) / 2.0;
+    haClose = (inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0;
+    today += 1;
+    i -= 1;
+  }
+  tempHigh = inHigh[startIdx];
+  tempLow = inLow[startIdx];
+  /* The three-way extremum is spelled with plain comparisons, never the
+   * max/min builtins: C's macros return their SECOND operand on a tie and
+   * Rust's and Java's builtins do not, so a bar of signed zeros
+   * emits different bytes per backend and the cross-language gate compares
+   * bytes. Measured on (O,H,L,C) = (-0.0, +0.0, -0.0, -0.0).
+   */
+  haHigh = tempHigh;
+  if (haOpen > haHigh) {
+    haHigh = haOpen;
+  }
+  if (haClose > haHigh) {
+    haHigh = haClose;
+  }
+  haLow = tempLow;
+  if (haOpen < haLow) {
+    haLow = haOpen;
+  }
+  if (haClose < haLow) {
+    haLow = haClose;
+  }
+  outHAOpen[0] = haOpen;
+  outHAHigh[0] = haHigh;
+  outHALow[0] = haLow;
+  outHAClose[0] = haClose;
+  outIdx = 1;
+  while (today <= endIdx) {
+    /* Every price of the bar is read into a local before any output is
+     * written, which is what lets an output alias any input: at startIdx 0
+     * the store lands on the very slot the high and low were just read from.
+     */
+    tempOpen = inOpen[today];
+    tempHigh = inHigh[today];
+    tempLow = inLow[today];
+    tempClose = inClose[today];
+    haOpen = (haOpen + haClose) / 2.0;
+    haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+    haHigh = tempHigh;
+    if (haOpen > haHigh) {
+      haHigh = haOpen;
+    }
+    if (haClose > haHigh) {
+      haHigh = haClose;
+    }
+    haLow = tempLow;
+    if (haOpen < haLow) {
+      haLow = haOpen;
+    }
+    if (haClose < haLow) {
+      haLow = haClose;
+    }
+    outHAOpen[outIdx] = haOpen;
+    outHAHigh[outIdx] = haHigh;
+    outHALow[outIdx] = haLow;
+    outHAClose[outIdx] = haClose;
+    outIdx += 1;
+    today += 1;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function haPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outHAOpen: Float64Array,
+  outHAHigh: Float64Array,
+  outHALow: Float64Array,
+  outHAClose: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('HA', 'startIdx', startIdx);
+  endIdx = requireInt32('HA', 'endIdx', endIdx);
+  requireIndexRange('HA', startIdx, endIdx);
+  const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HA', 'prices.open', inOpen, guardInLen);
+  requireLength('HA', 'prices.high', inHigh, guardInLen);
+  requireLength('HA', 'prices.low', inLow, guardInLen);
+  requireLength('HA', 'prices.close', inClose, guardInLen);
+  requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
+  requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
+  requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
+  requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outHAOpen, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+  }
+  if (overlapsPartly(outHAOpen, inHighF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+  }
+  if (overlapsPartly(outHAOpen, inLowF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+  }
+  if (overlapsPartly(outHAOpen, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+  }
+  if (overlapsPartly(outHAHigh, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+  }
+  if (overlapsPartly(outHAHigh, inHighF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+  }
+  if (overlapsPartly(outHAHigh, inLowF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+  }
+  if (overlapsPartly(outHAHigh, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+  }
+  if (overlapsPartly(outHALow, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.open');
+  }
+  if (overlapsPartly(outHALow, inHighF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.high');
+  }
+  if (overlapsPartly(outHALow, inLowF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.low');
+  }
+  if (overlapsPartly(outHALow, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.close');
+  }
+  if (overlapsPartly(outHAClose, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.open');
+  }
+  if (overlapsPartly(outHAClose, inHighF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.high');
+  }
+  if (overlapsPartly(outHAClose, inLowF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.low');
+  }
+  if (overlapsPartly(outHAClose, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.close');
+  }
+  if (overlaps(outHAOpen, outHAHigh)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaHigh');
+  }
+  if (overlaps(outHAOpen, outHALow)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaLow');
+  }
+  if (overlaps(outHAOpen, outHAClose)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaClose');
+  }
+  if (overlaps(outHAHigh, outHALow)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaLow');
+  }
+  if (overlaps(outHAHigh, outHAClose)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaClose');
+  }
+  if (overlaps(outHALow, outHAClose)) {
+    throw sharedMemory('HA', 'outHaLow', 'outHaClose');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HA', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Heikin-Ashi candles: an OHLC-to-OHLC transform that replaces each bar with a
+ * smoothed synthetic candle. The synthetic close is the bar's four-price average,
+ * the synthetic open is the midpoint of the previous synthetic candle's own open
+ * and close, and the synthetic high and low extend the raw extremes far enough to
+ * contain that pair. Read the result as a trend filter rather than as price:
+ * consecutive candles of one colour run longer than on the raw chart, small
+ * counter-trend bars are absorbed, and a candle with no shadow on the trend side
+ * is the usual continuation cue. The cost is that the synthetic open and close are
+ * not tradeable prices and gaps disappear entirely, so orders must still be placed
+ * against the raw series. `HA` is recursive: every candle carries the previous
+ * one, so the first candle of a request is seeded from its own bar and its
+ * influence halves on each bar that follows.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/ha](https://ta-lib.org/functions/ha).
+ *
+ * **Notes**
+ * - The first candle has no predecessor, so its open is seeded with the midpoint
+ *   of the raw open and close. Other conventions exist — ta4j emits the raw bar
+ *   unchanged as its first candle — and they differ only while the seed still
+ *   carries weight.
+ * - Both divisors are exact powers of two, so implementations that scale by `0.5`
+ *   and `0.25` produce the same doubles as those that divide by 2 and 4.
+ * - The unstable period discards candles of warm-up before the first output,
+ *   trading history for a smaller residual difference between two requests that
+ *   start at different bars.
+ * - Averaging four prices of one bar is also what
+ *   [`AVGPRICE`](https://ta-lib.org/functions/avgprice) computes, but it sums them
+ *   in a different order, so the two can differ in the last bits.
+ *
+ * `outHaOpen[k]` is the value at input bar `begIdx + k`; every output is exactly
+ * as long as the number of values written, and nothing is padded. A range that
+ * ends before {@link haLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link HaOptions}.
+ * @returns `begIdx` and the values; see {@link HaResult}. Each output is a view of
+ *   its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type, two buffers
+ *   sharing memory or a buffer sharing memory with a `Float64Array` input it is not.
+ *   Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { ha } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const {
+ *   begIdx,
+ *   outHaOpen,
+ *   outHaHigh,
+ *   outHaLow,
+ *   outHaClose,
+ * } = ha({ open, high, low, close });
+ * console.log(outHaOpen.length + ' values from bar ' + begIdx + ':');
+ * console.log('outHaOpen = [' + outHaOpen[0]?.toFixed(4) + ', ..., ' + outHaOpen[outHaOpen.length - 1]?.toFixed(4) + ']');
+ * console.log('outHaHigh = [' + outHaHigh[0]?.toFixed(4) + ', ..., ' + outHaHigh[outHaHigh.length - 1]?.toFixed(4) + ']');
+ * console.log('outHaLow = [' + outHaLow[0]?.toFixed(4) + ', ..., ' + outHaLow[outHaLow.length - 1]?.toFixed(4) + ']');
+ * console.log('outHaClose = [' + outHaClose[0]?.toFixed(4) + ', ..., ' + outHaClose[outHaClose.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`avgprice`](https://ta-lib.org/functions/avgprice)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`typprice`](https://ta-lib.org/functions/typprice)
+ * @see [`wclprice`](https://ta-lib.org/functions/wclprice)
+ */
+export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: HaOptions): HaResult {
+  requireArgument('HA', 'prices', prices);
+  const o = haOptionsOf('HA', options);
+  if (o.endIdx === undefined) {
+    requireSeries('HA', 'prices.open', prices.open);
+    requireSeries('HA', 'prices.high', prices.high);
+    requireSeries('HA', 'prices.low', prices.low);
+    requireSeries('HA', 'prices.close', prices.close);
+  }
+  const core = coreOf('HA', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outHAOpenArg = o.outHaOpen;
+  const outHAHighArg = o.outHaHigh;
+  const outHALowArg = o.outHaLow;
+  const outHACloseArg = o.outHaClose;
+  startIdx = requireInt32('HA', 'startIdx', startIdx);
+  endIdx = requireInt32('HA', 'endIdx', endIdx);
+  requireIndexRange('HA', startIdx, endIdx);
+  const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HA', 'prices.open', inOpen, guardInLen);
+  requireLength('HA', 'prices.high', inHigh, guardInLen);
+  requireLength('HA', 'prices.low', inLow, guardInLen);
+  requireLength('HA', 'prices.close', inClose, guardInLen);
+  if (outHAOpenArg !== undefined) {
+    requireOutput('HA', 'outHaOpen', outHAOpenArg, guardOutLen, Float64Array);
+  }
+  if (outHAHighArg !== undefined) {
+    requireOutput('HA', 'outHaHigh', outHAHighArg, guardOutLen, Float64Array);
+  }
+  if (outHALowArg !== undefined) {
+    requireOutput('HA', 'outHaLow', outHALowArg, guardOutLen, Float64Array);
+  }
+  if (outHACloseArg !== undefined) {
+    requireOutput('HA', 'outHaClose', outHACloseArg, guardOutLen, Float64Array);
+  }
+  const outHAOpen = outHAOpenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAOpenArg;
+  const outHAHigh = outHAHighArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAHighArg;
+  const outHALow = outHALowArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHALowArg;
+  const outHAClose = outHACloseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHACloseArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+  }
+  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inHighF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+  }
+  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inLowF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+  }
+  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+  }
+  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+  }
+  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inHighF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+  }
+  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inLowF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+  }
+  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+  }
+  if (outHALowArg !== undefined && overlapsPartly(outHALow, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.open');
+  }
+  if (outHALowArg !== undefined && overlapsPartly(outHALow, inHighF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.high');
+  }
+  if (outHALowArg !== undefined && overlapsPartly(outHALow, inLowF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.low');
+  }
+  if (outHALowArg !== undefined && overlapsPartly(outHALow, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.close');
+  }
+  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.open');
+  }
+  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inHighF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.high');
+  }
+  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inLowF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.low');
+  }
+  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.close');
+  }
+  if (outHAOpenArg !== undefined && outHAHighArg !== undefined && overlaps(outHAOpen, outHAHigh)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaHigh');
+  }
+  if (outHAOpenArg !== undefined && outHALowArg !== undefined && overlaps(outHAOpen, outHALow)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaLow');
+  }
+  if (outHAOpenArg !== undefined && outHACloseArg !== undefined && overlaps(outHAOpen, outHAClose)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaClose');
+  }
+  if (outHAHighArg !== undefined && outHALowArg !== undefined && overlaps(outHAHigh, outHALow)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaLow');
+  }
+  if (outHAHighArg !== undefined && outHACloseArg !== undefined && overlaps(outHAHigh, outHAClose)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaClose');
+  }
+  if (outHALowArg !== undefined && outHACloseArg !== undefined && overlaps(outHALow, outHAClose)) {
+    throw sharedMemory('HA', 'outHaLow', 'outHaClose');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outHaOpen: count === outHAOpen.length ? outHAOpen : outHAOpen.subarray(0, count), outHaHigh: count === outHAHigh.length ? outHAHigh : outHAHigh.subarray(0, count), outHaLow: count === outHALow.length ? outHALow : outHALow.subarray(0, count), outHaClose: count === outHAClose.length ? outHAClose : outHAClose.subarray(0, count) };
+}

@@ -1,0 +1,284 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090426 MF,CC  Initial version (#367).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, adrLookbackPositional, adrOptionsOf } from '../shared/adr.ts';
+import type { AdrOptions, AdrResult, adrLookback } from '../shared/adr.ts';
+
+/** @internal */
+export function adrImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let periodTotal = 0;
+  let tempReal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
+   * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
+   * running-sum order, the same read-before-write of the trailing term, and
+   * the same divide by the period. Keeping the arithmetic identical is what
+   * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
+   * -- bit-exact rather than merely close.
+   *
+   * In particular the last statement divides; it does NOT multiply by a
+   * precomputed 1/period, which would cost up to one ULP against TA_SMA and
+   * silently downgrade that memcmp into a tolerance argument.
+   *
+   * Averaging the ranges is not the same computation as differencing two
+   * averages: SMA(high) - SMA(low) is algebraically equal but subtracts two
+   * price-magnitude means to reach a range-magnitude answer, so it inherits
+   * the larger scale's rounding.
+   */
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = (optInTimePeriod - 1);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the MA calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  periodTotal = 0.0;
+  trailingIdx = startIdx - lookbackTotal;
+  i = trailingIdx;
+  if (optInTimePeriod > 1) {
+    while (i < startIdx) {
+      periodTotal += (inHigh[i] - inLow[i]);
+      i = i + 1;
+    }
+  }
+  /* Proceed with the calculation for the requested range.
+   * Note that this algorithm allows outReal to be the same
+   * buffer as either input.
+   */
+  outIdx = 0;
+  while (i <= endIdx) {
+    periodTotal += (inHigh[i] - inLow[i]);
+    i = i + 1;
+    tempReal = periodTotal;
+    periodTotal -= (inHigh[trailingIdx] - inLow[trailingIdx]);
+    trailingIdx = trailingIdx + 1;
+    outReal[outIdx] = tempReal / optInTimePeriod;
+    outIdx = outIdx + 1;
+  }
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function adrPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ADR', 'startIdx', startIdx);
+  endIdx = requireInt32('ADR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ADR', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ADR', startIdx, endIdx);
+  const guardLookback = adrLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ADR', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ADR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ADR', 'prices.high', inHigh, guardInLen);
+  requireLength('ADR', 'prices.low', inLow, guardInLen);
+  requireOutput('ADR', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ADR', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ADR', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = adrImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ADR', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Average Day Range: the arithmetic mean of the last `timePeriod` bar ranges, high
+ * minus low. It answers how far price travels *within* a bar, and is read as a
+ * volatility budget — a stop or a target much smaller than ADR is inside the noise
+ * the instrument produces on an ordinary bar, one much larger asks for a move that
+ * rarely happens. Same family as ATR, and deliberately the narrower member: the
+ * range excludes the overnight gap, so on a gapping instrument ADR is
+ * systematically smaller than ATR. Having both is the point.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/adr](https://ta-lib.org/functions/adr).
+ *
+ * **Notes**
+ * - The mean of the ranges, not the difference of the means.
+ *   `SMA(high) - SMA(low)` is algebraically the same quantity and is what both
+ *   TradingView pages spell, but it subtracts two price-magnitude averages to
+ *   reach a range-magnitude answer and inherits the larger scale's rounding;
+ *   TC2000's `AVG(H-L, x)` and kand's `SMA(High-Low, period)` spell the form
+ *   implemented here.
+ * - The "day" is not a calendar day or a trading session. No TA-Lib function takes
+ *   a timestamp or a session boundary, so the bars the caller passes *are* the
+ *   days — pass daily bars for a daily range, hourly bars for an hourly one. This
+ *   is the convention VWAP already ships under.
+ * - `high` below `low` is not rejected. The library validates ranges and
+ *   parameters, not price sanity, so a bar entered upside down contributes a
+ *   negative range and the average simply comes out lower, possibly negative, with
+ *   no error.
+ * - Not the width of a Donchian channel. `MAX(high, n) - MIN(low, n)` is how far
+ *   the window's extremes lie apart; ADR is the mean of the per-bar ranges, which
+ *   is smaller whenever the window trends. `DONCHIAN` ships the two extremes that
+ *   width is built from, not the width itself.
+ * - The request this function answers (`TA-Lib/ta-lib-python#575`) named "Average
+ *   Day Range" but the freqtrade code behind it computes
+ *   `MAX(close, 24) - MIN(close, 24)`, a channel width on the closes with no
+ *   averaging and no high/low. That is a different series and already reachable,
+ *   as `sub(max(close, 24), min(close, 24))`.
+ * - No percentage form is emitted. The two published ones disagree by more than
+ *   20% on ordinary data — Qullamaggie's `100 · (SMA(high/low, 20) - 1)` averages
+ *   ratios, TradingView's `(SMA(high, 14) - SMA(low, 14)) / close · 100` takes a
+ *   ratio of averages — so picking one silently would ship a second indicator
+ *   under this one's name.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link adrLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AdrOptions}.
+ * @returns `begIdx` and the values; see {@link AdrResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { adr } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = adr({ high, low }, { timePeriod: 14 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`atr`](https://ta-lib.org/functions/atr)
+ * @see [`donchian`](https://ta-lib.org/functions/donchian)
+ * @see [`natr`](https://ta-lib.org/functions/natr)
+ * @see [`qstick`](https://ta-lib.org/functions/qstick)
+ * @see [`trange`](https://ta-lib.org/functions/trange)
+ */
+export function adr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AdrOptions): AdrResult {
+  requireArgument('ADR', 'prices', prices);
+  const o = adrOptionsOf('ADR', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ADR', 'prices.high', prices.high);
+    requireSeries('ADR', 'prices.low', prices.low);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ADR', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('ADR', 'startIdx', startIdx);
+  endIdx = requireInt32('ADR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ADR', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ADR', startIdx, endIdx);
+  const guardLookback = adrLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ADR', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ADR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ADR', 'prices.high', inHigh, guardInLen);
+  requireLength('ADR', 'prices.low', inLow, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('ADR', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ADR', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ADR', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = adrImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ADR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

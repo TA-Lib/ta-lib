@@ -1,0 +1,242 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  JD       jdoyle
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
+ *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
+ *                -0.0 on a flat bar. Bit-identical.
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { adLookbackPositional, adOptionsOf } from '../shared/ad.ts';
+import type { AdOptions, AdResult, adLookback } from '../shared/ad.ts';
+
+/* Using ad_ALT1 for TA_ALT={BATCH,TS} */
+
+/** @internal */
+export function adImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  inVolume: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let nbBar = 0;
+  let currentBar = 0;
+  let outIdx = 0;
+  let high = 0;
+  let low = 0;
+  let close = 0;
+  let tmp = 0;
+  let flow = 0;
+  let ad = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Note: Results from this function might vary slightly
+   *       from Metastock outputs. The reason being that
+   *       Metastock use float instead of double and this
+   *       cause a different floating-point precision to
+   *       be used.
+   *
+   *       For most function, this is not an apparent difference
+   *       but for function using large cummulative values (like
+   *       this AD function), minor imprecision adds up and becomes
+   *       significative.
+   *
+   *       For better precision, TA-Lib use double in all its
+   *       its calculations.
+   */
+  /* Default return values */
+  nbBar = endIdx - startIdx + 1;
+  outNBElement.value = nbBar;
+  outBegIdx.value = startIdx;
+  currentBar = startIdx;
+  outIdx = 0;
+  ad = 0.0;
+  while (nbBar !== 0) {
+    high = inHigh[currentBar];
+    low = inLow[currentBar];
+    tmp = high - low;
+    close = inClose[currentBar];
+    flow = (close - low - (high - close)) / tmp * inVolume[currentBar];
+    ad += (tmp > 0.0) ? flow : -0.0;
+    outReal[outIdx++] = ad;
+    currentBar += 1;
+    nbBar -= 1;
+  }
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function adPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  inVolume: ArrayLike<number>,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('AD', 'startIdx', startIdx);
+  endIdx = requireInt32('AD', 'endIdx', endIdx);
+  requireIndexRange('AD', startIdx, endIdx);
+  const guardStart = clampedStart('AD', startIdx, adLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AD', 'prices.high', inHigh, guardInLen);
+  requireLength('AD', 'prices.low', inLow, guardInLen);
+  requireLength('AD', 'prices.close', inClose, guardInLen);
+  requireLength('AD', 'prices.volume', inVolume, guardInLen);
+  requireOutput('AD', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.close');
+  }
+  if (overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = adImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AD', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Chaikin Accumulation/Distribution Line, a cumulative volume-flow indicator. Sums
+ * a volume-weighted money-flow multiplier per bar to gauge buying vs. selling
+ * pressure. Rising line = accumulation (buying pressure); falling = distribution.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/ad](https://ta-lib.org/functions/ad).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link adLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ *   `volume`: Volume of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AdOptions}.
+ * @returns `begIdx` and the values; see {@link AdResult}. Each output is a view of
+ *   its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { ad } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ * const volume = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = ad({ high, low, close, volume });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`adosc`](https://ta-lib.org/functions/adosc)
+ * @see [`obv`](https://ta-lib.org/functions/obv)
+ */
+export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: AdOptions): AdResult {
+  requireArgument('AD', 'prices', prices);
+  const o = adOptionsOf('AD', options);
+  if (o.endIdx === undefined) {
+    requireSeries('AD', 'prices.high', prices.high);
+    requireSeries('AD', 'prices.low', prices.low);
+    requireSeries('AD', 'prices.close', prices.close);
+    requireSeries('AD', 'prices.volume', prices.volume);
+  }
+  const core = coreOf('AD', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const inVolume = prices.volume;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('AD', 'startIdx', startIdx);
+  endIdx = requireInt32('AD', 'endIdx', endIdx);
+  requireIndexRange('AD', startIdx, endIdx);
+  const guardStart = clampedStart('AD', startIdx, adLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AD', 'prices.high', inHigh, guardInLen);
+  requireLength('AD', 'prices.low', inLow, guardInLen);
+  requireLength('AD', 'prices.close', inClose, guardInLen);
+  requireLength('AD', 'prices.volume', inVolume, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('AD', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.close');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('AD', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = adImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AD', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

@@ -1,0 +1,289 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  AM       Adrian Michel <michel@pacbell.net>
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY   Description
+ *  -------------------------------------------------------------------
+ *  120802 MF   Template creation.
+ *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, aroonoscLookbackPositional, aroonoscOptionsOf } from '../shared/aroonosc.ts';
+import type { AroonoscOptions, AroonoscResult, aroonoscLookback } from '../shared/aroonosc.ts';
+
+/** @internal */
+export function aroonoscImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let lowest = 0;
+  let highest = 0;
+  let tmp = 0;
+  let factor = 0;
+  let aroon = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let lowestIdx = 0;
+  let highestIdx = 0;
+  let today = 0;
+  let i = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* This code is almost identical to the TA_AROON function
+   * except that instead of outputing ArroonUp and AroonDown
+   * individually, an oscillator is build from both.
+   *
+   *  AroonOsc = AroonUp- AroonDown;
+   */
+  /* This function is using a speed optimized algorithm
+   * for the min/max logic.
+   *
+   * You might want to first look at how TA_MIN/TA_MAX works
+   * and this function will become easier to understand.
+   */
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < optInTimePeriod) {
+    startIdx = optInTimePeriod;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Note that this algorithm allows the input and
+   * output to be the same buffer.
+   */
+  outIdx = 0;
+  today = startIdx;
+  trailingIdx = startIdx - optInTimePeriod;
+  lowestIdx = -1;
+  highestIdx = -1;
+  lowest = 0.0;
+  highest = 0.0;
+  factor = 100.0 / optInTimePeriod;
+  while (today <= endIdx) {
+    /* Keep track of the lowestIdx */
+    tmp = inLow[today];
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      lowest = inLow[lowestIdx];
+      i = lowestIdx;
+      while (++i <= today) {
+        tmp = inLow[i];
+        if (tmp <= lowest) {
+          lowestIdx = i;
+          lowest = tmp;
+        }
+      }
+    } else if (tmp <= lowest) {
+      lowestIdx = today;
+      lowest = tmp;
+    }
+    /* Keep track of the highestIdx */
+    tmp = inHigh[today];
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      highest = inHigh[highestIdx];
+      i = highestIdx;
+      while (++i <= today) {
+        tmp = inHigh[i];
+        if (tmp >= highest) {
+          highestIdx = i;
+          highest = tmp;
+        }
+      }
+    } else if (tmp >= highest) {
+      highestIdx = today;
+      highest = tmp;
+    }
+    /* The oscillator is the following:
+     *  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));
+     *  AroonDown = factor*(optInTimePeriod-(today-lowestIdx));
+     *  AroonOsc  = AroonUp-AroonDown;
+     *
+     * An arithmetic simplification give us:
+     *  Aroon = factor*(highestIdx-lowestIdx)
+     */
+    aroon = factor * (highestIdx - lowestIdx);
+    /* Note: Do not forget that input and output buffer can be the same,
+     *       so writing to the output is the last thing being done here.
+     */
+    outReal[outIdx] = aroon;
+    outIdx += 1;
+    trailingIdx += 1;
+    today += 1;
+  }
+  /* Keep the outBegIdx relative to the
+   * caller input before returning.
+   */
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function aroonoscPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('AROONOSC', 'startIdx', startIdx);
+  endIdx = requireInt32('AROONOSC', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('AROONOSC', 'timePeriod', optInTimePeriod);
+  requireIndexRange('AROONOSC', startIdx, endIdx);
+  const guardLookback = aroonoscLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('AROONOSC', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('AROONOSC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AROONOSC', 'prices.high', inHigh, guardInLen);
+  requireLength('AROONOSC', 'prices.low', inLow, guardInLen);
+  requireOutput('AROONOSC', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AROONOSC', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AROONOSC', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = aroonoscImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AROONOSC', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Aroon Oscillator: AroonUp minus AroonDown over a lookback window. Measures trend
+ * direction and strength on a -100..+100 scale. Positive when the high is more
+ * recent than the low (up-trend); negative when the low is more recent
+ * (down-trend).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/aroonosc](https://ta-lib.org/functions/aroonosc).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link aroonoscLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AroonoscOptions}.
+ * @returns `begIdx` and the values; see {@link AroonoscResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { aroonosc } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = aroonosc({ high, low }, { timePeriod: 14 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`aroon`](https://ta-lib.org/functions/aroon)
+ * @see [`minmax`](https://ta-lib.org/functions/minmax)
+ */
+export function aroonosc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonoscOptions): AroonoscResult {
+  requireArgument('AROONOSC', 'prices', prices);
+  const o = aroonoscOptionsOf('AROONOSC', options);
+  if (o.endIdx === undefined) {
+    requireSeries('AROONOSC', 'prices.high', prices.high);
+    requireSeries('AROONOSC', 'prices.low', prices.low);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('AROONOSC', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('AROONOSC', 'startIdx', startIdx);
+  endIdx = requireInt32('AROONOSC', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('AROONOSC', 'timePeriod', optInTimePeriod);
+  requireIndexRange('AROONOSC', startIdx, endIdx);
+  const guardLookback = aroonoscLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('AROONOSC', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('AROONOSC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AROONOSC', 'prices.high', inHigh, guardInLen);
+  requireLength('AROONOSC', 'prices.low', inLow, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('AROONOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AROONOSC', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AROONOSC', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = aroonoscImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AROONOSC', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

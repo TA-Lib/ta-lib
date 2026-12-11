@@ -47,11 +47,12 @@ for (const file of sources.flatMap((s) => files(join(root, s)))) {
   }
 }
 
-const index = readFileSync(join(emitted, 'index.js'), 'utf8');
-const end = index.indexOf('*/');
-if (!index.startsWith('/*! TA-LIB Copyright') || end < 0) fail(`${join(emitted, 'index.js')} does not open with the licence; run tsc first`);
-const licence = index.slice(0, end + 2);
+try {
+  statSync(join(emitted, 'runtime', 'core.js'));
+} catch {
+  fail(`${join(emitted, 'runtime', 'core.js')} is missing; run tsc first`);
+}
 const base64 = readFileSync(wasm).toString('base64');
-writeFileSync(join(emitted, 'runtime', 'wasmBytes.js'), `${licence}\nexport const WASM_BASE64 = "${base64}";\n`);
+writeFileSync(join(emitted, 'runtime', 'wasmBytes.js'), `export const WASM_BASE64 = "${base64}";\n`);
 copyFileSync(join(library, 'src', 'runtime', 'wasmBytes.d.ts'), join(emitted, 'runtime', 'wasmBytes.d.ts'));
 console.log(`ts_wasm_bytes: ${relative(root, join(emitted, 'runtime', 'wasmBytes.js'))} holds ${relative(root, wasm)} (${statSync(wasm).size} bytes)`);

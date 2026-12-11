@@ -122,14 +122,19 @@ function bodyOf(src: string, head: RegExp, what: string): RegExpExecArray {
   return m;
 }
 
+/** Each function's file name under `src/func/`, whose parts sit in its `shared/`, `batch/` and `stream/`. */
+export function functionFiles(): string[] {
+  return readdirSync(FUNC_DIR, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
+}
+
 function isView(a: unknown): a is ArrayBufferView {
   return ArrayBuffer.isView(a);
 }
 
 export function specs(): Spec[] {
   const out: Spec[] = [];
-  for (const file of readdirSync(FUNC_DIR).sort()) {
-    const src = readFileSync(new URL(file, FUNC_DIR), 'utf8');
+  for (const file of functionFiles()) {
+    const src = ['shared', 'batch', 'stream'].map((part) => readFileSync(new URL(`${part}/${file}`, FUNC_DIR), 'utf8')).join('');
     const cls = /^export class (\w+)Stream \{/m.exec(src);
     if (cls === null) continue;
     const stem = file.replace(/\.ts$/, '');

@@ -1,0 +1,390 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  110726 MF,CC  First version (issue #583).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { medpricePositional } from '../batch/medprice.ts';
+import { rmaPositional } from '../batch/rma.ts';
+import { PARAM_RANGES, gatorLookbackPositional, gatorOptionsOf } from '../shared/gator.ts';
+import type { GatorOptions, GatorResult, gatorLookback } from '../shared/gator.ts';
+
+let gator_tempA_slot: Float64Array | null = null;
+let gator_tempB_slot: Float64Array | null = null;
+let gator_tempMP_slot: Float64Array | null = null;
+
+/** @internal */
+export function gatorImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInJawPeriod: number,
+  optInJawShift: number,
+  optInTeethPeriod: number,
+  optInTeethShift: number,
+  optInLipsPeriod: number,
+  optInLipsShift: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outUpper: Float64Array,
+  outLower: Float64Array,
+): RetCode {
+  let i = 0;
+  let nbElement = 0;
+  let maxBack = 0;
+  let lookbackTotal = 0;
+  let mpStartIdx = 0;
+  let localStart = 0;
+  let localEnd = 0;
+  let backJaw = 0;
+  let backTeethUpper = 0;
+  let backTeethLower = 0;
+  let backLips = 0;
+  const tempBegIdx = new MInteger();
+  const tempNbElement = new MInteger();
+  let tempMP!: Float64Array;
+  let tempA!: Float64Array;
+  let tempB!: Float64Array;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInJawPeriod === Core.INTEGER_DEFAULT) {
+    optInJawPeriod = 13;
+  } else if (optInJawPeriod < 1 || optInJawPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInJawShift === Core.INTEGER_DEFAULT) {
+    optInJawShift = 8;
+  } else if (optInJawShift < 0 || optInJawShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInTeethPeriod === Core.INTEGER_DEFAULT) {
+    optInTeethPeriod = 8;
+  } else if (optInTeethPeriod < 1 || optInTeethPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInTeethShift === Core.INTEGER_DEFAULT) {
+    optInTeethShift = 5;
+  } else if (optInTeethShift < 0 || optInTeethShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInLipsPeriod === Core.INTEGER_DEFAULT) {
+    optInLipsPeriod = 5;
+  } else if (optInLipsPeriod < 1 || optInLipsPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInLipsShift === Core.INTEGER_DEFAULT) {
+    optInLipsShift = 3;
+  } else if (optInLipsShift < 0 || optInLipsShift > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outUpper.buffer === outLower.buffer && outUpper.byteOffset === outLower.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  lookbackTotal = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  /* Return before touching anything, so that an input which stops short of
+   * endIdx is never read past its end.
+   */
+  if (lookbackTotal > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  backJaw = 0;
+  backTeethUpper = 0;
+  if (optInJawShift > optInTeethShift) {
+    backJaw = optInJawShift - optInTeethShift;
+  } else {
+    backTeethUpper = optInTeethShift - optInJawShift;
+  }
+  backTeethLower = 0;
+  backLips = 0;
+  if (optInTeethShift > optInLipsShift) {
+    backTeethLower = optInTeethShift - optInLipsShift;
+  } else {
+    backLips = optInLipsShift - optInTeethShift;
+  }
+  maxBack = backJaw + backTeethUpper;
+  if (backTeethLower + backLips > maxBack) {
+    maxBack = backTeethLower + backLips;
+  }
+  mpStartIdx = startIdx - lookbackTotal;
+  localStart = lookbackTotal;
+  localEnd = endIdx - mpStartIdx;
+  nbElement = endIdx - startIdx + 1;
+  tempMP = scratchF64(gator_tempMP_slot, endIdx - mpStartIdx + 1);
+  gator_tempMP_slot = null;
+  tempA = scratchF64(gator_tempA_slot, nbElement + maxBack);
+  gator_tempA_slot = null;
+  tempB = scratchF64(gator_tempB_slot, nbElement + maxBack);
+  gator_tempB_slot = null;
+  /* Every price is consumed here, before any output is written: an output
+   * may be aliased onto inHigh or inLow.
+   */
+  const _xr0 = medpricePositional(mpStartIdx, endIdx, inHigh, inLow, tempMP, core);
+  tempBegIdx.value = _xr0.begIdx;
+  tempNbElement.value = _xr0.count;
+  /* Each leg is its own rma call starting at its read-back bar and seeded at
+   * its own lookback before that, so from a given first output bar neither
+   * histogram depends on the line it does not read; the teeth is therefore
+   * computed once per histogram. A leg read back by `back` bars starts that
+   * many bars early, so element i of its buffer is the bar the output's
+   * element i pairs it with.
+   */
+  const _xr1 = rmaPositional(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA, core);
+  tempBegIdx.value = _xr1.begIdx;
+  tempNbElement.value = _xr1.count;
+  const _xr2 = rmaPositional(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB, core);
+  tempBegIdx.value = _xr2.begIdx;
+  tempNbElement.value = _xr2.count;
+  for (i = 0; i < nbElement; i += 1) {
+    outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+  }
+  const _xr3 = rmaPositional(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA, core);
+  tempBegIdx.value = _xr3.begIdx;
+  tempNbElement.value = _xr3.count;
+  const _xr4 = rmaPositional(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB, core);
+  tempBegIdx.value = _xr4.begIdx;
+  tempNbElement.value = _xr4.count;
+  /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
+   * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
+   */
+  for (i = 0; i < nbElement; i += 1) {
+    outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+  }
+  gator_tempMP_slot = keepScratch(gator_tempMP_slot, tempMP);
+  gator_tempA_slot = keepScratch(gator_tempA_slot, tempA);
+  gator_tempB_slot = keepScratch(gator_tempB_slot, tempB);
+  outBegIdx.value = startIdx;
+  outNBElement.value = nbElement;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function gatorPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInJawPeriod: number,
+  optInJawShift: number,
+  optInTeethPeriod: number,
+  optInTeethShift: number,
+  optInLipsPeriod: number,
+  optInLipsShift: number,
+  outUpper: Float64Array,
+  outLower: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('GATOR', 'startIdx', startIdx);
+  endIdx = requireInt32('GATOR', 'endIdx', endIdx);
+  optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
+  optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
+  optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
+  optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
+  optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
+  optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
+  requireIndexRange('GATOR', startIdx, endIdx);
+  const guardLookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('GATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  }
+  const guardStart = clampedStart('GATOR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('GATOR', 'prices.high', inHigh, guardInLen);
+  requireLength('GATOR', 'prices.low', inLow, guardInLen);
+  requireOutput('GATOR', 'outUpper', outUpper, guardOutLen, Float64Array);
+  requireOutput('GATOR', 'outLower', outLower, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outUpper, inHighF64)) {
+    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  }
+  if (overlapsPartly(outUpper, inLowF64)) {
+    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  }
+  if (overlapsPartly(outLower, inHighF64)) {
+    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  }
+  if (overlapsPartly(outLower, inLowF64)) {
+    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  }
+  if (overlaps(outUpper, outLower)) {
+    throw sharedMemory('GATOR', 'outUpper', 'outLower');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('GATOR', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Bill Williams' Gator Oscillator: how far apart the three Alligator lines are, as
+ * two histograms. The upper bars are the gap between Jaw and Teeth, the lower bars
+ * the gap between Teeth and Lips drawn below zero. Both growing is the alligator
+ * eating, a trend under way; both shrinking toward zero is it falling asleep, the
+ * lines converging in a range. One side growing while the other shrinks is it
+ * waking or sated, the turn from one state into the other. It is read under the
+ * Alligator ([`ALLIGATOR`](https://ta-lib.org/functions/alligator)), the
+ * Profitunity leg it measures.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/gator](https://ta-lib.org/functions/gator).
+ *
+ * **Notes**
+ * - Each line is drawn ahead by its own shift, so the line drawn further ahead is
+ *   read back by the difference of the two shifts. `gatorDisplayShift` reports
+ *   where a chart draws each histogram, the smaller of its two lines' shifts; it
+ *   changes nothing about the values or the returned range.
+ * - Each histogram computes its own lines, each seeded over the bars its own
+ *   lookback reaches back, so the Teeth an output reads can differ from the
+ *   `alligator` Teeth by the seed until it has decayed; setting the `RMA` unstable
+ *   period closes the gap.
+ * - A zero Lower is `+0.0`.
+ *
+ * `outUpper[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link gatorLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link GatorOptions}.
+ * @returns `begIdx` and the values; see {@link GatorResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type, two buffers sharing memory
+ *   or a buffer sharing memory with a `Float64Array` input it is not. Checked before
+ *   anything is written.
+ *
+ * @example
+ * ```ts
+ * import { gator } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, outUpper, outLower } = gator({ high, low }, {
+ *   jawPeriod: 13,
+ *   jawShift: 8,
+ *   teethPeriod: 8,
+ *   teethShift: 5,
+ *   lipsPeriod: 5,
+ *   lipsShift: 3,
+ * });
+ * console.log(outUpper.length + ' values from bar ' + begIdx + ':');
+ * console.log('outUpper = [' + outUpper[0]?.toFixed(4) + ', ..., ' + outUpper[outUpper.length - 1]?.toFixed(4) + ']');
+ * console.log('outLower = [' + outLower[0]?.toFixed(4) + ', ..., ' + outLower[outLower.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`alligator`](https://ta-lib.org/functions/alligator)
+ * @see [`ao`](https://ta-lib.org/functions/ao)
+ * @see [`ac`](https://ta-lib.org/functions/ac)
+ * @see [`rma`](https://ta-lib.org/functions/rma)
+ */
+export function gator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: GatorOptions): GatorResult {
+  requireArgument('GATOR', 'prices', prices);
+  const o = gatorOptionsOf('GATOR', options);
+  if (o.endIdx === undefined) {
+    requireSeries('GATOR', 'prices.high', prices.high);
+    requireSeries('GATOR', 'prices.low', prices.low);
+  }
+  let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
+  let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
+  let optInTeethPeriod = orDefault(o.teethPeriod, Core.INTEGER_DEFAULT);
+  let optInTeethShift = orDefault(o.teethShift, Core.INTEGER_DEFAULT);
+  let optInLipsPeriod = orDefault(o.lipsPeriod, Core.INTEGER_DEFAULT);
+  let optInLipsShift = orDefault(o.lipsShift, Core.INTEGER_DEFAULT);
+  const core = coreOf('GATOR', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outUpperArg = o.outUpper;
+  const outLowerArg = o.outLower;
+  startIdx = requireInt32('GATOR', 'startIdx', startIdx);
+  endIdx = requireInt32('GATOR', 'endIdx', endIdx);
+  optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
+  optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
+  optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
+  optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
+  optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
+  optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
+  requireIndexRange('GATOR', startIdx, endIdx);
+  const guardLookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('GATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  }
+  const guardStart = clampedStart('GATOR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('GATOR', 'prices.high', inHigh, guardInLen);
+  requireLength('GATOR', 'prices.low', inLow, guardInLen);
+  if (outUpperArg !== undefined) {
+    requireOutput('GATOR', 'outUpper', outUpperArg, guardOutLen, Float64Array);
+  }
+  if (outLowerArg !== undefined) {
+    requireOutput('GATOR', 'outLower', outLowerArg, guardOutLen, Float64Array);
+  }
+  const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
+  const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outUpperArg !== undefined && overlapsPartly(outUpper, inHighF64)) {
+    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  }
+  if (outUpperArg !== undefined && overlapsPartly(outUpper, inLowF64)) {
+    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  }
+  if (outLowerArg !== undefined && overlapsPartly(outLower, inHighF64)) {
+    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  }
+  if (outLowerArg !== undefined && overlapsPartly(outLower, inLowF64)) {
+    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  }
+  if (outUpperArg !== undefined && outLowerArg !== undefined && overlaps(outUpper, outLower)) {
+    throw sharedMemory('GATOR', 'outUpper', 'outLower');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('GATOR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpper: count === outUpper.length ? outUpper : outUpper.subarray(0, count), outLower: count === outLower.length ? outLower : outLower.subarray(0, count) };
+}

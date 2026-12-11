@@ -1,0 +1,318 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  090426 MF,CC  Initial version (#347).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ */
+
+import { EMAVariation } from '../../enums.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { fma } from '../../runtime/fma.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
+import type { ZlemaOptions, ZlemaResult, zlemaLookback } from '../shared/zlema.ts';
+
+/** @internal */
+export function zlemaImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inReal: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let emaBeta = 0;
+  let optInK_1 = 0;
+  let tempReal = 0;
+  let prevMA = 0;
+  let i = 0;
+  let today = 0;
+  let trailingIdx = 0;
+  let outIdx = 0;
+  let lag = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 30;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
+  optInK_1 = 1.0 - emaBeta;
+  if (emaBeta < 0.5) {
+    emaBeta = 1.0 - optInK_1;
+  }
+  /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
+   * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
+   * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
+   * bit-for-bit equal to an EMA over a materialised de-lagged series, which
+   * is the strongest gate this function has. Reordering any one breaks that equality silently, and
+   * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
+   * twice, which is 5e-12 relative where 2c - l cancels.
+   */
+  lag = (((optInTimePeriod - 1) / 2) | 0);
+  lookbackTotal = zlemaLookbackPositional(optInTimePeriod, core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* No smoothing at period of 1: the output is a copy of the input, the
+   * convention TA_MA applies to every MAType. Explicit, because at period 1
+   * lag is 0 and the recursion below, at a k of 1.0 and a beta of 0.0, does
+   * not keep the sign of a -0.0 input. The unstable period still delays the
+   * first output.
+   */
+  if (optInTimePeriod === 1) {
+    outBegIdx.value = startIdx;
+    outIdx = 0;
+    today = startIdx;
+    if (today <= endIdx) {
+      const _wn = endIdx - today + 1;
+      const _w1_0 = outIdx;
+      const _w0_0 = today;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+        outReal[(_w1_0 + _wk + 1) | 0] = inReal[(_w0_0 + _wk + 1) | 0];
+        outReal[(_w1_0 + _wk + 2) | 0] = inReal[(_w0_0 + _wk + 2) | 0];
+        outReal[(_w1_0 + _wk + 3) | 0] = inReal[(_w0_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+      }
+      outIdx += _wn;
+      today += _wn;
+    }
+    outNBElement.value = outIdx;
+    return RetCode.SUCCESS;
+  }
+  outBegIdx.value = startIdx;
+  /* In-place safe (outReal == inReal): both of a bar's reads precede its
+   * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
+   * read never reaches a slot already written.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    trailingIdx = 0;
+    today = lag;
+    prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
+    today += 1;
+    trailingIdx += 1;
+  } else {
+    trailingIdx = startIdx - lookbackTotal;
+    today = trailingIdx + lag;
+    i = optInTimePeriod;
+    tempReal = 0.0;
+    while (i-- > 0) {
+      tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      today += 1;
+      trailingIdx += 1;
+    }
+    prevMA = tempReal / optInTimePeriod;
+  }
+  while (today <= startIdx) {
+    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    today += 1;
+    trailingIdx += 1;
+  }
+  outReal[0] = prevMA;
+  outIdx = 1;
+  while (today <= endIdx) {
+    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    today += 1;
+    trailingIdx += 1;
+    outReal[outIdx++] = prevMA;
+  }
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function zlemaPositional(
+  startIdx: number,
+  endIdx: number,
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ZLEMA', 'startIdx', startIdx);
+  endIdx = requireInt32('ZLEMA', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ZLEMA', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ZLEMA', startIdx, endIdx);
+  const guardLookback = zlemaLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ZLEMA', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ZLEMA', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ZLEMA', 'real', inReal, guardInLen);
+  requireOutput('ZLEMA', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ZLEMA', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = zlemaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ZLEMA', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Zero-Lag Exponential Moving Average: an
+ * [`EMA`](https://ta-lib.org/functions/ema) applied not to price but to a
+ * de-lagged series that extrapolates price forward by the EMA's own lag,
+ * cancelling that lag to first order. It tracks a trend far more closely than an
+ * EMA of the same length, at the cost of overshooting sharp reversals — the
+ * extrapolation keeps pushing in the old direction for a bar or two. Read it as an
+ * EMA that turns sooner: crossings of price and average, and changes in its slope,
+ * arrive earlier than the equivalent EMA signal, and its overshoot after a spike
+ * is a property of the filter rather than a move in the market. ZLEMA is also
+ * selectable as a moving-average type (`MAType.ZLEMA`) wherever an `maType`
+ * parameter is accepted ([`MA`](https://ta-lib.org/functions/ma),
+ * [`BBANDS`](https://ta-lib.org/functions/bbands),
+ * [`STOCH`](https://ta-lib.org/functions/stoch),
+ * [`MACDEXT`](https://ta-lib.org/functions/macdext), ...).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/zlema](https://ta-lib.org/functions/zlema).
+ *
+ * **Notes**
+ * - **The paper this indicator is usually credited to describes a different
+ *   filter.** Ehlers and Way's *Zero Lag (Well, Almost)* specifies an
+ *   error-correcting EMA with a per-bar gain search; neither the de-lagged series
+ *   nor the `(n-1)/2` lag appears anywhere in it. What TA-Lib ships here is the
+ *   de-lagged-EMA construction published under the "zero lag" name by Tulip
+ *   Indicators, pandas-ta, TradingView Pine and others, for which no primary
+ *   source is traceable.
+ * - `lag` **truncates**: `Integer((n-1)/2)`. For an even period that is one bar
+ *   shorter than the round-to-nearest convention some descriptions use, which
+ *   moves the whole line, not just its warm-up. Tulip Indicators, pandas-ta and
+ *   Pine all truncate. R's TTR instead takes the lag as `(n+1)/2` without
+ *   truncating, and for an even period interpolates between the two bars either
+ *   side of it: a de-lag one to one and a half bars longer than this one, so its
+ *   line stays apart from these values however long the series runs.
+ * - The de-lag is computed as `2 * Price - Price[lag]` in one rounding, rather
+ *   than the algebraically equal `Price + (Price - Price[lag])` that Tulip
+ *   Indicators, TradingView Pine and the Wikipedia statement use. The second
+ *   form's extra rounding is one unit in the last place of the larger price —
+ *   negligible against the de-lagged value, except where that value nearly
+ *   cancels. When price is near double its value `lag` bars ago the two forms
+ *   differ by about 5e-12 relative, so expect that much disagreement against those
+ *   implementations on a strongly trending series, and do not attribute it to the
+ *   seed or the smoothing factor.
+ * - Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own
+ *   EMA convention (the simple average of the first `n` de-lagged values), where
+ *   Tulip Indicators seeds from a single raw price and so emits its first value
+ *   earlier and converges to these values only after many bars. Under the [EMA
+ *   variation](https://ta-lib.org/spec/settings-threads/#ema-variation)
+ *   `FIRST_BAR_SEED`, TA-Lib seeds it with the first de-lagged value instead.
+ * - ZLEMA inherits EMA's unstable period rather than owning one:
+ *   `CoreBuilder.unstablePeriod(FuncUnstId.EMA, ...)` moves ZLEMA's first output
+ *   too.
+ * - A period of 1 performs no smoothing: the output is a copy of the input.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link zlemaLookback} is a success with empty outputs.
+ *
+ * @param real - Source price series, close by convention.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link ZlemaOptions}.
+ * @returns `begIdx` and the values; see {@link ZlemaResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { zlema } from 'ta-lib';
+ *
+ * const series = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = zlema(series, { timePeriod: 30 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`ema`](https://ta-lib.org/functions/ema)
+ * @see [`dema`](https://ta-lib.org/functions/dema)
+ * @see [`tema`](https://ta-lib.org/functions/tema)
+ * @see [`hma`](https://ta-lib.org/functions/hma)
+ * @see [`ma`](https://ta-lib.org/functions/ma)
+ */
+export function zlema(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaResult {
+  const o = zlemaOptionsOf('ZLEMA', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ZLEMA', 'real', real);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ZLEMA', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('ZLEMA', 'startIdx', startIdx);
+  endIdx = requireInt32('ZLEMA', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ZLEMA', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ZLEMA', startIdx, endIdx);
+  const guardLookback = zlemaLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ZLEMA', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ZLEMA', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ZLEMA', 'real', inReal, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('ZLEMA', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inRealF64 = float64(inReal);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ZLEMA', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = zlemaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ZLEMA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

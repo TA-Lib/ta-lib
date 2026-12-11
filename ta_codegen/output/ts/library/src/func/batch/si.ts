@@ -1,0 +1,286 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  092726 MF,CC  Initial version (#451).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, siLookbackPositional, siOptionsOf } from '../shared/si.ts';
+import type { SiOptions, SiResult, siLookback } from '../shared/si.ts';
+
+/** @internal */
+export function siImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  optInLimitMove: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let i = 0;
+  let outIdx = 0;
+  let lookbackTotal = 0;
+  let prevClose = 0;
+  let prevBody = 0;
+  let tempOpen = 0;
+  let tempHigh = 0;
+  let tempLow = 0;
+  let tempClose = 0;
+  let body = 0;
+  let n = 0;
+  let up = 0;
+  let dn = 0;
+  let rg = 0;
+  let k = 0;
+  let r = 0;
+  let swing = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInLimitMove === Core.REAL_DEFAULT) {
+    optInLimitMove = 3.0;
+  } else if ((optInLimitMove = +optInLimitMove, !(optInLimitMove >= 1e-8 && optInLimitMove <= Core.REAL_MAX))) {
+    return RetCode.BAD_PARAM;
+  }
+  lookbackTotal = siLookbackPositional(optInLimitMove, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  prevClose = inClose[startIdx - 1];
+  prevBody = prevClose - inOpen[startIdx - 1];
+  outIdx = 0;
+  for (i = startIdx; i <= endIdx; i += 1) {
+    tempOpen = inOpen[i];
+    tempHigh = inHigh[i];
+    tempLow = inLow[i];
+    tempClose = inClose[i];
+    body = tempClose - tempOpen;
+    n = tempClose - prevClose;
+    n += 0.5 * body;
+    n += 0.25 * prevBody;
+    up = Math.abs(tempHigh - prevClose);
+    dn = Math.abs(tempLow - prevClose);
+    rg = Math.abs(tempHigh - tempLow);
+    k = (up > dn ? up : dn);
+    /* Wilder's three cases of R are this one max, since rg is up + dn or
+     * |up - dn|. Keep it branch-free: the case chain mispredicts on most
+     * bars of real data. The four backends' max builtins agree only while
+     * no operand is -0.0 or NaN, which holds while up and dn are finite.
+     */
+    r = ((up - 0.5 * dn) > (dn - 0.5 * up) ? (up - 0.5 * dn) : (dn - 0.5 * up));
+    r = (r > rg ? r : rg);
+    r += 0.25 * Math.abs(prevBody);
+    if (r === 0.0) {
+      swing = 0.0;
+    } else {
+      swing = 50.0 * (n / r) * (k / optInLimitMove);
+    }
+    outReal[outIdx] = swing;
+    outIdx += 1;
+    prevClose = tempClose;
+    prevBody = body;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function siPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInLimitMove: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('SI', 'startIdx', startIdx);
+  endIdx = requireInt32('SI', 'endIdx', endIdx);
+  optInLimitMove = requireReal('SI', 'limitMove', optInLimitMove);
+  requireIndexRange('SI', startIdx, endIdx);
+  const guardLookback = siLookbackPositional(optInLimitMove, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SI', PARAM_RANGES, optInLimitMove);
+  }
+  const guardStart = clampedStart('SI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SI', 'prices.open', inOpen, guardInLen);
+  requireLength('SI', 'prices.high', inHigh, guardInLen);
+  requireLength('SI', 'prices.low', inLow, guardInLen);
+  requireLength('SI', 'prices.close', inClose, guardInLen);
+  requireOutput('SI', 'outReal', outReal, guardOutLen, Float64Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.open');
+  }
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = siImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInLimitMove, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SI', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Wilder's Swing Index: one number rating each bar against the bar before it, from
+ * both bars' open and close and the current bar's high and low, signed by the
+ * direction of the swing. A strong close above the prior close on a wide range
+ * reads high and positive, a strong down swing reads high and negative. It is
+ * scaled against the limit move, the largest one-bar move the market allows, and
+ * stays between -100 and +100 while every move is within that limit. J. Welles
+ * Wilder Jr. introduced it in 1978 and trades its running total, ASI.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/si](https://ta-lib.org/functions/si).
+ *
+ * **Notes**
+ * - Wilder rounds each value to a whole number when working by hand; the output is
+ *   not rounded.
+ * - A bar that moves more than the limit move can read beyond -100 or +100; the
+ *   output is not clamped.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link siLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link SiOptions}.
+ * @returns `begIdx` and the values; see {@link SiResult}. Each output is a view of
+ *   its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, a real parameter that is not
+ *   a number, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { si } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = si({ open, high, low, close }, { limitMove: 3 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`asi`](https://ta-lib.org/functions/asi)
+ * @see [`wad`](https://ta-lib.org/functions/wad)
+ * @see [`trange`](https://ta-lib.org/functions/trange)
+ * @see [`bop`](https://ta-lib.org/functions/bop)
+ */
+export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SiOptions): SiResult {
+  requireArgument('SI', 'prices', prices);
+  const o = siOptionsOf('SI', options);
+  if (o.endIdx === undefined) {
+    requireSeries('SI', 'prices.open', prices.open);
+    requireSeries('SI', 'prices.high', prices.high);
+    requireSeries('SI', 'prices.low', prices.low);
+    requireSeries('SI', 'prices.close', prices.close);
+  }
+  let optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
+  const core = coreOf('SI', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('SI', 'startIdx', startIdx);
+  endIdx = requireInt32('SI', 'endIdx', endIdx);
+  optInLimitMove = requireReal('SI', 'limitMove', optInLimitMove);
+  requireIndexRange('SI', startIdx, endIdx);
+  const guardLookback = siLookbackPositional(optInLimitMove, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SI', PARAM_RANGES, optInLimitMove);
+  }
+  const guardStart = clampedStart('SI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SI', 'prices.open', inOpen, guardInLen);
+  requireLength('SI', 'prices.high', inHigh, guardInLen);
+  requireLength('SI', 'prices.low', inLow, guardInLen);
+  requireLength('SI', 'prices.close', inClose, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('SI', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.open');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = siImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInLimitMove, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

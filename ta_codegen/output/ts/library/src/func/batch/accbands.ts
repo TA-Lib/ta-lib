@@ -1,0 +1,408 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  RM       Robert Meier
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  120307 RM     Initial Version
+ *  120907 MF     Handling of a few limit cases
+ *  071226 MF,CC  Fused single-loop rewrite: maintain the three band running
+ *                sums (close for the middle band; the pointwise High/Low map for
+ *                the upper/lower bands) over one shared trailing window, instead
+ *                of two scratch buffers + three sma() calls. Enables streaming
+ *                and is bit-identical to the prior three-SMA form (verified vs
+ *                v0.6.4).
+ *  082326 MF,CC  Fix #253. Scale the High+Low cancellation test to its own
+ *                operands instead of the fixed TA_IS_ZERO band, which widened
+ *                the bands of any instrument quoted small enough to fall
+ *                under it.
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { smaLookbackPositional } from '../shared/sma.ts';
+import { PARAM_RANGES, accbandsLookbackPositional, accbandsOptionsOf } from '../shared/accbands.ts';
+import type { AccbandsOptions, AccbandsResult, accbandsLookback } from '../shared/accbands.ts';
+
+/** @internal */
+export function accbandsImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+): RetCode {
+  let periodTotalUpper = 0;
+  let periodTotalMiddle = 0;
+  let periodTotalLower = 0;
+  let tempUpper = 0;
+  let tempMiddle = 0;
+  let tempLower = 0;
+  let tempReal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 20;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = smaLookbackPositional(optInTimePeriod, core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Each band is a simple moving average maintained as a running sum over a
+   * shared trailing window (all three share optInTimePeriod, so one trailing
+   * index walks all three windows in lockstep):
+   *    middle = SMA( close )
+   *    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
+   *    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
+   * When high+low is zero the upper/lower map degenerates to high/low.
+   * Fusing the three moving averages into one loop is bit-identical to the
+   * former "two scratch buffers + three sma() calls": each accumulator's
+   * add/record/subtract order is unchanged, and the High/Low map is a pure
+   * function recomputed from the raw trailing bar.
+   */
+  periodTotalUpper = 0.0;
+  periodTotalMiddle = 0.0;
+  periodTotalLower = 0.0;
+  trailingIdx = startIdx - lookbackTotal;
+  /* Warm up the running sums with the initial period,
+   * except for the last value.
+   */
+  i = trailingIdx;
+  while (i < startIdx) {
+    /* The band factor 4*(H-L)/(H+L) is a ratio of two prices, so it is
+     * scale-free -- but H+L is a sum that CANCELS when the two prices have
+     * opposite signs, and the factor then blows up on what is left of the
+     * operands' last bits. Test the sum against ITS OWN operands, not against
+     * a fixed band: an absolute threshold answers "cancelled" for every bar
+     * of an instrument quoted small enough to fall under it, and widened
+     * every band it touched (issue #253). Same test on all three sites, so
+     * the bar that enters a running sum is the one that later leaves it.
+     */
+    tempReal = inHigh[i] + inLow[i];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
+      tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+      periodTotalUpper += inHigh[i] * (1 + tempReal);
+      periodTotalLower += inLow[i] * (1 - tempReal);
+    } else {
+      periodTotalUpper += inHigh[i];
+      periodTotalLower += inLow[i];
+    }
+    periodTotalMiddle += inClose[i];
+    i = i + 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Note that this algorithm allows the input and output to be the
+   * same buffer: every trailing bar is read before any output is written.
+   */
+  outIdx = 0;
+  while (i <= endIdx) {
+    /* Add the incoming bar to each running sum. */
+    tempReal = inHigh[i] + inLow[i];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
+      tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+      periodTotalUpper += inHigh[i] * (1 + tempReal);
+      periodTotalLower += inLow[i] * (1 - tempReal);
+    } else {
+      periodTotalUpper += inHigh[i];
+      periodTotalLower += inLow[i];
+    }
+    periodTotalMiddle += inClose[i];
+    i = i + 1;
+    /* Record the current window sums. */
+    tempUpper = periodTotalUpper;
+    tempMiddle = periodTotalMiddle;
+    tempLower = periodTotalLower;
+    /* Remove the trailing bar from each running sum. */
+    tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
+      tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+      periodTotalUpper -= inHigh[trailingIdx] * (1 + tempReal);
+      periodTotalLower -= inLow[trailingIdx] * (1 - tempReal);
+    } else {
+      periodTotalUpper -= inHigh[trailingIdx];
+      periodTotalLower -= inLow[trailingIdx];
+    }
+    periodTotalMiddle -= inClose[trailingIdx];
+    trailingIdx = trailingIdx + 1;
+    /* Write the three bands. */
+    outRealUpperBand[outIdx] = tempUpper / optInTimePeriod;
+    outRealMiddleBand[outIdx] = tempMiddle / optInTimePeriod;
+    outRealLowerBand[outIdx] = tempLower / optInTimePeriod;
+    outIdx = outIdx + 1;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function accbandsPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInTimePeriod: number,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ACCBANDS', 'startIdx', startIdx);
+  endIdx = requireInt32('ACCBANDS', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ACCBANDS', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ACCBANDS', startIdx, endIdx);
+  const guardLookback = accbandsLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ACCBANDS', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ACCBANDS', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ACCBANDS', 'prices.high', inHigh, guardInLen);
+  requireLength('ACCBANDS', 'prices.low', inLow, guardInLen);
+  requireLength('ACCBANDS', 'prices.close', inClose, guardInLen);
+  requireOutput('ACCBANDS', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  requireOutput('ACCBANDS', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  requireOutput('ACCBANDS', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.close');
+  }
+  if (overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outMiddleBand');
+  }
+  if (overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outLowerBand');
+  }
+  if (overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = accbandsImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ACCBANDS', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Acceleration Bands: three overlap lines around price. The middle band is an SMA
+ * of the close; the upper/lower bands are SMAs of the high/low scaled by an
+ * intraday-range factor.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/accbands](https://ta-lib.org/functions/accbands).
+ *
+ * **Notes**
+ * - **The input is assumed positive or zero.** A bar whose high and low cancel,
+ *   with the low below zero and the high above, adds its raw high and low to the
+ *   bands in place of the scaled terms, and one that nearly cancels sends the
+ *   bands far out. No error is returned.
+ *
+ * `outUpperBand[k]` is the value at input bar `begIdx + k`; every output is
+ * exactly as long as the number of values written, and nothing is padded. A range
+ * that ends before {@link accbandsLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AccbandsOptions}.
+ * @returns `begIdx` and the values; see {@link AccbandsResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type, two buffers sharing memory
+ *   or a buffer sharing memory with a `Float64Array` input it is not. Checked before
+ *   anything is written.
+ *
+ * @example
+ * ```ts
+ * import { accbands } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const {
+ *   begIdx,
+ *   outUpperBand,
+ *   outMiddleBand,
+ *   outLowerBand,
+ * } = accbands({ high, low, close }, { timePeriod: 20 });
+ * console.log(outUpperBand.length + ' values from bar ' + begIdx + ':');
+ * console.log('outUpperBand = [' + outUpperBand[0]?.toFixed(4) + ', ..., ' + outUpperBand[outUpperBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`sma`](https://ta-lib.org/functions/sma)
+ * @see [`bbands`](https://ta-lib.org/functions/bbands)
+ */
+export function accbands(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AccbandsOptions): AccbandsResult {
+  requireArgument('ACCBANDS', 'prices', prices);
+  const o = accbandsOptionsOf('ACCBANDS', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ACCBANDS', 'prices.high', prices.high);
+    requireSeries('ACCBANDS', 'prices.low', prices.low);
+    requireSeries('ACCBANDS', 'prices.close', prices.close);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ACCBANDS', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealUpperBandArg = o.outUpperBand;
+  const outRealMiddleBandArg = o.outMiddleBand;
+  const outRealLowerBandArg = o.outLowerBand;
+  startIdx = requireInt32('ACCBANDS', 'startIdx', startIdx);
+  endIdx = requireInt32('ACCBANDS', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ACCBANDS', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ACCBANDS', startIdx, endIdx);
+  const guardLookback = accbandsLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ACCBANDS', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ACCBANDS', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ACCBANDS', 'prices.high', inHigh, guardInLen);
+  requireLength('ACCBANDS', 'prices.low', inLow, guardInLen);
+  requireLength('ACCBANDS', 'prices.close', inClose, guardInLen);
+  if (outRealUpperBandArg !== undefined) {
+    requireOutput('ACCBANDS', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealMiddleBandArg !== undefined) {
+    requireOutput('ACCBANDS', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealLowerBandArg !== undefined) {
+    requireOutput('ACCBANDS', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
+  const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
+  const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.high');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.low');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.close');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.high');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.low');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.close');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.high');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.low');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.close');
+  }
+  if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outMiddleBand');
+  }
+  if (outRealUpperBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outLowerBand');
+  }
+  if (outRealMiddleBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = accbandsImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ACCBANDS', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
+}

@@ -106,7 +106,7 @@ fn backend_files(root: &Path, name: &str) -> Vec<(String, PathBuf, bool)> {
         (
             "ts".into(),
             root.join(format!(
-                "ta_codegen/output/ts/library/src/func/{}.ts",
+                "ta_codegen/output/ts/library/src/func/batch/{}.ts",
                 ta_codegen_lib::backends::common::camel_words(name)
             )),
             true,

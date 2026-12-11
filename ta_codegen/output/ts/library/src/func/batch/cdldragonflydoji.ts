@@ -1,0 +1,283 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  AC       Angelo Ciceri
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  011505 AC     Creation
+ *  100426 MF,CC  Remove the outInteger comment, which misstated the values
+ *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { CandleSettingType, Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { cdldragonflydojiLookbackPositional, cdldragonflydojiOptionsOf } from '../shared/cdldragonflydoji.ts';
+import type { CdldragonflydojiOptions, CdldragonflydojiResult, cdldragonflydojiLookback } from '../shared/cdldragonflydoji.ts';
+
+/** @internal */
+export function cdldragonflydojiImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outInteger: Int32Array,
+): RetCode {
+  let BodyDojiPeriodTotal = 0;
+  let ShadowVeryShortPeriodTotal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let BodyDojiTrailingIdx = 0;
+  let ShadowVeryShortTrailingIdx = 0;
+  let lookbackTotal = 0;
+  const BodyDoji_rangeType: number = core.candleSettings[CandleSettingType.BODY_DOJI].rangeType;
+  const BodyDoji_avgPeriod = core.candleSettings[CandleSettingType.BODY_DOJI].avgPeriod;
+  const BodyDoji_factor = core.candleSettings[CandleSettingType.BODY_DOJI].factor;
+  const ShadowVeryShort_rangeType: number = core.candleSettings[CandleSettingType.SHADOW_VERY_SHORT].rangeType;
+  const ShadowVeryShort_avgPeriod = core.candleSettings[CandleSettingType.SHADOW_VERY_SHORT].avgPeriod;
+  const ShadowVeryShort_factor = core.candleSettings[CandleSettingType.SHADOW_VERY_SHORT].factor;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = cdldragonflydojiLookbackPositional(core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  BodyDojiPeriodTotal = 0;
+  BodyDojiTrailingIdx = startIdx - BodyDoji_avgPeriod;
+  ShadowVeryShortPeriodTotal = 0;
+  ShadowVeryShortTrailingIdx = startIdx - ShadowVeryShort_avgPeriod;
+  i = BodyDojiTrailingIdx;
+  while (i < startIdx) {
+    BodyDojiPeriodTotal += ((BodyDoji_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyDoji_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyDoji_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  i = ShadowVeryShortTrailingIdx;
+  while (i < startIdx) {
+    ShadowVeryShortPeriodTotal += ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowVeryShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)));
+    i += 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   *
+   * Must have:
+   * - doji body
+   * - open and close at the high of the day = no or very short upper shadow
+   * - lower shadow (to distinguish from other dojis, here lower shadow should not be very short)
+   * The meaning of "doji" and "very short" is specified with TA_SetCandleSettings
+   */
+  outIdx = 0;
+  do {
+    if (Math.abs(inClose[i] - inOpen[i]) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyDoji_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyDoji_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh[i] - ((inClose[i] >= inOpen[i]) ? inClose[i] : inOpen[i])) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowVeryShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose[i] >= inOpen[i]) ? inOpen[i] : inClose[i]) - inLow[i]) > ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowVeryShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0))))) {
+      outInteger[outIdx++] = 100;
+    } else {
+      outInteger[outIdx++] = 0;
+    }
+    /* add the current range and subtract the first range: this is done after the pattern recognition
+     * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+     */
+    BodyDojiPeriodTotal += ((BodyDoji_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyDoji_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyDoji_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((BodyDoji_rangeType === 0) ? (Math.abs(inClose[BodyDojiTrailingIdx] - inOpen[BodyDojiTrailingIdx])) : ((BodyDoji_rangeType === 1) ? (inHigh[BodyDojiTrailingIdx] - inLow[BodyDojiTrailingIdx]) : ((BodyDoji_rangeType === 2) ? ((inHigh[BodyDojiTrailingIdx] - (((inClose[BodyDojiTrailingIdx]) >= (inOpen[BodyDojiTrailingIdx])) ? (inClose[BodyDojiTrailingIdx]) : (inOpen[BodyDojiTrailingIdx]))) + ((((inClose[BodyDojiTrailingIdx]) >= (inOpen[BodyDojiTrailingIdx])) ? (inOpen[BodyDojiTrailingIdx]) : (inClose[BodyDojiTrailingIdx])) - inLow[BodyDojiTrailingIdx])) : 0.0)));
+    ShadowVeryShortPeriodTotal += ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((ShadowVeryShort_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0))) - ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose[ShadowVeryShortTrailingIdx] - inOpen[ShadowVeryShortTrailingIdx])) : ((ShadowVeryShort_rangeType === 1) ? (inHigh[ShadowVeryShortTrailingIdx] - inLow[ShadowVeryShortTrailingIdx]) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh[ShadowVeryShortTrailingIdx] - (((inClose[ShadowVeryShortTrailingIdx]) >= (inOpen[ShadowVeryShortTrailingIdx])) ? (inClose[ShadowVeryShortTrailingIdx]) : (inOpen[ShadowVeryShortTrailingIdx]))) + ((((inClose[ShadowVeryShortTrailingIdx]) >= (inOpen[ShadowVeryShortTrailingIdx])) ? (inOpen[ShadowVeryShortTrailingIdx]) : (inClose[ShadowVeryShortTrailingIdx])) - inLow[ShadowVeryShortTrailingIdx])) : 0.0)));
+    i += 1;
+    BodyDojiTrailingIdx += 1;
+    ShadowVeryShortTrailingIdx += 1;
+  } while (i <= endIdx);
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function cdldragonflydojiPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  outInteger: Int32Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
+  requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  const guardStart = clampedStart('CDLDRAGONFLYDOJI', startIdx, cdldragonflydojiLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
+  requireOutput('CDLDRAGONFLYDOJI', 'outInteger', outInteger, guardOutLen, Int32Array);
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.open');
+  }
+  if (overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.high');
+  }
+  if (overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.low');
+  }
+  if (overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdldragonflydojiImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLDRAGONFLYDOJI', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Single-candle pattern: a doji (open and close nearly equal) sitting at the top
+ * of the range, with no meaningful upper shadow and a long lower shadow. A
+ * reversal signal, but its bullish/bearish meaning depends on the prior trend (the
+ * code does not judge direction). A hit marks a dragonfly doji; treated as a
+ * potential reversal, but direction (bullish/bearish) must be read from the trend
+ * it appears in.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/cdldragonflydoji](https://ta-lib.org/functions/cdldragonflydoji).
+ *
+ * **Notes**
+ * - Does not verify the prior trend that determines the pattern's bullish/bearish
+ *   meaning.
+ * - Bulkowski's testing found this reverses the prior trend only about 50% of the
+ *   time — statistically no better than a coin flip — and ranks 98th of 103
+ *   candlestick patterns for post-breakout performance.
+ *   ([thepatternsite.com](https://thepatternsite.com/Dragonfly.html))
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link cdldragonflydojiLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `high`: High price of each bar. `low`: Low price of each bar. `close`:
+ *   Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link CdldragonflydojiOptions}.
+ * @returns `begIdx` and the values; see {@link CdldragonflydojiResult}. Each
+ *   output is a view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an input too short for the
+ *   range, a buffer that is empty, too short or of the wrong type or a buffer
+ *   sharing memory with a `Float64Array` input it is not. Checked before anything is
+ *   written.
+ *
+ * @example
+ * ```ts
+ * import { cdldragonflydoji } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = cdldragonflydoji({ open, high, low, close });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0] + ', ..., ' + values[values.length - 1] + ']');
+ * ```
+ * @see [`cdldoji`](https://ta-lib.org/functions/cdldoji)
+ * @see [`cdlgravestonedoji`](https://ta-lib.org/functions/cdlgravestonedoji)
+ * @see [`cdllongleggeddoji`](https://ta-lib.org/functions/cdllongleggeddoji)
+ * @see [`cdltakuri`](https://ta-lib.org/functions/cdltakuri)
+ */
+export function cdldragonflydoji(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdldragonflydojiOptions): CdldragonflydojiResult {
+  requireArgument('CDLDRAGONFLYDOJI', 'prices', prices);
+  const o = cdldragonflydojiOptionsOf('CDLDRAGONFLYDOJI', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CDLDRAGONFLYDOJI', 'prices.open', prices.open);
+    requireSeries('CDLDRAGONFLYDOJI', 'prices.high', prices.high);
+    requireSeries('CDLDRAGONFLYDOJI', 'prices.low', prices.low);
+    requireSeries('CDLDRAGONFLYDOJI', 'prices.close', prices.close);
+  }
+  const core = coreOf('CDLDRAGONFLYDOJI', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
+  startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
+  requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  const guardStart = clampedStart('CDLDRAGONFLYDOJI', startIdx, cdldragonflydojiLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
+  requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLDRAGONFLYDOJI', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
+  }
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.open');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.high');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.low');
+  }
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLDRAGONFLYDOJI', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdldragonflydojiImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLDRAGONFLYDOJI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
+}

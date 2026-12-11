@@ -1,0 +1,514 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+import { EMAVariation } from '../../enums.ts';
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { fma } from '../../runtime/fma.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
+import type { ZlemaOptions, ZlemaResult } from '../shared/zlema.ts';
+import type { zlema } from '../batch/zlema.ts';
+
+/**** Streaming API *****/
+
+/**
+ * A live ZLEMA stream: one value per closed bar, bit-identical to {@link zlema}
+ * over the same series. Open it with {@link zlemaOpen} or
+ * {@link zlemaOpenAndFill}; there is nothing to close.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/zlema](https://ta-lib.org/functions/zlema).
+ */
+export class ZlemaStream {
+  /** @internal */
+  core: Core;
+  /** @internal */
+  optInTimePeriod: number = 0;
+  /** @internal */
+  emaBeta: number = 0;
+  /** @internal */
+  optInK_1: number = 0;
+  /** @internal */
+  prevMA: number = 0;
+  /** @internal */
+  ringPos_trailingIdx: number = 0;
+  /** @internal */
+  ringCap_trailingIdx: number = 0;
+  /** @internal */
+  ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
+  /** @internal */
+  cur_outReal: number = 0;
+  /** @internal */
+  outRangeBegIdx: number = 0;
+  /** @internal */
+  outRangeCount: number = 0;
+
+  private constructor(core: Core) {
+    this.core = core;
+  }
+
+  /** @internal */
+  static of(core: Core): ZlemaStream {
+    return new ZlemaStream(core);
+  }
+
+  /**
+   * The bars this stream has an output for, `[begIdx, begIdx + count)`, as
+   * {@link zlema} reports them over the same bars. Each accepted `update` and each
+   * `advance` adds one to `count`.
+   */
+  outRange(): OutRange {
+    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+  }
+
+  /**
+   * Counts one bar this stream was not fed: `outRange()` advances by one and
+   * `value()` keeps answering the previous output.
+   *
+   * @throws `TALibError` with code `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has
+   *   reached bar `Core.INDEX_MAX`.
+   */
+  advance(): void {
+    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+      throw streamFailure('ZLEMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
+    }
+    this.outRangeCount++;
+  }
+
+  /**
+   * Commits one closed bar and returns the new value.
+   *
+   * @param real - The bar's `real` value: Source price series, close by convention.
+   * @returns The new value.
+   * @throws `TALibError` with code `TA_BAD_PARAM` for a bar value that is not
+   *   finite, before anything moves. `TALibError` with code
+   *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
+   */
+  update(real: number): number {
+    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+      throw streamFailure('ZLEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    }
+    if (!Number.isFinite(real)) {
+      throw nonFiniteBar('ZLEMA update', 'real');
+    }
+    zlemaStepImpl(this, real);
+    this.outRangeCount++;
+    return this.cur_outReal;
+  }
+
+  /**
+   * What the next `update` with the same bar would return, committing nothing.
+   *
+   * @param real - The bar's `real` value: Source price series, close by convention.
+   * @returns The value `update` would return.
+   * @throws `TALibError` with code `TA_BAD_PARAM` for a bar value that is not
+   *   finite.
+   */
+  peek(real: number): number {
+    if (!Number.isFinite(real)) {
+      throw nonFiniteBar('ZLEMA peek', 'real');
+    }
+    const sp = this;
+    const inReal = real;
+    let cur_outReal = 0;
+    let prevMA = sp.prevMA;
+    let pkSlot0 = -1;
+    let pkVal0 = 0;
+    if (sp.optInTimePeriod === 1) {
+      cur_outReal = inReal;
+      return cur_outReal;
+    }
+    if (sp.ringCap_trailingIdx === 0) {
+      pkSlot0 = 0;
+      pkVal0 = inReal;
+    }
+    prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * (2.0 * inReal - ((sp.ringPos_trailingIdx !== pkSlot0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal0)));
+    cur_outReal = prevMA;
+    return cur_outReal;
+  }
+
+  /** The value at the last bar this stream counted; `peek` does not change it. */
+  value(): number {
+    return this.cur_outReal;
+  }
+
+  /**
+   * An independent fork: both streams evolve separately from here. Buffers are
+   * copied and sub-streams cloned; the `Core` is shared.
+   *
+   * @returns A stream at the same bar.
+   */
+  clone(): ZlemaStream {
+    const c = new ZlemaStream(this.core);
+    c.optInTimePeriod = this.optInTimePeriod;
+    c.emaBeta = this.emaBeta;
+    c.optInK_1 = this.optInK_1;
+    c.prevMA = this.prevMA;
+    c.ringPos_trailingIdx = this.ringPos_trailingIdx;
+    c.ringCap_trailingIdx = this.ringCap_trailingIdx;
+    c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
+    c.cur_outReal = this.cur_outReal;
+    c.outRangeBegIdx = this.outRangeBegIdx;
+    c.outRangeCount = this.outRangeCount;
+    return c;
+  }
+}
+
+function zlemaStepImpl(sp: ZlemaStream, inReal: number): void {
+  let ringPosL_trailingIdx = 0;
+  if (sp.optInTimePeriod === 1) {
+    sp.cur_outReal = inReal;
+    return;
+  }
+  if (sp.ringCap_trailingIdx === 0) {
+    sp.ring_trailingIdx_inReal[0] = inReal;
+  }
+  sp.prevMA = fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * (2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]));
+  sp.cur_outReal = sp.prevMA;
+  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+}
+
+function zlemaOpenImpl(
+  sp: ZlemaStream,
+  inReal: Float64Array,
+  startIdx: number,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+  outStride: number,
+): RetCode {
+  const core = sp.core;
+  let emaBeta = 0;
+  let optInK_1 = 0;
+  let tempReal = 0;
+  let prevMA = 0;
+  let i = 0;
+  let today = 0;
+  let trailingIdx = 0;
+  let outIdx = 0;
+  let lag = 0;
+  let lookbackTotal = 0;
+  const historyLen = inReal.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 30;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  if (optInTimePeriod === 1) {
+    let fillLb = zlemaLookbackPositional(optInTimePeriod, core);
+    if (startIdx > fillLb) {
+      fillLb = startIdx;
+    }
+    if (historyLen < fillLb + 1) {
+      return RetCode.INSUFFICIENT_HISTORY;
+    }
+    sp.optInTimePeriod = optInTimePeriod;
+    sp.emaBeta = 0;
+    sp.optInK_1 = 0;
+    sp.prevMA = 0;
+    sp.ringPos_trailingIdx = 0;
+    sp.ringCap_trailingIdx = 0;
+    sp.ring_trailingIdx_inReal = new Float64Array(1);
+    outBegIdx.value = fillLb;
+    outNBElement.value = historyLen - fillLb;
+    if (outStride === 0) {
+      outReal[0] = inReal[historyLen - 1];
+    } else {
+      for (let fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++) {
+        outReal[fillIdx] = inReal[fillLb + fillIdx];
+      }
+    }
+    sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+    return RetCode.SUCCESS;
+  }
+  emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
+  optInK_1 = 1.0 - emaBeta;
+  if (emaBeta < 0.5) {
+    emaBeta = 1.0 - optInK_1;
+  }
+  /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
+   * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
+   * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
+   * bit-for-bit equal to an EMA over a materialised de-lagged series, which
+   * is the strongest gate this function has. Reordering any one breaks that equality silently, and
+   * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
+   * twice, which is 5e-12 relative where 2c - l cancels.
+   */
+  lag = (((optInTimePeriod - 1) / 2) | 0);
+  lookbackTotal = zlemaLookbackPositional(optInTimePeriod, core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  outBegIdx.value = startIdx;
+  /* In-place safe (outReal == inReal): both of a bar's reads precede its
+   * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
+   * read never reaches a slot already written.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    trailingIdx = 0;
+    today = lag;
+    prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
+    today += 1;
+    trailingIdx += 1;
+  } else {
+    trailingIdx = startIdx - lookbackTotal;
+    today = trailingIdx + lag;
+    i = optInTimePeriod;
+    tempReal = 0.0;
+    while (i-- > 0) {
+      tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      today += 1;
+      trailingIdx += 1;
+    }
+    prevMA = tempReal / optInTimePeriod;
+  }
+  while (today <= startIdx) {
+    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    today += 1;
+    trailingIdx += 1;
+  }
+  outReal[((0 * outStride) | 0)] = prevMA;
+  outIdx = 1;
+  while (today <= endIdx) {
+    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    today += 1;
+    trailingIdx += 1;
+    outReal[((outIdx++ * outStride) | 0)] = prevMA;
+  }
+  outNBElement.value = outIdx;
+  const cap_trailingIdx = today - trailingIdx;
+  if (cap_trailingIdx < 0 || cap_trailingIdx > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
+  const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
+  capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
+  sp.optInTimePeriod = optInTimePeriod;
+  sp.emaBeta = emaBeta;
+  sp.optInK_1 = optInK_1;
+  sp.prevMA = prevMA;
+  sp.ringPos_trailingIdx = 0;
+  sp.ringCap_trailingIdx = cap_trailingIdx;
+  sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
+  sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function zlemaOpenAndFillInternal(
+  core: Core,
+  inReal: Float64Array,
+  startIdx: number,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): ZlemaStream {
+  const sp = ZlemaStream.of(core);
+  const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  sp.outRangeBegIdx = outBegIdx.value;
+  sp.outRangeCount = outNBElement.value;
+  if (retCode === RetCode.SUCCESS) {
+    return sp;
+  }
+  if (retCode === RetCode.INSUFFICIENT_HISTORY) {
+    throw insufficientHistory('ZLEMA openAndFill', inReal.length, startIdx, zlemaLookbackPositional(optInTimePeriod, core));
+  }
+  if (retCode === RetCode.BAD_PARAM && zlemaLookbackPositional(optInTimePeriod, core) < 0) {
+    throw rejectedParams('ZLEMA openAndFill', PARAM_RANGES, optInTimePeriod);
+  }
+  throw streamFailure('ZLEMA openAndFill', retCode);
+}
+
+/** @internal */
+export function zlemaOpenInternal(
+  core: Core,
+  inReal: Float64Array,
+  startIdx: number,
+  optInTimePeriod: number,
+): ZlemaStream {
+  const sp = ZlemaStream.of(core);
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const sink_outReal = new Float64Array(1);
+  const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  sp.outRangeBegIdx = outBegIdx.value;
+  sp.outRangeCount = outNBElement.value;
+  if (retCode === RetCode.SUCCESS) {
+    return sp;
+  }
+  if (retCode === RetCode.INSUFFICIENT_HISTORY) {
+    throw insufficientHistory('ZLEMA open', inReal.length, startIdx, zlemaLookbackPositional(optInTimePeriod, core));
+  }
+  if (retCode === RetCode.BAD_PARAM && zlemaLookbackPositional(optInTimePeriod, core) < 0) {
+    throw rejectedParams('ZLEMA open', PARAM_RANGES, optInTimePeriod);
+  }
+  throw streamFailure('ZLEMA open', retCode);
+}
+
+/** @internal */
+export function zlemaOpenPositional(
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  core: Core = Core.DEFAULT,
+): ZlemaStream {
+  optInTimePeriod = requireInt32('ZLEMA open', 'timePeriod', optInTimePeriod);
+  requireArgument('ZLEMA open', 'real', inReal);
+  requireHistory('ZLEMA open', 'real', inReal.length);
+  return zlemaOpenInternal(core, float64(inReal), 0, optInTimePeriod);
+}
+
+/** @internal */
+export function zlemaOpenAndFillPositional(
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): ZlemaStream {
+  optInTimePeriod = requireInt32('ZLEMA openAndFill', 'timePeriod', optInTimePeriod);
+  requireArgument('ZLEMA openAndFill', 'real', inReal);
+  requireHistory('ZLEMA openAndFill', 'real', inReal.length);
+  const guardLookback = zlemaLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ZLEMA openAndFill', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardOutLen = openFillCount('ZLEMA openAndFill', inReal.length, guardLookback);
+  requireOutput('ZLEMA openAndFill', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (outReal.buffer === inRealF64.buffer && outReal.byteOffset === inRealF64.byteOffset) {
+    throw sharedMemory('ZLEMA openAndFill', 'outReal', 'real');
+  }
+  if (guardOutLen > 0 && overlaps(outReal, inRealF64)) {
+    throw sharedMemory('ZLEMA openAndFill', 'outReal', 'real');
+  }
+  return zlemaOpenAndFillInternal(core, inRealF64, 0, optInTimePeriod, new MInteger(), new MInteger(), outReal);
+}
+
+/**
+ * Opens a live ZLEMA stream over the warm-up history: `value()` starts at the last
+ * history bar, bit-identical to {@link zlema} there.
+ *
+ * @param real - Warm-up history. Source price series, close by convention.
+ * @param options - The parameters and `core`; the function's other option keys are
+ *   ignored. See {@link ZlemaOptions}.
+ * @returns The stream, positioned on the last history bar.
+ * @throws `TALibError` with code `TA_INSUFFICIENT_HISTORY` for a history shorter
+ *   than `zlemaLookback(...) + 1` bars, an empty one included, and `TA_BAD_PARAM`
+ *   for options that are not a plain object, an option key the function does not
+ *   have, a `core` that is not a `Core`, an absent input, an integer parameter that
+ *   is not an int32 or a parameter outside its range.
+ *
+ * @example
+ * ```ts
+ * import { zlemaOpen } from 'ta-lib';
+ *
+ * const series = Float64Array.from({ length: 252 }, (_, i) =>
+ *   90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+ * const stream = zlemaOpen(series, { timePeriod: 30 });
+ * const peeked = stream.peek(100.9); // a forming bar: commits nothing
+ * const updated = stream.update(100.9); // the bar closes
+ * ```
+ */
+export function zlemaOpen(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaStream {
+  const o = zlemaOptionsOf('ZLEMA open', options);
+  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ZLEMA open', o.core);
+  return zlemaOpenPositional(real, optInTimePeriod, core);
+}
+
+/**
+ * {@link zlemaOpen} that also computes the outputs over the whole history in the
+ * same pass, bit-identically to {@link zlema}.
+ *
+ * @param real - Warm-up history. Source price series, close by convention.
+ * @param options - The parameters, `core` and output buffers; the function's other
+ *   option keys are ignored. See {@link ZlemaOptions}.
+ * @returns The stream, positioned on the last history bar, with `begIdx` and the
+ *   values over the history as {@link zlema} returns them; the range is the stream's
+ *   `outRange()`.
+ * @throws `TALibError` with code `TA_INSUFFICIENT_HISTORY` for a history shorter
+ *   than `zlemaLookback(...) + 1` bars, an empty one included, and `TA_BAD_PARAM`
+ *   for options that are not a plain object, an option key the function does not
+ *   have, a `core` that is not a `Core`, an absent input, an integer parameter that
+ *   is not an int32, a parameter outside its range or a buffer too short, of the
+ *   wrong type or starting where another buffer or a `Float64Array` input starts,
+ *   or, on a history long enough to open, one sharing memory with another buffer or
+ *   a `Float64Array` input.
+ *
+ * @example
+ * ```ts
+ * import { zlemaOpenAndFill } from 'ta-lib';
+ *
+ * const series = Float64Array.from({ length: 252 }, (_, i) =>
+ *   90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+ * const { stream, begIdx, values } = zlemaOpenAndFill(series, { timePeriod: 30 });
+ * // values[k] is the value at bar begIdx + k
+ * ```
+ */
+export function zlemaOpenAndFill(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaResult & { stream: ZlemaStream } {
+  const o = zlemaOptionsOf('ZLEMA openAndFill', options);
+  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ZLEMA openAndFill', o.core);
+  const capacity = fillCapacity(zlemaLookbackPositional(optInTimePeriod, core), real);
+  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
+  const stream = zlemaOpenAndFillPositional(real, optInTimePeriod, outReal, core);
+  const range = stream.outRange();
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
+}
+
+/** @internal */
+export function zlemaStepTape(sp: ZlemaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
+  sp.prevMA = fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * (2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]));
+  sp.cur_outReal = sp.prevMA;
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+/** @internal */
+export function zlemaPeekTape(sp: ZlemaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
+  let cur_outReal = 0;
+  let prevMA = sp.prevMA;
+  let pkSlot0 = -1;
+  let pkVal0 = 0;
+  pkSlot0 = tapeBase & tapeMask;
+  pkVal0 = inReal;
+  prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * (2.0 * inReal - ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0)));
+  cur_outReal = prevMA;
+  return cur_outReal;
+}
+
+/** @internal */
+export function zlemaTapeDetach(sp: ZlemaStream): number {
+  let reach = 0;
+  sp.ring_trailingIdx_inReal = new Float64Array(0);
+  if (sp.ringCap_trailingIdx > reach) {
+    reach = sp.ringCap_trailingIdx;
+  }
+  return reach;
+}

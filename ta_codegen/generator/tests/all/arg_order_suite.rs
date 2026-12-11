@@ -72,7 +72,7 @@ fn every_batch_call_takes_the_yaml_argument_order_in_every_language() {
         let rust = read(&root.join(format!("ta_codegen/output/rust/library/src/ta_func/{name}.rs")));
         let java = read(&root.join(format!("ta_codegen/output/java/fragments/Core_{upper}.java")));
         let csharp = read(&root.join(format!("ta_codegen/output/csharp/library/src/Core_{upper}.cs")));
-        let ts = read(&root.join(format!("ta_codegen/output/ts/library/src/func/{}.ts", camel_words(&func.name))));
+        let ts = read(&root.join(format!("ta_codegen/output/ts/library/src/func/batch/{}.ts", camel_words(&func.name))));
         let mut want_ts = want.clone();
         want_ts.push("core".to_string());
         let mut want_ts_api: Vec<String> = Vec::new();

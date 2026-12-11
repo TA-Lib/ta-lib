@@ -1,0 +1,238 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *
+ *
+ * Change history:
+ *
+ *  MMDDYY BY   Description
+ *  -------------------------------------------------------------------
+ *  010802 MF   Template creation.
+ *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, rocpLookbackPositional, rocpOptionsOf } from '../shared/rocp.ts';
+import type { RocpOptions, RocpResult, rocpLookback } from '../shared/rocp.ts';
+
+/** @internal */
+export function rocpImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inReal: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let inIdx = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let tempReal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 10;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* The interpretation of the rate of change varies widely depending
+   * which software and/or books you are refering to.
+   *
+   * The following is the table of Rate-Of-Change implemented in TA-LIB:
+   *       MOM     = (price - prevPrice)         [Momentum]
+   *       ROC     = ((price/prevPrice)-1)*100   [Rate of change]
+   *       ROCP    = (price-prevPrice)/prevPrice [Rate of change Percentage]
+   *       ROCR    = (price/prevPrice)           [Rate of change ratio]
+   *       ROCR100 = (price/prevPrice)*100       [Rate of change ratio 100 Scale]
+   *
+   * Here are the equivalent function in other software:
+   *       TA-Lib  |   Tradestation   |    Metastock
+   *       =================================================
+   *       MOM     |   Momentum       |    ROC (Point)
+   *       ROC     |   ROC            |    ROC (Percent)
+   *       ROCP    |   PercentChange  |    -
+   *       ROCR    |   -              |    -
+   *       ROCR100 |   -              |    MO
+   *
+   * The MOM function is the only one who is not normalized, and thus
+   * should be avoided for comparing different time serie of prices.
+   *
+   * ROC and ROCP are centered at zero and can have positive and negative
+   * value. Here are some equivalence:
+   *    ROC = ROCP/100
+   *        = ((price-prevPrice)/prevPrice)/100
+   *        = ((price/prevPrice)-1)*100
+   *
+   * ROCR and ROCR100 are ratio respectively centered at 1 and 100 and are
+   * always positive values.
+   */
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < optInTimePeriod) {
+    startIdx = optInTimePeriod;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Calculate Rate of change Ratio: (price / prevPrice) */
+  outIdx = 0;
+  inIdx = startIdx;
+  trailingIdx = startIdx - optInTimePeriod;
+  while (inIdx <= endIdx) {
+    tempReal = inReal[trailingIdx++];
+    if (tempReal !== 0.0) {
+      outReal[outIdx++] = (inReal[inIdx] - tempReal) / tempReal;
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+    inIdx += 1;
+  }
+  /* Set output limits. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function rocpPositional(
+  startIdx: number,
+  endIdx: number,
+  inReal: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('ROCP', 'startIdx', startIdx);
+  endIdx = requireInt32('ROCP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ROCP', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ROCP', startIdx, endIdx);
+  const guardLookback = rocpLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ROCP', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ROCP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ROCP', 'real', inReal, guardInLen);
+  requireOutput('ROCP', 'outReal', outReal, guardOutLen, Float64Array);
+  const inRealF64 = float64(inReal);
+  if (overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ROCP', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = rocpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ROCP', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Rate of change expressed as a fraction of the price timePeriod bars ago.
+ * Normalized and centered at zero (positive or negative). >0 rising vs N bars ago,
+ * \<0 falling; equals ROC/100.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/rocp](https://ta-lib.org/functions/rocp).
+ *
+ * **Notes**
+ * - **The input is assumed positive.** The price `timePeriod` bars back is the
+ *   divisor. Where it is exactly 0 the output is 0. Near zero the divisor is small
+ *   and the output very large; no error is returned. A series that reaches or
+ *   crosses zero, such as an oscillator or a spread, has no meaningful result
+ *   here.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link rocpLookback} is a success with empty outputs.
+ *
+ * @param real - Source price series.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link RocpOptions}.
+ * @returns `begIdx` and the values; see {@link RocpResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { rocp } from 'ta-lib';
+ *
+ * const series = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = rocp(series, { timePeriod: 10 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`roc`](https://ta-lib.org/functions/roc)
+ * @see [`rocr`](https://ta-lib.org/functions/rocr)
+ * @see [`rocr100`](https://ta-lib.org/functions/rocr100)
+ * @see [`mom`](https://ta-lib.org/functions/mom)
+ */
+export function rocp(real: ArrayLike<number>, options?: RocpOptions): RocpResult {
+  const o = rocpOptionsOf('ROCP', options);
+  if (o.endIdx === undefined) {
+    requireSeries('ROCP', 'real', real);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('ROCP', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('ROCP', 'startIdx', startIdx);
+  endIdx = requireInt32('ROCP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ROCP', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ROCP', startIdx, endIdx);
+  const guardLookback = rocpLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ROCP', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ROCP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ROCP', 'real', inReal, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('ROCP', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inRealF64 = float64(inReal);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ROCP', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = rocpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ROCP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

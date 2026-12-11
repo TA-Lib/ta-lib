@@ -1,0 +1,252 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  KL       Kevin Lin (@kevinlincg)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY   Description
+ *  -------------------------------------------------------------------
+ *  081226 KL   Initial version.
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, qstickLookbackPositional, qstickOptionsOf } from '../shared/qstick.ts';
+import type { QstickOptions, QstickResult, qstickLookback } from '../shared/qstick.ts';
+
+/** @internal */
+export function qstickImpl(
+  _core: Core,
+  startIdx: number,
+  endIdx: number,
+  inOpen: Float64Array,
+  inClose: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let periodTotal = 0;
+  let tempReal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 10;
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* Qstick (Chande & Kroll, The New Technical Trader, 1994): a simple moving
+   * average of the candle body, close minus open. Above zero means bodies
+   * were predominantly bullish over the window; the zero crossings are the
+   * signal.
+   *
+   * This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
+   * (inClose[x] - inOpen[x]), and deliberately nothing else: the same
+   * running-sum order, the same read-before-write of the trailing term, and
+   * the same divide by the period. Keeping the arithmetic identical is what
+   * makes the composed reference in test_composite.c -- TA_SUB followed by
+   * TA_SMA -- bit-exact rather than merely close, so any future drift in
+   * either path is a hard failure instead of a tolerance argument.
+   *
+   * In particular the last statement divides; it does NOT multiply by a
+   * precomputed 1/period. Tulip's qstick.c multiplies, which costs it up to
+   * one ULP against TA_SMA. Dividing buys the memcmp differential, which is
+   * the stronger of the two gates.
+   */
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = (optInTimePeriod - 1);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* Do the MA calculation using tight loops. */
+  /* Add-up the initial period, except for the last value. */
+  periodTotal = 0.0;
+  trailingIdx = startIdx - lookbackTotal;
+  i = trailingIdx;
+  if (optInTimePeriod > 1) {
+    while (i < startIdx) {
+      periodTotal += (inClose[i] - inOpen[i]);
+      i = i + 1;
+    }
+  }
+  /* Proceed with the calculation for the requested range.
+   * Note that this algorithm allows outReal to be the same
+   * buffer as either input.
+   */
+  outIdx = 0;
+  while (i <= endIdx) {
+    periodTotal += (inClose[i] - inOpen[i]);
+    i = i + 1;
+    tempReal = periodTotal;
+    periodTotal -= (inClose[trailingIdx] - inOpen[trailingIdx]);
+    trailingIdx = trailingIdx + 1;
+    outReal[outIdx] = tempReal / optInTimePeriod;
+    outIdx = outIdx + 1;
+  }
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function qstickPositional(
+  startIdx: number,
+  endIdx: number,
+  inOpen: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  requireIndexRange('QSTICK', startIdx, endIdx);
+  const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  requireOutput('QSTICK', 'outReal', outReal, guardOutLen, Float64Array);
+  const inOpenF64 = float64(inOpen);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('QSTICK', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Tushar Chande and Stanley Kroll's Qstick (*The New Technical Trader*, 1994): a
+ * simple moving average of the candle body, close minus open. It measures how
+ * bullish or bearish the bodies have been over the window, independently of the
+ * wicks — above zero the bodies closed up on balance, below zero they closed down,
+ * and the zero-line crossings are the signal.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/qstick](https://ta-lib.org/functions/qstick).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link qstickLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `open`: Open price of
+ *   each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link QstickOptions}.
+ * @returns `begIdx` and the values; see {@link QstickResult}. Each output is a
+ *   view of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { qstick } from 'ta-lib';
+ *
+ * const open = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = qstick({ open, close }, { timePeriod: 10 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`cmo`](https://ta-lib.org/functions/cmo)
+ * @see [`imi`](https://ta-lib.org/functions/imi)
+ * @see [`mom`](https://ta-lib.org/functions/mom)
+ * @see [`sma`](https://ta-lib.org/functions/sma)
+ */
+export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: QstickOptions): QstickResult {
+  requireArgument('QSTICK', 'prices', prices);
+  const o = qstickOptionsOf('QSTICK', options);
+  if (o.endIdx === undefined) {
+    requireSeries('QSTICK', 'prices.open', prices.open);
+    requireSeries('QSTICK', 'prices.close', prices.close);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('QSTICK', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inClose = prices.close;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  requireIndexRange('QSTICK', startIdx, endIdx);
+  const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('QSTICK', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inOpenF64 = float64(inOpen);
+  const inCloseF64 = float64(inClose);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('QSTICK', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

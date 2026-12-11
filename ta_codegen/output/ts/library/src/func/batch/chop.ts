@@ -1,0 +1,286 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  092926 MF,CC  Initial version (#469).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, chopLookbackPositional, chopOptionsOf } from '../shared/chop.ts';
+import type { ChopOptions, ChopResult, chopLookback } from '../shared/chop.ts';
+
+/** @internal */
+export function chopImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let today = 0;
+  let outIdx = 0;
+  let lookbackTotal = 0;
+  let i = 0;
+  let highest = 0;
+  let lowest = 0;
+  let sumTR = 0;
+  let logPeriod = 0;
+  let tempHT = 0;
+  let tempLT = 0;
+  let prevClose = 0;
+  let trueHigh = 0;
+  let trueLow = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 14;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  outBegIdx.value = 0;
+  outNBElement.value = 0;
+  lookbackTotal = chopLookbackPositional(optInTimePeriod, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    return RetCode.SUCCESS;
+  }
+  logPeriod = Math.log10(optInTimePeriod);
+  outIdx = 0;
+  today = startIdx;
+  while (today <= endIdx) {
+    /* Re-summed oldest to newest every bar, never a running total: a
+     * running total leaves a residue on a window of zero true ranges, which
+     * the exact guard below would then read as a trend.
+     */
+    highest = inHigh[today];
+    lowest = inLow[today];
+    sumTR = 0.0;
+    prevClose = 0.0;
+    for (i = optInTimePeriod; i >= 0; i -= 1) {
+      if (i < optInTimePeriod) {
+        tempHT = inHigh[today - i];
+        tempLT = inLow[today - i];
+        trueHigh = tempHT;
+        if (prevClose > trueHigh) {
+          trueHigh = prevClose;
+        }
+        trueLow = tempLT;
+        if (prevClose < trueLow) {
+          trueLow = prevClose;
+        }
+        sumTR += trueHigh - trueLow;
+        if (tempHT > highest) {
+          highest = tempHT;
+        }
+        if (tempLT < lowest) {
+          lowest = tempLT;
+        }
+      }
+      prevClose = inClose[today - i];
+    }
+    /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
+     * a NaN box, or a NaN sum over a non-empty box, must reach the log
+     * rather than read as 100.
+     * Keep the parenthesised quotient: it returns exactly 100 whenever the
+     * computed ratio is exactly the period.
+     */
+    if (highest - lowest <= 0.0 || sumTR <= 0.0) {
+      outReal[outIdx] = 100.0;
+    } else {
+      outReal[outIdx] = 100.0 * (Math.log10(sumTR / (highest - lowest)) / logPeriod);
+    }
+    outIdx += 1;
+    today += 1;
+  }
+  outBegIdx.value = startIdx;
+  outNBElement.value = outIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function chopPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInTimePeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('CHOP', 'startIdx', startIdx);
+  endIdx = requireInt32('CHOP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CHOP', 'timePeriod', optInTimePeriod);
+  requireIndexRange('CHOP', startIdx, endIdx);
+  const guardLookback = chopLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CHOP', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('CHOP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CHOP', 'prices.high', inHigh, guardInLen);
+  requireLength('CHOP', 'prices.low', inLow, guardInLen);
+  requireLength('CHOP', 'prices.close', inClose, guardInLen);
+  requireOutput('CHOP', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.low');
+  }
+  if (overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = chopImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CHOP', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Choppiness Index: a trend-versus-consolidation gauge, the true range travelled
+ * over a window against the height of the box its bars span. Devised by Bill
+ * Dreiss. Log-scaled so that a straight run reads 0 and bars that each fill the
+ * whole box read 100. Like ADX and VHF it measures whether the market is trending,
+ * not in which direction: low values mean a directional run, high values sideways
+ * chop.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/chop](https://ta-lib.org/functions/chop).
+ *
+ * **Notes**
+ * - The box is the window's highest high minus its lowest low. The 1993
+ *   publication instead spans the highest true high and the lowest true low, which
+ *   also reach the close just before each bar; that form is CHOPTR. The two differ
+ *   only on bars where the close before the window lies outside the window's
+ *   high-low range: a gap into the window.
+ * - Because a gap into the window adds to the true range but not to the box, CHOP
+ *   has no upper bound and can exceed 100.
+ * - A window with no box height, or no true range, reports 100.
+ * - Dreiss's 3-bar smoothing of the index is not built in; apply a moving average
+ *   to `outReal` to obtain it.
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link chopLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link ChopOptions}.
+ * @returns `begIdx` and the values; see {@link ChopResult}. Each output is a view
+ *   of its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { chop } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = chop({ high, low, close }, { timePeriod: 14 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`choptr`](https://ta-lib.org/functions/choptr)
+ * @see [`vhf`](https://ta-lib.org/functions/vhf)
+ * @see [`adx`](https://ta-lib.org/functions/adx)
+ * @see [`trange`](https://ta-lib.org/functions/trange)
+ */
+export function chop(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: ChopOptions): ChopResult {
+  requireArgument('CHOP', 'prices', prices);
+  const o = chopOptionsOf('CHOP', options);
+  if (o.endIdx === undefined) {
+    requireSeries('CHOP', 'prices.high', prices.high);
+    requireSeries('CHOP', 'prices.low', prices.low);
+    requireSeries('CHOP', 'prices.close', prices.close);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('CHOP', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('CHOP', 'startIdx', startIdx);
+  endIdx = requireInt32('CHOP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CHOP', 'timePeriod', optInTimePeriod);
+  requireIndexRange('CHOP', startIdx, endIdx);
+  const guardLookback = chopLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CHOP', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('CHOP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CHOP', 'prices.high', inHigh, guardInLen);
+  requireLength('CHOP', 'prices.low', inLow, guardInLen);
+  requireLength('CHOP', 'prices.close', inClose, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('CHOP', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.low');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('CHOP', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = chopImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CHOP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

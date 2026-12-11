@@ -1,0 +1,308 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  081626 MF,CC  Initial version (#227).
+ */
+
+import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { PARAM_RANGES, aoLookbackPositional, aoOptionsOf } from '../shared/ao.ts';
+import type { AoOptions, AoResult, aoLookback } from '../shared/ao.ts';
+
+/** @internal */
+export function aoImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  optInFastPeriod: number,
+  optInSlowPeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let sumFast = 0;
+  let sumSlow = 0;
+  let medianPrice = 0;
+  let tempReal = 0;
+  let i = 0;
+  let outIdx = 0;
+  let trailingFastIdx = 0;
+  let trailingSlowIdx = 0;
+  let lookbackTotal = 0;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInFastPeriod === Core.INTEGER_DEFAULT) {
+    optInFastPeriod = 5;
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
+    optInSlowPeriod = 34;
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  /* Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): the
+   * spread between a short and a long simple moving average of the median
+   * price, drawn as a zero-centred histogram.
+   *
+   *    median_t = (high_t + low_t) / 2
+   *    AO_t     = SMA(median, fast)_t - SMA(median, slow)_t
+   *
+   * Both legs are plain SMAs, so there is no seeding convention to get wrong
+   * and no cross-library divergence of the kind an EMA brings.
+   *
+   * This is two copies of ta_codegen/input/sma/sma.c walking one derived
+   * series, sharing a single pass: the same running-sum order, the same
+   * snapshot of each total before the trailing bar leaves it, and the same
+   * divide by the period. Keeping the arithmetic identical is what makes the
+   * composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
+   * and a TA_SUB -- bit-exact rather than merely close, so any future drift
+   * in either path is a hard failure instead of a tolerance argument.
+   *
+   * In particular each total is DIVIDED by its period; it is not multiplied
+   * by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
+   * costs it up to one ULP against TA_SMA. Dividing buys the memcmp
+   * differential, which is the stronger of the two gates (#117, #118).
+   *
+   * An inverted pair (fast > slow) is NOT swapped, unlike MACD and APO. The
+   * lookback is well defined either way and the result is simply -AO, so the
+   * swap would buy nothing and would have to be duplicated in ao_lookback.
+   */
+  /* Identify the minimum number of price bar needed
+   * to calculate at least one output.
+   */
+  lookbackTotal = aoLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
+  /* Move up the start index if there is not
+   * enough initial data.
+   */
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Make sure there is still something to evaluate. */
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  sumFast = 0.0;
+  sumSlow = 0.0;
+  trailingFastIdx = startIdx - (optInFastPeriod - 1);
+  trailingSlowIdx = startIdx - (optInSlowPeriod - 1);
+  /* Add-up both initial periods, except for the last value.
+   *
+   * One pass over the longer warm-up window replaces two overlapping passes.
+   * A bar inside the shorter window is added to that total as it is reached,
+   * so each total still accumulates exactly the same bars in exactly the same
+   * ascending order two separate loops would have given it -- which is what
+   * keeps each leg bit-identical to the TA_SMA called with this same startIdx.
+   */
+  i = startIdx - lookbackTotal;
+  while (i < startIdx) {
+    medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+    if (i >= trailingFastIdx) {
+      sumFast += medianPrice;
+    }
+    if (i >= trailingSlowIdx) {
+      sumSlow += medianPrice;
+    }
+    i = i + 1;
+  }
+  /* Proceed with the calculation for the requested range.
+   * Note that this algorithm allows outReal to be the same
+   * buffer as either input.
+   */
+  outIdx = 0;
+  while (i <= endIdx) {
+    medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+    sumFast += medianPrice;
+    sumSlow += medianPrice;
+    i = i + 1;
+    /* Snapshot the oscillator before either total drops its trailing bar,
+     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
+     */
+    tempReal = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
+    /* Read both trailing bars before writing the output. When startIdx is
+     * clamped to the lookback the longer window's trailing index equals
+     * outIdx exactly, so a store hoisted above this would read back the
+     * value it had just overwritten whenever the caller aliases outReal
+     * over inHigh or inLow.
+     */
+    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+    trailingFastIdx = trailingFastIdx + 1;
+    trailingSlowIdx = trailingSlowIdx + 1;
+    outReal[outIdx] = tempReal;
+    outIdx = outIdx + 1;
+  }
+  /* All done. Indicate the output limits and return. */
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function aoPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  optInFastPeriod: number,
+  optInSlowPeriod: number,
+  outReal: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('AO', 'startIdx', startIdx);
+  endIdx = requireInt32('AO', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('AO', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('AO', 'slowPeriod', optInSlowPeriod);
+  requireIndexRange('AO', startIdx, endIdx);
+  const guardLookback = aoLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('AO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod);
+  }
+  const guardStart = clampedStart('AO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AO', 'prices.high', inHigh, guardInLen);
+  requireLength('AO', 'prices.low', inLow, guardInLen);
+  requireOutput('AO', 'outReal', outReal, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AO', 'outReal', 'prices.high');
+  }
+  if (overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AO', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = aoImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AO', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Bill Williams' Awesome Oscillator (*New Trading Dimensions*, 1998): market
+ * momentum read as the spread between a short and a long simple moving average of
+ * the median price. It contrasts what the recent bars have done against a longer
+ * stretch of the same market, using the bar midpoint rather than the close so that
+ * intrabar range, not the settle, drives the reading. Above zero the short window
+ * sits higher than the long one and momentum is with the bulls; below zero it is
+ * with the bears. It is drawn as a zero-centred histogram, and the readings that
+ * get traded are the zero-line crossings, the twin-peaks divergence, and the run
+ * of consecutive same-side bars — which is why the sign and the bar-to-bar change
+ * matter more than the level. The oscillator is the first leg of Williams'
+ * Profitunity system, alongside the Alligator and the Accelerator/Decelerator
+ * ([`AC`](https://ta-lib.org/functions/ac)).
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/ao](https://ta-lib.org/functions/ao).
+ *
+ * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
+ * long as the number of values written, and nothing is padded. A range that ends
+ * before {@link aoLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link AoOptions}.
+ * @returns `begIdx` and the values; see {@link AoResult}. Each output is a view of
+ *   its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a parameter outside its range, an input too short for the range, a
+ *   buffer that is empty, too short or of the wrong type or a buffer sharing memory
+ *   with a `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { ao } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ *
+ * const { begIdx, values } = ao({ high, low }, { fastPeriod: 5, slowPeriod: 34 });
+ * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`apo`](https://ta-lib.org/functions/apo)
+ * @see [`macd`](https://ta-lib.org/functions/macd)
+ * @see [`medprice`](https://ta-lib.org/functions/medprice)
+ * @see [`ppo`](https://ta-lib.org/functions/ppo)
+ * @see [`ultosc`](https://ta-lib.org/functions/ultosc)
+ */
+export function ao(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AoOptions): AoResult {
+  requireArgument('AO', 'prices', prices);
+  const o = aoOptionsOf('AO', options);
+  if (o.endIdx === undefined) {
+    requireSeries('AO', 'prices.high', prices.high);
+    requireSeries('AO', 'prices.low', prices.low);
+  }
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  const core = coreOf('AO', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const outRealArg = o.outReal;
+  startIdx = requireInt32('AO', 'startIdx', startIdx);
+  endIdx = requireInt32('AO', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('AO', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('AO', 'slowPeriod', optInSlowPeriod);
+  requireIndexRange('AO', startIdx, endIdx);
+  const guardLookback = aoLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('AO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod);
+  }
+  const guardStart = clampedStart('AO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AO', 'prices.high', inHigh, guardInLen);
+  requireLength('AO', 'prices.low', inLow, guardInLen);
+  if (outRealArg !== undefined) {
+    requireOutput('AO', 'outReal', outRealArg, guardOutLen, Float64Array);
+  }
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('AO', 'outReal', 'prices.high');
+  }
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('AO', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = aoImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AO', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
+}

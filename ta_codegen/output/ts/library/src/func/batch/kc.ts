@@ -1,0 +1,405 @@
+// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  083126 MF,CC  First version (issue #273).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ */
+
+import { EMAVariation } from '../../enums.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { Core } from '../../runtime/core.ts';
+import { RetCode } from '../../runtime/errors.ts';
+import { MInteger } from '../../runtime/mInteger.ts';
+import { OutRange } from '../../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { atrPositional } from '../batch/atr.ts';
+import { emaLookbackPositional } from '../shared/ema.ts';
+import { emaPositional } from '../batch/ema.ts';
+import { typpricePositional } from '../batch/typprice.ts';
+import { PARAM_RANGES, kcLookbackPositional, kcOptionsOf } from '../shared/kc.ts';
+import type { KcOptions, KcResult, kcLookback } from '../shared/kc.ts';
+
+let kc_tempATR_slot: Float64Array | null = null;
+let kc_tempTP_slot: Float64Array | null = null;
+
+/** @internal */
+export function kcImpl(
+  core: Core,
+  startIdx: number,
+  endIdx: number,
+  inHigh: Float64Array,
+  inLow: Float64Array,
+  inClose: Float64Array,
+  optInTimePeriod: number,
+  optInATRPeriod: number,
+  optInNbDev: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+): RetCode {
+  let retCode: RetCode = RetCode.SUCCESS;
+  let i = 0;
+  let lookbackTotal = 0;
+  let emaLookback = 0;
+  let tpStartIdx = 0;
+  const tempBegIdx = new MInteger();
+  const tempNbElement = new MInteger();
+  let tempReal = 0;
+  let middle = 0;
+  let tempTP!: Float64Array;
+  let tempATR!: Float64Array;
+  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
+    return RetCode.OUT_OF_RANGE_START_INDEX;
+  }
+  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 20;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInATRPeriod === Core.INTEGER_DEFAULT) {
+    optInATRPeriod = 10;
+  } else if (optInATRPeriod < 1 || optInATRPeriod > 100000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInNbDev === Core.REAL_DEFAULT) {
+    optInNbDev = 2.0;
+  } else if ((optInNbDev = +optInNbDev, !(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX))) {
+    return RetCode.BAD_PARAM;
+  }
+  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+    return RetCode.BAD_PARAM;
+  }
+  emaLookback = emaLookbackPositional(optInTimePeriod, core);
+  lookbackTotal = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
+  /* Nothing to produce: the range ends before the lookback. Return before
+   * touching anything, so that a caller-supplied input which stops short of
+   * endIdx is never read past its end.
+   */
+  if (lookbackTotal > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  /* Each leg is the shipped function over this range, so nothing here
+   * over-warms the shorter one: a caller who
+   * wants the band converged sets TA_FUNC_UNST_ATR, exactly as they would when
+   * calling TA_ATR directly. The typical price is a derived input, so it is
+   * materialized only over the window the moving average reads.
+   */
+  /* The first-bar seed: the typical price starts on bar 0 so the moving
+   * average seeds there, and is entered at startIdx itself.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    tpStartIdx = 0;
+    emaLookback = startIdx;
+  } else {
+    tpStartIdx = startIdx - emaLookback;
+  }
+  tempTP = scratchF64(kc_tempTP_slot, endIdx - tpStartIdx + 1);
+  kc_tempTP_slot = null;
+  tempATR = scratchF64(kc_tempATR_slot, endIdx - startIdx + 1);
+  kc_tempATR_slot = null;
+  const _xr0 = typpricePositional(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP, core);
+  tempBegIdx.value = _xr0.begIdx;
+  tempNbElement.value = _xr0.count;
+  retCode = RetCode.SUCCESS;
+  /* The ATR consumes the price inputs before the moving average below writes
+   * the middle band, which may be aliased onto one of them.
+   */
+  const _xr1 = atrPositional(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR, core);
+  tempBegIdx.value = _xr1.begIdx;
+  tempNbElement.value = _xr1.count;
+  retCode = RetCode.SUCCESS;
+  /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
+   * either seed: the moving average's first output lands where the ATR's is.
+   */
+  const _xr2 = emaPositional(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand, core);
+  outBegIdx.value = _xr2.begIdx;
+  outNBElement.value = _xr2.count;
+  retCode = RetCode.SUCCESS;
+  if (outNBElement.value === 0) {
+    kc_tempTP_slot = keepScratch(kc_tempTP_slot, tempTP);
+    kc_tempATR_slot = keepScratch(kc_tempATR_slot, tempATR);
+    outNBElement.value = 0;
+    return retCode;
+  }
+  outBegIdx.value = startIdx;
+  for (i = 0; i < outNBElement.value; i += 1) {
+    middle = outRealMiddleBand[i];
+    tempReal = tempATR[i] * optInNbDev;
+    outRealUpperBand[i] = middle + tempReal;
+    outRealLowerBand[i] = middle - tempReal;
+  }
+  kc_tempTP_slot = keepScratch(kc_tempTP_slot, tempTP);
+  kc_tempATR_slot = keepScratch(kc_tempATR_slot, tempATR);
+  return RetCode.SUCCESS;
+}
+
+/** @internal */
+export function kcPositional(
+  startIdx: number,
+  endIdx: number,
+  inHigh: ArrayLike<number>,
+  inLow: ArrayLike<number>,
+  inClose: ArrayLike<number>,
+  optInTimePeriod: number,
+  optInATRPeriod: number,
+  optInNbDev: number,
+  outRealUpperBand: Float64Array,
+  outRealMiddleBand: Float64Array,
+  outRealLowerBand: Float64Array,
+  core: Core = Core.DEFAULT,
+): OutRange {
+  startIdx = requireInt32('KC', 'startIdx', startIdx);
+  endIdx = requireInt32('KC', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
+  optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
+  optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
+  requireIndexRange('KC', startIdx, endIdx);
+  const guardLookback = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('KC', PARAM_RANGES, optInTimePeriod, optInATRPeriod, optInNbDev);
+  }
+  const guardStart = clampedStart('KC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('KC', 'prices.high', inHigh, guardInLen);
+  requireLength('KC', 'prices.low', inLow, guardInLen);
+  requireLength('KC', 'prices.close', inClose, guardInLen);
+  requireOutput('KC', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  requireOutput('KC', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  requireOutput('KC', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+  }
+  if (overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+  }
+  if (overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+  }
+  if (overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+  }
+  if (overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('KC', 'outUpperBand', 'outMiddleBand');
+  }
+  if (overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('KC', 'outUpperBand', 'outLowerBand');
+  }
+  if (overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = kcImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('KC', retCode);
+  }
+  return new OutRange(outBegIdx.value, outNBElement.value);
+}
+
+/**
+ * Keltner Channels: three overlap lines around price. The centre line is an
+ * exponential moving average of the typical price; the outer bands sit a multiple
+ * of the Average True Range above and below it. The band width tracks volatility,
+ * so the channel widens in fast markets and narrows in quiet ones.
+ *
+ * Formula and more info at
+ * [ta-lib.org/functions/kc](https://ta-lib.org/functions/kc).
+ *
+ * **Notes**
+ * - Several incompatible indicators are published under the name "Keltner
+ *   Channel", disagreeing by percent rather than by rounding. This is the
+ *   typical-price centre line with a Wilder-smoothed Average True Range band, the
+ *   form implemented by TTR and ta4j.
+ * - Chester Keltner's 1960 original smooths the typical price with a simple moving
+ *   average and takes the band from the plain daily range; the widely charted
+ *   modern variant centres on the close instead. Expect a visible difference
+ *   against a package plotting either.
+ * - TTR ties the Average True Range period to the centre line's period. Here the
+ *   two are independent, so the band width can be tuned separately.
+ * - The centre line and the band are separate recursions, each with its own
+ *   warm-up. They are entered at their own lookbacks, so a caller who wants either
+ *   one converged sets that function's unstable period — `FuncUnstId.EMA` for the
+ *   centre line, `FuncUnstId.ATR` for the band.
+ *
+ * `outUpperBand[k]` is the value at input bar `begIdx + k`; every output is
+ * exactly as long as the number of values written, and nothing is padded. A range
+ * that ends before {@link kcLookback} is a success with empty outputs.
+ *
+ * @param prices - One series per price component this function reads, all of one
+ *   length; other components may be present and are ignored. `high`: High price of
+ *   each bar. `low`: Low price of each bar. `close`: Close price of each bar.
+ * @param options - Parameters, the range `startIdx` to `endIdx` (inclusive),
+ *   `core` and output buffers, each optional; see {@link KcOptions}.
+ * @returns `begIdx` and the values; see {@link KcResult}. Each output is a view of
+ *   its buffer, the caller's or a new one.
+ * @throws `TALibError` with code `TA_OUT_OF_RANGE_START_INDEX` or
+ *   `TA_OUT_OF_RANGE_END_INDEX` for a range outside `0..Core.INDEX_MAX` or ending
+ *   before it starts, and `TA_BAD_PARAM` for options that are not a plain object, an
+ *   option key the function does not have, a `core` that is not a `Core`, an absent
+ *   or empty input, a range bound that is not an int32, an integer parameter that is
+ *   not an int32, a real parameter that is not a number, a parameter outside its
+ *   range, an input too short for the range, a buffer that is empty, too short or of
+ *   the wrong type, two buffers sharing memory or a buffer sharing memory with a
+ *   `Float64Array` input it is not. Checked before anything is written.
+ *
+ * @example
+ * ```ts
+ * import { kc } from 'ta-lib';
+ *
+ * const high = new Float64Array(252); // your data, oldest first
+ * const low = new Float64Array(252); // your data, oldest first
+ * const close = new Float64Array(252); // your data, oldest first
+ *
+ * const {
+ *   begIdx,
+ *   outUpperBand,
+ *   outMiddleBand,
+ *   outLowerBand,
+ * } = kc({ high, low, close }, { timePeriod: 20, atrPeriod: 10, nbDev: 2 });
+ * console.log(outUpperBand.length + ' values from bar ' + begIdx + ':');
+ * console.log('outUpperBand = [' + outUpperBand[0]?.toFixed(4) + ', ..., ' + outUpperBand[outUpperBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
+ * console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
+ * ```
+ * @see [`ema`](https://ta-lib.org/functions/ema)
+ * @see [`atr`](https://ta-lib.org/functions/atr)
+ * @see [`typprice`](https://ta-lib.org/functions/typprice)
+ * @see [`bbands`](https://ta-lib.org/functions/bbands)
+ * @see [`accbands`](https://ta-lib.org/functions/accbands)
+ */
+export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: KcOptions): KcResult {
+  requireArgument('KC', 'prices', prices);
+  const o = kcOptionsOf('KC', options);
+  if (o.endIdx === undefined) {
+    requireSeries('KC', 'prices.high', prices.high);
+    requireSeries('KC', 'prices.low', prices.low);
+    requireSeries('KC', 'prices.close', prices.close);
+  }
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInATRPeriod = orDefault(o.atrPeriod, Core.INTEGER_DEFAULT);
+  let optInNbDev = orDefault(o.nbDev, Core.REAL_DEFAULT);
+  const core = coreOf('KC', o.core);
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const outRealUpperBandArg = o.outUpperBand;
+  const outRealMiddleBandArg = o.outMiddleBand;
+  const outRealLowerBandArg = o.outLowerBand;
+  startIdx = requireInt32('KC', 'startIdx', startIdx);
+  endIdx = requireInt32('KC', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
+  optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
+  optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
+  requireIndexRange('KC', startIdx, endIdx);
+  const guardLookback = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('KC', PARAM_RANGES, optInTimePeriod, optInATRPeriod, optInNbDev);
+  }
+  const guardStart = clampedStart('KC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('KC', 'prices.high', inHigh, guardInLen);
+  requireLength('KC', 'prices.low', inLow, guardInLen);
+  requireLength('KC', 'prices.close', inClose, guardInLen);
+  if (outRealUpperBandArg !== undefined) {
+    requireOutput('KC', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealMiddleBandArg !== undefined) {
+    requireOutput('KC', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
+  }
+  if (outRealLowerBandArg !== undefined) {
+    requireOutput('KC', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
+  const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
+  const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+  }
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+  }
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+  }
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+  }
+  if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('KC', 'outUpperBand', 'outMiddleBand');
+  }
+  if (outRealUpperBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('KC', 'outUpperBand', 'outLowerBand');
+  }
+  if (outRealMiddleBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('KC', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = kcImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('KC', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
+}
