@@ -117,6 +117,7 @@ import * as CTI from '../library/src/func/cti.ts';
 import * as CUMSUM from '../library/src/func/cumsum.ts';
 import * as CVI from '../library/src/func/cvi.ts';
 import * as DEMA from '../library/src/func/dema.ts';
+import * as DISPARITY from '../library/src/func/disparity.ts';
 import * as DIV from '../library/src/func/div.ts';
 import * as DONCHIAN from '../library/src/func/donchian.ts';
 import * as DOSC from '../library/src/func/dosc.ts';
@@ -971,6 +972,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['CUMSUM', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['CVI', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
   ['DEMA', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
+  ['DISPARITY', { exported: true, perIn: 8, perOut: 8, declined: (o) => [7, 15, 16].includes(o[1]) }],
   ['DIV', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
   ['DONCHIAN', { exported: true, perIn: 16, perOut: 24, declined: () => false }],
   ['DOSC', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
@@ -1244,6 +1246,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_CUMSUM"',
   '"TA_CVI"',
   '"TA_DEMA"',
+  '"TA_DISPARITY"',
   '"TA_DIV"',
   '"TA_DONCHIAN"',
   '"TA_DOSC"',
@@ -11601,6 +11604,99 @@ function handle_DEMA(p: Params): string {
     usedFloat = 1;
   }
   const rideFields = wasmEngine ? '' : rideDema(core, p, endIdx, inReal, optInTimePeriod);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
+function handle_DISPARITY(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inReal = pre ? refClose.slice(0, refN) : f64Array(p, 'inReal');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inReal = benchMode === 0 ? inReal : warmView(inReal, endIdx + 1);
+  const optInTimePeriod = int(p, 'optInTimePeriod', Core.INTEGER_DEFAULT);
+  const optInMAType = int(p, 'optInMAType', Core.INTEGER_DEFAULT) as MAType;
+  const outLen = outLength(p, startIdx, endIdx, DISPARITY.disparityLookback({ timePeriod: optInTimePeriod, maType: optInMAType, core }));
+  const out0 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('DISPARITY') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          DISPARITY.disparityOpen(warm_inReal, { timePeriod: optInTimePeriod, maType: optInMAType, core });
+        } else {
+          const wh = DISPARITY.disparityOpenAndFill(warm_inReal, { timePeriod: optInTimePeriod, maType: optInMAType, core, outReal: out0 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.values.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.disparity(inReal, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.disparity(inReal, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = DISPARITY.disparity(inReal, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.disparity(Float32Array.from(inReal), { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.disparity(Float32Array.from(inReal), { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+      } else {
+        const r = DISPARITY.disparity(Float32Array.from(inReal), { timePeriod: optInTimePeriod, maType: optInMAType, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideDisparity(core, p, endIdx, inReal, optInTimePeriod, optInMAType);
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
 }
 
@@ -25668,6 +25764,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_CUMSUM', handle_CUMSUM],
   ['TA_CVI', handle_CVI],
   ['TA_DEMA', handle_DEMA],
+  ['TA_DISPARITY', handle_DISPARITY],
   ['TA_DIV', handle_DIV],
   ['TA_DONCHIAN', handle_DONCHIAN],
   ['TA_DOSC', handle_DOSC],
@@ -43671,6 +43768,182 @@ function sv_DEMA(p: Params): string {
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
             const stA = DEMA.demaOpenInternal(c2, fz_c.slice(0, svN), Sidx, optInTimePeriod);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
+function sv_DISPARITY(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const svK = int(p, 'unstablePeriod', 0);
+  const optInTimePeriod = int(p, 'optInTimePeriod', 20);
+  const _raw_optInMAType = int(p, 'optInMAType', MAType.DEFAULT);
+  const optInMAType = _raw_optInMAType as MAType;
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    let c2: Core;
+    try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
+    catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
+    let rc: number;
+    try { const _svr = DISPARITY.disparity(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = DISPARITY.disparityLookback({ timePeriod: optInTimePeriod, maType: optInMAType, core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { DISPARITY.disparityOpen(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = DISPARITY.disparityOpenAndFill(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, core: c2, outReal: f0 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.values.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { DISPARITY.disparityOpenAndFill(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, core: c2, outReal: fz_c }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: DISPARITY.DisparityStream;
+      try { st = DISPARITY.disparityOpen(fz_c.slice(0, P), { timePeriod: optInTimePeriod, maType: optInMAType, core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      if (svXtierNe(st.value(), b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        let pk = 0;
+        try { pk = st.peek(fz_c[t]); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+          let rp = 0;
+          try { rp = st.peek(fz_c[t]); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp, pk)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        const up = st.update(fz_c[t]);
+        if (pkTook && svBne(pk, up)) peekAll = false;
+        try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+        if (svBne(st.value(), up)) allOk = false;
+        if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = DISPARITY.disparityOpenAndFill(fz_c.slice(0, p0), { timePeriod: optInTimePeriod, maType: optInMAType, core: c2, outReal: f0 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          for (let t = p0; t < mid; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            const uB = sB.update(fz_c[t]);
+            fk0[t] = uB;
+            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { DISPARITY.disparityOpen(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, maType: optInMAType, core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { DISPARITY.disparityOpenAndFill(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, maType: optInMAType, core: c2, outReal: f0 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    try {
+      const sD = DISPARITY.disparityOpen(fz_c, { timePeriod: Core.INTEGER_DEFAULT, maType: optInMAType, core: c2 });
+      const sE = DISPARITY.disparityOpen(fz_c, { timePeriod: 20, maType: optInMAType, core: c2 });
+      if (svBne(sD.value(), sE.value())) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+    } catch (e) { svRejected(e); }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { const _svr = DISPARITY.disparity(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = DISPARITY.disparityOpenInternal(c2, fz_c.slice(0, svN), Sidx, optInTimePeriod, optInMAType);
             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
             if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
           } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
@@ -70082,6 +70355,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_CUMSUM': return sv_CUMSUM(p);
     case 'TA_CVI': return sv_CVI(p);
     case 'TA_DEMA': return sv_DEMA(p);
+    case 'TA_DISPARITY': return sv_DISPARITY(p);
     case 'TA_DIV': return sv_DIV(p);
     case 'TA_DONCHIAN': return sv_DONCHIAN(p);
     case 'TA_DOSC': return sv_DOSC(p);
@@ -81188,6 +81462,105 @@ function rideBodyDema(core: Core, p: Params, endIdx: number, inReal: Float64Arra
     const fb0 = new Float64Array(m);
     try {
       const f2 = DEMA.demaOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideDisparity(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number, optInMAType: MAType): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyDisparity(core, p, endIdx, inReal, optInTimePeriod, optInMAType, r);
+  return r.emit();
+}
+
+function rideBodyDisparity(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number, optInMAType: MAType, r: RideResult): void {
+  r.lb = DISPARITY.disparityLookback({ timePeriod: optInTimePeriod, maType: optInMAType, core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inReal.length < navail) navail = inReal.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_DISPARITY');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMix(hash, optInTimePeriod);
+  hash = rideMix(hash, optInMAType);
+  hash = rideMixArr(hash, inReal, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = DISPARITY.disparity(inReal.slice(0, m), { timePeriod: optInTimePeriod, maType: optInMAType, startIdx: 0, endIdx: m - 1, core, outReal: rb0 }); beg = _rr.begIdx; nb = _rr.values.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { DISPARITY.disparityOpen(inReal.slice(0, m), { timePeriod: optInTimePeriod, maType: optInMAType, core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    try { DISPARITY.disparityOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, maType: optInMAType, core, outReal: fb0 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = DISPARITY.disparityOpen(inReal.slice(0, lb + 1), { timePeriod: optInTimePeriod, maType: optInMAType, core });
+    let uv = st.value();
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uv); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      uv = st.update(inReal[t]);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uv); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    try {
+      const f2 = DISPARITY.disparityOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, maType: optInMAType, core, outReal: fb0 });
       const st2 = f2.stream;
       if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
       if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }

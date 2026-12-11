@@ -4618,6 +4618,48 @@ static const TA_VOptSpec TA_VOpt_DEMA[] = {
    { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 30.0 },
 };
 
+static TA_RetCode TA_DISPARITY_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DISPARITY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               (TA_MAType)(int)optIn[1] /* optInMAType */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_DISPARITY_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_DISPARITY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               (TA_MAType)(int)optIn[1] /* optInMAType */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_DISPARITY[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_DISPARITY[] = { 0 };
+static const TA_VOptSpec TA_VOpt_DISPARITY[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 20.0 },
+   { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
+};
+
 static TA_RetCode TA_DIV_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11076,6 +11118,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      2, TA_VIn_CVI, 2, TA_VOpt_CVI, 1, TA_VOutIsInt_CVI, 0 },
    { "DEMA", TA_DEMA_VFrameD, TA_DEMA_VFrameS,
      1, TA_VIn_DEMA, 1, TA_VOpt_DEMA, 1, TA_VOutIsInt_DEMA, 0 },
+   { "DISPARITY", TA_DISPARITY_VFrameD, TA_DISPARITY_VFrameS,
+     1, TA_VIn_DISPARITY, 2, TA_VOpt_DISPARITY, 1, TA_VOutIsInt_DISPARITY, 0 },
    { "DIV", TA_DIV_VFrameD, TA_DIV_VFrameS,
      2, TA_VIn_DIV, 0, NULL, 1, TA_VOutIsInt_DIV, 0 },
    { "DONCHIAN", TA_DONCHIAN_VFrameD, TA_DONCHIAN_VFrameS,
@@ -11372,6 +11416,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 253
+#define TA_VARIANT_TABLE_SIZE 254
 
 #endif /* TA_VARIANT_FRAME_H */

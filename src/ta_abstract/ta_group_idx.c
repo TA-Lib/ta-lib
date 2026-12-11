@@ -146,6 +146,7 @@ extern const TA_FuncDef TA_DEF_CTI;
 extern const TA_FuncDef TA_DEF_CUMSUM;
 extern const TA_FuncDef TA_DEF_CVI;
 extern const TA_FuncDef TA_DEF_DEMA;
+extern const TA_FuncDef TA_DEF_DISPARITY;
 extern const TA_FuncDef TA_DEF_DIV;
 extern const TA_FuncDef TA_DEF_DONCHIAN;
 extern const TA_FuncDef TA_DEF_DOSC;
@@ -410,6 +411,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_COPPOCK,
 &TA_DEF_CRSI,
 &TA_DEF_CTI,
+&TA_DEF_DISPARITY,
 &TA_DEF_DOSC,
 &TA_DEF_DPO,
 &TA_DEF_DX,

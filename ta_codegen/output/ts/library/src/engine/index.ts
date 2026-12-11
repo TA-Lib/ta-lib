@@ -253,6 +253,8 @@ export { cvi, cviLookback, cviDisplayShift, cviOpen, cviOpenAndFill, CviStream }
 export type { CviOptions, CviResult } from './func/cvi.ts';
 export { dema, demaLookback, demaDisplayShift, demaOpen, demaOpenAndFill, DemaStream } from './func/dema.ts';
 export type { DemaOptions, DemaResult } from './func/dema.ts';
+export { disparity, disparityLookback, disparityDisplayShift, disparityOpen, disparityOpenAndFill, DisparityStream } from './func/disparity.ts';
+export type { DisparityOptions, DisparityResult } from './func/disparity.ts';
 export { div, divLookback, divDisplayShift, divOpen, divOpenAndFill, DivStream } from './func/div.ts';
 export type { DivOptions, DivResult } from './func/div.ts';
 export { donchian, donchianLookback, donchianDisplayShift, donchianOpen, donchianOpenAndFill, DonchianStream, DonchianOut } from './func/donchian.ts';

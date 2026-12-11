@@ -303,6 +303,7 @@ public final class Functions {
       put(m, f_CUMSUM());
       put(m, f_CVI());
       put(m, f_DEMA());
+      put(m, f_DISPARITY());
       put(m, f_DIV());
       put(m, f_DONCHIAN());
       put(m, f_DOSC());
@@ -2048,6 +2049,27 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+         ));
+   }
+
+   private static FuncInfo f_DISPARITY() {
+      return new FuncInfo(
+         "DISPARITY", "Momentum Indicators", "Disparity Index", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 20.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
+               "MA Type", "Type of Moving Average", 0.0,
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
          ));
    }
 

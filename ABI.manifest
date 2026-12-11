@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3333
+function-count 3346
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -1266,6 +1266,16 @@ function TA_RetCode TA_DEMA_OutRange(const TA_DEMA_Stream *, int *, int *)
 function TA_RetCode TA_DEMA_Peek(const TA_DEMA_Stream *, double, double *)
 function TA_RetCode TA_DEMA_Update(TA_DEMA_Stream *, double, double *)
 function TA_RetCode TA_DEMA_Value(const TA_DEMA_Stream *, double *)
+function TA_RetCode TA_DISPARITY(int, int, const double *, int, TA_MAType, int *, int *, double *)
+function TA_RetCode TA_DISPARITY_Advance(TA_DISPARITY_Stream *)
+function TA_RetCode TA_DISPARITY_Clone(const TA_DISPARITY_Stream *, TA_DISPARITY_Stream **)
+function TA_RetCode TA_DISPARITY_Close(TA_DISPARITY_Stream *)
+function TA_RetCode TA_DISPARITY_Open(TA_DISPARITY_Stream **, const double *, int, int, TA_MAType, double *)
+function TA_RetCode TA_DISPARITY_OpenAndFill(TA_DISPARITY_Stream **, const double *, int, int, TA_MAType, int *, int *, double *)
+function TA_RetCode TA_DISPARITY_OutRange(const TA_DISPARITY_Stream *, int *, int *)
+function TA_RetCode TA_DISPARITY_Peek(const TA_DISPARITY_Stream *, double, double *)
+function TA_RetCode TA_DISPARITY_Update(TA_DISPARITY_Stream *, double, double *)
+function TA_RetCode TA_DISPARITY_Value(const TA_DISPARITY_Stream *, double *)
 function TA_RetCode TA_DIV(int, int, const double *, const double *, int *, int *, double *)
 function TA_RetCode TA_DIV_Advance(TA_DIV_Stream *)
 function TA_RetCode TA_DIV_Clone(const TA_DIV_Stream *, TA_DIV_Stream **)
@@ -2590,6 +2600,7 @@ function TA_RetCode TA_S_CTI(int, int, const float *, int, int *, int *, double 
 function TA_RetCode TA_S_CUMSUM(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_CVI(int, int, const float *, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_DEMA(int, int, const float *, int, int *, int *, double *)
+function TA_RetCode TA_S_DISPARITY(int, int, const float *, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_DIV(int, int, const float *, const float *, int *, int *, double *)
 function TA_RetCode TA_S_DONCHIAN(int, int, const float *, const float *, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_S_DOSC(int, int, const float *, int, int, int, int, int *, int *, double *)
@@ -3240,6 +3251,8 @@ function int TA_CVI_DisplayShift(int, int, int)
 function int TA_CVI_Lookback(int, int)
 function int TA_DEMA_DisplayShift(int, int)
 function int TA_DEMA_Lookback(int)
+function int TA_DISPARITY_DisplayShift(int, TA_MAType, int)
+function int TA_DISPARITY_Lookback(int, TA_MAType)
 function int TA_DIV_DisplayShift(int)
 function int TA_DIV_Lookback(void)
 function int TA_DONCHIAN_DisplayShift(int, int)

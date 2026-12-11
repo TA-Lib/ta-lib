@@ -146,6 +146,7 @@ import * as m_cti from '../src/func/cti.ts';
 import * as m_cumsum from '../src/func/cumsum.ts';
 import * as m_cvi from '../src/func/cvi.ts';
 import * as m_dema from '../src/func/dema.ts';
+import * as m_disparity from '../src/func/disparity.ts';
 import * as m_div from '../src/func/div.ts';
 import * as m_donchian from '../src/func/donchian.ts';
 import * as m_dosc from '../src/func/dosc.ts';
@@ -2012,6 +2013,54 @@ const PROBES: Probe[] = [
     vectors: [
       ['defaults', Core.INTEGER_DEFAULT],
       ['minimums', 1],
+    ],
+  },
+  {
+    name: 'DISPARITY',
+    batch: m_disparity.disparityPositional,
+    body: m_disparity.disparityImpl,
+    lookback: m_disparity.disparityLookbackPositional,
+    open: m_disparity.disparityOpenPositional,
+    fill: m_disparity.disparityOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['minimums', 2, MAType.DEFAULT],
+      ['optInMAType=SMA', Core.INTEGER_DEFAULT, MAType.SMA],
+      ['optInMAType=SMA, periods doubled', 40, MAType.SMA],
+      ['optInMAType=EMA', Core.INTEGER_DEFAULT, MAType.EMA],
+      ['optInMAType=EMA, periods doubled', 40, MAType.EMA],
+      ['optInMAType=WMA', Core.INTEGER_DEFAULT, MAType.WMA],
+      ['optInMAType=WMA, periods doubled', 40, MAType.WMA],
+      ['optInMAType=DEMA', Core.INTEGER_DEFAULT, MAType.DEMA],
+      ['optInMAType=DEMA, periods doubled', 40, MAType.DEMA],
+      ['optInMAType=TEMA', Core.INTEGER_DEFAULT, MAType.TEMA],
+      ['optInMAType=TEMA, periods doubled', 40, MAType.TEMA],
+      ['optInMAType=TRIMA', Core.INTEGER_DEFAULT, MAType.TRIMA],
+      ['optInMAType=TRIMA, periods doubled', 40, MAType.TRIMA],
+      ['optInMAType=KAMA', Core.INTEGER_DEFAULT, MAType.KAMA],
+      ['optInMAType=KAMA, periods doubled', 40, MAType.KAMA],
+      ['optInMAType=MAMA', Core.INTEGER_DEFAULT, MAType.MAMA],
+      ['optInMAType=MAMA, periods doubled', 40, MAType.MAMA],
+      ['optInMAType=T3', Core.INTEGER_DEFAULT, MAType.T3],
+      ['optInMAType=T3, periods doubled', 40, MAType.T3],
+      ['optInMAType=HMA', Core.INTEGER_DEFAULT, MAType.HMA],
+      ['optInMAType=HMA, periods doubled', 40, MAType.HMA],
+      ['optInMAType=DISABLED', Core.INTEGER_DEFAULT, MAType.DISABLED],
+      ['optInMAType=DISABLED, periods doubled', 40, MAType.DISABLED],
+      ['optInMAType=DEFAULT', Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['optInMAType=DEFAULT, periods doubled', 40, MAType.DEFAULT],
+      ['optInMAType=ZLEMA', Core.INTEGER_DEFAULT, MAType.ZLEMA],
+      ['optInMAType=ZLEMA, periods doubled', 40, MAType.ZLEMA],
+      ['optInMAType=RMA', Core.INTEGER_DEFAULT, MAType.RMA],
+      ['optInMAType=RMA, periods doubled', 40, MAType.RMA],
+      ['optInMAType=VIDYA', Core.INTEGER_DEFAULT, MAType.VIDYA],
+      ['optInMAType=VIDYA, periods doubled', 40, MAType.VIDYA],
+      ['optInMAType=ALMA', Core.INTEGER_DEFAULT, MAType.ALMA],
+      ['optInMAType=ALMA, periods doubled', 40, MAType.ALMA],
+      ['optInMAType=SSF', Core.INTEGER_DEFAULT, MAType.SSF],
+      ['optInMAType=SSF, periods doubled', 40, MAType.SSF],
     ],
   },
   {
@@ -4621,7 +4670,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 253;
+const CORPUS = 254;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

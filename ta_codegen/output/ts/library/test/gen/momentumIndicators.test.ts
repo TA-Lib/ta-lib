@@ -45,30 +45,30 @@ import {
   chopOpen, chopOpenAndFill, choptr, choptrOpen, choptrOpenAndFill, cmo,
   cmoOpen, cmoOpenAndFill, cmou, cmouOpen, cmouOpenAndFill, coppock,
   coppockOpen, coppockOpenAndFill, crsi, crsiOpen, crsiOpenAndFill, cti,
-  ctiOpen, ctiOpenAndFill, dosc, doscOpen, doscOpenAndFill, dpo, dpoOpen,
-  dpoOpenAndFill, dx, dxOpen, dxOpenAndFill, er, erOpen, erOpenAndFill, eri,
-  eriOpen, eriOpenAndFill, fisher, fisherOpen, fisherOpenAndFill, fosc,
-  foscOpen, foscOpenAndFill, fractal, fractalOpen, fractalOpenAndFill, gator,
-  gatorOpen, gatorOpenAndFill, ibs, ibsOpen, ibsOpenAndFill, imi, imiOpen,
-  imiOpenAndFill, kdj, kdjOpen, kdjOpenAndFill, kst, kstOpen, kstOpenAndFill,
-  kstext, kstextOpen, kstextOpenAndFill, macd, macdOpen, macdOpenAndFill,
-  macdext, macdextOpen, macdextOpenAndFill, macdfix, macdfixOpen,
-  macdfixOpenAndFill, macdv, macdvOpen, macdvOpenAndFill, mfi, mfiOpen,
-  mfiOpenAndFill, minusDi, minusDiOpen, minusDiOpenAndFill, minusDm,
-  minusDmOpen, minusDmOpenAndFill, mom, momOpen, momOpenAndFill, plusDi,
-  plusDiOpen, plusDiOpenAndFill, plusDm, plusDmOpen, plusDmOpenAndFill, ppo,
-  ppoOpen, ppoOpenAndFill, pso, psoOpen, psoOpenAndFill, psy, psyOpen,
-  psyOpenAndFill, qstick, qstickOpen, qstickOpenAndFill, roc, rocOpen,
-  rocOpenAndFill, rocp, rocpOpen, rocpOpenAndFill, rocr, rocr100, rocr100Open,
-  rocr100OpenAndFill, rocrOpen, rocrOpenAndFill, rsi, rsiOpen, rsiOpenAndFill,
-  si, siOpen, siOpenAndFill, smi, smiOpen, smiOpenAndFill, sqzmom, sqzmomOpen,
-  sqzmomOpenAndFill, stc, stcOpen, stcOpenAndFill, stoch, stochOpen,
-  stochOpenAndFill, stochf, stochfOpen, stochfOpenAndFill, stochrsi,
-  stochrsiOpen, stochrsiOpenAndFill, trix, trixOpen, trixOpenAndFill, tsi,
-  tsiOpen, tsiOpenAndFill, ultosc, ultoscOpen, ultoscOpenAndFill, vhf, vhfOpen,
-  vhfOpenAndFill, vortex, vortexOpen, vortexOpenAndFill, wad, wadOpen,
-  wadOpenAndFill, wavetrend, wavetrendOpen, wavetrendOpenAndFill, willr,
-  willrOpen, willrOpenAndFill
+  ctiOpen, ctiOpenAndFill, disparity, disparityOpen, disparityOpenAndFill, dosc,
+  doscOpen, doscOpenAndFill, dpo, dpoOpen, dpoOpenAndFill, dx, dxOpen,
+  dxOpenAndFill, er, erOpen, erOpenAndFill, eri, eriOpen, eriOpenAndFill,
+  fisher, fisherOpen, fisherOpenAndFill, fosc, foscOpen, foscOpenAndFill,
+  fractal, fractalOpen, fractalOpenAndFill, gator, gatorOpen, gatorOpenAndFill,
+  ibs, ibsOpen, ibsOpenAndFill, imi, imiOpen, imiOpenAndFill, kdj, kdjOpen,
+  kdjOpenAndFill, kst, kstOpen, kstOpenAndFill, kstext, kstextOpen,
+  kstextOpenAndFill, macd, macdOpen, macdOpenAndFill, macdext, macdextOpen,
+  macdextOpenAndFill, macdfix, macdfixOpen, macdfixOpenAndFill, macdv,
+  macdvOpen, macdvOpenAndFill, mfi, mfiOpen, mfiOpenAndFill, minusDi,
+  minusDiOpen, minusDiOpenAndFill, minusDm, minusDmOpen, minusDmOpenAndFill,
+  mom, momOpen, momOpenAndFill, plusDi, plusDiOpen, plusDiOpenAndFill, plusDm,
+  plusDmOpen, plusDmOpenAndFill, ppo, ppoOpen, ppoOpenAndFill, pso, psoOpen,
+  psoOpenAndFill, psy, psyOpen, psyOpenAndFill, qstick, qstickOpen,
+  qstickOpenAndFill, roc, rocOpen, rocOpenAndFill, rocp, rocpOpen,
+  rocpOpenAndFill, rocr, rocr100, rocr100Open, rocr100OpenAndFill, rocrOpen,
+  rocrOpenAndFill, rsi, rsiOpen, rsiOpenAndFill, si, siOpen, siOpenAndFill, smi,
+  smiOpen, smiOpenAndFill, sqzmom, sqzmomOpen, sqzmomOpenAndFill, stc, stcOpen,
+  stcOpenAndFill, stoch, stochOpen, stochOpenAndFill, stochf, stochfOpen,
+  stochfOpenAndFill, stochrsi, stochrsiOpen, stochrsiOpenAndFill, trix,
+  trixOpen, trixOpenAndFill, tsi, tsiOpen, tsiOpenAndFill, ultosc, ultoscOpen,
+  ultoscOpenAndFill, vhf, vhfOpen, vhfOpenAndFill, vortex, vortexOpen,
+  vortexOpenAndFill, wad, wadOpen, wadOpenAndFill, wavetrend, wavetrendOpen,
+  wavetrendOpenAndFill, willr, willrOpen, willrOpenAndFill
 } from 'ta-lib';
 
 test('AC: ac example', () => {
@@ -1027,6 +1027,54 @@ test('CTI: ctiOpenAndFill example', () => {
 
   const range = stream.outRange();
   const batch = cti(series, { timePeriod: 20 });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('DISPARITY: disparity example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = disparity(series, {
+    timePeriod: 20,
+    maType: MAType.SMA,
+  });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('DISPARITY: disparityOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = disparityOpen(series, { timePeriod: 20, maType: MAType.SMA });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('DISPARITY: disparityOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = disparityOpenAndFill(series, {
+    timePeriod: 20,
+    maType: MAType.SMA,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = disparity(series, { timePeriod: 20, maType: MAType.SMA });
   assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
   assert.ok(values.length > 0);

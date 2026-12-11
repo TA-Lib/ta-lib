@@ -335,6 +335,7 @@ set(LIB_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_CUMSUM.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_CVI.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_DEMA.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_DISPARITY.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_DIV.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_DONCHIAN.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_DOSC.c"

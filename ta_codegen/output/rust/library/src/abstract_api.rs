@@ -549,11 +549,13 @@ pub enum FuncId {
     ZSCORE,
     /// Historical Volatility — [`Core::hv`](crate::Core::hv).
     HV,
+    /// Disparity Index — [`Core::disparity`](crate::Core::disparity).
+    DISPARITY,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 253;
+    pub const COUNT: usize = 254;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -930,7 +932,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 253] = [
+static FUNC_TABLE: [FuncInfo; 254] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3714,10 +3716,21 @@ static FUNC_TABLE: [FuncInfo; 253] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::DISPARITY,
+        name: "DISPARITY",
+        group: Group::MomentumIndicators,
+        hint: "Disparity Index",
+        flags: FuncFlags(0x02000008),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInMAType", display_name: "MA Type", hint: "Type of Moving Average", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerList { values: &[(0, "SMA"), (1, "EMA"), (2, "WMA"), (3, "DEMA"), (4, "TEMA"), (5, "TRIMA"), (6, "KAMA"), (7, "MAMA"), (8, "T3"), (9, "HMA"), (10, "DISABLED"), (11, "DEFAULT"), (12, "ZLEMA"), (13, "RMA"), (14, "VIDYA"), (15, "ALMA"), (16, "SSF"), ], default: 0 } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 253] = [
+static ATTRIBUTES: [&str; 254] = [
     "{}",
     "{}",
     "{}",
@@ -3970,6 +3983,7 @@ static ATTRIBUTES: [&str; 253] = [
     "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
     "{}",
     "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}",
+    "{}",
     "{}",
 ];
 
@@ -4242,6 +4256,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "MAXDD" => FuncId::MAXDD,
         "ZSCORE" => FuncId::ZSCORE,
         "HV" => FuncId::HV,
+        "DISPARITY" => FuncId::DISPARITY,
         _ => return None,
     })
 }
@@ -4760,6 +4775,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::MAXDD => self.core.maxdd_lookback(self.int_opt[0]),
             FuncId::ZSCORE => self.core.zscore_lookback(self.int_opt[0]),
             FuncId::HV => self.core.hv_lookback(self.int_opt[0], self.real_opt[1]),
+            FuncId::DISPARITY => self.core.disparity_lookback(self.int_opt[0], MAType::try_from(self.int_opt[1])?),
         }
     }
 
@@ -5026,6 +5042,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::MAXDD => self.core.maxdd_display_shift(self.int_opt[0], output_idx),
             FuncId::ZSCORE => self.core.zscore_display_shift(self.int_opt[0], output_idx),
             FuncId::HV => self.core.hv_display_shift(self.int_opt[0], self.real_opt[1], output_idx),
+            FuncId::DISPARITY => self.core.disparity_display_shift(self.int_opt[0], MAType::try_from(self.int_opt[1])?, output_idx),
         }
     }
 
@@ -8544,6 +8561,19 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.hv(start_idx, end_idx, i0, self.int_opt[0], self.real_opt[1], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::DISPARITY => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let e1 = MAType::try_from(self.int_opt[1])?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.disparity(start_idx, end_idx, i0, self.int_opt[0], e1, &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

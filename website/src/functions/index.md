@@ -69,6 +69,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [COPPOCK](/functions/coppock.md) — Coppock Curve
 - [CRSI](/functions/crsi.md) — Connors Relative Strength Index
 - [CTI](/functions/cti.md) — Correlation Trend Indicator
+- [DISPARITY](/functions/disparity.md) — Disparity Index
 - [DOSC](/functions/dosc.md) — Derivative Oscillator
 - [DPO](/functions/dpo.md) — Detrended Price Oscillator
 - [DX](/functions/dx.md) — Directional Movement Index

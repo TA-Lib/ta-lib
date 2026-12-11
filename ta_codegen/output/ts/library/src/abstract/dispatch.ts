@@ -143,6 +143,7 @@ import * as CTI from '../func/cti.ts';
 import * as CUMSUM from '../func/cumsum.ts';
 import * as CVI from '../func/cvi.ts';
 import * as DEMA from '../func/dema.ts';
+import * as DISPARITY from '../func/disparity.ts';
 import * as DIV from '../func/div.ts';
 import * as DONCHIAN from '../func/donchian.ts';
 import * as DOSC from '../func/dosc.ts';
@@ -829,6 +830,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => DEMA.demaLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => DEMA.demaDisplayShiftPositional(h.opts[0], o, h.core),
     call: (h, s, e) => DEMA.demaPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['DISPARITY', {
+    lookback: (h) => DISPARITY.disparityLookbackPositional(h.opts[0], h.opts[1] as MAType, h.core),
+    displayShift: (h, o) => DISPARITY.disparityDisplayShiftPositional(h.opts[0], h.opts[1] as MAType, o, h.core),
+    call: (h, s, e) => DISPARITY.disparityPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1] as MAType, h.outputs[0] as Float64Array, h.core),
   }],
   ['DIV', {
     lookback: (h) => DIV.divLookbackPositional(h.core),
