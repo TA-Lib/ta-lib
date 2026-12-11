@@ -157,7 +157,7 @@ def static_checks(work, report):
            % (holders or "no output", static or "none", dynamic or "none"))
 
     for name, spec, label, module in (
-            ("jsonly", "ta-lib/js", "js-only-bundle-has-no-bytes", "node_modules/ta-lib/dist/func/sma.js"),
+            ("jsonly", "ta-lib/js", "js-only-bundle-has-no-bytes", "node_modules/ta-lib/dist/func/batch/sma.js"),
             ("jsabstract", "ta-lib/js/abstract", "js-abstract-bundle-has-no-bytes",
              "node_modules/ta-lib/dist/js/abstract/index.js")):
         with open(os.path.join(work, name + ".meta.json")) as f:

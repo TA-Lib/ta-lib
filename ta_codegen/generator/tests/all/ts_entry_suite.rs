@@ -13,14 +13,18 @@ fn src_dir() -> PathBuf {
 }
 
 /// The relative specifiers `text` imports at run time: type-only imports and
-/// re-exports are erased, so they load nothing.
+/// re-exports are erased, so they load nothing, and comment lines are prose.
 fn runtime_imports(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
         let line = line.trim_start();
-        if line.starts_with("import type ") || line.starts_with("export type ") {
+        if line.starts_with("import type ") || line.starts_with("export type ") || ["*", "//", "/*"].iter().any(|c| line.starts_with(c)) {
             continue;
         }
+        assert!(
+            !["from \"", "import \"", "import(\"", "import ("].iter().any(|form| line.contains(form)),
+            "an import this suite does not read: {line}"
+        );
         for head in ["from '", "import '", "import('"] {
             let mut rest = line;
             while let Some(at) = rest.find(head) {
@@ -91,7 +95,7 @@ fn ts_function_entries_reach_only_their_half() {
         .collect();
     stems.sort();
     let mut failures = Vec::new();
-    let mut checked = 0;
+    let mut checked = std::collections::BTreeMap::new();
     for stem in &stems {
         for (entry, half, engine) in [
             ("js/batch", "batch", false),
@@ -104,7 +108,7 @@ fn ts_function_entries_reach_only_their_half() {
             if !src.join(&start).is_file() {
                 continue;
             }
-            checked += 1;
+            *checked.entry(entry).or_insert(0) += 1;
             let reached = closure(&src, &start);
             let own_other = format!("func/{}/{stem}.ts", if half == "batch" { "stream" } else { "batch" });
             let stray: Vec<&String> = reached
@@ -116,17 +120,22 @@ fn ts_function_entries_reach_only_their_half() {
                         || (half == "batch" && m.starts_with("func/stream/"))
                 })
                 .collect();
-            let missing: Vec<String> = [format!("func/shared/{stem}.ts"), format!("func/{half}/{stem}.ts")]
-                .into_iter()
-                .filter(|m| !reached.contains(m))
-                .collect();
+            let mut required = vec![format!("func/shared/{stem}.ts"), format!("func/{half}/{stem}.ts")];
+            if engine {
+                required.push("runtime/wasm.ts".to_string());
+            }
+            let missing: Vec<String> = required.into_iter().filter(|m| !reached.contains(m)).collect();
             if !stray.is_empty() || !missing.is_empty() {
                 failures.push(format!("{start}: reaches {stray:?}, misses {missing:?}"));
             }
         }
     }
     assert!(failures.is_empty(), "{} entries cross their half:\n{}", failures.len(), failures.join("\n"));
-    assert!(checked >= 1000, "only {checked} function entries checked");
+    assert!(stems.len() >= 200, "only {} functions under src/func/", stems.len());
+    for entry in ["js/batch", "js/stream", "batch/plain", "batch/index", "batch/node"] {
+        let n = checked.get(entry).copied().unwrap_or(0);
+        assert_eq!(n, stems.len(), "{entry}: {n} entries for {} functions", stems.len());
+    }
 }
 
 /// The stale-file sweep keeps what `file_names` lists, so a path written but
