@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=peg stream_iters=1024 trend_strength=0.500000
-#commit	acbaf7966f0930620591fff911789fea25d53567
-#generated	2026-12-09T18:36:59Z
+#commit	c5bdd2d795b83a2f3fc5a62c500724a1b5f00b96
+#generated	2026-12-11T21:36:16Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -113,7 +113,7 @@ AVGPRICE	open	0	155
 AVGPRICE	openfill	0	45198
 AVGPRICE	peek	0	48141
 AVGPRICE	update	0	57359
-BBANDS	batch	0	762759
+BBANDS	batch	0	669651
 BBANDS	open	0	947899
 BBANDS	openfill	0	946691
 BBANDS	peek	0	200718
@@ -128,9 +128,9 @@ BETA	open	0	1747545
 BETA	openfill	0	1750117
 BETA	peek	0	90466
 BETA	update	0	184347
-BOP	batch	0	165062
+BOP	batch	0	55144
 BOP	open	0	160
-BOP	openfill	0	165119
+BOP	openfill	0	55198
 BOP	peek	0	48355
 BOP	update	0	57573
 CCI	batch	0	2846061
@@ -513,9 +513,9 @@ CPR	open	0	205
 CPR	openfill	0	80312
 CPR	peek	0	57362
 CPR	update	0	79887
-CRSI	batch	0	5623394
-CRSI	open	0	5624300
-CRSI	openfill	0	5624086
+CRSI	batch	0	5453487
+CRSI	open	0	5454371
+CRSI	openfill	0	5454157
 CRSI	peek	0	1679440
 CRSI	update	0	1423066
 CTI	batch	0	843726
@@ -693,7 +693,7 @@ KC	open	0	548145
 KC	openfill	0	546612
 KC	peek	0	178194
 KC	update	0	223247
-KDJ	batch	0	2315442
+KDJ	batch	0	1230846
 KDJ	open	0	2571793
 KDJ	openfill	0	2570627
 KDJ	peek	0	346618
@@ -703,9 +703,9 @@ KST	open	0	1877259
 KST	openfill	0	2074893
 KST	peek	0	142351
 KST	update	0	238070
-KSTEXT	batch	0	1909270
-KSTEXT	open	0	2312358
-KSTEXT	openfill	0	2312863
+KSTEXT	batch	0	1170799
+KSTEXT	open	0	1573863
+KSTEXT	openfill	0	1574345
 KSTEXT	peek	0	425999
 KSTEXT	update	0	753677
 KURTOSIS	batch	0	1084261
@@ -783,9 +783,9 @@ MAMA	open	0	5995664
 MAMA	openfill	0	6135390
 MAMA	peek	0	161695
 MAMA	update	0	399014
-MARKETFI	batch	0	220077
+MARKETFI	batch	0	50133
 MARKETFI	open	0	158
-MARKETFI	openfill	0	220141
+MARKETFI	openfill	0	50179
 MARKETFI	peek	0	44046
 MARKETFI	update	0	55314
 MASSI	batch	0	521018
@@ -893,9 +893,9 @@ NVI	open	0	180159
 NVI	openfill	0	200155
 NVI	peek	0	36879
 NVI	update	0	49166
-OBV	batch	0	440072
-OBV	open	0	420143
-OBV	openfill	0	440140
+OBV	batch	0	360078
+OBV	open	0	340143
+OBV	openfill	0	360141
 OBV	peek	0	48143
 OBV	update	0	62478
 PERCENTB	batch	0	745597
@@ -963,24 +963,24 @@ RMA	open	0	100085
 RMA	openfill	0	140078
 RMA	peek	0	32784
 RMA	update	0	44046
-ROC	batch	0	239968
+ROC	batch	0	55126
 ROC	open	0	293
-ROC	openfill	0	240139
+ROC	openfill	0	55276
 ROC	peek	0	37904
 ROC	update	0	56334
-ROCP	batch	0	219976
+ROCP	batch	0	50125
 ROCP	open	0	292
-ROCP	openfill	0	220148
+ROCP	openfill	0	50276
 ROCP	peek	0	36880
 ROCP	update	0	55310
-ROCR	batch	0	199987
+ROCR	batch	0	45127
 ROCR	open	0	291
-ROCR	openfill	0	200158
+ROCR	openfill	0	45278
 ROCR	peek	0	35856
 ROCR	update	0	54286
-ROCR100	batch	0	219978
+ROCR100	batch	0	50127
 ROCR100	open	0	292
-ROCR100	openfill	0	220148
+ROCR100	openfill	0	50277
 ROCR100	peek	0	36880
 ROCR100	update	0	55310
 ROGERSSATCHELL	batch	0	3064500
@@ -1063,7 +1063,7 @@ SQRT	open	0	137
 SQRT	openfill	0	25146
 SQRT	peek	0	28688
 SQRT	update	0	38929
-SQZMOM	batch	0	2451406
+SQZMOM	batch	0	2431444
 SQZMOM	open	0	5295902
 SQZMOM	openfill	0	5295700
 SQZMOM	peek	0	641958
@@ -1078,12 +1078,12 @@ STC	open	0	1766889
 STC	openfill	0	1807031
 STC	peek	0	91216
 STC	update	0	149932
-STDDEV	batch	0	607725
+STDDEV	batch	0	587729
 STDDEV	open	0	608688
 STDDEV	openfill	0	608290
 STDDEV	peek	0	91152
 STDDEV	update	0	139006
-STOCH	batch	0	1753178
+STOCH	batch	0	1267494
 STOCH	open	0	2018809
 STOCH	openfill	0	2009190
 STOCH	peek	0	244213
@@ -1203,7 +1203,7 @@ ULTOSC	open	0	1264312
 ULTOSC	openfill	0	1303517
 ULTOSC	peek	0	64870
 ULTOSC	update	0	139836
-VAR	batch	0	582607
+VAR	batch	0	562611
 VAR	open	0	563410
 VAR	openfill	0	583084
 VAR	peek	0	48144
