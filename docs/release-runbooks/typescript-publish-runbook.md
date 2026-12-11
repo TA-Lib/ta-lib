@@ -45,13 +45,20 @@ package's `engines` floor, and a bare `npm install ta-lib` there gets the earlie
 
 ## Credentials
 
-Publish as an owner of the package (`npm owner ls ta-lib`), from your own machine, signed in
-with `npm login`, with two-factor authentication on: `npm publish` asks for the one-time
-password. No CI secret and no token in a file. The package refuses tokens: its Publishing access
-on npmjs.com reads "Require two-factor authentication and disallow tokens".
+The "Release npm package" workflow (`.github/workflows/release-npm.yml`) publishes, by
+trusted publishing: npm trades the run's GitHub OIDC token for a one-time credential, and the
+version carries provenance, a signed statement that this repository's workflow built it. No
+npm token exists, and the package's Publishing access on npmjs.com stays at "Require
+two-factor authentication and disallow tokens", which trusted publishing is not subject to.
 
-**Later: trusted publishing** (GitHub OIDC, with `--provenance`). Its policy names the publish
-workflow by **file name**, so that workflow is written first and this runbook then names it.
+One-time setup, as an owner of the package (`npm owner ls ta-lib`), on npmjs.com: the
+package's Settings, Trusted Publisher, GitHub Actions, with organization `TA-Lib`, repository
+`ta-lib`, workflow filename `release-npm.yml` and environment `npm`. The filename and the
+environment must match the workflow, so renaming either breaks publishing until the setting
+follows.
+
+Never publish from your own machine instead: that version has no provenance, and a published
+version can never gain it.
 
 ## Publishing
 
@@ -78,35 +85,23 @@ python3 scripts/build.py servers --language=c,ts
 (cd bin && ./ta_regtest --xlang-hash --language=c,ts,tswasm)
 ```
 
-Then check that npm can still take this version (see [Versions 0.9.0, 0.10.0 and
-0.11.0](#versions-090-0100-and-0110)):
+Then the package gate, which the workflow runs again on the tarball it publishes:
 
 ```bash
-npm view ta-lib versions --json            # must not list VERSION
+python3 scripts/ts_package_check.py
 ```
 
-Then the package gate:
+It ends at `=== PACKAGE GATE PASSED ===`.
 
-```bash
-python3 scripts/ts_package_check.py --output <empty dir>
-```
+(TP2) Rehearse: run the "Release npm package" workflow on `main` with publish unticked. It
+takes the C release commit, or the main commit you give it, which must descend from that
+commit. It stops with nothing to do when npm already lists the version (see [Versions 0.9.0,
+0.10.0 and 0.11.0](#versions-090-0100-and-0110)); otherwise it regenerates and refuses a
+changed tree, builds the package, runs the package gate and stops at `npm publish --dry-run`. Check the name, the
+version and the file list the Publish step prints. **This is the last reversible step.**
 
-It ends at `=== PACKAGE GATE PASSED ===`, and **the `ta-lib-<version>.tgz` it leaves in that
-directory is the file to publish**, not a later, separate pack.
-
-(TP2) Rehearse, with the same file:
-
-```bash
-npm publish <dir>/ta-lib-<version>.tgz --tag latest --dry-run
-```
-
-Check the name, the version and the file list it prints. **This is the last reversible step.**
-
-(TP3) Publish:
-
-```bash
-npm publish <dir>/ta-lib-<version>.tgz --tag latest
-```
+(TP3) Publish: run it again, with publish ticked. It publishes the tarball the package gate
+passed in that run, then checks that npm serves it as `latest`, with provenance.
 
 (TP4) Verify from a clean package cache, which is a different thing from verifying the file
 you published:
@@ -117,9 +112,11 @@ cd <empty dir> && npm init -y
 npm_config_cache=<another empty dir> npm install ta-lib@<version>
 node --input-type=module -e "import { sma } from 'ta-lib'; console.log(sma([1, 2, 3], { timePeriod: 2 }))"
 node -e "console.log(require('ta-lib').smaLookback({ timePeriod: 30 }))"
+npm audit signatures
 ```
 
-The two `node` lines print `{ begIdx: 1, values: Float64Array(2) [ 1.5, 2.5 ] }` and `29`. A `latest` other than
+The two `node` lines print `{ begIdx: 1, values: Float64Array(2) [ 1.5, 2.5 ] }` and `29`, and
+`npm audit signatures` counts one package with a verified attestation. A `latest` other than
 `VERSION` sends a bare `npm install ta-lib` to another version: fix it with
 `npm dist-tag add ta-lib@<version> latest`. A `404` right after the
 publish is registry lag: retry in a minute.

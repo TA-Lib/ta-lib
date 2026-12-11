@@ -1,0 +1,242 @@
+# Publish the `ta-lib` npm package at the C release commit, with npm provenance. Publishing is
+# trusted publishing: npmjs.com accepts this file, in the `npm` environment, as the package's
+# publisher, so no npm token exists anywhere. A version npm already lists is reported as done.
+#
+# More info: docs/release-runbooks/typescript-publish-runbook.md
+
+name: Release npm package
+run-name: ${{ inputs.publish && 'Publish' || 'Rehearse' }} the npm package at ${{ inputs.commit || 'the C release commit' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish. Unticked, the run stops at npm publish --dry-run"
+        required: false
+        type: boolean
+        default: false
+      commit:
+        description: "SHA of a main commit to publish instead of the C release commit; it must descend from it. The version is VERSION at that commit"
+        required: false
+        type: string
+        default: ""
+
+# Shared with the C release steps: step 1 may move the C tag this run reads.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.resolve.outputs.commit }}
+      version: ${{ steps.resolve.outputs.version }}
+      published: ${{ steps.resolve.outputs.published }}
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # Fetch all history for all tags
+          persist-credentials: false
+
+      - name: Resolve and check the commit to publish
+        id: resolve
+        shell: bash
+        env:
+          COMMIT_INPUT: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$COMMIT_INPUT" ]; then
+            if ! [[ "$COMMIT_INPUT" =~ ^[0-9a-f]{7,40}$ ]] || ! COMMIT=$(git rev-parse --verify --quiet "${COMMIT_INPUT}^{commit}"); then
+              echo "::error::commit '${COMMIT_INPUT}' is not the SHA of a commit in this repository. Run again with the SHA of a main commit."
+              exit 1
+            fi
+            VERSION=$(git show "${COMMIT}:VERSION" 2>/dev/null || true)
+          else
+            VERSION=$(cat VERSION)
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION at ${COMMIT_INPUT:-main} is '${VERSION}', not X.Y.Z."
+            exit 1
+          fi
+          C_TAG="v${VERSION}"
+
+          if ! C_COMMIT=$(git rev-parse --verify --quiet "refs/tags/${C_TAG}^{commit}"); then
+            echo "::error::Tag ${C_TAG} does not exist. Release C first (docs/release-runbooks/c-publish-runbook.md). If main's VERSION was already bumped past the release, run again with commit set to the C release commit."
+            exit 1
+          fi
+          if [ -z "$COMMIT_INPUT" ]; then
+            COMMIT=$C_COMMIT
+          elif ! git merge-base --is-ancestor "$C_COMMIT" "$COMMIT"; then
+            echo "::error::${COMMIT} does not descend from the C release ${C_TAG} (${C_COMMIT}). Run again with a main commit that does, or without commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT" refs/remotes/origin/main; then
+            echo "::error::${COMMIT} is not on main. Run again with a commit main carries."
+            exit 1
+          fi
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          if ! LISTED=$(npm view ta-lib versions --json); then
+            echo "::error::Could not read the versions npm lists for ta-lib. Run again."
+            exit 1
+          fi
+          if jq -e --arg v "$VERSION" 'index($v) != null' <<<"$LISTED" >/dev/null; then
+            echo "ta-lib ${VERSION} is already on npm. Nothing to do; a published version never changes."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${C_TAG}") || code=000
+          case "$code" in
+            200) ;;
+            404) echo "::error::The C release ${C_TAG} is not published. Finish docs/release-runbooks/c-publish-runbook.md first."; exit 1 ;;
+            *)   echo "::error::Could not check whether the C release ${C_TAG} is published (HTTP ${code}). Run again."; exit 1 ;;
+          esac
+
+          echo "Publishing ta-lib ${VERSION} from ${COMMIT}."
+          echo "published=false" >> "$GITHUB_OUTPUT"
+
+  # Runs the build and the package's dev dependencies, so it gets no publish identity.
+  build:
+    needs: check
+    if: needs.check.outputs.published == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+
+    steps:
+      - name: Checkout the commit to publish
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Install the pinned Node 24
+        shell: bash
+        run: python3 scripts/node_toolchain.py 24 >> "$GITHUB_PATH"
+
+      - name: Regenerate, and refuse a tree that differs from the commit
+        shell: bash
+        run: |
+          env -u TA_CODEGEN_ROOT python3 scripts/build.py generate
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::Regenerating changes the commit's tree, so it is not what main carries. Fix it on dev and publish a later main commit."
+            exit 1
+          fi
+
+      - name: Build the package and run every suite against the installed tarball
+        shell: bash
+        run: python3 scripts/build.py libraries --language=ts
+
+      - name: Package gate, keeping the tarball it checked
+        id: pack
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          python3 scripts/ts_package_check.py --output "$RUNNER_TEMP/package"
+          TGZ="$RUNNER_TEMP/package/ta-lib-${VERSION}.tgz"
+          if [ ! -f "$TGZ" ]; then
+            ls -l "$RUNNER_TEMP/package"
+            echo "::error::The package gate left no ta-lib-${VERSION}.tgz."
+            exit 1
+          fi
+          echo "sha256=$(sha256sum "$TGZ" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the tarball to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package/ta-lib-${{ needs.check.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Holds the OIDC token npm trades for a one-time publish credential: it runs no repository
+  # code, only npm on the tarball the package gate passed.
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Refuse an npm too old for trusted publishing
+        shell: bash
+        run: |
+          have=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -1)" != 11.5.1 ]; then
+            echo "::error::npm ${have} cannot publish through trusted publishing, which needs 11.5.1 or later."
+            exit 1
+          fi
+
+      - name: Fetch the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package
+
+      - name: Publish
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          TGZ="$RUNNER_TEMP/package/ta-lib-${VERSION}.tgz"
+          if [ "$(sha256sum "$TGZ" | cut -d' ' -f1)" != "$SHA256" ]; then
+            echo "::error::The tarball differs from the one the package gate passed."
+            exit 1
+          fi
+          if [ "$PUBLISH" != true ]; then
+            npm publish "$TGZ" --tag latest --dry-run
+            echo "Rehearsal only. Check the name, version and file list above, then run again with publish ticked."
+            exit 0
+          fi
+          npm publish "$TGZ" --tag latest --provenance
+
+      - name: Check that npm serves it, with provenance, as latest
+        if: inputs.publish
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          served=false
+          for _ in 1 2 3 4 5 6; do
+            latest=$(npm view ta-lib dist-tags.latest 2>/dev/null || true)
+            provenance=$(npm view "ta-lib@${VERSION}" dist.attestations.provenance.predicateType 2>/dev/null || true)
+            if [ "$latest" = "$VERSION" ] && [ -n "$provenance" ]; then
+              served=true
+              break
+            fi
+            sleep 20
+          done
+          if [ "$served" != true ]; then
+            echo "::error::npm reports latest '${latest}' and provenance '${provenance}' for ta-lib ${VERSION}. If latest is wrong: npm dist-tag add ta-lib@${VERSION} latest. A missing provenance cannot be added to a published version."
+            exit 1
+          fi
+          echo "ta-lib ${VERSION} is latest on npm, with provenance (${provenance})."
