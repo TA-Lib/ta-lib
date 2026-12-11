@@ -3489,6 +3489,17 @@ impl RustStmt<'_, '_> {
         if !self.ctx.window_loops {
             return None;
         }
+        // A cross-indicator call renders a `return` the plan cannot see: a
+        // window cut at entry would then panic where the loop returns first.
+        let mut cross_call = false;
+        let mut seen = |e: &Expr| crate::streaming::walk_expr(e, &mut |x| cross_call |= matches!(x, Expr::FuncCall(n, a) if self.registry.contains(n) && cross_call_split(n, a, self.registry).is_some()));
+        seen(condition);
+        for s in body.iter().chain(update) {
+            crate::streaming::walk_stmt_exprs(s, &mut seen);
+        }
+        if cross_call {
+            return None;
+        }
         let ctx = self.ctx;
         let index = |n: &str| ctx.index_vars.contains(n) && !ctx.sentinel_vars.contains(n);
         let usize_expr = |e: &Expr| expr_is_usize(e, ctx);

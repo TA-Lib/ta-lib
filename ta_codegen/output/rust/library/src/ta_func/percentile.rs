@@ -495,129 +495,347 @@ impl Core {
         // Every store to state sits BELOW the output store: the streaming peek
         // frame is this loop cut there.
         outIdx = 0;
-        loop {
-            newValue = inReal[i];
-            // The full window is the retained values with newValue inserted after
-            // its equals, so its rank-th value is newValue clamped to the retained
-            // values of rank rank-1 (loV) and rank (hiV).
-            result = newValue;
-            if rank <= (lookbackTotal as i32) {
-                result = if result < hiV { result } else { hiV };
-            }
-            if rank > 1 {
-                result = if result < loV { loV } else { result };
-            }
-            outReal[outIdx] = result;
-            outIdx += 1;
-            ring[ring_Idx] = newValue;
-            ring_Idx += 1;
-            if ring_Idx >= ring.len() { ring_Idx = 0; }
-            oldValue = ring[ring_Idx];
-            if lookbackTotal < 32 {
-                if lookbackTotal == 1 {
-                    sorted[0] = newValue;
-                    hiV = newValue;
-                    loV = newValue;
-                } else {
-                    // 0/1 arithmetic, not conditional assignments: gcc threads those
-                    // into a branch on newValue < last, a coin flip on random data.
-                    // run starts at -1 so the first step cannot count twice.
-                    dnStep = if newValue < last { 1 } else { 0 };
-                    same = if dnStep == dPrev { 1 } else { 0 };
-                    run = (run + 1) * (same as i32);
-                    dPrev = dnStep;
-                    last = newValue;
-                    if run >= (lim as i32) {
-                        // The ring is then the sorted order, from its oldest slot on
-                        // a rising run and from its newest on a falling one, which
-                        // must be strict: read newest first, equal values would come
-                        // out in reverse age order. sorted is left stale until the
-                        // run breaks.
-                        run = lim as i32;
-                        if dnStep == 0 {
-                            trend = 1;
-                            jh = ((ring_Idx as i32) + rank) as usize;
-                            if jh >= (optInTimePeriod as usize) {
-                                jh -= optInTimePeriod as usize;
-                            }
-                            jl = if jh == 0 { lookbackTotal } else { jh - 1 };
-                        } else {
-                            trend = 2;
-                            jh = ((ring_Idx as i32) + (optInTimePeriod - rank)) as usize;
-                            if jh >= (optInTimePeriod as usize) {
-                                jh -= optInTimePeriod as usize;
-                            }
-                            jl = if jh == lookbackTotal { 0 } else { jh + 1 };
-                        }
-                        if rank <= (lookbackTotal as i32) {
-                            hiV = ring[jh];
-                        }
-                        if rank > 1 {
-                            loV = ring[jl];
-                        }
+        if i <= endIdx {
+            let _wn: usize = endIdx - i + 1;
+            let _w0 = &inReal[i..][.._wn];
+            let _w1 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                newValue = _w0[_wk];
+                // The full window is the retained values with newValue inserted after
+                // its equals, so its rank-th value is newValue clamped to the retained
+                // values of rank rank-1 (loV) and rank (hiV).
+                result = newValue;
+                if rank <= (lookbackTotal as i32) {
+                    result = if result < hiV { result } else { hiV };
+                }
+                if rank > 1 {
+                    result = if result < loV { loV } else { result };
+                }
+                _w1[_wk] = result;
+                outIdx += 1;
+                ring[ring_Idx] = newValue;
+                ring_Idx += 1;
+                if ring_Idx >= ring.len() { ring_Idx = 0; }
+                oldValue = ring[ring_Idx];
+                if lookbackTotal < 32 {
+                    if lookbackTotal == 1 {
+                        sorted[0] = newValue;
+                        hiV = newValue;
+                        loV = newValue;
                     } else {
-                        if trend != 0 {
-                            if trend == 1 {
-                                j = ring_Idx;
-                                k = 0;
-                                if k < lookbackTotal {
-                                    let _wn: usize = lookbackTotal - k;
-                                    let _w0 = &mut sorted[k..][.._wn];
-                                    for _wk in 0.._wn {
-                                        _w0[_wk] = ring[j];
-                                        j = if j == lookbackTotal { 0 } else { j + 1 };
-                                    }
+                        // 0/1 arithmetic, not conditional assignments: gcc threads those
+                        // into a branch on newValue < last, a coin flip on random data.
+                        // run starts at -1 so the first step cannot count twice.
+                        dnStep = if newValue < last { 1 } else { 0 };
+                        same = if dnStep == dPrev { 1 } else { 0 };
+                        run = (run + 1) * (same as i32);
+                        dPrev = dnStep;
+                        last = newValue;
+                        if run >= (lim as i32) {
+                            // The ring is then the sorted order, from its oldest slot on
+                            // a rising run and from its newest on a falling one, which
+                            // must be strict: read newest first, equal values would come
+                            // out in reverse age order. sorted is left stale until the
+                            // run breaks.
+                            run = lim as i32;
+                            if dnStep == 0 {
+                                trend = 1;
+                                jh = ((ring_Idx as i32) + rank) as usize;
+                                if jh >= (optInTimePeriod as usize) {
+                                    jh -= optInTimePeriod as usize;
                                 }
+                                jl = if jh == 0 { lookbackTotal } else { jh - 1 };
                             } else {
-                                j = ring_Idx + lookbackTotal - 1;
-                                if j >= (optInTimePeriod as usize) {
-                                    j -= optInTimePeriod as usize;
+                                trend = 2;
+                                jh = ((ring_Idx as i32) + (optInTimePeriod - rank)) as usize;
+                                if jh >= (optInTimePeriod as usize) {
+                                    jh -= optInTimePeriod as usize;
                                 }
-                                k = 0;
-                                if k < lookbackTotal {
-                                    let _wn: usize = lookbackTotal - k;
-                                    let _w0 = &mut sorted[k..][.._wn];
-                                    for _wk in 0.._wn {
-                                        _w0[_wk] = ring[j];
-                                        j = if j == 0 { lookbackTotal } else { j - 1 };
+                                jl = if jh == lookbackTotal { 0 } else { jh + 1 };
+                            }
+                            if rank <= (lookbackTotal as i32) {
+                                hiV = ring[jh];
+                            }
+                            if rank > 1 {
+                                loV = ring[jl];
+                            }
+                        } else {
+                            if trend != 0 {
+                                if trend == 1 {
+                                    j = ring_Idx;
+                                    k = 0;
+                                    if k < lookbackTotal {
+                                        let _wn: usize = lookbackTotal - k;
+                                        let _w0 = &mut sorted[k..][.._wn];
+                                        for _wk in 0.._wn {
+                                            _w0[_wk] = ring[j];
+                                            j = if j == lookbackTotal { 0 } else { j + 1 };
+                                        }
+                                    }
+                                } else {
+                                    j = ring_Idx + lookbackTotal - 1;
+                                    if j >= (optInTimePeriod as usize) {
+                                        j -= optInTimePeriod as usize;
+                                    }
+                                    k = 0;
+                                    if k < lookbackTotal {
+                                        let _wn: usize = lookbackTotal - k;
+                                        let _w0 = &mut sorted[k..][.._wn];
+                                        for _wk in 0.._wn {
+                                            _w0[_wk] = ring[j];
+                                            j = if j == 0 { lookbackTotal } else { j - 1 };
+                                        }
                                     }
                                 }
+                                trend = 0;
                             }
-                            trend = 0;
-                        }
-                        // With D the retained values less oldValue, slot k becomes
-                        // max(D[k-1], min(newValue, D[k])). The spare slot stands in
-                        // for D past the end.
-                        sorted[lookbackTotal] = newValue;
-                        cur = sorted[0];
-                        prv = if newValue < cur { newValue } else { cur };
-                        k = 0;
-                        loop {
-                            nxt = sorted[k + 1];
-                            nx2 = sorted[k + 2];
-                            ins = if cur < oldValue { cur } else { nxt };
-                            in2 = if nxt < oldValue { nxt } else { nx2 };
-                            res = if newValue < ins { newValue } else { ins };
-                            sorted[k] = if prv > res { prv } else { res };
-                            res = if newValue < in2 { newValue } else { in2 };
-                            sorted[k + 1] = if ins > res { ins } else { res };
-                            prv = in2;
-                            cur = nx2;
-                            k += 2;
-                            if !(k < tail) { break; }
-                        }
-                        sorted[tail] = if prv > newValue { prv } else { newValue };
-                        if rank <= (lookbackTotal as i32) {
-                            hiV = sorted[hiRank];
-                        }
-                        if rank > 1 {
-                            loV = sorted[loRank];
+                            // With D the retained values less oldValue, slot k becomes
+                            // max(D[k-1], min(newValue, D[k])). The spare slot stands in
+                            // for D past the end.
+                            sorted[lookbackTotal] = newValue;
+                            cur = sorted[0];
+                            prv = if newValue < cur { newValue } else { cur };
+                            k = 0;
+                            loop {
+                                nxt = sorted[k + 1];
+                                nx2 = sorted[k + 2];
+                                ins = if cur < oldValue { cur } else { nxt };
+                                in2 = if nxt < oldValue { nxt } else { nx2 };
+                                res = if newValue < ins { newValue } else { ins };
+                                sorted[k] = if prv > res { prv } else { res };
+                                res = if newValue < in2 { newValue } else { in2 };
+                                sorted[k + 1] = if ins > res { ins } else { res };
+                                prv = in2;
+                                cur = nx2;
+                                k += 2;
+                                if !(k < tail) { break; }
+                            }
+                            sorted[tail] = if prv > newValue { prv } else { newValue };
+                            if rank <= (lookbackTotal as i32) {
+                                hiV = sorted[hiRank];
+                            }
+                            if rank > 1 {
+                                loV = sorted[loRank];
+                            }
                         }
                     }
-                }
-            } else {
-                if layout != 0 {
-                    if layout == 2 {
+                } else {
+                    if layout != 0 {
+                        if layout == 2 {
+                            if pendDel < pendPos {
+                                k = pendDel;
+                                if k < pendPos - 1 {
+                                    sorted.copy_within(k + 1..=pendPos - 1, k);
+                                    k = pendPos - 1;
+                                }
+                                sorted[pendPos - 1] = pendNew;
+                            } else {
+                                k = pendDel;
+                                if k > pendPos {
+                                    sorted.copy_within(pendPos..k, pendPos + 1);
+                                    k = pendPos;
+                                }
+                                sorted[pendPos] = pendNew;
+                            }
+                            layout = 1;
+                        }
+                        freeSlot = if head == 0 { lookbackTotal } else { head - 1 };
+                        maxSlot = if freeSlot == 0 { lookbackTotal } else { freeSlot - 1 };
+                        nextSlot = if maxSlot == 0 { lookbackTotal } else { maxSlot - 1 };
+                        // A new value tied with the minimum belongs after it, so only a
+                        // strictly smaller one may take the front.
+                        if newValue >= sorted[maxSlot] && oldValue <= sorted[head] {
+                            sorted[freeSlot] = newValue;
+                            head = if head == lookbackTotal { 0 } else { head + 1 };
+                        } else if newValue < sorted[head] && oldValue > sorted[nextSlot] {
+                            sorted[freeSlot] = newValue;
+                            head = freeSlot;
+                        } else if saving > 0 || lookbackTotal >= 2048 {
+                            // pos = retained values <= newValue, del = retained values <
+                            // oldValue, both searched from the free slot as rank -1.
+                            bp = freeSlot;
+                            bq = bp;
+                            len = optInTimePeriod as usize;
+                            while len > 2 {
+                                half = (len + 3) / 4;
+                                o3 = len - half;
+                                o2 = half + half;
+                                q1 = if bp < (optInTimePeriod as usize) - half { bp + half } else { bp + half - (optInTimePeriod as usize) };
+                                q2 = if bp < (optInTimePeriod as usize) - o2 { bp + o2 } else { bp + o2 - (optInTimePeriod as usize) };
+                                q3 = if bp < (optInTimePeriod as usize) - o3 { bp + o3 } else { bp + o3 - (optInTimePeriod as usize) };
+                                p1 = if bq < (optInTimePeriod as usize) - half { bq + half } else { bq + half - (optInTimePeriod as usize) };
+                                p2 = if bq < (optInTimePeriod as usize) - o2 { bq + o2 } else { bq + o2 - (optInTimePeriod as usize) };
+                                p3 = if bq < (optInTimePeriod as usize) - o3 { bq + o3 } else { bq + o3 - (optInTimePeriod as usize) };
+                                bp = if sorted[q1] <= newValue { q1 } else { bp };
+                                bp = if sorted[q2] <= newValue { q2 } else { bp };
+                                bp = if sorted[q3] <= newValue { q3 } else { bp };
+                                bq = if sorted[p1] < oldValue { p1 } else { bq };
+                                bq = if sorted[p2] < oldValue { p2 } else { bq };
+                                bq = if sorted[p3] < oldValue { p3 } else { bq };
+                                len = half;
+                            }
+                            if len > 1 {
+                                sP = if bp < lookbackTotal { bp + 1 } else { 0 };
+                                sQ = if bq < lookbackTotal { bq + 1 } else { 0 };
+                                bp = if sorted[sP] <= newValue { sP } else { bp };
+                                bq = if sorted[sQ] < oldValue { sQ } else { bq };
+                            }
+                            pos = if bp >= freeSlot { bp - freeSlot } else { bp + (optInTimePeriod as usize) - freeSlot };
+                            del = if bq >= freeSlot { bq - freeSlot } else { bq + (optInTimePeriod as usize) - freeSlot };
+                            gain = if del < pos { pos - 1 - del } else { del - pos };
+                            seg = lookbackTotal + lookbackTotal / 4 * 3;
+                            saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
+                            saving = if saving < lookbackTotal * 16 { saving } else { lookbackTotal * 16 };
+                            // The hole left by oldValue travels to newValue's place the
+                            // shorter way round; going through the free slot moves head
+                            // by one.
+                            slot = head + del;
+                            if slot >= (optInTimePeriod as usize) {
+                                slot -= optInTimePeriod as usize;
+                            }
+                            if del < pos {
+                                cnt = pos - 1 - del;
+                                dn = 1;
+                            } else {
+                                cnt = del - pos;
+                                dn = 0;
+                            }
+                            if cnt + cnt > lookbackTotal {
+                                cnt = lookbackTotal - cnt;
+                                dn = 1 - dn;
+                                if dn == 1 {
+                                    head = freeSlot;
+                                } else {
+                                    head = if head == lookbackTotal { 0 } else { head + 1 };
+                                }
+                            }
+                            if dn == 1 {
+                                room = lookbackTotal - slot;
+                                if cnt <= room {
+                                    e = slot + cnt;
+                                    k = slot;
+                                    if k < e {
+                                        sorted.copy_within(k + 1..=e, k);
+                                        k = e;
+                                    }
+                                    slot = e;
+                                } else {
+                                    k = slot;
+                                    if k < lookbackTotal {
+                                        sorted.copy_within(k + 1..=lookbackTotal, k);
+                                    }
+                                    sorted[lookbackTotal] = sorted[0];
+                                    e = cnt - room - 1;
+                                    k = 0;
+                                    if k < e {
+                                        sorted.copy_within(k + 1..=e, k);
+                                        k = e;
+                                    }
+                                    slot = e;
+                                }
+                            } else if cnt <= slot {
+                                e = slot - cnt;
+                                k = slot;
+                                if k > e {
+                                    sorted.copy_within(e..k, e + 1);
+                                    k = e;
+                                }
+                                slot = e;
+                            } else {
+                                k = slot;
+                                if k > 0 {
+                                    sorted.copy_within(0..k, 1);
+                                }
+                                sorted[0] = sorted[lookbackTotal];
+                                e = lookbackTotal - (cnt - slot - 1);
+                                k = lookbackTotal;
+                                if k > e {
+                                    sorted.copy_within(e..k, e + 1);
+                                    k = e;
+                                }
+                                slot = e;
+                            }
+                            sorted[slot] = newValue;
+                        } else {
+                            // Back to layout 0: rotate head to slot 0 by three
+                            // reversals, then carry an empty pending update.
+                            if head != 0 {
+                                k = 0;
+                                e = head - 1;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                k = head;
+                                e = lookbackTotal;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                k = 0;
+                                e = lookbackTotal;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                head = 0;
+                            }
+                            pendNew = sorted[0];
+                            pendOld = pendNew;
+                            pendDel = 0;
+                            pendPos = 1;
+                            sorted[lookbackTotal] = pendNew;
+                            layout = 0;
+                            runLen = 0;
+                        }
+                    }
+                    if layout == 0 {
+                        // Branchless four-way search of the lagging array, no wrap.
+                        pos = 0;
+                        del = 0;
+                        len = optInTimePeriod as usize;
+                        while len > 2 {
+                            half = (len + 3) / 4;
+                            o3 = len - half;
+                            o2 = half + half;
+                            t1 = pos + half;
+                            t2 = pos + o2;
+                            t3 = pos + o3;
+                            u1 = del + half;
+                            u2 = del + o2;
+                            u3 = del + o3;
+                            pos = if sorted[t1 - 1] <= newValue { t1 } else { pos };
+                            pos = if sorted[t2 - 1] <= newValue { t2 } else { pos };
+                            pos = if sorted[t3 - 1] <= newValue { t3 } else { pos };
+                            del = if sorted[u1 - 1] < oldValue { u1 } else { del };
+                            del = if sorted[u2 - 1] < oldValue { u2 } else { del };
+                            del = if sorted[u3 - 1] < oldValue { u3 } else { del };
+                            len = half;
+                        }
+                        // Increments, not selects: gcc turns the select into a jump.
+                        if len > 1 {
+                            pos += if sorted[pos] <= newValue { 1 } else { 0 };
+                            del += if sorted[del] < oldValue { 1 } else { 0 };
+                        }
+                        pos += if pendNew <= newValue { 1 } else { 0 };
+                        del += if pendNew < oldValue { 1 } else { 0 };
+                        dp = if pendOld <= newValue { 1 } else { 0 };
+                        dq = if pendOld < oldValue { 1 } else { 0 };
+                        // Clamped although exact for finite input: a NaN makes the counts
+                        // disagree with the corrections, and they index the shift below.
+                        pos = if pos > dp { pos - dp } else { 0 };
+                        del = if del > dq { del - dq } else { 0 };
+                        pos = if pos < lookbackTotal { pos } else { lookbackTotal };
+                        del = if del < lookbackTotal { del } else { lookbackTotal };
                         if pendDel < pendPos {
                             k = pendDel;
                             if k < pendPos - 1 {
@@ -633,262 +851,437 @@ impl Core {
                             }
                             sorted[pendPos] = pendNew;
                         }
-                        layout = 1;
+                        sorted[lookbackTotal] = newValue;
+                        pendPos = pos;
+                        pendDel = del;
+                        pendNew = newValue;
+                        pendOld = oldValue;
+                        // Leave for the ring after four bars that each add a new extreme
+                        // as the opposite one departs, or, from 300 values, while the
+                        // shift the ring would save keeps exceeding 3/4 of the window.
+                        runLen = if pos == del + lookbackTotal || del == pos + lookbackTotal - 1 { runLen + 1 } else { 0 };
+                        if lookbackTotal >= 300 {
+                            gain = if del < pos { pos - 1 - del } else { del - pos };
+                            seg = lookbackTotal + lookbackTotal / 4 * 3;
+                            saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
+                        }
+                        if runLen >= 4 || saving > lookbackTotal * 8 {
+                            layout = 2;
+                        }
                     }
-                    freeSlot = if head == 0 { lookbackTotal } else { head - 1 };
-                    maxSlot = if freeSlot == 0 { lookbackTotal } else { freeSlot - 1 };
-                    nextSlot = if maxSlot == 0 { lookbackTotal } else { maxSlot - 1 };
-                    // A new value tied with the minimum belongs after it, so only a
-                    // strictly smaller one may take the front.
-                    if newValue >= sorted[maxSlot] && oldValue <= sorted[head] {
-                        sorted[freeSlot] = newValue;
-                        head = if head == lookbackTotal { 0 } else { head + 1 };
-                    } else if newValue < sorted[head] && oldValue > sorted[nextSlot] {
-                        sorted[freeSlot] = newValue;
-                        head = freeSlot;
-                    } else if saving > 0 || lookbackTotal >= 2048 {
-                        // pos = retained values <= newValue, del = retained values <
-                        // oldValue, both searched from the free slot as rank -1.
-                        bp = freeSlot;
-                        bq = bp;
+                    if layout != 1 {
+                        pp = if pendDel < pendPos { pendPos - 1 } else { pendPos };
+                        hiSlot = if hiRank > pp { hiRank - 1 } else { hiRank };
+                        hiSlot += if hiSlot >= pendDel { 1 } else { 0 };
+                        hiSlot = if hiRank == pp { lookbackTotal } else { hiSlot };
+                        loSlot = if loRank > pp { loRank - 1 } else { loRank };
+                        loSlot += if loSlot >= pendDel { 1 } else { 0 };
+                        loSlot = if loRank == pp { lookbackTotal } else { loSlot };
+                    } else {
+                        hiSlot = head + hiRank;
+                        if hiSlot >= (optInTimePeriod as usize) {
+                            hiSlot -= optInTimePeriod as usize;
+                        }
+                        loSlot = if hiSlot == 0 { lookbackTotal } else { hiSlot - 1 };
+                    }
+                    if rank <= (lookbackTotal as i32) {
+                        hiV = sorted[hiSlot];
+                    }
+                    if rank > 1 {
+                        loV = sorted[loSlot];
+                    }
+                }
+            }
+        } else {
+            loop {
+                newValue = inReal[i];
+                // The full window is the retained values with newValue inserted after
+                // its equals, so its rank-th value is newValue clamped to the retained
+                // values of rank rank-1 (loV) and rank (hiV).
+                result = newValue;
+                if rank <= (lookbackTotal as i32) {
+                    result = if result < hiV { result } else { hiV };
+                }
+                if rank > 1 {
+                    result = if result < loV { loV } else { result };
+                }
+                outReal[outIdx] = result;
+                outIdx += 1;
+                ring[ring_Idx] = newValue;
+                ring_Idx += 1;
+                if ring_Idx >= ring.len() { ring_Idx = 0; }
+                oldValue = ring[ring_Idx];
+                if lookbackTotal < 32 {
+                    if lookbackTotal == 1 {
+                        sorted[0] = newValue;
+                        hiV = newValue;
+                        loV = newValue;
+                    } else {
+                        // 0/1 arithmetic, not conditional assignments: gcc threads those
+                        // into a branch on newValue < last, a coin flip on random data.
+                        // run starts at -1 so the first step cannot count twice.
+                        dnStep = if newValue < last { 1 } else { 0 };
+                        same = if dnStep == dPrev { 1 } else { 0 };
+                        run = (run + 1) * (same as i32);
+                        dPrev = dnStep;
+                        last = newValue;
+                        if run >= (lim as i32) {
+                            // The ring is then the sorted order, from its oldest slot on
+                            // a rising run and from its newest on a falling one, which
+                            // must be strict: read newest first, equal values would come
+                            // out in reverse age order. sorted is left stale until the
+                            // run breaks.
+                            run = lim as i32;
+                            if dnStep == 0 {
+                                trend = 1;
+                                jh = ((ring_Idx as i32) + rank) as usize;
+                                if jh >= (optInTimePeriod as usize) {
+                                    jh -= optInTimePeriod as usize;
+                                }
+                                jl = if jh == 0 { lookbackTotal } else { jh - 1 };
+                            } else {
+                                trend = 2;
+                                jh = ((ring_Idx as i32) + (optInTimePeriod - rank)) as usize;
+                                if jh >= (optInTimePeriod as usize) {
+                                    jh -= optInTimePeriod as usize;
+                                }
+                                jl = if jh == lookbackTotal { 0 } else { jh + 1 };
+                            }
+                            if rank <= (lookbackTotal as i32) {
+                                hiV = ring[jh];
+                            }
+                            if rank > 1 {
+                                loV = ring[jl];
+                            }
+                        } else {
+                            if trend != 0 {
+                                if trend == 1 {
+                                    j = ring_Idx;
+                                    k = 0;
+                                    while k < lookbackTotal {
+                                        sorted[k] = ring[j];
+                                        j = if j == lookbackTotal { 0 } else { j + 1 };
+                                        k += 1;
+                                    }
+                                } else {
+                                    j = ring_Idx + lookbackTotal - 1;
+                                    if j >= (optInTimePeriod as usize) {
+                                        j -= optInTimePeriod as usize;
+                                    }
+                                    k = 0;
+                                    while k < lookbackTotal {
+                                        sorted[k] = ring[j];
+                                        j = if j == 0 { lookbackTotal } else { j - 1 };
+                                        k += 1;
+                                    }
+                                }
+                                trend = 0;
+                            }
+                            // With D the retained values less oldValue, slot k becomes
+                            // max(D[k-1], min(newValue, D[k])). The spare slot stands in
+                            // for D past the end.
+                            sorted[lookbackTotal] = newValue;
+                            cur = sorted[0];
+                            prv = if newValue < cur { newValue } else { cur };
+                            k = 0;
+                            loop {
+                                nxt = sorted[k + 1];
+                                nx2 = sorted[k + 2];
+                                ins = if cur < oldValue { cur } else { nxt };
+                                in2 = if nxt < oldValue { nxt } else { nx2 };
+                                res = if newValue < ins { newValue } else { ins };
+                                sorted[k] = if prv > res { prv } else { res };
+                                res = if newValue < in2 { newValue } else { in2 };
+                                sorted[k + 1] = if ins > res { ins } else { res };
+                                prv = in2;
+                                cur = nx2;
+                                k += 2;
+                                if !(k < tail) { break; }
+                            }
+                            sorted[tail] = if prv > newValue { prv } else { newValue };
+                            if rank <= (lookbackTotal as i32) {
+                                hiV = sorted[hiRank];
+                            }
+                            if rank > 1 {
+                                loV = sorted[loRank];
+                            }
+                        }
+                    }
+                } else {
+                    if layout != 0 {
+                        if layout == 2 {
+                            if pendDel < pendPos {
+                                k = pendDel;
+                                if k < pendPos - 1 {
+                                    sorted.copy_within(k + 1..=pendPos - 1, k);
+                                    k = pendPos - 1;
+                                }
+                                sorted[pendPos - 1] = pendNew;
+                            } else {
+                                k = pendDel;
+                                if k > pendPos {
+                                    sorted.copy_within(pendPos..k, pendPos + 1);
+                                    k = pendPos;
+                                }
+                                sorted[pendPos] = pendNew;
+                            }
+                            layout = 1;
+                        }
+                        freeSlot = if head == 0 { lookbackTotal } else { head - 1 };
+                        maxSlot = if freeSlot == 0 { lookbackTotal } else { freeSlot - 1 };
+                        nextSlot = if maxSlot == 0 { lookbackTotal } else { maxSlot - 1 };
+                        // A new value tied with the minimum belongs after it, so only a
+                        // strictly smaller one may take the front.
+                        if newValue >= sorted[maxSlot] && oldValue <= sorted[head] {
+                            sorted[freeSlot] = newValue;
+                            head = if head == lookbackTotal { 0 } else { head + 1 };
+                        } else if newValue < sorted[head] && oldValue > sorted[nextSlot] {
+                            sorted[freeSlot] = newValue;
+                            head = freeSlot;
+                        } else if saving > 0 || lookbackTotal >= 2048 {
+                            // pos = retained values <= newValue, del = retained values <
+                            // oldValue, both searched from the free slot as rank -1.
+                            bp = freeSlot;
+                            bq = bp;
+                            len = optInTimePeriod as usize;
+                            while len > 2 {
+                                half = (len + 3) / 4;
+                                o3 = len - half;
+                                o2 = half + half;
+                                q1 = if bp < (optInTimePeriod as usize) - half { bp + half } else { bp + half - (optInTimePeriod as usize) };
+                                q2 = if bp < (optInTimePeriod as usize) - o2 { bp + o2 } else { bp + o2 - (optInTimePeriod as usize) };
+                                q3 = if bp < (optInTimePeriod as usize) - o3 { bp + o3 } else { bp + o3 - (optInTimePeriod as usize) };
+                                p1 = if bq < (optInTimePeriod as usize) - half { bq + half } else { bq + half - (optInTimePeriod as usize) };
+                                p2 = if bq < (optInTimePeriod as usize) - o2 { bq + o2 } else { bq + o2 - (optInTimePeriod as usize) };
+                                p3 = if bq < (optInTimePeriod as usize) - o3 { bq + o3 } else { bq + o3 - (optInTimePeriod as usize) };
+                                bp = if sorted[q1] <= newValue { q1 } else { bp };
+                                bp = if sorted[q2] <= newValue { q2 } else { bp };
+                                bp = if sorted[q3] <= newValue { q3 } else { bp };
+                                bq = if sorted[p1] < oldValue { p1 } else { bq };
+                                bq = if sorted[p2] < oldValue { p2 } else { bq };
+                                bq = if sorted[p3] < oldValue { p3 } else { bq };
+                                len = half;
+                            }
+                            if len > 1 {
+                                sP = if bp < lookbackTotal { bp + 1 } else { 0 };
+                                sQ = if bq < lookbackTotal { bq + 1 } else { 0 };
+                                bp = if sorted[sP] <= newValue { sP } else { bp };
+                                bq = if sorted[sQ] < oldValue { sQ } else { bq };
+                            }
+                            pos = if bp >= freeSlot { bp - freeSlot } else { bp + (optInTimePeriod as usize) - freeSlot };
+                            del = if bq >= freeSlot { bq - freeSlot } else { bq + (optInTimePeriod as usize) - freeSlot };
+                            gain = if del < pos { pos - 1 - del } else { del - pos };
+                            seg = lookbackTotal + lookbackTotal / 4 * 3;
+                            saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
+                            saving = if saving < lookbackTotal * 16 { saving } else { lookbackTotal * 16 };
+                            // The hole left by oldValue travels to newValue's place the
+                            // shorter way round; going through the free slot moves head
+                            // by one.
+                            slot = head + del;
+                            if slot >= (optInTimePeriod as usize) {
+                                slot -= optInTimePeriod as usize;
+                            }
+                            if del < pos {
+                                cnt = pos - 1 - del;
+                                dn = 1;
+                            } else {
+                                cnt = del - pos;
+                                dn = 0;
+                            }
+                            if cnt + cnt > lookbackTotal {
+                                cnt = lookbackTotal - cnt;
+                                dn = 1 - dn;
+                                if dn == 1 {
+                                    head = freeSlot;
+                                } else {
+                                    head = if head == lookbackTotal { 0 } else { head + 1 };
+                                }
+                            }
+                            if dn == 1 {
+                                room = lookbackTotal - slot;
+                                if cnt <= room {
+                                    e = slot + cnt;
+                                    k = slot;
+                                    if k < e {
+                                        sorted.copy_within(k + 1..=e, k);
+                                        k = e;
+                                    }
+                                    slot = e;
+                                } else {
+                                    k = slot;
+                                    if k < lookbackTotal {
+                                        sorted.copy_within(k + 1..=lookbackTotal, k);
+                                    }
+                                    sorted[lookbackTotal] = sorted[0];
+                                    e = cnt - room - 1;
+                                    k = 0;
+                                    if k < e {
+                                        sorted.copy_within(k + 1..=e, k);
+                                        k = e;
+                                    }
+                                    slot = e;
+                                }
+                            } else if cnt <= slot {
+                                e = slot - cnt;
+                                k = slot;
+                                if k > e {
+                                    sorted.copy_within(e..k, e + 1);
+                                    k = e;
+                                }
+                                slot = e;
+                            } else {
+                                k = slot;
+                                if k > 0 {
+                                    sorted.copy_within(0..k, 1);
+                                }
+                                sorted[0] = sorted[lookbackTotal];
+                                e = lookbackTotal - (cnt - slot - 1);
+                                k = lookbackTotal;
+                                if k > e {
+                                    sorted.copy_within(e..k, e + 1);
+                                    k = e;
+                                }
+                                slot = e;
+                            }
+                            sorted[slot] = newValue;
+                        } else {
+                            // Back to layout 0: rotate head to slot 0 by three
+                            // reversals, then carry an empty pending update.
+                            if head != 0 {
+                                k = 0;
+                                e = head - 1;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                k = head;
+                                e = lookbackTotal;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                k = 0;
+                                e = lookbackTotal;
+                                while k < e {
+                                    held = sorted[k];
+                                    sorted[k] = sorted[e];
+                                    sorted[e] = held;
+                                    k += 1;
+                                    e -= 1;
+                                }
+                                head = 0;
+                            }
+                            pendNew = sorted[0];
+                            pendOld = pendNew;
+                            pendDel = 0;
+                            pendPos = 1;
+                            sorted[lookbackTotal] = pendNew;
+                            layout = 0;
+                            runLen = 0;
+                        }
+                    }
+                    if layout == 0 {
+                        // Branchless four-way search of the lagging array, no wrap.
+                        pos = 0;
+                        del = 0;
                         len = optInTimePeriod as usize;
                         while len > 2 {
                             half = (len + 3) / 4;
                             o3 = len - half;
                             o2 = half + half;
-                            q1 = if bp < (optInTimePeriod as usize) - half { bp + half } else { bp + half - (optInTimePeriod as usize) };
-                            q2 = if bp < (optInTimePeriod as usize) - o2 { bp + o2 } else { bp + o2 - (optInTimePeriod as usize) };
-                            q3 = if bp < (optInTimePeriod as usize) - o3 { bp + o3 } else { bp + o3 - (optInTimePeriod as usize) };
-                            p1 = if bq < (optInTimePeriod as usize) - half { bq + half } else { bq + half - (optInTimePeriod as usize) };
-                            p2 = if bq < (optInTimePeriod as usize) - o2 { bq + o2 } else { bq + o2 - (optInTimePeriod as usize) };
-                            p3 = if bq < (optInTimePeriod as usize) - o3 { bq + o3 } else { bq + o3 - (optInTimePeriod as usize) };
-                            bp = if sorted[q1] <= newValue { q1 } else { bp };
-                            bp = if sorted[q2] <= newValue { q2 } else { bp };
-                            bp = if sorted[q3] <= newValue { q3 } else { bp };
-                            bq = if sorted[p1] < oldValue { p1 } else { bq };
-                            bq = if sorted[p2] < oldValue { p2 } else { bq };
-                            bq = if sorted[p3] < oldValue { p3 } else { bq };
+                            t1 = pos + half;
+                            t2 = pos + o2;
+                            t3 = pos + o3;
+                            u1 = del + half;
+                            u2 = del + o2;
+                            u3 = del + o3;
+                            pos = if sorted[t1 - 1] <= newValue { t1 } else { pos };
+                            pos = if sorted[t2 - 1] <= newValue { t2 } else { pos };
+                            pos = if sorted[t3 - 1] <= newValue { t3 } else { pos };
+                            del = if sorted[u1 - 1] < oldValue { u1 } else { del };
+                            del = if sorted[u2 - 1] < oldValue { u2 } else { del };
+                            del = if sorted[u3 - 1] < oldValue { u3 } else { del };
                             len = half;
                         }
+                        // Increments, not selects: gcc turns the select into a jump.
                         if len > 1 {
-                            sP = if bp < lookbackTotal { bp + 1 } else { 0 };
-                            sQ = if bq < lookbackTotal { bq + 1 } else { 0 };
-                            bp = if sorted[sP] <= newValue { sP } else { bp };
-                            bq = if sorted[sQ] < oldValue { sQ } else { bq };
+                            pos += if sorted[pos] <= newValue { 1 } else { 0 };
+                            del += if sorted[del] < oldValue { 1 } else { 0 };
                         }
-                        pos = if bp >= freeSlot { bp - freeSlot } else { bp + (optInTimePeriod as usize) - freeSlot };
-                        del = if bq >= freeSlot { bq - freeSlot } else { bq + (optInTimePeriod as usize) - freeSlot };
-                        gain = if del < pos { pos - 1 - del } else { del - pos };
-                        seg = lookbackTotal + lookbackTotal / 4 * 3;
-                        saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
-                        saving = if saving < lookbackTotal * 16 { saving } else { lookbackTotal * 16 };
-                        // The hole left by oldValue travels to newValue's place the
-                        // shorter way round; going through the free slot moves head
-                        // by one.
-                        slot = head + del;
-                        if slot >= (optInTimePeriod as usize) {
-                            slot -= optInTimePeriod as usize;
-                        }
-                        if del < pos {
-                            cnt = pos - 1 - del;
-                            dn = 1;
+                        pos += if pendNew <= newValue { 1 } else { 0 };
+                        del += if pendNew < oldValue { 1 } else { 0 };
+                        dp = if pendOld <= newValue { 1 } else { 0 };
+                        dq = if pendOld < oldValue { 1 } else { 0 };
+                        // Clamped although exact for finite input: a NaN makes the counts
+                        // disagree with the corrections, and they index the shift below.
+                        pos = if pos > dp { pos - dp } else { 0 };
+                        del = if del > dq { del - dq } else { 0 };
+                        pos = if pos < lookbackTotal { pos } else { lookbackTotal };
+                        del = if del < lookbackTotal { del } else { lookbackTotal };
+                        if pendDel < pendPos {
+                            k = pendDel;
+                            if k < pendPos - 1 {
+                                sorted.copy_within(k + 1..=pendPos - 1, k);
+                                k = pendPos - 1;
+                            }
+                            sorted[pendPos - 1] = pendNew;
                         } else {
-                            cnt = del - pos;
-                            dn = 0;
+                            k = pendDel;
+                            if k > pendPos {
+                                sorted.copy_within(pendPos..k, pendPos + 1);
+                                k = pendPos;
+                            }
+                            sorted[pendPos] = pendNew;
                         }
-                        if cnt + cnt > lookbackTotal {
-                            cnt = lookbackTotal - cnt;
-                            dn = 1 - dn;
-                            if dn == 1 {
-                                head = freeSlot;
-                            } else {
-                                head = if head == lookbackTotal { 0 } else { head + 1 };
-                            }
+                        sorted[lookbackTotal] = newValue;
+                        pendPos = pos;
+                        pendDel = del;
+                        pendNew = newValue;
+                        pendOld = oldValue;
+                        // Leave for the ring after four bars that each add a new extreme
+                        // as the opposite one departs, or, from 300 values, while the
+                        // shift the ring would save keeps exceeding 3/4 of the window.
+                        runLen = if pos == del + lookbackTotal || del == pos + lookbackTotal - 1 { runLen + 1 } else { 0 };
+                        if lookbackTotal >= 300 {
+                            gain = if del < pos { pos - 1 - del } else { del - pos };
+                            seg = lookbackTotal + lookbackTotal / 4 * 3;
+                            saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
                         }
-                        if dn == 1 {
-                            room = lookbackTotal - slot;
-                            if cnt <= room {
-                                e = slot + cnt;
-                                k = slot;
-                                if k < e {
-                                    sorted.copy_within(k + 1..=e, k);
-                                    k = e;
-                                }
-                                slot = e;
-                            } else {
-                                k = slot;
-                                if k < lookbackTotal {
-                                    sorted.copy_within(k + 1..=lookbackTotal, k);
-                                }
-                                sorted[lookbackTotal] = sorted[0];
-                                e = cnt - room - 1;
-                                k = 0;
-                                if k < e {
-                                    sorted.copy_within(k + 1..=e, k);
-                                    k = e;
-                                }
-                                slot = e;
-                            }
-                        } else if cnt <= slot {
-                            e = slot - cnt;
-                            k = slot;
-                            if k > e {
-                                sorted.copy_within(e..k, e + 1);
-                                k = e;
-                            }
-                            slot = e;
-                        } else {
-                            k = slot;
-                            if k > 0 {
-                                sorted.copy_within(0..k, 1);
-                            }
-                            sorted[0] = sorted[lookbackTotal];
-                            e = lookbackTotal - (cnt - slot - 1);
-                            k = lookbackTotal;
-                            if k > e {
-                                sorted.copy_within(e..k, e + 1);
-                                k = e;
-                            }
-                            slot = e;
+                        if runLen >= 4 || saving > lookbackTotal * 8 {
+                            layout = 2;
                         }
-                        sorted[slot] = newValue;
+                    }
+                    if layout != 1 {
+                        pp = if pendDel < pendPos { pendPos - 1 } else { pendPos };
+                        hiSlot = if hiRank > pp { hiRank - 1 } else { hiRank };
+                        hiSlot += if hiSlot >= pendDel { 1 } else { 0 };
+                        hiSlot = if hiRank == pp { lookbackTotal } else { hiSlot };
+                        loSlot = if loRank > pp { loRank - 1 } else { loRank };
+                        loSlot += if loSlot >= pendDel { 1 } else { 0 };
+                        loSlot = if loRank == pp { lookbackTotal } else { loSlot };
                     } else {
-                        // Back to layout 0: rotate head to slot 0 by three
-                        // reversals, then carry an empty pending update.
-                        if head != 0 {
-                            k = 0;
-                            e = head - 1;
-                            while k < e {
-                                held = sorted[k];
-                                sorted[k] = sorted[e];
-                                sorted[e] = held;
-                                k += 1;
-                                e -= 1;
-                            }
-                            k = head;
-                            e = lookbackTotal;
-                            while k < e {
-                                held = sorted[k];
-                                sorted[k] = sorted[e];
-                                sorted[e] = held;
-                                k += 1;
-                                e -= 1;
-                            }
-                            k = 0;
-                            e = lookbackTotal;
-                            while k < e {
-                                held = sorted[k];
-                                sorted[k] = sorted[e];
-                                sorted[e] = held;
-                                k += 1;
-                                e -= 1;
-                            }
-                            head = 0;
+                        hiSlot = head + hiRank;
+                        if hiSlot >= (optInTimePeriod as usize) {
+                            hiSlot -= optInTimePeriod as usize;
                         }
-                        pendNew = sorted[0];
-                        pendOld = pendNew;
-                        pendDel = 0;
-                        pendPos = 1;
-                        sorted[lookbackTotal] = pendNew;
-                        layout = 0;
-                        runLen = 0;
+                        loSlot = if hiSlot == 0 { lookbackTotal } else { hiSlot - 1 };
+                    }
+                    if rank <= (lookbackTotal as i32) {
+                        hiV = sorted[hiSlot];
+                    }
+                    if rank > 1 {
+                        loV = sorted[loSlot];
                     }
                 }
-                if layout == 0 {
-                    // Branchless four-way search of the lagging array, no wrap.
-                    pos = 0;
-                    del = 0;
-                    len = optInTimePeriod as usize;
-                    while len > 2 {
-                        half = (len + 3) / 4;
-                        o3 = len - half;
-                        o2 = half + half;
-                        t1 = pos + half;
-                        t2 = pos + o2;
-                        t3 = pos + o3;
-                        u1 = del + half;
-                        u2 = del + o2;
-                        u3 = del + o3;
-                        pos = if sorted[t1 - 1] <= newValue { t1 } else { pos };
-                        pos = if sorted[t2 - 1] <= newValue { t2 } else { pos };
-                        pos = if sorted[t3 - 1] <= newValue { t3 } else { pos };
-                        del = if sorted[u1 - 1] < oldValue { u1 } else { del };
-                        del = if sorted[u2 - 1] < oldValue { u2 } else { del };
-                        del = if sorted[u3 - 1] < oldValue { u3 } else { del };
-                        len = half;
-                    }
-                    // Increments, not selects: gcc turns the select into a jump.
-                    if len > 1 {
-                        pos += if sorted[pos] <= newValue { 1 } else { 0 };
-                        del += if sorted[del] < oldValue { 1 } else { 0 };
-                    }
-                    pos += if pendNew <= newValue { 1 } else { 0 };
-                    del += if pendNew < oldValue { 1 } else { 0 };
-                    dp = if pendOld <= newValue { 1 } else { 0 };
-                    dq = if pendOld < oldValue { 1 } else { 0 };
-                    // Clamped although exact for finite input: a NaN makes the counts
-                    // disagree with the corrections, and they index the shift below.
-                    pos = if pos > dp { pos - dp } else { 0 };
-                    del = if del > dq { del - dq } else { 0 };
-                    pos = if pos < lookbackTotal { pos } else { lookbackTotal };
-                    del = if del < lookbackTotal { del } else { lookbackTotal };
-                    if pendDel < pendPos {
-                        k = pendDel;
-                        if k < pendPos - 1 {
-                            sorted.copy_within(k + 1..=pendPos - 1, k);
-                            k = pendPos - 1;
-                        }
-                        sorted[pendPos - 1] = pendNew;
-                    } else {
-                        k = pendDel;
-                        if k > pendPos {
-                            sorted.copy_within(pendPos..k, pendPos + 1);
-                            k = pendPos;
-                        }
-                        sorted[pendPos] = pendNew;
-                    }
-                    sorted[lookbackTotal] = newValue;
-                    pendPos = pos;
-                    pendDel = del;
-                    pendNew = newValue;
-                    pendOld = oldValue;
-                    // Leave for the ring after four bars that each add a new extreme
-                    // as the opposite one departs, or, from 300 values, while the
-                    // shift the ring would save keeps exceeding 3/4 of the window.
-                    runLen = if pos == del + lookbackTotal || del == pos + lookbackTotal - 1 { runLen + 1 } else { 0 };
-                    if lookbackTotal >= 300 {
-                        gain = if del < pos { pos - 1 - del } else { del - pos };
-                        seg = lookbackTotal + lookbackTotal / 4 * 3;
-                        saving = if saving + gain + gain > seg { saving + gain + gain - seg } else { 0 };
-                    }
-                    if runLen >= 4 || saving > lookbackTotal * 8 {
-                        layout = 2;
-                    }
-                }
-                if layout != 1 {
-                    pp = if pendDel < pendPos { pendPos - 1 } else { pendPos };
-                    hiSlot = if hiRank > pp { hiRank - 1 } else { hiRank };
-                    hiSlot += if hiSlot >= pendDel { 1 } else { 0 };
-                    hiSlot = if hiRank == pp { lookbackTotal } else { hiSlot };
-                    loSlot = if loRank > pp { loRank - 1 } else { loRank };
-                    loSlot += if loSlot >= pendDel { 1 } else { 0 };
-                    loSlot = if loRank == pp { lookbackTotal } else { loSlot };
-                } else {
-                    hiSlot = head + hiRank;
-                    if hiSlot >= (optInTimePeriod as usize) {
-                        hiSlot -= optInTimePeriod as usize;
-                    }
-                    loSlot = if hiSlot == 0 { lookbackTotal } else { hiSlot - 1 };
-                }
-                if rank <= (lookbackTotal as i32) {
-                    hiV = sorted[hiSlot];
-                }
-                if rank > 1 {
-                    loV = sorted[loSlot];
-                }
+                i += 1;
+                if !(i <= endIdx) { break; }
             }
-            i += 1;
-            if !(i <= endIdx) { break; }
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;

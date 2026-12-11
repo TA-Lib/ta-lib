@@ -294,55 +294,43 @@ impl Core {
                     _tileEnd = endIdx;
                 }
                 _tileBase = _outIdx;
-                loop {
-                    _x[_outIdx - _tileBase] = inReal[_i];
-                    maTotal += inReal[_i];
-                    _tempReal = inReal[_i] - shift;
-                    varTotal1 += _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 += _tempReal;
-                    _peakTotal2 = if varTotal2 > _peakTotal2 { varTotal2 } else { _peakTotal2 };
-                    meanValue1 = varTotal1 * _invPeriod;
-                    variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                    _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
-                    maTotal -= inReal[_trailingIdx];
-                    _tempReal = inReal[_trailingIdx] - shift;
-                    varTotal1 -= _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 -= _tempReal;
-                    _trailingIdx += 1;
-                    _barsSinceReseed -= 1;
-                    if variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 {
-                        _barsSinceReseed = (32 * optInTimePeriod) as usize;
-                        _windowStart = _i - _lookbackTotal;
-                        _tempReal = 0.0;
-                        _j = _windowStart;
-                        if _j <= _i {
-                            let _wn: usize = _i - _j + 1;
-                            let _w0 = &inReal[_j..][.._wn];
-                            for _wk in 0.._wn {
-                                _tempReal += _w0[_wk];
-                            }
-                        }
-                        shift = _tempReal * _invPeriod;
-                        varTotal1 = 0.0;
-                        varTotal2 = 0.0;
-                        _j = _windowStart;
-                        if _j <= _i {
-                            let _wn: usize = _i - _j + 1;
-                            let _w0 = &inReal[_j..][.._wn];
-                            for _wk in 0.._wn {
-                                _tempReal = _w0[_wk] - shift;
-                                varTotal1 += _tempReal;
-                                _tempReal *= _tempReal;
-                                varTotal2 += _tempReal;
-                                _j += 1;
-                            }
-                        }
+                if _i <= _tileEnd {
+                    let _wn: usize = _tileEnd - _i + 1;
+                    let _w0 = &inReal[_i..][.._wn];
+                    let _w1 = &inReal[_trailingIdx..][.._wn];
+                    let _w2 = &mut outReal[_outIdx..][.._wn];
+                    for _wk in 0.._wn {
+                        _x[_outIdx - _tileBase] = _w0[_wk];
+                        maTotal += _w0[_wk];
+                        _tempReal = _w0[_wk] - shift;
+                        varTotal1 += _tempReal;
+                        _tempReal *= _tempReal;
+                        varTotal2 += _tempReal;
+                        _peakTotal2 = if varTotal2 > _peakTotal2 { varTotal2 } else { _peakTotal2 };
                         meanValue1 = varTotal1 * _invPeriod;
                         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                        if variance < 0.000001 * (varTotal2 * _invPeriod) {
-                            shift = inReal[_i];
+                        _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
+                        maTotal -= _w1[_wk];
+                        _tempReal = _w1[_wk] - shift;
+                        varTotal1 -= _tempReal;
+                        _tempReal *= _tempReal;
+                        varTotal2 -= _tempReal;
+                        _trailingIdx += 1;
+                        _barsSinceReseed -= 1;
+                        if variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 {
+                            _i = core::hint::black_box(_i);
+                            _barsSinceReseed = (32 * optInTimePeriod) as usize;
+                            _windowStart = _i - _lookbackTotal;
+                            _tempReal = 0.0;
+                            _j = _windowStart;
+                            if _j <= _i {
+                                let _wn: usize = _i - _j + 1;
+                                let _w0 = &inReal[_j..][.._wn];
+                                for _wk in 0.._wn {
+                                    _tempReal += _w0[_wk];
+                                }
+                            }
+                            shift = _tempReal * _invPeriod;
                             varTotal1 = 0.0;
                             varTotal2 = 0.0;
                             _j = _windowStart;
@@ -359,22 +347,115 @@ impl Core {
                             }
                             meanValue1 = varTotal1 * _invPeriod;
                             variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                            if variance < 0.000001 * (varTotal2 * _invPeriod) {
+                                shift = inReal[_i];
+                                varTotal1 = 0.0;
+                                varTotal2 = 0.0;
+                                _j = _windowStart;
+                                if _j <= _i {
+                                    let _wn: usize = _i - _j + 1;
+                                    let _w0 = &inReal[_j..][.._wn];
+                                    for _wk in 0.._wn {
+                                        _tempReal = _w0[_wk] - shift;
+                                        varTotal1 += _tempReal;
+                                        _tempReal *= _tempReal;
+                                        varTotal2 += _tempReal;
+                                        _j += 1;
+                                    }
+                                }
+                                meanValue1 = varTotal1 * _invPeriod;
+                                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                            }
+                            _peakTotal2 = varTotal2;
+                            if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
+                                variance = 0.0;
+                            }
+                            _tempReal = inReal[_windowStart] - shift;
+                            varTotal1 -= _tempReal;
+                            _tempReal *= _tempReal;
+                            varTotal2 -= _tempReal;
                         }
-                        _peakTotal2 = varTotal2;
-                        if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
-                            variance = 0.0;
-                        }
-                        _tempReal = inReal[_windowStart] - shift;
+                        // outReal may be inReal: at startIdx == optInTimePeriod-1 this
+                        // slot is the first one the rebuild above reads.
+                        _w2[_wk] = variance;
+                        _outIdx += 1;
+                        _i += 1;
+                    }
+                } else {
+                    loop {
+                        _x[_outIdx - _tileBase] = inReal[_i];
+                        maTotal += inReal[_i];
+                        _tempReal = inReal[_i] - shift;
+                        varTotal1 += _tempReal;
+                        _tempReal *= _tempReal;
+                        varTotal2 += _tempReal;
+                        _peakTotal2 = if varTotal2 > _peakTotal2 { varTotal2 } else { _peakTotal2 };
+                        meanValue1 = varTotal1 * _invPeriod;
+                        variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                        _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
+                        maTotal -= inReal[_trailingIdx];
+                        _tempReal = inReal[_trailingIdx] - shift;
                         varTotal1 -= _tempReal;
                         _tempReal *= _tempReal;
                         varTotal2 -= _tempReal;
+                        _trailingIdx += 1;
+                        _barsSinceReseed -= 1;
+                        if variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 {
+                            _barsSinceReseed = (32 * optInTimePeriod) as usize;
+                            _windowStart = _i - _lookbackTotal;
+                            _tempReal = 0.0;
+                            // for( _j = _windowStart; _j <= _i; _j += 1 )
+                            _j = _windowStart;
+                            while _j <= _i {
+                                _tempReal += inReal[_j];
+                                _j += 1;
+                            }
+                            shift = _tempReal * _invPeriod;
+                            varTotal1 = 0.0;
+                            varTotal2 = 0.0;
+                            // for( _j = _windowStart; _j <= _i; _j += 1 )
+                            _j = _windowStart;
+                            while _j <= _i {
+                                _tempReal = inReal[_j] - shift;
+                                varTotal1 += _tempReal;
+                                _tempReal *= _tempReal;
+                                varTotal2 += _tempReal;
+                                _j += 1;
+                            }
+                            meanValue1 = varTotal1 * _invPeriod;
+                            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                            if variance < 0.000001 * (varTotal2 * _invPeriod) {
+                                shift = inReal[_i];
+                                varTotal1 = 0.0;
+                                varTotal2 = 0.0;
+                                // for( _j = _windowStart; _j <= _i; _j += 1 )
+                                _j = _windowStart;
+                                while _j <= _i {
+                                    _tempReal = inReal[_j] - shift;
+                                    varTotal1 += _tempReal;
+                                    _tempReal *= _tempReal;
+                                    varTotal2 += _tempReal;
+                                    _j += 1;
+                                }
+                                meanValue1 = varTotal1 * _invPeriod;
+                                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                            }
+                            _peakTotal2 = varTotal2;
+                            if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
+                                variance = 0.0;
+                            }
+                            _tempReal = inReal[_windowStart] - shift;
+                            varTotal1 -= _tempReal;
+                            _tempReal *= _tempReal;
+                            varTotal2 -= _tempReal;
+                        }
+                        // outReal may be inReal: at startIdx == optInTimePeriod-1 this
+                        // slot is the first one the rebuild above reads.
+                        outReal[_outIdx] = variance;
+                        _outIdx += 1;
+                        _i += 1;
+                        if !(_i <= _tileEnd) { break; }
                     }
-                    // outReal may be inReal: at startIdx == optInTimePeriod-1 this
-                    // slot is the first one the rebuild above reads.
-                    outReal[_outIdx] = variance;
-                    _outIdx += 1;
-                    _i += 1;
-                    if !(_i <= _tileEnd) { break; }
                 }
                 // Each band is rounded as TA_BBANDS rounds it and the width is taken
                 // from the two rounded bands, so a zero width is the one the

@@ -2983,3 +2983,43 @@ fn an_unlikely_candle_split_keeps_the_inner_comments() {
     let rendered = render_rust_stmt(&stmt);
     assert!(rendered.contains("// outer note") && rendered.contains("// inner note"), "{rendered}");
 }
+
+/// A cross-indicator call returns on its error, so its loop is never windowed.
+#[test]
+fn rust_window_skips_a_loop_holding_a_cross_indicator_call() {
+    use ir::{BinOp, Expr, Statement};
+    let var = |n: &str| Expr::Var(n.into());
+    let mut ctx = backends::rust_lang::RustRenderCtx::empty();
+    ctx.is_lookback = false;
+    ctx.window_loops = true;
+    for n in ["i", "k", "e"] {
+        ctx.index_vars.insert(n.into());
+    }
+    let looped = |call: &str| Statement::While {
+        condition: Expr::BinOp(Box::new(var("i")), BinOp::Less, Box::new(var("e"))),
+        body: vec![
+            Statement::Assign { target: Expr::ArrayAccess("outReal".into(), Box::new(var("k"))), value: var("x"), compound: false },
+            Statement::Assign {
+                target: var("retCode"),
+                value: Expr::FuncCall(
+                    call.into(),
+                    vec![
+                        var("s0"),
+                        var("e0"),
+                        var("src"),
+                        Expr::IntLiteral(30),
+                        Expr::IntLiteral(0),
+                        Expr::AddressOf(Box::new(var("b0"))),
+                        Expr::AddressOf(Box::new(var("n0"))),
+                        var("buf"),
+                    ],
+                ),
+                compound: false,
+            },
+            Statement::Assign { target: var("k"), value: Expr::BinOp(Box::new(var("k")), BinOp::Add, Box::new(Expr::IntLiteral(1))), compound: true },
+            Statement::Assign { target: var("i"), value: Expr::BinOp(Box::new(var("i")), BinOp::Add, Box::new(Expr::IntLiteral(1))), compound: true },
+        ],
+    };
+    assert!(render_rust_stmt_with_ctx(&looped("not_an_indicator"), &ctx).contains("for _wk in"));
+    assert!(!render_rust_stmt_with_ctx(&looped("ma"), &ctx).contains("for _wk in"));
+}

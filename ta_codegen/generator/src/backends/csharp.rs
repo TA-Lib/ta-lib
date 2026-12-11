@@ -147,7 +147,7 @@ pub(crate) struct CsWindows {
 /// RyuJIT keeps a check on an input read at the counter, and the C# renderer
 /// turns a scalar branch into a select itself.
 const CS_WINDOWS: super::window::Policy =
-    super::window::Policy { counter_reads_bounded: false, checked: false, scalar_branches: true, negated_index: false, floor: false };
+    super::window::Policy { counter_reads_bounded: false, checked: false, scalar_branches: true, negated_index: false, floor: false, nested_loops: false, loop_arms_cold: false };
 
 /// An access to window `j` at offset `d`, in the copy of the pass being
 /// rendered.

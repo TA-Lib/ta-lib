@@ -1,4 +1,4 @@
-//! Innermost batch loops as a counted `for` over slices cut once at entry
+//! Batch loops as a counted `for` over slices cut once at entry
 //! (#442), rendered by Rust and C#.
 //!
 //! C's loops advance several indices in lockstep (`today`, `trailingIdx`,
@@ -69,9 +69,21 @@ pub(crate) struct Policy {
     pub negated_index: bool,
     /// A `for( ; v >= b; v-- )` header, its last step left to [`Plan::floor`].
     pub floor: bool,
+    /// A branch arm may hold a loop of its own, run as written: no access in
+    /// it is re-indexed, and no array it reaches is cut `&mut`. A loop run on
+    /// every pass stays refused: it dominates the pass, and windowing around it
+    /// measured slower.
+    pub nested_loops: bool,
+    /// A branch with a loop in an arm does not vary by its condition or that
+    /// arm: no select can replace it, and the arm is taken as the rare one.
+    /// Not when the condition reads a stepped index: it then tests a position
+    /// the window moves past, taken every few passes on a random walk (a
+    /// running extreme's rescan), and windowing around that measured slower.
+    pub loop_arms_cold: bool,
 }
 
-pub(crate) const RUST: Policy = Policy { counter_reads_bounded: true, checked: true, scalar_branches: false, negated_index: true, floor: true };
+pub(crate) const RUST: Policy =
+    Policy { counter_reads_bounded: true, checked: true, scalar_branches: false, negated_index: true, floor: true, nested_loops: true, loop_arms_cold: true };
 
 pub(crate) struct Window {
     pub array: String,
@@ -110,19 +122,6 @@ pub(crate) struct Plan {
 /// `while( cond ) body`, or with `update`, the rest of
 /// `for( init; cond; update ) body` once `init` has run.
 pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, names: &Names, policy: &Policy) -> Option<Plan> {
-    fn advanced(pass: &[Statement], out: &mut Vec<String>) {
-        for s in pass {
-            match s {
-                Statement::CircBuf(CircBuf::Next { id }) => out.push(id.clone()),
-                Statement::If { then_body, else_body, .. } => {
-                    advanced(then_body, out);
-                    advanced(else_body, out);
-                }
-                _ => {}
-            }
-        }
-    }
-
     let form = form(cond, names)?;
     if form.floor && !(policy.floor && update.and_then(as_step) == Some((form.counter.as_str(), -1))) {
         return None;
@@ -131,7 +130,7 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
     let mut pass: Vec<Statement> = form.cond_step.iter().map(|c| step(c, -1)).collect();
     pass.extend(body.iter().cloned());
     pass.extend(update.cloned());
-    let pass = flat(&pass)?;
+    let pass = flat(&pass, policy.nested_loops, false)?;
     if mentions_reserved(cond, &pass) {
         return None;
     }
@@ -139,7 +138,11 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
     let mut facts = Facts::of(&pass);
     // A ring's wrap reads its storage, which a `&mut` window would lock.
     let mut rings = Vec::new();
-    advanced(&pass, &mut rings);
+    each_statement(&pass, &mut |s| {
+        if let Statement::CircBuf(CircBuf::Next { id }) = s {
+            rings.push(id.clone());
+        }
+    });
     for id in &rings {
         facts.bare.extend((names.ring_storage)(id));
     }
@@ -150,11 +153,12 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         return None;
     }
 
-    let branches = variant_branches(&pass, &facts, &steps, policy.scalar_branches);
-    let an = Analysis { steps: &steps, facts: &facts, names, policy, branches };
+    let branches = variant_branches(&pass, &facts, &steps, policy);
+    let an = Analysis { steps: &steps, facts: &facts, names, policy, branches, nested: nested_arrays(&pass) };
     let occs = an.occurrences(&pass);
     let (windows, reverse, assign, checked) = an.windows(&occs, &form.counter)?;
     let mut body = rewrite(&pass, &assign, &mut 0);
+    hide_steps_from_loop_arms(&mut body, &steps);
     let floor = form.floor.then(|| {
         body.pop();
         (form.counter, form.bound)
@@ -172,7 +176,12 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
     })
 }
 
-fn variant_branches(pass: &[Statement], facts: &Facts, steps: &BTreeMap<String, i64>, scalar_ok: bool) -> bool {
+fn variant_branches(pass: &[Statement], facts: &Facts, steps: &BTreeMap<String, i64>, policy: &Policy) -> bool {
+    let holds_loop = |arm: &[Statement]| {
+        let mut found = false;
+        each_statement(arm, &mut |s| found |= is_loop(s));
+        found
+    };
     pass.iter().any(|statement| match statement {
         Statement::If { condition, then_body, else_body, .. } => {
             // A branch that only counts is a compare and an add either way.
@@ -180,12 +189,17 @@ fn variant_branches(pass: &[Statement], facts: &Facts, steps: &BTreeMap<String, 
             if counts(then_body) && counts(else_body) {
                 return false;
             }
+            let mut reads_step = false;
+            crate::streaming::walk_expr(condition, &mut |e| reads_step |= matches!(e, Expr::Var(n) if steps.contains_key(n)));
+            if policy.loop_arms_cold && !reads_step && (holds_loop(then_body) || holds_loop(else_body)) {
+                return [then_body, else_body].iter().any(|arm| !holds_loop(arm) && variant_branches(arm, facts, steps, policy));
+            }
             let mut accesses_array = false;
             each_access(statement, &mut |_, _, _| accesses_array = true);
-            (!scalar_ok && !invariant(condition, facts))
+            (!policy.scalar_branches && !invariant(condition, facts))
                 || accesses_array
-                || variant_branches(then_body, facts, steps, scalar_ok)
-                || variant_branches(else_body, facts, steps, scalar_ok)
+                || variant_branches(then_body, facts, steps, policy)
+                || variant_branches(else_body, facts, steps, policy)
         }
         _ => false,
     })
@@ -242,9 +256,17 @@ pub(crate) fn unroll_width(pass: &[&Statement], steps: &BTreeMap<String, i64>) -
 // What a pass does
 // ---------------------------------------------------------------------------
 
-/// A pass with no nested loop and no exit but the condition, its blocks
-/// inlined and its short countdowns unrolled; `None` for any other.
-fn flat(body: &[Statement]) -> Option<Vec<Statement>> {
+/// A pass with no exit but the condition, its blocks inlined and its short
+/// countdowns unrolled; `None` for any other. With `nested`, any other loop
+/// in a branch arm that cannot return stays whole, and nothing in it is ever
+/// re-indexed.
+fn flat(body: &[Statement], nested: bool, in_arm: bool) -> Option<Vec<Statement>> {
+    let whole = nested && in_arm;
+    let returns = |s: &Statement| {
+        let mut found = false;
+        each_statement(std::slice::from_ref(s), &mut |x| found |= matches!(x, Statement::Return { .. }));
+        found
+    };
     let mut out = Vec::new();
     for s in body {
         match s {
@@ -253,18 +275,103 @@ fn flat(body: &[Statement]) -> Option<Vec<Statement>> {
             | Statement::CircBuf(CircBuf::Next { .. })
             | Statement::Comment(_)
             | Statement::UnrollHint { .. } => out.push(s.clone()),
-            Statement::Block { body } => out.extend(flat(body)?),
+            Statement::Block { body } => out.extend(flat(body, nested, in_arm)?),
             Statement::If { condition, then_body, else_body, cond_comments } => out.push(Statement::If {
                 condition: condition.clone(),
-                then_body: flat(then_body)?,
-                else_body: flat(else_body)?,
+                then_body: flat(then_body, nested, true)?,
+                else_body: flat(else_body, nested, true)?,
                 cond_comments: cond_comments.clone(),
             }),
-            Statement::ForC { init, condition, update, body } => out.extend(unrolled(init, condition, update, body)?),
+            Statement::ForC { init, condition, update, body } => match unrolled(init, condition, update, body) {
+                Some(copies) => out.extend(copies),
+                None if whole && !returns(s) => out.push(s.clone()),
+                None => return None,
+            },
+            Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } if whole && !returns(s) => out.push(s.clone()),
             _ => return None,
         }
     }
     Some(out)
+}
+
+/// Opens each outermost arm that runs a loop with `TA_OPAQUE` of the stepped
+/// indices it reads. Seen through, they let LLVM compute that loop's trip
+/// count at the head of every pass, taken or not: where it vectorizes the loop
+/// (aarch64), a chain of flag-setting ops per bar that outlasts the pass.
+fn hide_steps_from_loop_arms(body: &mut [Statement], steps: &BTreeMap<String, i64>) {
+    for s in body {
+        let Statement::If { then_body, else_body, .. } = s else { continue };
+        for arm in [then_body, else_body] {
+            if !arm.iter().any(is_loop) {
+                hide_steps_from_loop_arms(arm, steps);
+                continue;
+            }
+            let mut read = std::collections::BTreeSet::new();
+            for x in arm.iter() {
+                crate::streaming::walk_stmt_exprs(x, &mut |top| {
+                    crate::streaming::walk_expr(top, &mut |e| {
+                        if let Expr::Var(n) = e {
+                            if steps.contains_key(n) {
+                                read.insert(n.clone());
+                            }
+                        }
+                    });
+                });
+            }
+            if !read.is_empty() {
+                arm.insert(0, Statement::Expr(Expr::FuncCall(super::stmt_walk::OPAQUE.into(), read.into_iter().map(Expr::Var).collect())));
+            }
+        }
+    }
+}
+
+fn is_loop(s: &Statement) -> bool {
+    matches!(s, Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } | Statement::ForC { .. })
+}
+
+/// Every statement in `list`, those nested in it included.
+fn each_statement(list: &[Statement], f: &mut dyn FnMut(&Statement)) {
+    for s in list {
+        f(s);
+        match s {
+            Statement::If { then_body, else_body, .. } => {
+                each_statement(then_body, f);
+                each_statement(else_body, f);
+            }
+            Statement::While { body, .. } | Statement::DoWhile { body, .. } | Statement::For { body, .. } | Statement::Block { body } => {
+                each_statement(body, f);
+            }
+            Statement::ForC { init, update, body, .. } => {
+                each_statement(std::slice::from_ref(init), f);
+                each_statement(std::slice::from_ref(update), f);
+                each_statement(body, f);
+            }
+            Statement::Switch { cases, default, .. } => {
+                for (_, b) in cases {
+                    each_statement(b, f);
+                }
+                each_statement(default, f);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Arrays some nested loop reaches: one cut `&mut` would lock them.
+fn nested_arrays(pass: &[Statement]) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    each_statement(pass, &mut |s| {
+        if is_loop(s) {
+            crate::streaming::walk_stmt_exprs(s, &mut |top| {
+                crate::streaming::walk_expr(top, &mut |e| {
+                    if let Expr::ArrayAccess(a, _) = e {
+                        out.insert(a.clone());
+                    }
+                });
+            });
+        }
+    });
+    out
 }
 
 /// `for( v = a; v >= b; v-- ) body`, literal `a` and `b` a few apart and a
@@ -277,7 +384,7 @@ fn unrolled(init: &Statement, cond: &Expr, update: &Statement, body: &[Statement
     };
     let Expr::BinOp(lhs, BinOp::GreaterEq, rhs) = cond else { return None };
     let (Expr::Var(tested), Expr::IntLiteral(b)) = (lhs.as_ref(), rhs.as_ref()) else { return None };
-    let body = flat(body)?;
+    let body = flat(body, false, false)?;
     if tested != v || as_step(update) != Some((v.as_str(), -1)) || a < b || a - b >= MAX_PASSES || Facts::of(&body).assigned.contains(v) {
         return None;
     }
@@ -309,24 +416,6 @@ fn substitute_stmt(s: &Statement, v: &str, with: &Expr) -> Statement {
 
 /// A body naming one of the emitted names would read ours.
 fn mentions_reserved(cond: &Expr, body: &[Statement]) -> bool {
-    fn walk(body: &[Statement], check: &mut dyn FnMut(&Expr)) {
-        for s in body {
-            match s {
-                Statement::Assign { target, value, .. } => {
-                    check(target);
-                    check(value);
-                }
-                Statement::Expr(e) => check(e),
-                Statement::If { condition, then_body, else_body, .. } => {
-                    check(condition);
-                    walk(then_body, check);
-                    walk(else_body, check);
-                }
-                _ => {}
-            }
-        }
-    }
-
     let emitted = |n: &str| {
         n == TRIP || n == PASS || n.strip_prefix("_w").is_some_and(|j| !j.is_empty() && j.bytes().all(|b| b.is_ascii_digit()))
     };
@@ -339,7 +428,9 @@ fn mentions_reserved(cond: &Expr, body: &[Statement]) -> bool {
         });
     };
     check(cond);
-    walk(body, &mut check);
+    for s in body {
+        crate::streaming::walk_stmt_exprs(s, &mut check);
+    }
     found
 }
 
@@ -377,6 +468,7 @@ struct Analysis<'a> {
     names: &'a Names<'a>,
     policy: &'a Policy,
     branches: bool,
+    nested: std::collections::BTreeSet<String>,
 }
 
 impl Analysis<'_> {
@@ -464,7 +556,7 @@ impl Analysis<'_> {
             // An array stored to takes one mutable window, holding every access.
             for a in &self.facts.written {
                 let groups = own.keys().filter(|g| &g.array == a).count();
-                if groups > 1 || occs.iter().any(|o| &o.array == a && fits(span, o).is_none()) {
+                if groups > 1 || self.nested.contains(a) || occs.iter().any(|o| &o.array == a && fits(span, o).is_none()) {
                     own.retain(|g, _| &g.array != a);
                 }
             }
@@ -1227,11 +1319,18 @@ mod tests {
         let p = run(&bin(v("i"), BinOp::Less, v("e")), &body).expect("windowed");
         assert_eq!(accesses(&p)[..3], ["in[_w0[_wk]]", "in[_w0[_wk + 1]]", "in[_w0[_wk + 2]]"]);
         assert_eq!(format!("{:?}", p.body[3]), format!("{:?}", set(v("t"), int(0))));
-        // A countdown that moves its own counter stays a loop, and so the pass.
+        // A countdown that moves its own counter stays a loop, its read indexed:
+        // in a branch arm, as a loop run on every pass is refused.
         let Statement::ForC { init, condition, update, body: mut inner } = body[0].clone() else { unreachable!() };
         inner.push(dec("t"));
-        let moved = [Statement::ForC { init, condition, update, body: inner }, body[1].clone(), body[2].clone()];
-        assert!(run(&bin(v("i"), BinOp::Less, v("e")), &moved).is_none());
+        let moved = Statement::ForC { init, condition, update, body: inner };
+        let in_arm = [rare(vec![moved.clone()]), body[1].clone(), body[2].clone()];
+        let p = run(&bin(v("i"), BinOp::Less, v("e")), &in_arm).expect("out windows");
+        assert!(matches!(&p.body[0], Statement::If { then_body, .. } if matches!(then_body[..], [_, Statement::ForC { .. }])));
+        assert!(p.windows.iter().all(|w| w.array != "in"));
+        let flat_only = Policy { nested_loops: false, ..RUST };
+        assert!(run_under(&bin(v("i"), BinOp::Less, v("e")), &in_arm, None, false, &flat_only).is_none());
+        assert!(run(&bin(v("i"), BinOp::Less, v("e")), &[moved, body[1].clone(), body[2].clone()]).is_none());
     }
 
     fn countdown(v: &str, from: i64, body: Vec<Statement>) -> Statement {
@@ -1254,6 +1353,94 @@ mod tests {
         let body = [countdown("a", 1, vec![countdown("b", 1, vec![read])]), set(at("out", v("i")), v("x")), inc("i")];
         let p = run(&bin(v("i"), BinOp::Less, v("e")), &body).expect("windowed");
         assert_eq!(accesses(&p)[..4], ["in[_w0[_wk]]", "in[_w0[_wk + 1]]", "in[_w0[_wk + 1]]", "in[_w0[_wk + 2]]"]);
+    }
+
+    fn upto(j: &str, from: Expr, to: Expr, body: Vec<Statement>) -> Statement {
+        Statement::ForC { init: Box::new(set(v(j), from)), condition: bin(v(j), BinOp::LessEq, to), update: Box::new(inc(j)), body }
+    }
+
+    /// `while( i <= e ) { s += in[i]; s -= in[k]; <extra>; out[n++] = s; i++; k++; }`
+    fn sliding(extra: Vec<Statement>) -> Vec<Statement> {
+        let mut body = vec![
+            Statement::Assign { target: v("s"), value: plus(v("s"), at("in", v("i"))), compound: true },
+            Statement::Assign { target: v("s"), value: bin(v("s"), BinOp::Sub, at("in", v("k"))), compound: true },
+        ];
+        body.extend(extra);
+        body.extend([set(at("out", Expr::PostIncrement(Box::new(v("n")))), v("s")), inc("i"), inc("k")]);
+        body
+    }
+
+    /// `if( s < c ) { <arm> }`
+    fn rare(arm: Vec<Statement>) -> Statement {
+        branch(bin(v("s"), BinOp::Less, v("c")), arm, vec![])
+    }
+
+    fn opaque(vars: &[&str]) -> Statement {
+        Statement::Expr(Expr::FuncCall(super::super::stmt_walk::OPAQUE.into(), vars.iter().map(|n| v(n)).collect()))
+    }
+
+    #[test]
+    fn a_nested_loop_runs_as_written_in_a_windowed_pass() {
+        let le = bin(v("i"), BinOp::LessEq, v("e"));
+        // if( s < c ) for( j = k; j <= i; j++ ) t += in[j];
+        let rescan = upto("j", v("k"), v("i"), vec![Statement::Assign { target: v("t"), value: plus(v("t"), at("in", v("j"))), compound: true }]);
+        let p = run(&le, &sliding(vec![rare(vec![rescan.clone()])])).expect("windowed");
+        assert_eq!(accesses(&p), ["in[_w0[_wk]]", "in[_w1[_wk]]", "out[_w2[_wk]]"]);
+        // The arm first hides the stepped indices it reads, and only those.
+        assert_eq!(format!("{:?}", p.body[2]), format!("{:?}", rare(vec![opaque(&["i", "k"]), rescan.clone()])));
+        assert!(run_under(&le, &sliding(vec![rare(vec![rescan.clone()])]), None, false, &Policy { nested_loops: false, ..RUST }).is_none());
+        // Run on every pass, it is refused.
+        assert!(run(&le, &sliding(vec![rescan])).is_none());
+    }
+
+    #[test]
+    fn a_nested_loop_keeps_what_it_moves_or_reaches_as_written() {
+        let le = bin(v("i"), BinOp::LessEq, v("e"));
+        let over = |body: Vec<Statement>| rare(vec![upto("j", v("k"), v("i"), body)]);
+        let sum = |a: &str| Statement::Assign { target: v("t"), value: plus(v("t"), at(a, v("j"))), compound: true };
+        // It moves the counter: no trip count.
+        assert!(run(&le, &sliding(vec![over(vec![sum("in"), inc("i")])])).is_none());
+        // It moves the trailing index: that read keeps its check.
+        let p = run(&le, &sliding(vec![over(vec![sum("in"), set(v("k"), v("j"))])])).expect("windowed");
+        assert_eq!(accesses(&p)[..2], ["in[_w0[_wk]]".to_string(), format!("in[{}]", text(&v("k")))]);
+        // It reads or stores the output: a `&mut` window would lock it.
+        for touch in [sum("out"), set(at("out", v("j")), v("t"))] {
+            let p = run(&le, &sliding(vec![over(vec![touch])])).expect("the input still windows");
+            assert!(p.windows.iter().all(|w| w.array != "out"), "{:?}", accesses(&p));
+        }
+        // It advances a ring: its wrap reads the storage.
+        let ring = [set(at("ring", v("i")), at("in", v("i"))), over(vec![Statement::CircBuf(CircBuf::Next { id: "r".into() })]), inc("i")];
+        assert!(run(&le, &ring).expect("in windows").windows.iter().all(|w| w.array != "ring"));
+        // It returns, or names an emitted name.
+        assert!(run(&le, &sliding(vec![over(vec![Statement::Return { value: None }])])).is_none());
+        assert!(run(&le, &sliding(vec![over(vec![set(v("t"), v(TRIP))])])).is_none());
+    }
+
+    #[test]
+    fn a_branch_running_a_loop_varies_only_by_its_other_arm() {
+        let le = bin(v("i"), BinOp::LessEq, v("e"));
+        // if( s < c ) { for( j = k; j <= i; j++ ) t += in[j]; s = t - in[i]; }
+        let rescan = upto("j", v("k"), v("i"), vec![Statement::Assign { target: v("t"), value: plus(v("t"), at("in", v("j"))), compound: true }]);
+        let arm = vec![rescan, set(v("s"), bin(v("t"), BinOp::Sub, at("in", v("i"))))];
+        let reseed = sliding(vec![branch(bin(v("s"), BinOp::Less, v("c")), arm.clone(), vec![])]);
+        let p = run(&le, &reseed).expect("windowed");
+        assert!(!p.checked);
+        assert_eq!(accesses(&p), ["in[_w0[_wk]]", "in[_w1[_wk]]", format!("in[{}]", text(&v("i"))).as_str(), "out[_w2[_wk]]"]);
+        assert!(run_under(&le, &reseed, None, false, &Policy { loop_arms_cold: false, ..RUST }).is_none());
+        // else if( s > m ) m = s;
+        let pick = branch(bin(v("s"), BinOp::Greater, v("m")), vec![set(v("m"), v("s"))], vec![]);
+        assert!(run(&le, &sliding(vec![branch(bin(v("s"), BinOp::Less, v("c")), arm, vec![pick])])).is_none());
+    }
+
+    #[test]
+    fn a_loop_arm_testing_a_stepped_index_is_not_cold() {
+        let le = bin(v("i"), BinOp::LessEq, v("e"));
+        let walk = upto("j", v("k"), v("i"), vec![Statement::Assign { target: v("t"), value: plus(v("t"), at("in", v("j"))), compound: true }]);
+        // if( s < c ) { for( j = k; j <= i; j++ ) t += in[j]; }
+        assert!(run(&le, &sliding(vec![rare(vec![walk.clone()])])).is_some());
+        // if( m < k ) { m = i; for( j = k; j <= i; j++ ) t += in[j]; }
+        let rescan = branch(bin(v("m"), BinOp::Less, v("k")), vec![set(v("m"), v("i")), walk], vec![]);
+        assert!(run(&le, &sliding(vec![rescan])).is_none());
     }
 
     #[test]

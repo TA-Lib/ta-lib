@@ -3783,7 +3783,7 @@ fn max_min_as_sum(expr: &Expr) -> Expr {
 /// TypeScript's windows ([`super::window`]) are base offsets into the arrays,
 /// as a `subarray` allocates a view on every call.
 const TS_WINDOWS: super::window::Policy =
-    super::window::Policy { counter_reads_bounded: false, checked: false, scalar_branches: false, negated_index: false, floor: false };
+    super::window::Policy { counter_reads_bounded: false, checked: false, scalar_branches: false, negated_index: false, floor: false, nested_loops: false, loop_arms_cold: false };
 
 impl TsStmt<'_> {
     /// An outermost batch loop that moves several cursors in lockstep, whose
