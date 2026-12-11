@@ -45,6 +45,8 @@
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  The zero leg checks the bar before the first dead window.
  *  121126 MF,CC  EMA 25 golden: the exact value, not TA-Lib's (5.5e-15 apart).
+ *  121126 MF,CC  Oracle rows from capture_698_disparity.py: pandas-ta-classic
+ *                (SMA, EMA, WMA) and ta4j beside trading-signals.
  */
 
 /* Description:
@@ -53,7 +55,8 @@
  *
  *   Legs:
  *     A. GOLDENS: the exact-rational values of issue #698.
- *     B. EXTERNAL ORACLE: trading-signals' DisparityIndex, SMA, four periods.
+ *     B. EXTERNAL ORACLES: trading-signals (SMA), pandas-ta-classic (SMA, EMA,
+ *        WMA) and ta4j (SMA).
  *     C. FORM, bitwise, no oracle: every MA type against
  *        TA_MULT( TA_DIV( TA_SUB( x, TA_MA ), TA_MA ), 100 ).
  *     D. ZERO WINDOWS: fractional bars then zeros give 0.0 on every bar whose
@@ -104,11 +107,22 @@ static const DisparityBlock goldenBlock[] =
    { "EMA 25",  TA_MAType_EMA, 25,  golden_ema_25,  NB_ROWS(golden_ema_25) },
 };
 
-/* Produced by trading-signals 8.4.1 (npm), `new DisparityIndex(N)` fed the
- * 252 ta_regtest close bars one by one, on Node 24.12.0. Its average is an
- * SMA. Rows: every 32nd output from the first, and the last bar. Tolerance
- * 1e-10 absolute, as issue #698 rules; the worst measured disagreement here is
- * under 5e-14.
+/* Captured by ta-lib-oracles/capture_698_disparity.py at commit
+ * 6d4425ef49ca18b3ab3616f0d67515455b350575 (helpers in disparity_698/), which
+ * never runs TA-Lib for these rows. Each library is fed the 252 ta_regtest
+ * close bars; `bar` is the absolute bar index; rows are every 32nd output from
+ * the first, and the last bar.
+ *
+ *   trading-signals 8.4.1 (npm): `new DisparityIndex(N)` fed bar by bar, its
+ *     default SMA (node 22.22.2).
+ *   pandas-ta-classic 0.6.52 (pandas 3.0.3, numpy 2.5.1, Python 3.12.3):
+ *     bias(close, length=N, mamode=m) * 100, talib blocked from import. Its EMA
+ *     is seeded with the SMA of the first N bars, as TA_MA's.
+ *   ta4j 0.22.6: KRIIndicator(series, N), DoubleNum (OpenJDK 21).
+ *
+ * Max |oracle - TA_DISPARITY| over every output bar of the run: trading-signals
+ * 6.3e-14, pandas-ta-classic 4.3e-13 (WMA; EMA 2.1e-13, SMA 8.0e-14), ta4j
+ * 6.5e-14, each rounded up. Tolerance 1e-10 absolute, as issue #698 rules.
  */
 #define DISPARITY_ORACLE_TOL 1e-10
 
@@ -155,12 +169,120 @@ static const DisparityRow ts_sma_200[] =
    { 251, -4.0680159278931125 },
 };
 
+static const DisparityRow pandas_sma_20[] =
+{
+   { 19, -3.24681616087672 },
+   { 51, 0.9823651806119438 },
+   { 83, 11.037784272440643 },
+   { 115, 4.132755249217923 },
+   { 147, -8.361527307878202 },
+   { 179, 1.6200007028202679 },
+   { 211, -7.552899686520376 },
+   { 243, 0.2363632191293652 },
+   { 251, -2.4418920141087153 },
+};
+
+static const DisparityRow pandas_ema_14[] =
+{
+   { 13, -4.243134539061877 },
+   { 45, 3.4871577211982974 },
+   { 77, 13.51304419462691 },
+   { 109, -0.07892489721316176 },
+   { 141, -1.974441126952331 },
+   { 173, 4.97003769749107 },
+   { 205, -8.167293119003816 },
+   { 237, 0.08155119711479308 },
+   { 251, -0.9688638668877814 },
+};
+
+static const DisparityRow pandas_ema_25[] =
+{
+   { 24, -8.6473239683165 },
+   { 56, -1.8019089792620124 },
+   { 88, 10.396457041828766 },
+   { 120, 4.582946189000792 },
+   { 152, -1.1305132451956301 },
+   { 184, -3.1362407671984838 },
+   { 216, -3.6728227899440746 },
+   { 248, 1.6331496737156392 },
+   { 251, -0.25387384313571015 },
+};
+
+static const DisparityRow pandas_ema_200[] =
+{
+   { 199, -1.74519360673423 },
+   { 231, -0.7159577925702987 },
+   { 251, 0.972211533603895 },
+};
+
+static const DisparityRow pandas_wma_9[] =
+{
+   { 8, -2.8599393378794136 },
+   { 40, -2.0575900717754836 },
+   { 72, -5.464686028742005 },
+   { 104, -0.9237409314607148 },
+   { 136, -4.809776244214792 },
+   { 168, 0.9796405904585415 },
+   { 200, -0.9898142994172798 },
+   { 232, 5.632295576963009 },
+   { 251, -0.9227735867541997 },
+};
+
+static const DisparityRow pandas_wma_25[] =
+{
+   { 24, -7.053743229607989 },
+   { 56, -1.6968475791089177 },
+   { 88, 8.494028863263514 },
+   { 120, 3.305803793585116 },
+   { 152, -1.1624264928571937 },
+   { 184, -3.794133162878266 },
+   { 216, 0.4636144848614743 },
+   { 248, 0.11945349884012746 },
+   { 251, -1.5391325619415142 },
+};
+
+static const DisparityRow pandas_wma_200[] =
+{
+   { 199, -8.590029188074555 },
+   { 231, -7.273669870224342 },
+   { 251, -4.852338859451666 },
+};
+
+static const DisparityRow ta4j_sma_20[] =
+{
+   { 19, -3.246816160876717 },
+   { 51, 0.9823651806119204 },
+   { 83, 11.03778427244064 },
+   { 115, 4.132755249217935 },
+   { 147, -8.361527307878202 },
+   { 179, 1.6200007028202619 },
+   { 211, -7.552899686520344 },
+   { 243, 0.23636321912939018 },
+   { 251, -2.4418920141086744 },
+};
+
+static const DisparityRow ta4j_sma_200[] =
+{
+   { 199, -1.7451936067341824 },
+   { 231, -4.458381945928693 },
+   { 251, -4.0680159278931125 },
+};
+
 static const DisparityBlock oracleBlock[] =
 {
    { "trading-signals SMA 20",  TA_MAType_SMA, 20,  ts_sma_20,  NB_ROWS(ts_sma_20) },
    { "trading-signals SMA 14",  TA_MAType_SMA, 14,  ts_sma_14,  NB_ROWS(ts_sma_14) },
    { "trading-signals SMA 9",   TA_MAType_SMA, 9,   ts_sma_9,   NB_ROWS(ts_sma_9) },
    { "trading-signals SMA 200", TA_MAType_SMA, 200, ts_sma_200, NB_ROWS(ts_sma_200) },
+   { "pandas-ta-classic SMA 20", TA_MAType_SMA, 20, pandas_sma_20, NB_ROWS(pandas_sma_20) },
+   { "pandas-ta-classic EMA 14", TA_MAType_EMA, 14, pandas_ema_14, NB_ROWS(pandas_ema_14) },
+   { "pandas-ta-classic EMA 25", TA_MAType_EMA, 25, pandas_ema_25, NB_ROWS(pandas_ema_25) },
+   { "pandas-ta-classic EMA 200", TA_MAType_EMA, 200, pandas_ema_200, NB_ROWS(pandas_ema_200) },
+   { "pandas-ta-classic WMA 9", TA_MAType_WMA, 9, pandas_wma_9, NB_ROWS(pandas_wma_9) },
+   { "pandas-ta-classic WMA 25", TA_MAType_WMA, 25, pandas_wma_25, NB_ROWS(pandas_wma_25) },
+   { "pandas-ta-classic WMA 200", TA_MAType_WMA, 200, pandas_wma_200, NB_ROWS(pandas_wma_200) },
+   { "ta4j SMA 20", TA_MAType_SMA, 20, ta4j_sma_20, NB_ROWS(ta4j_sma_20) },
+   { "ta4j SMA 200", TA_MAType_SMA, 200, ta4j_sma_200, NB_ROWS(ta4j_sma_200) },
 };
 
 /**** Local functions declarations. ****/
