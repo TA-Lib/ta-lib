@@ -120606,6 +120606,7 @@ class Core {
      *  -------------------------------------------------------------------
      *  090526 MF,CC  First version (issue #373).
      *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+     *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
      */
 
        /**
@@ -259969,7 +259970,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "d3f89a3308f7ffa3";
+    static final String SPLICED_GENCODE_DIGEST = "477b6da4249cf0b0";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

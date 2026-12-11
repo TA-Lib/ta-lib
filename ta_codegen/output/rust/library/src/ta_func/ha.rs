@@ -53,6 +53,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #373).
  *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+ *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
  */
 
 // Import types from parent module
@@ -172,7 +173,8 @@ impl Core {
                 // it must advance before haClose is overwritten. Swapping these two
                 // still yields a plausible smoothed series.
                 haOpen = (haOpen + haClose) / 2.0;
-                haClose = reload!((_w3[_wk] + _w1[_wk] + _w2[_wk] + _w0[_wk]) / 4.0);
+                haClose = (_w3[_wk] + _w1[_wk] + _w2[_wk] + _w0[_wk]) / 4.0;
+                haClose = core::hint::black_box(haClose);
                 today += 1;
             }
         }
@@ -213,7 +215,8 @@ impl Core {
                 tempLow = _w2[_wk];
                 tempClose = _w0[_wk];
                 haOpen = (haOpen + haClose) / 2.0;
-                haClose = reload!((tempOpen + tempHigh + tempLow + tempClose) / 4.0);
+                haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+                haClose = core::hint::black_box(haClose);
                 haHigh = tempHigh;
                 haHigh = c_max(haOpen, haHigh);
                 haHigh = c_max(haClose, haHigh);
@@ -444,6 +447,7 @@ impl Core {
         tempClose = inClose;
         sp.haOpen = (sp.haOpen + sp.haClose) / 2.0;
         sp.haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+        sp.haClose = core::hint::black_box(sp.haClose);
         haHigh = tempHigh;
         haHigh = c_max(sp.haOpen, haHigh);
         haHigh = c_max(sp.haClose, haHigh);
@@ -516,7 +520,8 @@ impl Core {
             // it must advance before haClose is overwritten. Swapping these two
             // still yields a plausible smoothed series.
             haOpen = (haOpen + haClose) / 2.0;
-            haClose = reload!((inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0);
+            haClose = (inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0;
+            haClose = core::hint::black_box(haClose);
             today += 1;
             i -= 1;
         }
@@ -547,7 +552,8 @@ impl Core {
             tempLow = inLow[today];
             tempClose = inClose[today];
             haOpen = (haOpen + haClose) / 2.0;
-            haClose = reload!((tempOpen + tempHigh + tempLow + tempClose) / 4.0);
+            haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+            haClose = core::hint::black_box(haClose);
             haHigh = tempHigh;
             haHigh = c_max(haOpen, haHigh);
             haHigh = c_max(haClose, haHigh);
@@ -806,6 +812,7 @@ impl HaStream {
             tempClose = inClose;
             haOpen = (haOpen + haClose) / 2.0;
             haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+            haClose = core::hint::black_box(haClose);
             haHigh = tempHigh;
             haHigh = c_max(haOpen, haHigh);
             haHigh = c_max(haClose, haHigh);

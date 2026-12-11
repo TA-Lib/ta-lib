@@ -14,6 +14,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #373).
  *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+ *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';

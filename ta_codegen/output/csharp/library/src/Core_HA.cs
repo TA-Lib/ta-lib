@@ -53,6 +53,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090526 MF,CC  First version (issue #373).
     *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+    *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
     */
    /// <summary>
    /// Number of leading input bars <c>Ha</c> consumes before it can produce its

@@ -11,6 +11,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #373).
  *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+ *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
  */
 
 int ha_lookback(void)
@@ -67,6 +68,7 @@ TA_RetCode ha(int startIdx, int endIdx,
        */
       haOpen = (haOpen + haClose) / 2.0;
       haClose = (((inOpen[today] + inHigh[today]) + inLow[today]) + inClose[today]) / 4.0;
+      TA_OPAQUE(haClose);
       today++;
       i--;
    }
@@ -111,6 +113,7 @@ TA_RetCode ha(int startIdx, int endIdx,
 
       haOpen = (haOpen + haClose) / 2.0;
       haClose = (((tempOpen + tempHigh) + tempLow) + tempClose) / 4.0;
+      TA_OPAQUE(haClose);
 
       haHigh = tempHigh;
       if( haOpen > haHigh )
