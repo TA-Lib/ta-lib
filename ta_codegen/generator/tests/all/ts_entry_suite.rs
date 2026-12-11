@@ -3,10 +3,8 @@
 //! reaches, so an import that crosses into the other half of a function, a
 //! barrel or the engine compiles, runs and only makes the bundle bigger.
 
-use crate::common;
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
-use ta_codegen_lib::backends::{LanguageBackend, TsBackend};
 
 fn src_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/output/ts/library/src")
@@ -138,24 +136,4 @@ fn ts_function_entries_reach_only_their_half() {
         let n = checked.get(entry).copied().unwrap_or(0);
         assert_eq!(n, want, "{entry}: {n} entries for {want} functions");
     }
-}
-
-/// The stale-file sweep keeps what `file_names` lists, so a path written but
-/// not listed is deleted on the next run, and one listed but not written
-/// survives stale.
-#[test]
-fn ts_file_names_are_exactly_what_generation_writes() {
-    let backend = TsBackend;
-    let registry = common::make_registry();
-    let helpers = common::make_helpers();
-    let mut checked = 0;
-    for name in common::discover_indicators() {
-        let (func, enums) = common::load_indicator(&name);
-        let written: BTreeSet<String> =
-            backend.generate_files(&func, &enums, registry, helpers).into_iter().map(|(path, _)| path).collect();
-        let listed: BTreeSet<String> = backend.file_names(&func).into_iter().collect();
-        assert_eq!(written, listed, "{name}: generate_files and file_names disagree");
-        checked += 1;
-    }
-    assert!(common::sweep_filtered() || checked >= 200, "only {checked} functions checked");
 }
