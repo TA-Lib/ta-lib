@@ -6058,11 +6058,14 @@ fn render_func_call(
             .collect();
         format!("({})", super::eager_select::join(&atoms, op))
     } else if fname == super::eager_select::EAGER_ALL {
-        let conds: Vec<String> = args.iter().map(|a| render_condition(a, ctx, opt_real_params, registry, helpers)).collect();
-        if conds.len() == 2 {
-            format!("count_two!({})", super::eager_select::join(&conds, ", "))
+        let mut terms: Vec<String> = args
+            .iter()
+            .map(|a| format!("u32::from({})", render_condition(a, ctx, opt_real_params, registry, helpers)))
+            .collect();
+        if let [_, second] = terms.as_mut_slice() {
+            *second = format!("COUNT_W * {second}");
+            format!("(({}) == COUNT_W + 1)", super::eager_select::join(&terms, " + "))
         } else {
-            let terms: Vec<String> = conds.iter().map(|c| format!("u32::from({c})")).collect();
             format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
         }
     } else if fname == super::rust_respell::SELECT_OTHER && args.len() == 3 {

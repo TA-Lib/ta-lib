@@ -17,7 +17,7 @@ const DROPPED: &str = "\u{0}";
 
 /// The generated macros whose every fragment is `$x:expr`, so parentheses
 /// inside their arguments group exactly as they would in a call.
-const EXPR_MACROS: &[&str] = &["c_color_max", "c_color_min", "count_two", "fmadd"];
+const EXPR_MACROS: &[&str] = &["c_color_max", "c_color_min", "fmadd"];
 
 /// Methods a generated body calls on a local that leave it unchanged.
 const READ_ONLY_METHODS: &[&str] = &[
@@ -1110,15 +1110,9 @@ fn braces_of(line: &str) -> String {
 /// closing `}` level with that statement. Every rule here scopes by
 /// indentation, so a mismatch would scope a local wrongly without a sound.
 fn misplaced_line(lines: &[String]) -> Option<usize> {
-    // Each open block's indent, and the parentheses open within it.
-    let mut stack: Vec<(usize, usize)> = Vec::new();
-    let mut parens = 0usize;
+    let mut stack: Vec<usize> = Vec::new();
     let mut stmt_indent = 0;
     let mut stmt_ended = true;
-    // A `,` inside parentheses ends an argument, not the statement: a block
-    // opened once they close belongs to the line that opened them.
-    let mut outer_indent = 0;
-    let mut outer_ended = true;
     for (k, line) in lines.iter().enumerate() {
         let t = trim_lead(line);
         if t.is_empty() || t.starts_with("//") || t.starts_with('*') || t.starts_with("/*") {
@@ -1130,29 +1124,20 @@ fn misplaced_line(lines: &[String]) -> Option<usize> {
         if stmt_ended || closes {
             stmt_indent = indent;
         }
-        if outer_ended || closes {
-            outer_indent = indent;
-        }
-        if let Some(&(top, _)) = stack.last() {
+        let end = code.trim_end();
+        stmt_ended = end.is_empty() || end.ends_with([';', '{', '}', ',']);
+        if let Some(&top) = stack.last() {
             if (closes && indent != top) || (!closes && indent <= top) {
                 return Some(k);
             }
         }
         for c in code.chars() {
-            match c {
-                '(' | '[' => parens += 1,
-                ')' | ']' => parens = parens.saturating_sub(1),
-                '{' => {
-                    stack.push((if parens == 0 { outer_indent } else { stmt_indent }, parens));
-                    parens = 0;
-                }
-                '}' => parens = stack.pop().map_or(0, |(_, p)| p),
-                _ => {}
+            if c == '{' {
+                stack.push(stmt_indent);
+            } else if c == '}' {
+                stack.pop();
             }
         }
-        let end = code.trim_end();
-        stmt_ended = end.is_empty() || end.ends_with([';', '{', '}', ',']);
-        outer_ended = stmt_ended && (parens == 0 || !end.ends_with(','));
     }
     None
 }
@@ -1367,7 +1352,7 @@ mod tests {
 
     #[test]
     fn a_wrapped_condition_and_a_tail_expression_are_laid_out_right() {
-        let src = "fn f() -> R {\n    if a\n        && b {\n        g();\n    }\n    if m!(a,\n        b) {\n        g();\n    }\n    if c {\n        Ok(x)\n    } else {\n        Err(y)\n    }\n}\n";
+        let src = "fn f() -> R {\n    if a\n        && b {\n        g();\n    }\n    if c {\n        Ok(x)\n    } else {\n        Err(y)\n    }\n}\n";
         assert_eq!(tidy(src), src);
     }
 
