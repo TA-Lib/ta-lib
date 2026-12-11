@@ -965,11 +965,11 @@ fn a_transcribed_open_selects_where_its_batch_body_does() {
         ) {
             continue;
         }
-        transcribed += 1;
         // An alternate body on either tier: the open transcribes another algorithm.
         if format!("{:?}", func.body) != format!("{:?}", func.stream_source()) {
             continue;
         }
+        transcribed += 1;
         let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
         let body = |tier: &str| {
             let scalar = format!("    fn {name}_{tier}_scalar(");
