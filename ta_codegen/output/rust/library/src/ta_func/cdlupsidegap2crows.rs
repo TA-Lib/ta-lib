@@ -151,83 +151,132 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        // Do the calculation using tight loops.
-        // Add-up the initial period, except for the last value.
-        BodyLongPeriodTotal = 0.0;
-        BodyShortPeriodTotal = 0.0;
-        BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
-        BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
-        i = BodyLongTrailingIdx;
-        while i < startIdx - 2 {
-            let _candlerange_0: f64;
-            match BodyLong_rangeType {
-                0 => {
-                    _candlerange_0 = (inClose[i] - inOpen[i]).abs();
+        if BodyLong_rangeType == 0 && BodyShort_rangeType == 0 && BodyLong_avgPeriod != 0 && BodyShort_avgPeriod != 0 {
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_0: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_0 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_0 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_0 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_0 = 0.0;
+                    }
                 }
-                1 => {
-                    _candlerange_0 = inHigh[i] - inLow[i];
-                }
-                2 => {
-                    _candlerange_0 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_0 = 0.0;
-                }
+                BodyLongPeriodTotal += _candlerange_0;
+                i += 1;
             }
-            BodyLongPeriodTotal += _candlerange_0;
-            i += 1;
-        }
-        i = BodyShortTrailingIdx;
-        while i < startIdx - 1 {
-            let _candlerange_1: f64;
-            match BodyShort_rangeType {
-                0 => {
-                    _candlerange_1 = (inClose[i] - inOpen[i]).abs();
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_1: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_1 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_1 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_1 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_1 = 0.0;
+                    }
                 }
-                1 => {
-                    _candlerange_1 = inHigh[i] - inLow[i];
-                }
-                2 => {
-                    _candlerange_1 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_1 = 0.0;
-                }
+                BodyShortPeriodTotal += _candlerange_1;
+                i += 1;
             }
-            BodyShortPeriodTotal += _candlerange_1;
-            i += 1;
-        }
-        i = startIdx;
-        // Proceed with the calculation for the requested range.
-        // Must have:
-        // - first candle: white candle, usually long
-        // - second candle: small black real body
-        // - gap between the first and the second candle's real bodies
-        // - third candle: black candle with a real body that engulfs the preceding candle
-        //   and closes above the white candle's close
-        // The meaning of "short" and "long" is specified with TA_SetCandleSettings
-        outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
-                let _w0 = &_w0[.._wn];
-                let _w1 = &_w1[.._wn];
-                let _w2 = &_w2[.._wn + 1];
-                let _w3 = &_w3[.._wn];
-                let _w4 = &_w4[.._wn];
-                let _w5 = &_w5[.._wn + 1];
-                let _w6 = &_w6[.._wn];
-                let _w7 = &_w7[.._wn];
-                let _w8 = &_w8[.._wn + 1];
-                let _w9 = &_w9[.._wn];
-                let _w10 = &_w10[.._wn];
-                let _w11 = &_w11[.._wn + 1];
-                for _wk in 0.._wn {
-                    if ((u32::from(_w2[_wk] >= _w11[_wk]) +           // 1st: white
-                        u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
-                        u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
-                        outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
-                            ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        if ((u32::from(_w2[_wk] >= _w11[_wk]) + // 1st: white
+                            u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
+                            u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                    }
+                } else {
+                    loop {
+                        if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                            u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                            u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                        if !(i <= endIdx) { break; }
+                    }
+                }
+            } else {
+                loop {
+                    if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                        u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                        u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                        outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                            ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
                             (!(inClose[i] >= inOpen[i])) &  // 3rd: black
                             (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
                             (inClose[i] > inClose[i - 2])), // closing above 1st
@@ -239,9 +288,136 @@ impl Core {
                     }
                     // add the current range and subtract the first range: this is done after the pattern recognition
                     // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                    BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
-                    BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                    BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                    BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
                     i += 1;
+                    BodyLongTrailingIdx += 1;
+                    BodyShortTrailingIdx += 1;
+                    if !(i <= endIdx) { break; }
+                }
+            }
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
+            return RetCode::Success;
+        } else {
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_0: f64;
+                match BodyLong_rangeType {
+                    0 => {
+                        _candlerange_0 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_0 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_0 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_0 = 0.0;
+                    }
+                }
+                BodyLongPeriodTotal += _candlerange_0;
+                i += 1;
+            }
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_1: f64;
+                match BodyShort_rangeType {
+                    0 => {
+                        _candlerange_1 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_1 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_1 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_1 = 0.0;
+                    }
+                }
+                BodyShortPeriodTotal += _candlerange_1;
+                i += 1;
+            }
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        if ((u32::from(_w2[_wk] >= _w11[_wk]) + // 1st: white
+                            u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
+                            u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                    }
+                } else {
+                    loop {
+                        if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                            u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                            u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                        if !(i <= endIdx) { break; }
+                    }
                 }
             } else {
                 loop {
@@ -269,36 +445,11 @@ impl Core {
                     if !(i <= endIdx) { break; }
                 }
             }
-        } else {
-            loop {
-                if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
-                    u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
-                    u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
-                    outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
-                        ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
-                        (!(inClose[i] >= inOpen[i])) &  // 3rd: black
-                        (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
-                        (inClose[i] > inClose[i - 2])), // closing above 1st
-                        -100, 0);
-                    outIdx += 1;
-                } else {
-                    outInteger[outIdx] = 0;
-                    outIdx += 1;
-                }
-                // add the current range and subtract the first range: this is done after the pattern recognition
-                // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
-                BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
-                i += 1;
-                BodyLongTrailingIdx += 1;
-                BodyShortTrailingIdx += 1;
-                if !(i <= endIdx) { break; }
-            }
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
+            return RetCode::Success;
         }
-        // All done. Indicate the output limits and return.
-        *outNBElement = outIdx;
-        *outBegIdx = startIdx;
-        return RetCode::Success;
     }
     /// A three-candle bearish reversal pattern: a long white candle, then a small black candle
     /// gapping up (a gap between the real bodies), then a black candle that engulfs the second
@@ -684,172 +835,341 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Do the calculation using tight loops.
-        // Add-up the initial period, except for the last value.
-        BodyLongPeriodTotal = 0.0;
-        BodyShortPeriodTotal = 0.0;
-        BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
-        BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
-        i = BodyLongTrailingIdx;
-        while i < startIdx - 2 {
-            let _candlerange_6: f64;
-            match BodyLong_rangeType {
-                0 => {
-                    _candlerange_6 = (inClose[i] - inOpen[i]).abs();
+        if BodyLong_rangeType == 0 && BodyShort_rangeType == 0 && BodyLong_avgPeriod != 0 && BodyShort_avgPeriod != 0 {
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_6: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_6 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_6 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_6 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_6 = 0.0;
+                    }
                 }
-                1 => {
-                    _candlerange_6 = inHigh[i] - inLow[i];
+                BodyLongPeriodTotal += _candlerange_6;
+                i += 1;
+            }
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_7: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_7 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_7 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_7 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_7 = 0.0;
+                    }
                 }
-                2 => {
-                    _candlerange_6 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_6 = 0.0;
+                BodyShortPeriodTotal += _candlerange_7;
+                i += 1;
+            }
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i < endIdx {
+                let _wn: usize = endIdx - i;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        outIdx += 1;
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
+                } else {
+                    while i < endIdx {
+                        outIdx += 1;
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
                 }
             }
-            BodyLongPeriodTotal += _candlerange_6;
-            i += 1;
-        }
-        i = BodyShortTrailingIdx;
-        while i < startIdx - 1 {
-            let _candlerange_7: f64;
-            match BodyShort_rangeType {
-                0 => {
-                    _candlerange_7 = (inClose[i] - inOpen[i]).abs();
-                }
-                1 => {
-                    _candlerange_7 = inHigh[i] - inLow[i];
-                }
-                2 => {
-                    _candlerange_7 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_7 = 0.0;
-                }
-            }
-            BodyShortPeriodTotal += _candlerange_7;
-            i += 1;
-        }
-        i = startIdx;
-        // Proceed with the calculation for the requested range.
-        // Must have:
-        // - first candle: white candle, usually long
-        // - second candle: small black real body
-        // - gap between the first and the second candle's real bodies
-        // - third candle: black candle with a real body that engulfs the preceding candle
-        //   and closes above the white candle's close
-        // The meaning of "short" and "long" is specified with TA_SetCandleSettings
-        outIdx = 0;
-        if i < endIdx {
-            let _wn: usize = endIdx - i;
-            if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
-                let _w0 = &_w0[.._wn];
-                let _w1 = &_w1[.._wn];
-                let _w2 = &_w2[.._wn + 1];
-                let _w3 = &_w3[.._wn];
-                let _w4 = &_w4[.._wn];
-                let _w5 = &_w5[.._wn + 1];
-                let _w6 = &_w6[.._wn];
-                let _w7 = &_w7[.._wn];
-                let _w8 = &_w8[.._wn + 1];
-                let _w9 = &_w9[.._wn];
-                let _w10 = &_w10[.._wn];
-                let _w11 = &_w11[.._wn + 1];
-                for _wk in 0.._wn {
-                    outIdx += 1;
-                    // add the current range and subtract the first range: this is done after the pattern recognition
-                    // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                    BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
-                    BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
-                    i += 1;
-                    BodyLongTrailingIdx += 1;
-                    BodyShortTrailingIdx += 1;
-                }
+            if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
+                u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                outInteger[0] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                    ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
+                    (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                    (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                    (inClose[i] > inClose[i - 2])), // closing above 1st
+                    -100, 0);
+                outIdx += 1;
             } else {
-                while i < endIdx {
-                    outIdx += 1;
-                    // add the current range and subtract the first range: this is done after the pattern recognition
-                    // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                    BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
-                    BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
-                    i += 1;
-                    BodyLongTrailingIdx += 1;
-                    BodyShortTrailingIdx += 1;
+                outInteger[0] = 0;
+                outIdx += 1;
+            }
+            // add the current range and subtract the first range: this is done after the pattern recognition
+            // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+            BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+            BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+            i += 1;
+            BodyLongTrailingIdx += 1;
+            BodyShortTrailingIdx += 1;
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
+
+            // Capture the live batch state into the handle.
+            let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
+            if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
+            let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
                 }
             }
-        }
-        if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
-            u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
-            u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
-            outInteger[0] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
-                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
-                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
-                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
-                (inClose[i] > inClose[i - 2])), // closing above 1st
-                -100, 0);
-            outIdx += 1;
+            let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
+            if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
+            let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
+            }
+            let state = Cdlupsidegap2crowsStreamState {
+                BodyShortPeriodTotal,
+                BodyLongPeriodTotal,
+                cur_outInteger: outInteger[0],
+                lag1_inOpen: inOpen[historyLen - 1],
+                lag2_inOpen: inOpen[historyLen - 2],
+                lag1_inHigh: inHigh[historyLen - 1],
+                lag2_inHigh: inHigh[historyLen - 2],
+                lag1_inLow: inLow[historyLen - 1],
+                lag2_inLow: inLow[historyLen - 2],
+                lag1_inClose: inClose[historyLen - 1],
+                lag2_inClose: inClose[historyLen - 2],
+                ringPos_BodyLongTrailingIdx: 0_usize,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ring_BodyLongTrailingIdx_derived,
+                ringPos_BodyShortTrailingIdx: 0_usize,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
+                ring_BodyShortTrailingIdx_derived,
+            };
+            Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
-            outInteger[0] = 0;
-            outIdx += 1;
-        }
-        // add the current range and subtract the first range: this is done after the pattern recognition
-        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
-        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
-        i += 1;
-        BodyLongTrailingIdx += 1;
-        BodyShortTrailingIdx += 1;
-        // All done. Indicate the output limits and return.
-        *outNBElement = outIdx;
-        *outBegIdx = startIdx;
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_6: f64;
+                match BodyLong_rangeType {
+                    0 => {
+                        _candlerange_6 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_6 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_6 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_6 = 0.0;
+                    }
+                }
+                BodyLongPeriodTotal += _candlerange_6;
+                i += 1;
+            }
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_7: f64;
+                match BodyShort_rangeType {
+                    0 => {
+                        _candlerange_7 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_7 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_7 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_7 = 0.0;
+                    }
+                }
+                BodyShortPeriodTotal += _candlerange_7;
+                i += 1;
+            }
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i < endIdx {
+                let _wn: usize = endIdx - i;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        outIdx += 1;
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
+                } else {
+                    while i < endIdx {
+                        outIdx += 1;
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
+                }
+            }
+            if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
+                u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                outInteger[0] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
+                    ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+                    (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                    (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                    (inClose[i] > inClose[i - 2])), // closing above 1st
+                    -100, 0);
+                outIdx += 1;
+            } else {
+                outInteger[0] = 0;
+                outIdx += 1;
+            }
+            // add the current range and subtract the first range: this is done after the pattern recognition
+            // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+            BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+            BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+            i += 1;
+            BodyLongTrailingIdx += 1;
+            BodyShortTrailingIdx += 1;
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
 
-        // Capture the live batch state into the handle.
-        let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
-        if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
-            return Err(RetCode::InternalError);
-        }
-        let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
-        let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
-        {
-            let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
-            while fillJ < historyLen {
-                ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
-                fillJ += 1;
+            // Capture the live batch state into the handle.
+            let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
+            if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
             }
-        }
-        let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
-        if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
-            return Err(RetCode::InternalError);
-        }
-        let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
-        let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
-        {
-            let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
-            while fillJ < historyLen {
-                ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
-                fillJ += 1;
+            let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
+            let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
             }
+            let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
+            if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
+            let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
+            }
+            let state = Cdlupsidegap2crowsStreamState {
+                BodyShortPeriodTotal,
+                BodyLongPeriodTotal,
+                cur_outInteger: outInteger[0],
+                lag1_inOpen: inOpen[historyLen - 1],
+                lag2_inOpen: inOpen[historyLen - 2],
+                lag1_inHigh: inHigh[historyLen - 1],
+                lag2_inHigh: inHigh[historyLen - 2],
+                lag1_inLow: inLow[historyLen - 1],
+                lag2_inLow: inLow[historyLen - 2],
+                lag1_inClose: inClose[historyLen - 1],
+                lag2_inClose: inClose[historyLen - 2],
+                ringPos_BodyLongTrailingIdx: 0_usize,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ring_BodyLongTrailingIdx_derived,
+                ringPos_BodyShortTrailingIdx: 0_usize,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
+                ring_BodyShortTrailingIdx_derived,
+            };
+            Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
-        let state = Cdlupsidegap2crowsStreamState {
-            BodyShortPeriodTotal,
-            BodyLongPeriodTotal,
-            cur_outInteger: outInteger[0],
-            lag1_inOpen: inOpen[historyLen - 1],
-            lag2_inOpen: inOpen[historyLen - 2],
-            lag1_inHigh: inHigh[historyLen - 1],
-            lag2_inHigh: inHigh[historyLen - 2],
-            lag1_inLow: inLow[historyLen - 1],
-            lag2_inLow: inLow[historyLen - 2],
-            lag1_inClose: inClose[historyLen - 1],
-            lag2_inClose: inClose[historyLen - 2],
-            ringPos_BodyLongTrailingIdx: 0_usize,
-            ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-            ring_BodyLongTrailingIdx_derived,
-            ringPos_BodyShortTrailingIdx: 0_usize,
-            ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-            ring_BodyShortTrailingIdx_derived,
-        };
-        Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
     #[inline(never)]
@@ -886,83 +1206,134 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Do the calculation using tight loops.
-        // Add-up the initial period, except for the last value.
-        BodyLongPeriodTotal = 0.0;
-        BodyShortPeriodTotal = 0.0;
-        BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
-        BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
-        i = BodyLongTrailingIdx;
-        while i < startIdx - 2 {
-            let _candlerange_8: f64;
-            match BodyLong_rangeType {
-                0 => {
-                    _candlerange_8 = (inClose[i] - inOpen[i]).abs();
+        if BodyLong_rangeType == 0 && BodyShort_rangeType == 0 && BodyLong_avgPeriod != 0 && BodyShort_avgPeriod != 0 {
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_8: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_8 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_8 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_8 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_8 = 0.0;
+                    }
                 }
-                1 => {
-                    _candlerange_8 = inHigh[i] - inLow[i];
-                }
-                2 => {
-                    _candlerange_8 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_8 = 0.0;
-                }
+                BodyLongPeriodTotal += _candlerange_8;
+                i += 1;
             }
-            BodyLongPeriodTotal += _candlerange_8;
-            i += 1;
-        }
-        i = BodyShortTrailingIdx;
-        while i < startIdx - 1 {
-            let _candlerange_9: f64;
-            match BodyShort_rangeType {
-                0 => {
-                    _candlerange_9 = (inClose[i] - inOpen[i]).abs();
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_9: f64;
+                match 0 {
+                    0 => {
+                        _candlerange_9 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_9 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_9 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_9 = 0.0;
+                    }
                 }
-                1 => {
-                    _candlerange_9 = inHigh[i] - inLow[i];
-                }
-                2 => {
-                    _candlerange_9 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
-                }
-                _ => {
-                    _candlerange_9 = 0.0;
-                }
+                BodyShortPeriodTotal += _candlerange_9;
+                i += 1;
             }
-            BodyShortPeriodTotal += _candlerange_9;
-            i += 1;
-        }
-        i = startIdx;
-        // Proceed with the calculation for the requested range.
-        // Must have:
-        // - first candle: white candle, usually long
-        // - second candle: small black real body
-        // - gap between the first and the second candle's real bodies
-        // - third candle: black candle with a real body that engulfs the preceding candle
-        //   and closes above the white candle's close
-        // The meaning of "short" and "long" is specified with TA_SetCandleSettings
-        outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
-                let _w0 = &_w0[.._wn];
-                let _w1 = &_w1[.._wn];
-                let _w2 = &_w2[.._wn + 1];
-                let _w3 = &_w3[.._wn];
-                let _w4 = &_w4[.._wn];
-                let _w5 = &_w5[.._wn + 1];
-                let _w6 = &_w6[.._wn];
-                let _w7 = &_w7[.._wn];
-                let _w8 = &_w8[.._wn + 1];
-                let _w9 = &_w9[.._wn];
-                let _w10 = &_w10[.._wn];
-                let _w11 = &_w11[.._wn + 1];
-                for _wk in 0.._wn {
-                    if ((u32::from(_w2[_wk] >= _w11[_wk]) +           // 1st: white
-                        u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
-                        u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
-                        outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
-                            ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        if ((u32::from(_w2[_wk] >= _w11[_wk]) +           // 1st: white
+                            u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
+                            u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
+                } else {
+                    loop {
+                        if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                            u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                            u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                        if !(i <= endIdx) { break; }
+                    }
+                }
+            } else {
+                loop {
+                    if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
+                        u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                        u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                        outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
+                            ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // short
                             (!(inClose[i] >= inOpen[i])) &  // 3rd: black
                             (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
                             (inClose[i] > inClose[i - 2])), // closing above 1st
@@ -974,15 +1345,189 @@ impl Core {
                     }
                     // add the current range and subtract the first range: this is done after the pattern recognition
                     // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                    BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
-                    BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                    BodyLongPeriodTotal += match 0 { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                    BodyShortPeriodTotal += match 0 { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
                     i += 1;
                     BodyLongTrailingIdx += 1;
                     BodyShortTrailingIdx += 1;
+                    if !(i <= endIdx) { break; }
+                }
+            }
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
+
+            // Capture the live batch state into the handle.
+            let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
+            if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
+            let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
+            }
+            let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
+            if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
+            let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
+            }
+            let state = Cdlupsidegap2crowsStreamState {
+                BodyShortPeriodTotal,
+                BodyLongPeriodTotal,
+                cur_outInteger: outInteger[*outNBElement - 1],
+                lag1_inOpen: inOpen[historyLen - 1],
+                lag2_inOpen: inOpen[historyLen - 2],
+                lag1_inHigh: inHigh[historyLen - 1],
+                lag2_inHigh: inHigh[historyLen - 2],
+                lag1_inLow: inLow[historyLen - 1],
+                lag2_inLow: inLow[historyLen - 2],
+                lag1_inClose: inClose[historyLen - 1],
+                lag2_inClose: inClose[historyLen - 2],
+                ringPos_BodyLongTrailingIdx: 0_usize,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ring_BodyLongTrailingIdx_derived,
+                ringPos_BodyShortTrailingIdx: 0_usize,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
+                ring_BodyShortTrailingIdx_derived,
+            };
+            Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        } else {
+            // Do the calculation using tight loops.
+            // Add-up the initial period, except for the last value.
+            BodyLongPeriodTotal = 0.0;
+            BodyShortPeriodTotal = 0.0;
+            BodyLongTrailingIdx = startIdx - 2 - (BodyLong_avgPeriod as usize);
+            BodyShortTrailingIdx = startIdx - 1 - (BodyShort_avgPeriod as usize);
+            i = BodyLongTrailingIdx;
+            while i < startIdx - 2 {
+                let _candlerange_8: f64;
+                match BodyLong_rangeType {
+                    0 => {
+                        _candlerange_8 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_8 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_8 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_8 = 0.0;
+                    }
+                }
+                BodyLongPeriodTotal += _candlerange_8;
+                i += 1;
+            }
+            i = BodyShortTrailingIdx;
+            while i < startIdx - 1 {
+                let _candlerange_9: f64;
+                match BodyShort_rangeType {
+                    0 => {
+                        _candlerange_9 = (inClose[i] - inOpen[i]).abs();
+                    }
+                    1 => {
+                        _candlerange_9 = inHigh[i] - inLow[i];
+                    }
+                    2 => {
+                        _candlerange_9 = (inHigh[i] - c_color_max!(inClose[i], inOpen[i])) + (c_color_min!(inClose[i], inOpen[i]) - inLow[i]);
+                    }
+                    _ => {
+                        _candlerange_9 = 0.0;
+                    }
+                }
+                BodyShortPeriodTotal += _candlerange_9;
+                i += 1;
+            }
+            i = startIdx;
+            // Proceed with the calculation for the requested range.
+            // Must have:
+            // - first candle: white candle, usually long
+            // - second candle: small black real body
+            // - gap between the first and the second candle's real bodies
+            // - third candle: black candle with a real body that engulfs the preceding candle
+            //   and closes above the white candle's close
+            // The meaning of "short" and "long" is specified with TA_SetCandleSettings
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6), Some(_w7), Some(_w8), Some(_w9), Some(_w10), Some(_w11)) = (inClose.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inClose.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inHigh.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inHigh.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inLow.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inLow.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1)), inOpen.get(BodyLongTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(BodyShortTrailingIdx..).and_then(|w| w.get(.._wn)), inOpen.get(i.wrapping_sub(2)..).and_then(|w| w.get(.._wn + 1))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn + 1];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    let _w5 = &_w5[.._wn + 1];
+                    let _w6 = &_w6[.._wn];
+                    let _w7 = &_w7[.._wn];
+                    let _w8 = &_w8[.._wn + 1];
+                    let _w9 = &_w9[.._wn];
+                    let _w10 = &_w10[.._wn];
+                    let _w11 = &_w11[.._wn + 1];
+                    for _wk in 0.._wn {
+                        if ((u32::from(_w2[_wk] >= _w11[_wk]) +           // 1st: white
+                            u32::from(!(_w2[_wk + 1] >= _w11[_wk + 1])) + // 2nd: black
+                            u32::from((_w11[_wk + 1] > _w11[_wk]) & (_w11[_wk + 1] > _w2[_wk]) & (_w2[_wk + 1] > _w11[_wk]) & (_w2[_wk + 1] > _w2[_wk]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((_w2[_wk] - _w11[_wk]).abs()) - ((_w0[_wk] - _w9[_wk]).abs()), 1 => (_w5[_wk] - _w8[_wk]) - (_w3[_wk] - _w6[_wk]), 2 => ((_w5[_wk] - c_color_max!(_w2[_wk], _w11[_wk])) + (c_color_min!(_w2[_wk], _w11[_wk]) - _w8[_wk])) - ((_w3[_wk] - c_color_max!(_w0[_wk], _w9[_wk])) + (c_color_min!(_w0[_wk], _w9[_wk]) - _w6[_wk])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((_w2[_wk + 1] - _w11[_wk + 1]).abs()) - ((_w1[_wk] - _w10[_wk]).abs()), 1 => (_w5[_wk + 1] - _w8[_wk + 1]) - (_w4[_wk] - _w7[_wk]), 2 => ((_w5[_wk + 1] - c_color_max!(_w2[_wk + 1], _w11[_wk + 1])) + (c_color_min!(_w2[_wk + 1], _w11[_wk + 1]) - _w8[_wk + 1])) - ((_w4[_wk] - c_color_max!(_w1[_wk], _w10[_wk])) + (c_color_min!(_w1[_wk], _w10[_wk]) - _w7[_wk])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                    }
+                } else {
+                    loop {
+                        if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                            u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
+                            u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
+                            outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
+                                ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
+                                (!(inClose[i] >= inOpen[i])) &  // 3rd: black
+                                (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
+                                (inClose[i] > inClose[i - 2])), // closing above 1st
+                                -100, 0);
+                            outIdx += 1;
+                        } else {
+                            outInteger[outIdx] = 0;
+                            outIdx += 1;
+                        }
+                        // add the current range and subtract the first range: this is done after the pattern recognition
+                        // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+                        BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
+                        BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
+                        i += 1;
+                        BodyLongTrailingIdx += 1;
+                        BodyShortTrailingIdx += 1;
+                        if !(i <= endIdx) { break; }
+                    }
                 }
             } else {
                 loop {
-                    if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) + // 1st: white
+                    if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
                         u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
                         u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
                         outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
@@ -1006,83 +1551,58 @@ impl Core {
                     if !(i <= endIdx) { break; }
                 }
             }
-        } else {
-            loop {
-                if ((u32::from(inClose[i - 2] >= inOpen[i - 2]) +   // 1st: white
-                    u32::from(!(inClose[i - 1] >= inOpen[i - 1])) + // 2nd: black
-                    u32::from((inOpen[i - 1] > inOpen[i - 2]) & (inOpen[i - 1] > inClose[i - 2]) & (inClose[i - 1] > inOpen[i - 2]) & (inClose[i - 1] > inClose[i - 2]))) == 3) { // gapping up
-                    outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 2] - inOpen[i - 2]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 2] - inOpen[i - 2]).abs(), 1 => inHigh[i - 2] - inLow[i - 2], 2 => (inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
-                        ((inClose[i - 1] - inOpen[i - 1]).abs() <= (BodyShort_factor * (if BodyShort_avgPeriod != 0 { BodyShortPeriodTotal / (BodyShort_avgPeriod as f64) } else { match BodyShort_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyShort_rangeType == 2 { 0.5 } else { 1.0 }))) & // short
-                        (!(inClose[i] >= inOpen[i])) &  // 3rd: black
-                        (inOpen[i] > inOpen[i - 1]) & (inClose[i] < inClose[i - 1]) & // 3rd: engulfing prior rb
-                        (inClose[i] > inClose[i - 2])), // closing above 1st
-                        -100, 0);
-                    outIdx += 1;
-                } else {
-                    outInteger[outIdx] = 0;
-                    outIdx += 1;
-                }
-                // add the current range and subtract the first range: this is done after the pattern recognition
-                // when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-                BodyLongPeriodTotal += match BodyLong_rangeType { 0 => ((inClose[i - 2] - inOpen[i - 2]).abs()) - ((inClose[BodyLongTrailingIdx] - inOpen[BodyLongTrailingIdx]).abs()), 1 => (inHigh[i - 2] - inLow[i - 2]) - (inHigh[BodyLongTrailingIdx] - inLow[BodyLongTrailingIdx]), 2 => ((inHigh[i - 2] - c_color_max!(inClose[i - 2], inOpen[i - 2])) + (c_color_min!(inClose[i - 2], inOpen[i - 2]) - inLow[i - 2])) - ((inHigh[BodyLongTrailingIdx] - c_color_max!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx])) + (c_color_min!(inClose[BodyLongTrailingIdx], inOpen[BodyLongTrailingIdx]) - inLow[BodyLongTrailingIdx])), _ => 0.0 };
-                BodyShortPeriodTotal += match BodyShort_rangeType { 0 => ((inClose[i - 1] - inOpen[i - 1]).abs()) - ((inClose[BodyShortTrailingIdx] - inOpen[BodyShortTrailingIdx]).abs()), 1 => (inHigh[i - 1] - inLow[i - 1]) - (inHigh[BodyShortTrailingIdx] - inLow[BodyShortTrailingIdx]), 2 => ((inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1])) - ((inHigh[BodyShortTrailingIdx] - c_color_max!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx])) + (c_color_min!(inClose[BodyShortTrailingIdx], inOpen[BodyShortTrailingIdx]) - inLow[BodyShortTrailingIdx])), _ => 0.0 };
-                i += 1;
-                BodyLongTrailingIdx += 1;
-                BodyShortTrailingIdx += 1;
-                if !(i <= endIdx) { break; }
-            }
-        }
-        // All done. Indicate the output limits and return.
-        *outNBElement = outIdx;
-        *outBegIdx = startIdx;
+            // All done. Indicate the output limits and return.
+            *outNBElement = outIdx;
+            *outBegIdx = startIdx;
 
-        // Capture the live batch state into the handle.
-        let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
-        if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
-            return Err(RetCode::InternalError);
-        }
-        let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
-        let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
-        {
-            let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
-            while fillJ < historyLen {
-                ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
-                fillJ += 1;
+            // Capture the live batch state into the handle.
+            let cap_BodyLongTrailingIdx: i64 = (i as i64) - (BodyLongTrailingIdx as i64);
+            if cap_BodyLongTrailingIdx < 0 || cap_BodyLongTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
             }
-        }
-        let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
-        if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
-            return Err(RetCode::InternalError);
-        }
-        let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
-        let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
-        {
-            let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
-            while fillJ < historyLen {
-                ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
-                fillJ += 1;
+            let allocN_BodyLongTrailingIdx: usize = if cap_BodyLongTrailingIdx > 0 { cap_BodyLongTrailingIdx as usize } else { 1 };
+            let mut ring_BodyLongTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyLongTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyLongTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyLongTrailingIdx_derived[fillJ - (historyLen - cap_BodyLongTrailingIdx as usize)] = match BodyLong_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
             }
+            let cap_BodyShortTrailingIdx: i64 = (i as i64) - (BodyShortTrailingIdx as i64);
+            if cap_BodyShortTrailingIdx < 0 || cap_BodyShortTrailingIdx > historyLen as i64 {
+                return Err(RetCode::InternalError);
+            }
+            let allocN_BodyShortTrailingIdx: usize = if cap_BodyShortTrailingIdx > 0 { cap_BodyShortTrailingIdx as usize } else { 1 };
+            let mut ring_BodyShortTrailingIdx_derived: Vec<f64> = vec![0.0_f64; allocN_BodyShortTrailingIdx];
+            {
+                let mut fillJ: usize = historyLen - cap_BodyShortTrailingIdx as usize;
+                while fillJ < historyLen {
+                    ring_BodyShortTrailingIdx_derived[fillJ - (historyLen - cap_BodyShortTrailingIdx as usize)] = match BodyShort_rangeType { 0 => (inClose[fillJ] - inOpen[fillJ]).abs(), 1 => inHigh[fillJ] - inLow[fillJ], 2 => (inHigh[fillJ] - c_color_max!(inClose[fillJ], inOpen[fillJ])) + (c_color_min!(inClose[fillJ], inOpen[fillJ]) - inLow[fillJ]), _ => 0.0 };
+                    fillJ += 1;
+                }
+            }
+            let state = Cdlupsidegap2crowsStreamState {
+                BodyShortPeriodTotal,
+                BodyLongPeriodTotal,
+                cur_outInteger: outInteger[*outNBElement - 1],
+                lag1_inOpen: inOpen[historyLen - 1],
+                lag2_inOpen: inOpen[historyLen - 2],
+                lag1_inHigh: inHigh[historyLen - 1],
+                lag2_inHigh: inHigh[historyLen - 2],
+                lag1_inLow: inLow[historyLen - 1],
+                lag2_inLow: inLow[historyLen - 2],
+                lag1_inClose: inClose[historyLen - 1],
+                lag2_inClose: inClose[historyLen - 2],
+                ringPos_BodyLongTrailingIdx: 0_usize,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ring_BodyLongTrailingIdx_derived,
+                ringPos_BodyShortTrailingIdx: 0_usize,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
+                ring_BodyShortTrailingIdx_derived,
+            };
+            Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
-        let state = Cdlupsidegap2crowsStreamState {
-            BodyShortPeriodTotal,
-            BodyLongPeriodTotal,
-            cur_outInteger: outInteger[*outNBElement - 1],
-            lag1_inOpen: inOpen[historyLen - 1],
-            lag2_inOpen: inOpen[historyLen - 2],
-            lag1_inHigh: inHigh[historyLen - 1],
-            lag2_inHigh: inHigh[historyLen - 2],
-            lag1_inLow: inLow[historyLen - 1],
-            lag2_inLow: inLow[historyLen - 2],
-            lag1_inClose: inClose[historyLen - 1],
-            lag2_inClose: inClose[historyLen - 2],
-            ringPos_BodyLongTrailingIdx: 0_usize,
-            ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-            ring_BodyLongTrailingIdx_derived,
-            ringPos_BodyShortTrailingIdx: 0_usize,
-            ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-            ring_BodyShortTrailingIdx_derived,
-        };
-        Ok(Cdlupsidegap2crowsStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cdlupsidegap2crows_open`] (composition seam).

@@ -5811,7 +5811,8 @@ fn range_type_code(t: super::range_type_copy::RangeType) -> i64 {
 /// `body`'s range-type copies, each folded type a literal so the `match` on it
 /// resolves at compile time, each guarded on its averaged periods as shipped.
 pub(crate) fn range_type_copies(body: &[Statement], func: &FuncDef) -> Option<super::range_type_copy::Copies> {
-    let mut copies = super::range_type_copy::split(body, &func.opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))?;
+    let opt_outs: Vec<crate::ir::OptOut> = func.opt_outs.iter().copied().filter(|o| *o != crate::ir::OptOut::RangeTypeCopy).collect();
+    let mut copies = super::range_type_copy::split(body, &opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))?;
     super::range_type_copy::guard_avg_periods(&mut copies);
     Some(copies)
 }

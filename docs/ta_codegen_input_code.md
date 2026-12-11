@@ -325,7 +325,7 @@ TA_RetCode cdlunique3river(int startIdx, int endIdx, ...
 ```
 
 Above the shipped function's signature, it turns off one generator optimization
-for this function. The `OptOut` enum in `ta_codegen/generator/src/ir.rs` is the
+for this function, in the backends its `OptOut` variant names. The `OptOut` enum in `ta_codegen/generator/src/ir.rs` is the
 complete list of what can be turned off; `git grep 'PRAGMA TA_OPT_OUT'
 ta_codegen/input` lists every function that does. There is no opt-in: an
 optimization that pays only for a named set of functions is not general enough

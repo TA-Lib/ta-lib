@@ -1206,8 +1206,9 @@ pub struct HelperParam {
 /// functions; keep every exception here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptOut {
-    /// C: the candlestick body's copies with each range type folded in. Worth
-    /// turning off only where timing shows the compiler already splits the loop.
+    /// C, C# and Go: the candlestick body's copies with each range type folded in.
+    /// Worth turning off only where timing shows the compiler already splits the
+    /// loop. Rust keeps its copies: LLVM does not split it.
     RangeTypeCopy,
 }
 
