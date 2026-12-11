@@ -8,20 +8,32 @@ Build control:
   --no-generate-servers      Skip the separate server/bench regeneration step. An
                              unfiltered indicator regeneration writes those too, so
                              pair it with --no-generate-indicators or --function=
+  --rust-debug               Build the Rust server with the debug profile
+                             (overflow checks on)
 
 Test control:
   --no-regtest               Skip correctness verification
   --no-perftest              Skip performance benchmark
+  --no-direct-bench          Skip the direct bench (in-process libta-lib.a
+                             vs the single-TU ta_bench_cg)
   --no-test                  Skip both regtest and perftest
   --test-only                Skip all build/generate, just run tests
   --direct-bench-only        Skip build/generate/regtest/perftest, just run direct bench
+  --codegen[=rust,java]      Verify ta_codegen output against the C reference,
+                             optionally only for the named languages
+                             (default: all)
+  --no-guarded               Hide the guarded rows in the codegen results
+                             table
 
 Filters (applied to generate AND test):
   --language=c,rust          Filter languages
-  --function=SMA,RSI         Filter indicators
+  --function=SMA,RSI         Filter indicators (aliases: --indicator=,
+                             --indicators=, --functions=)
 
 Perftest options:
   --points=5000              Data points (default: each bench's own)
+  --period=14                Pin the indicator period/window under test
+                             (default: each bench's own)
   --iters=20                 Iterations (default: each bench's own)
   --shape=trend-chop-1p      Benchmark input class (default randwalk;
                              ta_bench --list-shapes prints them)
