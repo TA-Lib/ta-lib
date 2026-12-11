@@ -139,6 +139,22 @@ WebAssembly, and the engine is not in your bundle. Use it when a Content-Securit
 WebAssembly, when bundle size matters more than speed, or when you want one code path everywhere.
 `ta-lib/js/abstract` is the matching form of `ta-lib/abstract`.
 
+## One function per import
+
+A bundler that does not tree-shake, such as React Native's Metro, keeps every function a
+whole-package import names. Import each function from its own entry instead (Metro needs package
+exports, on by default since React Native 0.79):
+
+```ts
+import { sma, MAType } from 'ta-lib/sma'; // as from 'ta-lib'
+import { rsi } from 'ta-lib/js/rsi';      // as from 'ta-lib/js'
+```
+
+Each one exports its function's names (`sma`, `smaLookback`, `SmaStream`, ...) and the shared
+ones (`Core`, `MAType`, `TALibError`, ..., and `ready()` where its package entry has it). The
+path is the function's name, without the trailing underscore of `var_`: `ta-lib/htDcperiod`,
+`ta-lib/js/var`.
+
 ## Browsers, bundlers and edge runtimes
 
 In a browser, calls run in TypeScript until you load the engine, once per page or Worker:

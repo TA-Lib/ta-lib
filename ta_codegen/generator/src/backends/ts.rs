@@ -3001,12 +3001,13 @@ pub fn generate_package_files(funcs: &[FuncDef], root: &Path, lib: &Path) {
 /// The npm package name (D2). The one place it is spelled.
 pub const PACKAGE_NAME: &str = "ta-lib";
 
-/// A code subpath over `dist/<dir>/`: `plain` where the runtime cannot compile
-/// WebAssembly from bytes, `node` where it is handed them, `index` otherwise.
-/// Each condition must precede `node`, since a bundler for one of those
-/// runtimes may also set `node`, and the first matching key wins.
-fn runtime_subpath(dir: &str) -> String {
-    let mut s = format!("{{\n      \"types\": \"./dist/{dir}/index.d.ts\",\n");
+/// A code subpath whose files are `./dist/<at(stem)>`: `plain` where the
+/// runtime cannot compile WebAssembly from bytes, `node` where it is handed
+/// them, `index` otherwise. Each condition must precede `node`, since a
+/// bundler for one of those runtimes may also set `node`, and the first
+/// matching key wins.
+fn runtime_subpath(at: &dyn Fn(&str) -> String) -> String {
+    let mut s = format!("{{\n      \"types\": \"./dist/{}.d.ts\",\n", at("index"));
     for (condition, stem) in [
         ("workerd", "plain"),
         ("edge-light", "plain"),
@@ -3015,19 +3016,23 @@ fn runtime_subpath(dir: &str) -> String {
         ("bun", "node"),
         ("deno", "node"),
     ] {
+        let path = at(stem);
         let _ = write!(
             s,
-            "      \"{condition}\": {{\n        \"types\": \"./dist/{dir}/{stem}.d.ts\",\n        \"default\": \"./dist/{dir}/{stem}.js\"\n      }},\n"
+            "      \"{condition}\": {{\n        \"types\": \"./dist/{path}.d.ts\",\n        \"default\": \"./dist/{path}.js\"\n      }},\n"
         );
     }
-    let _ = write!(s, "      \"default\": \"./dist/{dir}/index.js\"\n    }}");
+    let _ = write!(s, "      \"default\": \"./dist/{}.js\"\n    }}", at("index"));
     s
 }
 
+/// The `"*"` typesVersions row keeps `"./*"` as its last target: TypeScript's
+/// `node10` resolution maps the root `types` path through that row too.
 #[must_use]
 pub fn render_package_json(version: &str) -> String {
-    let engine = runtime_subpath("engine");
-    let abstract_ = runtime_subpath("abstract");
+    let engine = runtime_subpath(&|stem| format!("engine/{stem}"));
+    let abstract_ = runtime_subpath(&|stem| format!("abstract/{stem}"));
+    let function = runtime_subpath(&|stem| format!("fn/{stem}/*"));
     format!(
         r#"{{
   "name": "{PACKAGE_NAME}",
@@ -3048,7 +3053,8 @@ pub fn render_package_json(version: &str) -> String {
   "type": "module",
   "sideEffects": [
     "./dist/engine/node.js",
-    "./dist/abstract/node.js"
+    "./dist/abstract/node.js",
+    "./dist/fn/node/*.js"
   ],
   "exports": {{
     ".": {engine},
@@ -3061,6 +3067,11 @@ pub fn render_package_json(version: &str) -> String {
       "types": "./dist/js/abstract/index.d.ts",
       "default": "./dist/js/abstract/index.js"
     }},
+    "./js/*": {{
+      "types": "./dist/js/*.d.ts",
+      "default": "./dist/js/*.js"
+    }},
+    "./*": {function},
     "./package.json": "./package.json"
   }},
   "main": "./dist/engine/index.js",
@@ -3076,6 +3087,13 @@ pub fn render_package_json(version: &str) -> String {
       ],
       "js/abstract": [
         "./dist/js/abstract/index.d.ts"
+      ],
+      "js/*": [
+        "./dist/js/*.d.ts"
+      ],
+      "*": [
+        "./dist/fn/index/*.d.ts",
+        "./*"
       ]
     }}
   }},

@@ -57,7 +57,7 @@ pub fn render_all(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Vec<(&
         ("functionDescription.ts", function_description(funcs)),
         ("runtimeInfo.ts", runtime_info()),
         ("index.ts", render_routed_entry()),
-        ("node.ts", header() + &super::ts_engine::node_entry_body()),
+        ("node.ts", header() + &super::ts_engine::node_entry_body("../", "./index.ts")),
         ("plain.ts", render_plain_entry()),
     ]
 }
@@ -1153,7 +1153,7 @@ pub fn render_routed_entry() -> String {
          import { DISPATCH } from './routedDispatch.ts';\n",
         "./",
         "../",
-        "export { ready } from '../runtime/wasm.ts';\nexport type { EngineReason, EngineStatus } from '../runtime/wasm.ts';\n",
+        &super::ts_engine::engine_exports("../", "wasm"),
         "engineStatus",
     )
 }
@@ -1168,7 +1168,7 @@ pub fn render_plain_entry() -> String {
          import { DISPATCH } from './dispatch.ts';\n",
         "./",
         "../",
-        super::ts_engine::PLAIN_ENGINE_EXPORTS,
+        &super::ts_engine::engine_exports("../", "plain"),
         "noEngine",
     )
 }
