@@ -611,15 +611,27 @@ pub fn render_node_entry() -> String {
     generated(&node_entry_body("../", "./index.ts"))
 }
 
+/// The exact `exports` keys a function's path could equal.
+const RESERVED_ENTRY_STEMS: [&str; 2] = ["js", "abstract"];
+
 /// Write one entry per function for each package entry over the functions:
 /// `src/js/<stem>.ts` (`./js/*`) and `src/fn/{index,plain,node}/<stem>.ts`
 /// (`./*`). Each exports what its package entry does, for that function only,
-/// so a bundler that does not tree-shake loads nothing else. Deletes the
-/// entry of a function that no longer exists.
+/// so a bundler that does not tree-shake loads nothing else. Deletes every
+/// other `.ts` file there.
 ///
 /// # Panics
-/// When an output path cannot be written.
+/// When an output path cannot be written, or a function's path would be
+/// another entry's, which an exact `exports` key would silently win.
 pub fn generate_function_entries(funcs: &[FuncDef], lib: &Path) {
+    for f in funcs {
+        let stem = module_stem(f);
+        assert!(
+            !RESERVED_ENTRY_STEMS.contains(&stem.as_str()),
+            "{}: ta-lib/{stem} is another entry's path",
+            f.name
+        );
+    }
     let routed_names: BTreeSet<&str> = routed(funcs).iter().map(|f| f.name.as_str()).collect();
     let src = lib.join("src");
     for subdir in ["js", "fn/index", "fn/plain", "fn/node"] {
@@ -640,7 +652,7 @@ pub fn generate_function_entries(funcs: &[FuncDef], lib: &Path) {
         }
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if entry.path().is_file() && !written.contains(&name) {
+            if entry.path().is_file() && entry.path().extension().is_some_and(|e| e == "ts") && !written.contains(&name) {
                 std::fs::remove_file(entry.path()).unwrap();
             }
         }

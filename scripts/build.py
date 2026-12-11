@@ -778,6 +778,7 @@ REGEN_PROBE_FILES = (
     'ta_codegen/output/csharp/library/src/Core_SMA.cs',
     'ta_codegen/output/ts/library/src/func/sma.ts',
     'ta_codegen/output/ts/library/src/engine/func/sma.ts',
+    'ta_codegen/output/ts/library/src/js/sma.ts',
     'ta_codegen/output/wasm/src/lib.rs',
     'ta_codegen/output/go/sma.go',
     'ta_codegen/output/go/enums.go',

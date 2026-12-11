@@ -3071,6 +3071,7 @@ pub fn render_package_json(version: &str) -> String {
       "types": "./dist/js/*.d.ts",
       "default": "./dist/js/*.js"
     }},
+    "./js/abstract/*": null,
     "./*": {function},
     "./package.json": "./package.json"
   }},

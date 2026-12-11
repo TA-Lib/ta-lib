@@ -89,6 +89,7 @@
       "types": "./dist/js/*.d.ts",
       "default": "./dist/js/*.js"
     },
+    "./js/abstract/*": null,
     "./*": {
       "types": "./dist/fn/index/*.d.ts",
       "workerd": {

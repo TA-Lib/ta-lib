@@ -20,12 +20,13 @@
      and "default" last, and each non-root one has a typesVersions entry naming
      its types; a file subpath
      ("./package.json") ships; every target ships, a pattern one for every
-     function; "main" is the "." default
-     and "react-native" the "." react-native one.
+     function, and a null target excludes only under a pattern; "main" is the
+     "." default and "react-native" the "." react-native one; every packed .js
+     that hands the engine its bytes matches a sideEffects glob.
      No name tagged @internal in src/ appears in a packed .d.ts, as a member of
      its class's declaration, or among any subpath's runtime exports. Every
-     declaration line ta_codegen/output/ts/PublicAPI.Shipped.txt records must
-     still be packed.
+     declaration line and every exports subpath, condition and target that
+     ta_codegen/output/ts/PublicAPI.Shipped.txt records must still be packed.
 
   3. Consumer. scripts/ts_consumer_check/ installs the tarball into a throwaway
      project, type-checks a TypeScript caller against the packed declarations
@@ -33,7 +34,7 @@
      and loads every subpath by import and by require(), a pattern one for
      three functions, which fails on a top-level await anywhere in the graph.
      Both must export the same names and compute the same SMA, and a function
-     entry a subset of its package entry's names. Then engine.mjs: in strict mode a
+     entry its package entry's names less every other function's. Then engine.mjs: in strict mode a
      call through the default entry must run in WASM, with the bits of
      ta-lib/js. Last, esbuild bundles four consumers for Node: through the
      default entry, and through ta-lib/abstract alone, a routed call with no
@@ -44,13 +45,15 @@
      ta-lib/abstract, still for Node: each must load its plain entry and none of
      those modules, give the bits of ta-lib/js, and have ready() resolve to
      {engine: 'js', reason: 'unavailable'}. Last, with tree shaking off, as
-     Metro bundles, ta-lib/js/sma, ta-lib/sma for Node and ta-lib/sma under
-     react-native must each load no other function's module and no barrel.
+     Metro bundles, ta-lib/js/sma, ta-lib/js/macd, ta-lib/sma for Node and
+     ta-lib/sma under react-native must each load only their entry, the shared
+     runtime (the engine only for Node) and the modules of the functions they
+     import.
 
 Run:  python3 scripts/ts_package_check.py [--allow-dirty] [--output DIR]
       python3 scripts/ts_package_check.py --write-api-snapshot
 
-`--write-api-snapshot` records the packed declarations as the shipped API; the
+`--write-api-snapshot` records the packed declarations and exports map as the shipped API; the
 publish runbook runs it once per publish.
 """
 
@@ -252,9 +255,42 @@ def declarations(entries):
     return out
 
 
+def side_effects_pattern(glob):
+    """A sideEffects glob as webpack reads it: `*` stays within one path
+    segment, `**` crosses them, and a glob with no `/` matches at any depth."""
+    if "/" not in glob:
+        glob = "**/" + glob
+    out = ""
+    for part in re.split(r"(\*\*/?|\*)", glob):
+        out += {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}.get(part, re.escape(part))
+    return out
+
+
+EXPORTS_SECTION = "package/package.json exports"
+
+
+def exports_lines(entries):
+    """Each exports subpath, condition chain and target, one per line, so a
+    renamed subpath or a dropped condition fails the snapshot like a removed
+    declaration does."""
+    lines = []
+    todo = list(json.loads(entries["package/package.json"]).get("exports", {}).items())
+    while todo:
+        where, target = todo.pop(0)
+        if isinstance(target, dict):
+            todo[:0] = [("%s %s" % (where, c), t) for c, t in target.items()]
+        else:
+            lines.append("%s -> %s" % (where, json.dumps(target) if target is None else target))
+    return lines
+
+
+def shipped_api(entries):
+    return {**declarations(entries), EXPORTS_SECTION: exports_lines(entries)}
+
+
 def write_snapshot(entries):
     with open(SNAPSHOT, "w", encoding="utf-8", newline="\n") as f:
-        for name, lines in declarations(entries).items():
+        for name, lines in shipped_api(entries).items():
             f.write("// %s\n" % name)
             for line in lines:
                 f.write(line + "\n")
@@ -273,7 +309,7 @@ def snapshot_failures(entries):
                 shipped[section] = []
             elif section is not None:
                 shipped[section].append(line)
-    current = declarations(entries)
+    current = shipped_api(entries)
     failures = []
     for name, lines in shipped.items():
         if name not in current:
@@ -326,6 +362,11 @@ def check_package(out_dir, ver, diff_snapshot):
     if not isinstance(exports, dict) or "." not in exports:
         return failures + ["the packed package.json has no exports \".\" entry"], None
     for subpath, conditions in exports.items():
+        if conditions is None:
+            # An exclusion: only under a pattern that would otherwise publish a directory.
+            if "*" not in subpath:
+                failures.append("exports %r is null outside a pattern" % subpath)
+            continue
         if isinstance(conditions, str):
             # The one file subpath: consume() loads it as JSON.
             if subpath != "./package.json" or conditions != "./package.json":
@@ -373,6 +414,19 @@ def check_package(out_dir, ver, diff_snapshot):
         if mapped.get(subpath.removeprefix("./")) != want:
             failures.append("exports %r has no typesVersions \"*\" entry naming %s"
                             % (subpath, " then ".join(map(str, want))))
+
+    # A bundler drops a module marked free of side effects whose exports are
+    # all re-exported, and with it the engine's bytes.
+    effects = [g.removeprefix("./") for g in manifest.get("sideEffects") or []]
+    providers = [e for e, data in entries.items() if e.endswith(".js")
+                 and re.search(rb"^\s*provideWasmBytes\(", data, re.M)]
+    if not providers:
+        failures.append("no packed .js calls provideWasmBytes(, so the sideEffects check checked nothing")
+    unnamed = [e.removeprefix("package/") for e in providers
+               if not any(re.fullmatch(side_effects_pattern(g), e.removeprefix("package/")) for g in effects)]
+    if unnamed:
+        failures.append("%d packed modules hand the engine its bytes and no sideEffects glob names them: %s"
+                        % (len(unnamed), ", ".join(unnamed[:3])))
 
     failures += dist_comment_failures(entries)
     failures += static_block_failures(entries)
@@ -451,7 +505,8 @@ def consume(out_dir, manifest, tops):
     # The loaders import the code subpaths; "./package.json" loads as a consumer loads
     # JSON: require(), and import with the json attribute.
     # A pattern subpath loads for a routed function, an unrouted one and a
-    # camelCase stem; each must export a subset of its package entry's names.
+    # camelCase stem; each must export its package entry's names, less every
+    # other function's.
     code, narrowed = [], {}
     for s, c in manifest["exports"].items():
         if not isinstance(c, dict):
@@ -511,11 +566,11 @@ def consume(out_dir, manifest, tops):
                 failures.append("%s exports nothing" % spec)
         for subpath, (stem, base) in narrowed.items():
             keys = set(got["exports"][name + subpath.removeprefix(".")])
-            whole = set(got["exports"][name if base == "." else name + base.removeprefix(".")])
-            if stem not in keys or not keys <= whole:
-                failures.append("%s%s exports %s, not %s with a subset of %s%s's names"
-                                % (name, subpath.removeprefix("."), sorted(keys - whole) or sorted(keys)[:5],
-                                   stem, name, base.removeprefix(".")))
+            want = barrel_names(BARRELS[base], stem)
+            if keys != want:
+                failures.append("%s%s exports %s, its package entry's shared names and %s's would be %s: "
+                                "missing %s, extra %s" % (name, subpath.removeprefix("."), len(keys), stem, len(want),
+                                                          sorted(want - keys)[:5], sorted(keys - want)[:5]))
         print("--- consumer loaded %s by import and require(); %s as JSON" % (", ".join(specs), ", ".join(name + s.removeprefix(".") for s in files) or "no file subpath"))
         return failures
     finally:
@@ -555,45 +610,85 @@ def bundles(work):
     return plain_bundles(work) + function_bundles(work)
 
 
+# The source barrel of each package entry a pattern subpath narrows, as loaded under Node.
+BARRELS = {".": "engine/index.ts", "./js": "index.ts"}
+
+
+def barrel_names(barrel, stem):
+    """The run-time names `barrel` exports, less those of every function but `stem`."""
+    with open(os.path.join(SRC_DIR, barrel)) as f:
+        text = f.read()
+    names = set()
+    for listed, module in re.findall(r"^export \{ ([^}]*) \} from '([^']*)';$", text, re.M):
+        own = re.search(r"/func/([\w$]+)\.ts$", module)
+        if not own or own.group(1) == stem:
+            names |= {n.strip() for n in listed.split(",")}
+    return names
+
+
+def import_closure(stem):
+    """The stems of the function modules src/func/<stem>.ts reaches, itself included."""
+    seen, todo = set(), [stem]
+    while todo:
+        stem = todo.pop()
+        if stem not in seen:
+            seen.add(stem)
+            with open(os.path.join(SRC_DIR, "func", stem + ".ts")) as f:
+                todo += re.findall(r"from '\./([\w$]+)\.ts'", f.read())
+    return seen
+
+
 def function_bundles(work):
     """A bundler that does not tree-shake (Metro) keeps every module a function
-    entry imports: with tree shaking off, the entry must load its function's
-    modules and no other function's, nor a barrel."""
+    entry imports: with tree shaking off, the package modules of the bundle must
+    be the entry, the shared runtime, and the function modules the function
+    imports, nothing else."""
     failures = []
-    for n, (spec, flags, entry, engine) in enumerate((
-            ("ta-lib/js/sma", [], "/dist/js/sma.js", False),
-            ("ta-lib/sma", [], "/dist/fn/node/sma.js", True),
-            ("ta-lib/sma", ["--conditions=react-native"], "/dist/fn/plain/sma.js", False))):
+    engine_modules = {"runtime/wasm.js", "runtime/wasmBytes.js"}
+    for n, (spec, flags, entries, engine) in enumerate((
+            ("ta-lib/js/sma", [], ["js/sma"], None),
+            ("ta-lib/js/macd", [], ["js/macd"], None),
+            ("ta-lib/sma", [], ["fn/node/sma", "fn/index/sma"], True),
+            ("ta-lib/sma", ["--conditions=react-native"], ["fn/plain/sma"], False))):
+        stem = spec.rsplit("/", 1)[1]
         where = " ".join([spec] + flags)
         label = "fn-%d" % n
         consumer = os.path.join(work, label + ".mjs")
         with open(consumer, "w") as f:
-            f.write("import { sma } from %r;\n"
-                    "const r = sma(Float64Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), { timePeriod: 3 });\n"
-                    "console.log(JSON.stringify([r.begIdx, ...r.values]));\n" % spec)
+            f.write("import { %s as f } from %r;\n"
+                    "const r = f(Float64Array.from({ length: 60 }, (_, i) => 1 + i), {});\n"
+                    "console.log(r.begIdx);\n" % (stem, spec))
         out, meta = "bundled/%s.mjs" % label, "bundled/%s.meta.json" % label
         if run([ESBUILD, label + ".mjs", "--bundle", "--tree-shaking=false", "--format=esm", "--platform=node",
                 *flags, "--outfile=" + out, "--metafile=" + meta, "--log-level=warning"], cwd=work).returncode:
             failures.append("esbuild could not bundle %s; see its output above" % where)
             continue
         with open(os.path.join(work, meta)) as f:
-            inputs = sorted(json.load(f)["inputs"])
-        if not any(i.endswith(entry) for i in inputs):
-            failures.append("a bundle of %s does not load %s" % (where, entry.lstrip("/")))
-        others = [i for i in inputs if re.search(r"/dist/(engine/)?func/", i) and not i.endswith("/sma.js")]
-        barrels = [i for i in inputs if re.search(r"/dist/(index|engine/(index|plain|node))\.js$", i)]
-        wasm = [i for i in inputs if i.endswith("/runtime/wasm.js")]
-        if others or barrels or bool(wasm) != engine:
+            loaded = sorted(i.split("/ta-lib/dist/", 1)[1] for i in json.load(f)["inputs"] if "/ta-lib/dist/" in i)
+        closure = import_closure(stem)
+        # A routed entry needs the engine (sma is routed); a plain one, the
+        # ready() that loads nothing; a ./js one, neither.
+        required = {e + ".js" for e in entries} | {"func/%s.js" % s for s in closure}
+        if engine:
+            required |= engine_modules | {"engine/func/%s.js" % stem}
+        elif engine is False:
+            required |= {"runtime/plain.js"}
+        allowed = required | ({"engine/func/%s.js" % s for s in closure} if engine else set())
+        forbidden = engine_modules | {"runtime/plain.js"}
+        stray = [m for m in loaded if m not in allowed and not (
+            m == "enums.js" or (m.startswith("runtime/") and m not in forbidden))]
+        missing = sorted(required - set(loaded))
+        if stray or missing:
             failures.append("a bundle of %s with tree shaking off loads %s"
-                            % (where, ", ".join((others + barrels)[:3]) or
-                               ("no runtime/wasm.js" if engine else "runtime/wasm.js")))
+                            % (where, "; ".join(filter(None, (", ".join(stray[:5]) and "beyond its function: " + ", ".join(stray[:5]),
+                                                              missing and "without " + ", ".join(missing))))))
             continue
         r = run(["node", out], cwd=work, capture=True)
-        if r.returncode or r.stdout.strip() != "[2,2,3,4,5,6,7,8,9]":
+        if r.returncode or not r.stdout.strip().isdigit():
             failures.append("a bundle of %s, run, gave %r%s" % (where, r.stdout.strip(), r.stderr.strip()))
         else:
-            print("--- %s, tree shaking off: %d modules, no other function's, no barrel"
-                  % (where, len(inputs)))
+            print("--- %s, tree shaking off: %d package modules, the function's %s and the runtime"
+                  % (where, len(loaded), ", ".join(sorted(closure))))
     return failures
 
 
