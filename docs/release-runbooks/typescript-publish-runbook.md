@@ -51,11 +51,19 @@ version carries provenance, a signed statement that this repository's workflow b
 npm token exists, and the package's Publishing access on npmjs.com stays at "Require
 two-factor authentication and disallow tokens", which trusted publishing is not subject to.
 
-One-time setup, as an owner of the package (`npm owner ls ta-lib`), on npmjs.com: the
-package's Settings, Trusted Publisher, GitHub Actions, with organization `TA-Lib`, repository
-`ta-lib`, workflow filename `release-npm.yml` and environment `npm`. The filename and the
-environment must match the workflow, so renaming either breaks publishing until the setting
-follows.
+One-time setup, before the first run:
+
+- On GitHub, the repository's Settings, Environments: create `npm`, with deployment branches
+  limited to `main`. npm trusts any run of a file named `release-npm.yml` in that environment,
+  so this rule is what keeps a copy of the workflow on another branch from publishing; a run
+  that names an environment that does not exist creates it with no rule.
+- On npmjs.com, as an owner of the package (`npm owner ls ta-lib`): the package's Settings,
+  Trusted Publisher, GitHub Actions, with organization `TA-Lib`, repository `ta-lib`, workflow
+  filename `release-npm.yml` and environment `npm`. Do this on the day of the release, right
+  before TP2: a new setting expires unless a publish succeeds within 2 days, and an expired one
+  can only be deleted and created again. npm does not check the setting when it is saved; the
+  rehearsal (TP2) does. The filename and the environment must match the workflow, so renaming
+  either breaks publishing until the setting follows.
 
 Never publish from your own machine instead: that version has no provenance, and a published
 version can never gain it.
@@ -97,8 +105,11 @@ It ends at `=== PACKAGE GATE PASSED ===`.
 takes the C release commit, or the main commit you give it, which must descend from that
 commit. It stops with nothing to do when npm already lists the version (see [Versions 0.9.0,
 0.10.0 and 0.11.0](#versions-090-0100-and-0110)); otherwise it regenerates and refuses a
-changed tree, builds the package, runs the package gate and stops at `npm publish --dry-run`. Check the name, the
-version and the file list the Publish step prints. **This is the last reversible step.**
+changed tree, builds the package, runs the package gate and stops at `npm publish --dry-run`,
+failing if npm refuses the run as the package's trusted publisher. The check job prints the
+commit it publishes: TP5 and TP6 use that commit, and TP1 is run there when it is not the
+release tag. Check the name, the version and the file list the Publish step prints. **This is
+the last reversible step.**
 
 (TP3) Publish: run it again, with publish ticked. It publishes the tarball the package gate
 passed in that run, then checks that npm serves it as `latest`, with provenance.

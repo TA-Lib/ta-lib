@@ -52,6 +52,10 @@ jobs:
           COMMIT_INPUT: ${{ inputs.commit }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow from main, not ${GITHUB_REF}."
+            exit 1
+          fi
           if [ -n "$COMMIT_INPUT" ]; then
             if ! [[ "$COMMIT_INPUT" =~ ^[0-9a-f]{7,40}$ ]] || ! COMMIT=$(git rev-parse --verify --quiet "${COMMIT_INPUT}^{commit}"); then
               echo "::error::commit '${COMMIT_INPUT}' is not the SHA of a commit in this repository. Run again with the SHA of a main commit."
@@ -213,7 +217,12 @@ jobs:
             exit 1
           fi
           if [ "$PUBLISH" != true ]; then
-            npm publish "$TGZ" --tag latest --dry-run
+            # A dry run still trades the OIDC token, but reports a refused trade only at verbose level.
+            npm publish "$TGZ" --tag latest --dry-run --loglevel verbose 2>&1 | tee "$RUNNER_TEMP/dry-run.log"
+            if ! grep -q 'Successfully retrieved and set token' "$RUNNER_TEMP/dry-run.log"; then
+              echo "::error::npm refused this run as the package's trusted publisher: on npmjs.com, the ta-lib trusted publisher setting is missing, expired, or does not name TA-Lib/ta-lib, release-npm.yml and environment npm."
+              exit 1
+            fi
             echo "Rehearsal only. Check the name, version and file list above, then run again with publish ticked."
             exit 0
           fi
