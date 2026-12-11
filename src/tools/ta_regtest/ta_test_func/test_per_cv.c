@@ -44,19 +44,23 @@
  *  -------------------------------------------------------------------
  *  071726 MF,CC  First version. Close+volume indicators (NVI/PVI, #126).
  *  090426 MF,CC  Add PVT (Price Volume Trend, #364).
+ *  121126 MF,CC  Add OBV hard-coded goldens (#704).
  */
 
 /* Description:
  *
  *     Test functions whose inputs are (close, volume) with one real output
- *     and no optional parameter: NVI, PVI (issue #126) and PVT (issue #364).
+ *     and no optional parameter: NVI, PVI (issue #126), PVT (issue #364) and
+ *     OBV (issue #704).
  *
  *     NVI and PVI are cumulative volume indices seeded at 1000 and updated by
  *     the bar's percentage price change only when volume fell (NVI) / rose
  *     (PVI) versus the previous bar. PVT sums, rather than compounds, the same
- *     percentage change scaled by the bar's volume, from a seed of zero. All
- *     three anchor their level at startIdx, like OBV/AD, and are therefore
- *     path-dependent across ranges -> the range sweep uses TA_DO_NOT_COMPARE.
+ *     percentage change scaled by the bar's volume, from a seed of zero. OBV
+ *     adds the bar's volume on an up bar and subtracts it on a down bar, seeded
+ *     at V[startIdx]. All four anchor their level at startIdx, like AD, and are
+ *     therefore path-dependent across ranges -> the range sweep uses
+ *     TA_DO_NOT_COMPARE.
  *
  *     FORMULA-CORRECTNESS is anchored by the hard-coded expected values below.
  *     These are golden numbers produced by an INDEPENDENT implementation:
@@ -67,7 +71,10 @@
  *     backend reproduces it bit-for-bit.
  *
  *     Tulip has no PVT, so PVT's own goldens come from three other
- *     implementations and carry their own leg below (test_pvt_legs).
+ *     implementations and carry their own leg below (test_pvt_legs). OBV's
+ *     goldens are Tulip Indicators 0.9.2 (ti_obv) shifted by a constant: Tulip
+ *     seeds OBV[0] at 0 while TA-Lib seeds it at V[startIdx] (V[0] = 4077500
+ *     here), so the startIdx=0 values below are the Tulip value plus that seed.
  */
 
 /**** Headers ****/
@@ -94,6 +101,7 @@ typedef enum {
 TA_NVI_TEST,
 TA_PVI_TEST,
 TA_PVT_TEST,
+TA_OBV_TEST,
 } TA_TestId;
 
 typedef struct
@@ -167,6 +175,22 @@ static TA_Test tableTest[] =
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 125,  4062669.8867437406,   0, 252 },
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 200,  1131316.760423244,    0, 252 },
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 251, -6045790.0001211911,   0, 252 }, /* Last Value */
+
+   /*************/
+   /* OBV TEST  */
+   /*************/
+   /* Tulip Indicators 0.9.2 (ti_obv) + V[0] on the same 252-bar
+    * close/volume series; Tulip seeds OBV[0] at 0, TA-Lib at V[0]=4077500. */
+   { 1, TA_OBV_TEST, 0, 251, TA_SUCCESS,   0,   4077500.0,          0, 252 }, /* First Value (seed) */
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS,   1,   9033400.0,          0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS,  50,  -9878400.0,          0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 125,  41231600.0,          0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 200,  -6027700.0,          0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 251, -55167600.0,          0, 252 }, /* Last Value */
+   /* Same series from bar 5: the seed becomes V[5]=3631300, so the level is
+    * the Tulip value plus V[5]-Tulip[5] (257200), not plus V[0]. */
+   { 0, TA_OBV_TEST, 5, 251, TA_SUCCESS,   0,   3631300.0,          5, 247 },
+   { 0, TA_OBV_TEST, 5, 251, TA_SUCCESS, 246, -58987900.0,          5, 247 },
 };
 
 #define NB_TEST (sizeof(tableTest)/sizeof(TA_Test))
@@ -294,6 +318,9 @@ static TA_RetCode callFunc( TA_TestId    theFunction,
    case TA_PVT_TEST:
       return TA_PVT( startIdx, endIdx, inClose, inVolume,
                      outBegIdx, outNbElement, outReal );
+   case TA_OBV_TEST:
+      return TA_OBV( startIdx, endIdx, inClose, inVolume,
+                     outBegIdx, outNbElement, outReal );
    default:
       return TA_INTERNAL_ERROR(180);
    }
@@ -330,6 +357,7 @@ static TA_RetCode rangeTestFunction( TA_Integer    startIdx,
    case TA_NVI_TEST: *lookback = TA_NVI_Lookback(); break;
    case TA_PVI_TEST: *lookback = TA_PVI_Lookback(); break;
    case TA_PVT_TEST: *lookback = TA_PVT_Lookback(); break;
+   case TA_OBV_TEST: *lookback = TA_OBV_Lookback(); break;
    default:          *lookback = 0;                 break;
    }
 
@@ -369,9 +397,10 @@ static ErrorNumber do_test( const TA_History *history,
 
    CHECK_EXPECTED_VALUE( gBuffer[0].out0, 0 );
 
-   /* NVI's and PVI's goldens carry every digit and neither function calls the
-    * math library, so they are held far inside the shared 0.01 window. */
-   if( ( test->theFunction == TA_NVI_TEST || test->theFunction == TA_PVI_TEST ) &&
+   /* NVI/PVI/OBV carry every digit and call no math library (OBV is exact
+    * integer volume arithmetic), so they are held far inside the 0.01 window. */
+   if( ( test->theFunction == TA_NVI_TEST || test->theFunction == TA_PVI_TEST ||
+         test->theFunction == TA_OBV_TEST ) &&
        retCode == TA_SUCCESS )
    {
       double got  = gBuffer[0].out0[test->oneOfTheExpectedOutRealIndex0];
@@ -391,6 +420,7 @@ static ErrorNumber do_test( const TA_History *history,
       case TA_NVI_TEST: funcName = "NVI"; break;
       case TA_PVI_TEST: funcName = "PVI"; break;
       case TA_PVT_TEST: funcName = "PVT"; break;
+      case TA_OBV_TEST: funcName = "OBV"; break;
       /* Naming the wrong function here does not fail: it silently compares this
        * function's C output against a DIFFERENT one in every other language. */
       default:          return TA_TESTUTIL_TFRR_BAD_PARAM;
@@ -445,8 +475,8 @@ static ErrorNumber do_test( const TA_History *history,
 
    if( test->doRangeTestFlag )
    {
-      /* Systematic startIdx/endIdx sweep. NVI/PVI are cumulative indices anchored
-       * at startIdx (like OBV/AD), so their absolute level is legitimately
+      /* Systematic startIdx/endIdx sweep. NVI/PVI/OBV are cumulative and
+       * anchored at startIdx (like AD), so their absolute level is legitimately
        * range-dependent -> compare coherency only (TA_DO_NOT_COMPARE). */
       testParam.test   = test;
       testParam.close  = history->close;
