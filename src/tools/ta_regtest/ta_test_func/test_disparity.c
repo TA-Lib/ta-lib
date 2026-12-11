@@ -44,6 +44,7 @@
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  The zero leg checks the bar before the first dead window.
+ *  121126 MF,CC  EMA 25 golden: the exact value, not TA-Lib's (5.5e-15 apart).
  */
 
 /* Description:
@@ -92,7 +93,7 @@ static const DisparityRow golden_sma_20[] = { { 19, -3.246816160876726 },
 static const DisparityRow golden_sma_14[] = { { 251, -1.0535557506584694 } };
 static const DisparityRow golden_sma_200[] = { { 251, -4.0680159278931525 } };
 static const DisparityRow golden_wma_25[] = { { 24, -7.053743229607994 } };
-static const DisparityRow golden_ema_25[] = { { 251, -0.2538738431356033 } };
+static const DisparityRow golden_ema_25[] = { { 251, -0.2538738431356088 } };
 
 static const DisparityBlock goldenBlock[] =
 {
