@@ -4,6 +4,11 @@ TA-Lib implements the standard technical analysis algorithms used across the
 industry since 2001, and is often the reference other libraries test their
 results against.
 
+Official packages of this project: `npm install ta-lib` (TypeScript and JavaScript),
+`cargo add ta-lib` (Rust), `dotnet add package TA-Lib` (C#), `io.github.ta-lib:ta-lib` on Maven
+Central (Java), `go get ta-lib.github.io/go` (Go), and `pip install TA-Lib` for the Python wrapper.
+For C/C++, see [Install](#install).
+
 [![release](https://img.shields.io/github/v/release/TA-Lib/ta-lib?color=brightgreen)](https://github.com/TA-Lib/ta-lib/releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/TA-Lib/ta-lib/badge)](https://scorecard.dev/viewer/?uri=github.com/TA-Lib/ta-lib)
 [![Discord chat](https://img.shields.io/discord/1038616996062953554.svg?logo=discord&style=flat-square)](https://discord.gg/Erb6SwsVbH)
