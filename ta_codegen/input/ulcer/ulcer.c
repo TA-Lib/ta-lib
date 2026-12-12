@@ -5,6 +5,7 @@
  *  KM       Kartik Maheshwari
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  QI       QuantIntellect
  *
  * Change history:
  *
@@ -12,6 +13,7 @@
  *  -------------------------------------------------------------------
  *  120226 KM     Initial Version (#627).
  *  120226 MF,CC  One division per new peak; 4 bars per batch pass (#627).
+ *  121226 QI     A peak under 100/DBL_MAX no longer turns the window into NaN.
  */
 
 int ulcer_lookback(int optInTimePeriod)
@@ -49,7 +51,7 @@ TA_RetCode ulcer(int startIdx, int endIdx,
     */
    while( today <= endIdx )
    {
-      double peak, scale, value, drawdown, sumSq;
+      double peak, scale, up, value, drawdown, sumSq;
       int i;
 
       peak = 0.0;
@@ -68,6 +70,37 @@ TA_RetCode ulcer(int startIdx, int endIdx,
          drawdown = (value-peak)*scale;
          sumSq += drawdown*drawdown;
       }
+      if( TA_UNLIKELY(!IS_FINITE(sumSq)) )
+      {
+         /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+          * again with each such peak and its differences scaled by 2^64,
+          * which is exact: every term keeps the bits it has on the series
+          * scaled up into range by a power of two.
+          */
+         peak = 0.0;
+         scale = 0.0;
+         up = 1.0;
+         sumSq = 0.0;
+         for( i = optInTimePeriod; i-- != 0; )
+         {
+            value = inReal[today-i];
+            if( i == optInTimePeriod-1 || value > peak )
+            {
+               peak = value;
+               up = 1.0;
+               scale = 0.0;
+               if( peak != 0.0 )
+                  scale = 100.0/peak;
+               if( !IS_FINITE(scale) )
+               {
+                  up = 18446744073709551616.0;
+                  scale = 100.0/(peak*up);
+               }
+            }
+            drawdown = ((value-peak)*up)*scale;
+            sumSq += drawdown*drawdown;
+         }
+      }
       outReal[outIdx++] = sqrt(sumSq/optInTimePeriod);
       today++;
    }
@@ -83,9 +116,9 @@ TA_RetCode ulcer_ALT1(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double outReal[])
 {
-   double peak, scale, value, drawdown, sumSq;
+   double peak, scale, up, value, drawdown, sumSq;
    double p0, p1, p2, p3, c0, c1, c2, c3, s0, s1, s2, s3;
-   int lookback, today, outIdx, i, j, b;
+   int lookback, today, outIdx, i, j, b, lanes;
 
    lookback = optInTimePeriod - 1;
    if( startIdx < lookback )
@@ -105,9 +138,11 @@ TA_RetCode ulcer_ALT1(int startIdx, int endIdx,
    /* 4 bars per pass, each lane with its own peak, scale and sum, scanned in
     * the base's order: the same bits, with 4 independent chains in flight.
     * Every window of a pass is read before any of its outputs is written, and
-    * the next pass reads past them, so outReal may alias inReal.
+    * the next pass reads past them, so outReal may alias inReal. A pass with
+    * a non-finite sum writes nothing and leaves the rest to the loop below.
     */
-   while( today + 3 <= endIdx )
+   lanes = 1;
+   while( lanes != 0 && today + 3 <= endIdx )
    {
       b = today - lookback;
       p0 = inReal[b];
@@ -173,12 +208,17 @@ TA_RetCode ulcer_ALT1(int startIdx, int endIdx,
          drawdown = (value-p3)*c3;
          s3 += drawdown*drawdown;
       }
-      outReal[outIdx] = sqrt(s0/optInTimePeriod);
-      outReal[outIdx+1] = sqrt(s1/optInTimePeriod);
-      outReal[outIdx+2] = sqrt(s2/optInTimePeriod);
-      outReal[outIdx+3] = sqrt(s3/optInTimePeriod);
-      outIdx += 4;
-      today += 4;
+      if( TA_UNLIKELY(!IS_FINITE(s0+s1+s2+s3)) )
+         lanes = 0;
+      else
+      {
+         outReal[outIdx] = sqrt(s0/optInTimePeriod);
+         outReal[outIdx+1] = sqrt(s1/optInTimePeriod);
+         outReal[outIdx+2] = sqrt(s2/optInTimePeriod);
+         outReal[outIdx+3] = sqrt(s3/optInTimePeriod);
+         outIdx += 4;
+         today += 4;
+      }
    }
 
    while( today <= endIdx )
@@ -198,6 +238,37 @@ TA_RetCode ulcer_ALT1(int startIdx, int endIdx,
          }
          drawdown = (value-peak)*scale;
          sumSq += drawdown*drawdown;
+      }
+      if( TA_UNLIKELY(!IS_FINITE(sumSq)) )
+      {
+         /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+          * again with each such peak and its differences scaled by 2^64,
+          * which is exact: every term keeps the bits it has on the series
+          * scaled up into range by a power of two.
+          */
+         peak = 0.0;
+         scale = 0.0;
+         up = 1.0;
+         sumSq = 0.0;
+         for( i = optInTimePeriod; i-- != 0; )
+         {
+            value = inReal[today-i];
+            if( i == optInTimePeriod-1 || value > peak )
+            {
+               peak = value;
+               up = 1.0;
+               scale = 0.0;
+               if( peak != 0.0 )
+                  scale = 100.0/peak;
+               if( !IS_FINITE(scale) )
+               {
+                  up = 18446744073709551616.0;
+                  scale = 100.0/(peak*up);
+               }
+            }
+            drawdown = ((value-peak)*up)*scale;
+            sumSq += drawdown*drawdown;
+         }
       }
       outReal[outIdx++] = sqrt(sumSq/optInTimePeriod);
       today++;

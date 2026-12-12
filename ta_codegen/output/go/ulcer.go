@@ -55,6 +55,7 @@ func (c *Core) ulcerLookback(optInTimePeriod int32) int32 {
 func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var peak float64
 	var scale float64
+	var up float64
 	var value float64
 	var drawdown float64
 	var sumSq float64
@@ -76,6 +77,7 @@ func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	var i int32
 	var j int32
 	var b int32
+	var lanes int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -99,7 +101,8 @@ func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	*outBegIdx = startIdx
 	outIdx = 0
 	today = startIdx
-	for today+3 <= endIdx {
+	lanes = 1
+	for lanes != 0 && today+3 <= endIdx {
 		b = today - lookback
 		p0 = inReal[b]
 		p1 = inReal[b+1]
@@ -174,12 +177,16 @@ func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 				s3 += float64(drawdown * drawdown)
 			}
 		}
-		outReal[outIdx] = math.Sqrt(s0 / float64(optInTimePeriod))
-		outReal[outIdx+1] = math.Sqrt(s1 / float64(optInTimePeriod))
-		outReal[outIdx+2] = math.Sqrt(s2 / float64(optInTimePeriod))
-		outReal[outIdx+3] = math.Sqrt(s3 / float64(optInTimePeriod))
-		outIdx += 4
-		today += 4
+		if !isFinite(s0 + s1 + s2 + s3) {
+			lanes = 0
+		} else {
+			outReal[outIdx] = math.Sqrt(s0 / float64(optInTimePeriod))
+			outReal[outIdx+1] = math.Sqrt(s1 / float64(optInTimePeriod))
+			outReal[outIdx+2] = math.Sqrt(s2 / float64(optInTimePeriod))
+			outReal[outIdx+3] = math.Sqrt(s3 / float64(optInTimePeriod))
+			outIdx += 4
+			today += 4
+		}
 	}
 	if _n6 := int(endIdx) - int(today) + 1; _n6 > 0 {
 		_r8 := outReal[outIdx:][:_n6]
@@ -203,6 +210,34 @@ func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 				}
 				drawdown = float64((value - peak) * scale)
 				sumSq += float64(drawdown * drawdown)
+			}
+			if !isFinite(sumSq) {
+				peak = 0.0
+				scale = 0.0
+				up = 1.0
+				sumSq = 0.0
+				for i = optInTimePeriod; ; {
+					_C10 := i != 0
+					i--
+					if !_C10 {
+						break
+					}
+					value = inReal[today+int32(_k7)-i]
+					if i == optInTimePeriod-1 || value > peak {
+						peak = value
+						up = 1.0
+						scale = 0.0
+						if peak != 0.0 {
+							scale = 100.0 / peak
+						}
+						if !isFinite(scale) {
+							up = 1.8446744073709552e19
+							scale = 100.0 / float64(peak*up)
+						}
+					}
+					drawdown = float64(float64((value-peak)*up) * scale)
+					sumSq += float64(drawdown * drawdown)
+				}
 			}
 			_r8[_k7] = math.Sqrt(sumSq / float64(optInTimePeriod))
 		}
@@ -359,6 +394,7 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 	sp.outRangeCount++
 	var peak float64
 	var scale float64
+	var up float64
 	var value float64
 	var drawdown float64
 	var sumSq float64
@@ -376,18 +412,18 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; ; {
-		_C5 := i != 0
+		_C9 := i != 0
 		i--
-		if !_C5 {
+		if !_C9 {
 			break
 		}
-		var _T4 int32
+		var _T8 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T4 = winPos_i + winCap_i - i - winCap_i
+			_T8 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T4 = winPos_i + winCap_i - i
+			_T8 = winPos_i + winCap_i - i
 		}
-		value = win_i_inReal[_T4]
+		value = win_i_inReal[_T8]
 		if i == optInTimePeriod-1 || value > peak {
 			peak = value
 			scale = 0.0
@@ -397,6 +433,44 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 		}
 		drawdown = float64((value - peak) * scale)
 		sumSq += float64(drawdown * drawdown)
+	}
+	if !isFinite(sumSq) {
+		peak = 0.0
+		scale = 0.0
+		up = 1.0
+		sumSq = 0.0
+		optInTimePeriod = sp.optInTimePeriod
+		winCap_i = sp.winCap_i
+		winPos_i = sp.winPos_i
+		win_i_inReal = sp.win_i_inReal
+		for i = optInTimePeriod; ; {
+			_C11 := i != 0
+			i--
+			if !_C11 {
+				break
+			}
+			var _T10 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T10 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T10 = winPos_i + winCap_i - i
+			}
+			value = win_i_inReal[_T10]
+			if i == optInTimePeriod-1 || value > peak {
+				peak = value
+				up = 1.0
+				scale = 0.0
+				if peak != 0.0 {
+					scale = 100.0 / peak
+				}
+				if !isFinite(scale) {
+					up = 1.8446744073709552e19
+					scale = 100.0 / float64(peak*up)
+				}
+			}
+			drawdown = float64(float64((value-peak)*up) * scale)
+			sumSq += float64(drawdown * drawdown)
+		}
 	}
 	sp.cur_outReal = math.Sqrt(sumSq / float64(sp.optInTimePeriod))
 	sp.winPos_i = sp.winPos_i + 1
@@ -414,6 +488,7 @@ func (sp *ULCERStream) Peek(inReal float64) (float64, error) {
 	}
 	var peak float64
 	var scale float64
+	var up float64
 	var value float64
 	var drawdown float64
 	var sumSq float64
@@ -469,6 +544,56 @@ func (sp *ULCERStream) Peek(inReal float64) (float64, error) {
 		drawdown = float64((value - peak) * scale)
 		sumSq += float64(drawdown * drawdown)
 	}
+	if !isFinite(sumSq) {
+		peak = 0.0
+		scale = 0.0
+		up = 1.0
+		sumSq = 0.0
+		optInTimePeriod = sp.optInTimePeriod
+		winCap_i = sp.winCap_i
+		winPos_i = sp.winPos_i
+		win_i_inReal = sp.win_i_inReal
+		for i = optInTimePeriod; ; {
+			_C7 := i != 0
+			i--
+			if !_C7 {
+				break
+			}
+			var _T4 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T4 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T4 = winPos_i + winCap_i - i
+			}
+			var _T6 float64
+			if _T4 != pkSlot0 {
+				var _T5 int32
+				if winPos_i+winCap_i-i >= winCap_i {
+					_T5 = winPos_i + winCap_i - i - winCap_i
+				} else {
+					_T5 = winPos_i + winCap_i - i
+				}
+				_T6 = win_i_inReal[_T5]
+			} else {
+				_T6 = pkVal0
+			}
+			value = _T6
+			if i == optInTimePeriod-1 || value > peak {
+				peak = value
+				up = 1.0
+				scale = 0.0
+				if peak != 0.0 {
+					scale = 100.0 / peak
+				}
+				if !isFinite(scale) {
+					up = 1.8446744073709552e19
+					scale = 100.0 / float64(peak*up)
+				}
+			}
+			drawdown = float64(float64((value-peak)*up) * scale)
+			sumSq += float64(drawdown * drawdown)
+		}
+	}
 	cur_outReal = math.Sqrt(sumSq / float64(sp.optInTimePeriod))
 	return cur_outReal, nil
 }
@@ -520,6 +645,7 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 	for today <= endIdx {
 		var peak float64
 		var scale float64
+		var up float64
 		var value float64
 		var drawdown float64
 		var sumSq float64
@@ -528,9 +654,9 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 		scale = 0.0
 		sumSq = 0.0
 		for i = optInTimePeriod; ; {
-			_C6 := i != 0
+			_C12 := i != 0
 			i--
-			if !_C6 {
+			if !_C12 {
 				break
 			}
 			value = inReal[today-i]
@@ -543,6 +669,34 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 			}
 			drawdown = float64((value - peak) * scale)
 			sumSq += float64(drawdown * drawdown)
+		}
+		if !isFinite(sumSq) {
+			peak = 0.0
+			scale = 0.0
+			up = 1.0
+			sumSq = 0.0
+			for i = optInTimePeriod; ; {
+				_C13 := i != 0
+				i--
+				if !_C13 {
+					break
+				}
+				value = inReal[today-i]
+				if i == optInTimePeriod-1 || value > peak {
+					peak = value
+					up = 1.0
+					scale = 0.0
+					if peak != 0.0 {
+						scale = 100.0 / peak
+					}
+					if !isFinite(scale) {
+						up = 1.8446744073709552e19
+						scale = 100.0 / float64(peak*up)
+					}
+				}
+				drawdown = float64(float64((value-peak)*up) * scale)
+				sumSq += float64(drawdown * drawdown)
+			}
 		}
 		outReal[outIdx*outStride] = math.Sqrt(sumSq / float64(optInTimePeriod))
 		outIdx++

@@ -242556,6 +242556,7 @@ class Core {
      *  KM       Kartik Maheshwari
      *  MF       Mario Fortier
      *  CC       Claude Code (AI assistant)
+     *  QI       QuantIntellect
      *
      * Change history:
      *
@@ -242563,6 +242564,7 @@ class Core {
      *  -------------------------------------------------------------------
      *  120226 KM     Initial Version (#627).
      *  120226 MF,CC  One division per new peak; 4 bars per batch pass (#627).
+     *  121226 QI     A peak under 100/DBL_MAX no longer turns the window into NaN.
      */
 
     /* Using ulcer_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
@@ -242620,6 +242622,7 @@ class Core {
        {
           double peak;
           double scale;
+          double up;
           double value;
           double drawdown;
           double sumSq;
@@ -242641,6 +242644,7 @@ class Core {
           int i;
           int j;
           int b;
+          int lanes;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -242667,9 +242671,11 @@ class Core {
           /* 4 bars per pass, each lane with its own peak, scale and sum, scanned in
            * the base's order: the same bits, with 4 independent chains in flight.
            * Every window of a pass is read before any of its outputs is written, and
-           * the next pass reads past them, so outReal may alias inReal.
+           * the next pass reads past them, so outReal may alias inReal. A pass with
+           * a non-finite sum writes nothing and leaves the rest to the loop below.
            */
-          while( today + 3 <= endIdx ) {
+          lanes = 1;
+          while( lanes != 0 && today + 3 <= endIdx ) {
              b = today - lookback;
              p0 = inReal[b];
              p1 = inReal[b + 1];
@@ -242737,12 +242743,16 @@ class Core {
                 drawdown = (value - p3) * c3;
                 s3 += drawdown * drawdown;
              }
-             outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
-             outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
-             outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
-             outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
-             outIdx += 4;
-             today += 4;
+             if( !(Double.isFinite(s0 + s1 + s2 + s3)) ) {
+                lanes = 0;
+             } else {
+                outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+                outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+                outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+                outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+                outIdx += 4;
+                today += 4;
+             }
           }
           while( today <= endIdx ) {
              peak = 0.0;
@@ -242760,6 +242770,34 @@ class Core {
                 drawdown = (value - peak) * scale;
                 sumSq += drawdown * drawdown;
              }
+             if( !(Double.isFinite(sumSq)) ) {
+                /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+                 * again with each such peak and its differences scaled by 2^64,
+                 * which is exact: every term keeps the bits it has on the series
+                 * scaled up into range by a power of two.
+                 */
+                peak = 0.0;
+                scale = 0.0;
+                up = 1.0;
+                sumSq = 0.0;
+                for( i = optInTimePeriod; i-- != 0;  ) {
+                   value = inReal[today - i];
+                   if( i == optInTimePeriod - 1 || value > peak ) {
+                      peak = value;
+                      up = 1.0;
+                      scale = 0.0;
+                      if( peak != 0.0 ) {
+                         scale = 100.0 / peak;
+                      }
+                      if( !(Double.isFinite(scale)) ) {
+                         up = 1.8446744073709552e19;
+                         scale = 100.0 / (peak * up);
+                      }
+                   }
+                   drawdown = (value - peak) * up * scale;
+                   sumSq += drawdown * drawdown;
+                }
+             }
              outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
              today += 1;
           }
@@ -242776,6 +242814,7 @@ class Core {
        {
           double peak;
           double scale;
+          double up;
           double value;
           double drawdown;
           double sumSq;
@@ -242797,6 +242836,7 @@ class Core {
           int i;
           int j;
           int b;
+          int lanes;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -242820,7 +242860,8 @@ class Core {
           outBegIdx.value = startIdx;
           outIdx = 0;
           today = startIdx;
-          while( today + 3 <= endIdx ) {
+          lanes = 1;
+          while( lanes != 0 && today + 3 <= endIdx ) {
              b = today - lookback;
              p0 = (double)inReal[b];
              p1 = (double)inReal[b + 1];
@@ -242888,12 +242929,16 @@ class Core {
                 drawdown = (value - p3) * c3;
                 s3 += drawdown * drawdown;
              }
-             outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
-             outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
-             outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
-             outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
-             outIdx += 4;
-             today += 4;
+             if( !(Double.isFinite(s0 + s1 + s2 + s3)) ) {
+                lanes = 0;
+             } else {
+                outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+                outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+                outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+                outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+                outIdx += 4;
+                today += 4;
+             }
           }
           while( today <= endIdx ) {
              peak = 0.0;
@@ -242910,6 +242955,29 @@ class Core {
                 }
                 drawdown = (value - peak) * scale;
                 sumSq += drawdown * drawdown;
+             }
+             if( !(Double.isFinite(sumSq)) ) {
+                peak = 0.0;
+                scale = 0.0;
+                up = 1.0;
+                sumSq = 0.0;
+                for( i = optInTimePeriod; i-- != 0;  ) {
+                   value = (double)inReal[today - i];
+                   if( i == optInTimePeriod - 1 || value > peak ) {
+                      peak = value;
+                      up = 1.0;
+                      scale = 0.0;
+                      if( peak != 0.0 ) {
+                         scale = 100.0 / peak;
+                      }
+                      if( !(Double.isFinite(scale)) ) {
+                         up = 1.8446744073709552e19;
+                         scale = 100.0 / (peak * up);
+                      }
+                   }
+                   drawdown = (value - peak) * up * scale;
+                   sumSq += drawdown * drawdown;
+                }
              }
              outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
              today += 1;
@@ -243171,6 +243239,7 @@ class Core {
              UlcerStream sp = this;
              double peak;
              double scale;
+             double up;
              double value;
              double drawdown;
              double sumSq;
@@ -243179,6 +243248,7 @@ class Core {
              int pkSlot0;
              double pkVal0;
              int pkIdx0;
+             int pkIdx1;
              pkSlot0 = sp.winPos_i;
              pkVal0 = inReal;
              peak = 0.0;
@@ -243196,6 +243266,35 @@ class Core {
                 }
                 drawdown = (value - peak) * scale;
                 sumSq += drawdown * drawdown;
+             }
+             if( !(Double.isFinite(sumSq)) ) {
+                /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+                 * again with each such peak and its differences scaled by 2^64,
+                 * which is exact: every term keeps the bits it has on the series
+                 * scaled up into range by a power of two.
+                 */
+                peak = 0.0;
+                scale = 0.0;
+                up = 1.0;
+                sumSq = 0.0;
+                for( i = sp.optInTimePeriod; i-- != 0;  ) {
+                   pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+                   value = (pkIdx1 != pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0;
+                   if( i == sp.optInTimePeriod - 1 || value > peak ) {
+                      peak = value;
+                      up = 1.0;
+                      scale = 0.0;
+                      if( peak != 0.0 ) {
+                         scale = 100.0 / peak;
+                      }
+                      if( !(Double.isFinite(scale)) ) {
+                         up = 1.8446744073709552e19;
+                         scale = 100.0 / (peak * up);
+                      }
+                   }
+                   drawdown = (value - peak) * up * scale;
+                   sumSq += drawdown * drawdown;
+                }
              }
              cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
              return cur_outReal;
@@ -243231,6 +243330,7 @@ class Core {
        {
           double peak;
           double scale;
+          double up;
           double value;
           double drawdown;
           double sumSq;
@@ -243250,6 +243350,34 @@ class Core {
              }
              drawdown = (value - peak) * scale;
              sumSq += drawdown * drawdown;
+          }
+          if( !(Double.isFinite(sumSq)) ) {
+             /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+              * again with each such peak and its differences scaled by 2^64,
+              * which is exact: every term keeps the bits it has on the series
+              * scaled up into range by a power of two.
+              */
+             peak = 0.0;
+             scale = 0.0;
+             up = 1.0;
+             sumSq = 0.0;
+             for( i = sp.optInTimePeriod; i-- != 0;  ) {
+                value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+                if( i == sp.optInTimePeriod - 1 || value > peak ) {
+                   peak = value;
+                   up = 1.0;
+                   scale = 0.0;
+                   if( peak != 0.0 ) {
+                      scale = 100.0 / peak;
+                   }
+                   if( !(Double.isFinite(scale)) ) {
+                      up = 1.8446744073709552e19;
+                      scale = 100.0 / (peak * up);
+                   }
+                }
+                drawdown = (value - peak) * up * scale;
+                sumSq += drawdown * drawdown;
+             }
           }
           sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
           sp.winPos_i = sp.winPos_i + 1;
@@ -243297,6 +243425,7 @@ class Core {
           while( today <= endIdx ) {
              double peak;
              double scale;
+             double up;
              double value;
              double drawdown;
              double sumSq;
@@ -243315,6 +243444,34 @@ class Core {
                 }
                 drawdown = (value - peak) * scale;
                 sumSq += drawdown * drawdown;
+             }
+             if( !(Double.isFinite(sumSq)) ) {
+                /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+                 * again with each such peak and its differences scaled by 2^64,
+                 * which is exact: every term keeps the bits it has on the series
+                 * scaled up into range by a power of two.
+                 */
+                peak = 0.0;
+                scale = 0.0;
+                up = 1.0;
+                sumSq = 0.0;
+                for( i = optInTimePeriod; i-- != 0;  ) {
+                   value = inReal[today - i];
+                   if( i == optInTimePeriod - 1 || value > peak ) {
+                      peak = value;
+                      up = 1.0;
+                      scale = 0.0;
+                      if( peak != 0.0 ) {
+                         scale = 100.0 / peak;
+                      }
+                      if( !(Double.isFinite(scale)) ) {
+                         up = 1.8446744073709552e19;
+                         scale = 100.0 / (peak * up);
+                      }
+                   }
+                   drawdown = (value - peak) * up * scale;
+                   sumSq += drawdown * drawdown;
+                }
              }
              outReal[outIdx++ * outStride] = Math.sqrt(sumSq / optInTimePeriod);
              today += 1;
@@ -260705,7 +260862,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "6c8c723bc04ed7c8";
+    static final String SPLICED_GENCODE_DIGEST = "3360bc8043b952f3";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

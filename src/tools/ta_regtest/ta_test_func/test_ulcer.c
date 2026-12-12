@@ -38,6 +38,7 @@
  *  KM       Kartik Maheshwari
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  QI       QuantIntellect
  *
  * Change history:
  *
@@ -46,6 +47,7 @@
  *  120226 KM     Initial Version (#627).
  *  120226 MF,CC  Oracle goldens, range, zero, invariance, definition, finite
  *                and cross-language legs (#627).
+ *  121226 QI     Leg I: peaks under 100/DBL_MAX; 2^-1025 in leg G.
  */
 
 /* Description:
@@ -63,6 +65,11 @@
  *        running peak is 0.
  *     G. Scale invariance by powers of two, bitwise, with a control.
  *     H. Cross-language: hand, zero-peak and negative series.
+ *     I. Peaks under 100/DBL_MAX: the oracle goldens on the closes times
+ *        2^-1025, range invariance and in-place on the hand series times
+ *        2^-1025, finite output on it times 2^-1064 (subnormal), both
+ *        routed to the language servers; a window that opens on a peak
+ *        under 100/DBL_MAX and then meets an ordinary one, by hand.
  *
  *   Pin no bit of the body beyond what every fresh-window evaluation must
  *   give: exact zeros, power-of-two scaling, independence from startIdx and
@@ -157,8 +164,17 @@ static const UlGolden ulOracle[] =
  * the double-double definition over every case of leg E (5.8e-16). */
 #define UL_DEF_REL 1.7e-15
 
+/* Times 2^-1025, every reference close and hand value is still a normal
+ * double, and every peak is under 100/DBL_MAX, where 100/peak overflows. */
+#define UL_TINY_POW2 (-1025)
+/* Times 2^-1064, every hand value is subnormal. */
+#define UL_SUBNORMAL_POW2 (-1064)
+/* Leg I's in-place and finite values at N = 2, 3, 14 on the hand series, and
+ * the 5 single-bar calls on the mixed series. */
+#define UL_NB_TINY ( 2 * ( 101 + 100 + 89 ) + 5 )
+
 /**** Local functions declarations. ****/
-static ErrorNumber test_ul_oracle( const TA_History *history, int *nbCompared );
+static ErrorNumber test_ul_oracle( const TA_History *history, int pow2, int *nbCompared );
 static ErrorNumber test_ul_book( int *nbCompared );
 static ErrorNumber test_ul_range( const TA_History *history, int *nbCalls );
 static ErrorNumber test_ul_zero( int *nbRise, int *nbFlat );
@@ -170,6 +186,7 @@ static ErrorNumber test_ul_finite( const UlSeries *s, int period, int *nbCompare
 static ErrorNumber test_ul_scale( const UlSeries *s, int period, int *nbCompared,
                                   int *nbControlMoved );
 static ErrorNumber test_ul_route( const UlSeries *s, int period, int *nbRouted );
+static ErrorNumber test_ul_tiny( int *nbCompared );
 
 /**** Global functions definitions. ****/
 ErrorNumber test_func_ulcer( TA_History *history )
@@ -180,7 +197,7 @@ ErrorNumber test_func_ulcer( TA_History *history )
    ErrorNumber e;
    int nbOracle = 0, nbBook = 0, nbRangeCalls = 0, nbRise = 0, nbFlat = 0;
    int nbInv = 0, nbInPlace = 0, nbDef = 0, nbFinite = 0, nbZeroPeak = 0;
-   int nbScale = 0, nbScaleMoved = 0, nbRouted = 0;
+   int nbScale = 0, nbScaleMoved = 0, nbRouted = 0, nbOracleTiny = 0, nbTiny = 0;
    int s, p, period;
 
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
@@ -190,14 +207,17 @@ ErrorNumber test_func_ulcer( TA_History *history )
    zero.tag  = "zero-peak";       zero.in  = ulZeroPeak;     zero.nb  = UL_ZERO_NB;
    neg.tag   = "negative";        neg.in   = ulNeg;          neg.nb   = UL_NEG_NB;
 
-   e = test_ul_oracle( history, &nbOracle );
+   e = test_ul_oracle( history, 0, &nbOracle );
+   if( e != TA_TEST_PASS ) return e;
+   e = test_ul_oracle( history, UL_TINY_POW2, &nbOracleTiny );
    if( e != TA_TEST_PASS ) return e;
    e = test_ul_book( &nbBook );
    if( e != TA_TEST_PASS ) return e;
-   if( nbOracle != NB_UL_ORACLE || nbBook != 1 )
+   if( nbOracle != NB_UL_ORACLE || nbOracleTiny != NB_UL_ORACLE || nbBook != 1 )
    {
-      printf( "ULCER oracle Fail: compared %d goldens and %d book values, expected %d and 1\n",
-              nbOracle, nbBook, NB_UL_ORACLE );
+      printf( "ULCER oracle Fail: compared %d goldens, %d at 2^%d and %d book values, "
+              "expected %d, %d and 1\n", nbOracle, nbOracleTiny, UL_TINY_POW2, nbBook,
+              NB_UL_ORACLE, NB_UL_ORACLE );
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
    }
 
@@ -253,6 +273,14 @@ ErrorNumber test_func_ulcer( TA_History *history )
    if( e != TA_TEST_PASS ) return e;
    e = test_ul_scale( &hand, 3, &nbScale, &nbScaleMoved );
    if( e != TA_TEST_PASS ) return e;
+   e = test_ul_tiny( &nbTiny );
+   if( e != TA_TEST_PASS ) return e;
+   if( nbTiny != UL_NB_TINY )
+   {
+      printf( "ULCER tiny Fail: compared %d values, expected %d\n", nbTiny, UL_NB_TINY );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
    if( nbScaleMoved == 0 )
    {
       printf( "ULCER scale Fail: the x3 control left every series bit-identical, so "
@@ -325,9 +353,9 @@ static int ul_is_pos_zero( double v )
    return memcmp( &v, &posZero, sizeof(double) ) == 0;
 }
 
-static ErrorNumber test_ul_oracle( const TA_History *history, int *nbCompared )
+static ErrorNumber test_ul_oracle( const TA_History *history, int pow2, int *nbCompared )
 {
-   static double out[UL_CAP];
+   static double out[UL_CAP], in[UL_CAP];
    int nbBars = (int)history->nbBars;
    int k, lastPeriod = -1;
 
@@ -336,6 +364,8 @@ static ErrorNumber test_ul_oracle( const TA_History *history, int *nbCompared )
       printf( "ULCER oracle Fail: goldens need the 252-bar corpus, got %d\n", nbBars );
       return TA_TESTUTIL_TFRR_BAD_PARAM;
    }
+   for( k = 0; k < nbBars; k++ )
+      in[k] = ldexp( history->close[k], pow2 );
 
    for( k = 0; k < NB_UL_ORACLE; k++ )
    {
@@ -347,7 +377,7 @@ static ErrorNumber test_ul_oracle( const TA_History *history, int *nbCompared )
       {
          ErrorNumber e;
          lastPeriod = ulOracle[k].period;
-         e = ul_call( "oracle", history->close, 0, nbBars - 1, lastPeriod,
+         e = ul_call( "oracle", in, 0, nbBars - 1, lastPeriod,
                       lookback, nbBars - lookback, out );
          if( e != TA_TEST_PASS ) return e;
       }
@@ -358,8 +388,9 @@ static ErrorNumber test_ul_oracle( const TA_History *history, int *nbCompared )
       ( *nbCompared )++;
       if( !ok )
       {
-         printf( "ULCER oracle Fail [trading-signals N=%d] at bar %d: got %.17g expected "
-                 "%.17g (rel %.3e > %.0e)\n", ulOracle[k].period, ulOracle[k].bar, got, want,
+         printf( "ULCER oracle Fail [trading-signals N=%d, x 2^%d] at bar %d: got %.17g "
+                 "expected %.17g (rel %.3e > %.0e)\n", ulOracle[k].period, pow2,
+                 ulOracle[k].bar, got, want,
                  want == 0.0 ? fabs( got ) : fabs( got - want ) / fabs( want ), UL_ORACLE_REL );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
@@ -718,7 +749,7 @@ static ErrorNumber test_ul_finite( const UlSeries *s, int period, int *nbCompare
 static ErrorNumber test_ul_scale( const UlSeries *s, int period, int *nbCompared,
                                   int *nbControlMoved )
 {
-   static const int pow2[] = { -40, -1, 1, 30 };
+   static const int pow2[] = { UL_TINY_POW2, -40, -1, 1, 30 };
    static double base[UL_CAP], scaled[UL_CAP], in[UL_CAP];
    int lookback = period - 1;
    int nbOut = s->nb - lookback;
@@ -778,5 +809,76 @@ static ErrorNumber test_ul_route( const UlSeries *s, int period, int *nbRouted )
       return TA_SV_ROUTED_VACUOUS;
    }
    ( *nbRouted )++;
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber test_ul_tiny( int *nbCompared )
+{
+   static const int periods[] = { 2, 3, 14 };
+   static double tiny[UL_HAND_NB], sub[UL_HAND_NB];
+   double mixed[7] = { 0.0, 2.0, 1.0, 1.5, 1.0, 2.0, 1.0 };
+   double full[5], one[1];
+   /* Bars 2 and 6 at N=3: a peak, then a bar at half of it. */
+   const double halfOfPeak = sqrt( 2500.0 / 3.0 );
+   UlSeries tinyS, subS;
+   int dummy = 0, nbInv = 0, i;
+   unsigned int p;
+   ErrorNumber e;
+
+   for( i = 0; i < UL_HAND_NB; i++ )
+   {
+      tiny[i] = ldexp( ulHand[i], UL_TINY_POW2 );
+      sub[i]  = ldexp( ulHand[i], UL_SUBNORMAL_POW2 );
+   }
+   tinyS.tag = "hand x 2^-1025";    tinyS.in = tiny; tinyS.nb = UL_HAND_NB;
+   subS.tag  = "hand x 2^-1064";    subS.in  = sub;  subS.nb  = UL_HAND_NB;
+
+   for( p = 0; p < sizeof(periods)/sizeof(periods[0]); p++ )
+   {
+      e = test_ul_inplace( &tinyS, periods[p], nbCompared );
+      if( e != TA_TEST_PASS ) return e;
+      e = test_ul_finite( &subS, periods[p], nbCompared, &dummy );
+      if( e != TA_TEST_PASS ) return e;
+      e = test_ul_invariance( &tinyS, periods[p], &nbInv );
+      if( e != TA_TEST_PASS ) return e;
+   }
+   if( nbInv == 0 )
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+
+   mixed[0] = ldexp( 1.0, -1030 );
+   e = ul_call( "mixed", mixed, 0, 6, 3, 2, 5, full );
+   if( e != TA_TEST_PASS ) return e;
+   for( i = 2; i <= 6; i++ )
+   {
+      e = ul_call( "mixed, one bar", mixed, i, i, 3, i, 1, one );
+      if( e != TA_TEST_PASS ) return e;
+      ( *nbCompared )++;
+      if( memcmp( one, &full[i - 2], sizeof(double) ) != 0 )
+      {
+         printf( "ULCER mixed Fail [N=3] at bar %d: one-bar call %.17g, full call %.17g\n",
+                 i, one[0], full[i - 2] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   if( full[0] != halfOfPeak || full[4] != halfOfPeak )
+   {
+      printf( "ULCER mixed Fail [N=3]: bars 2 and 6 %.17g and %.17g, expected sqrt(2500/3) "
+              "= %.17g\n", full[0], full[4], halfOfPeak );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   if( server_verify_active() )
+   {
+      int nbRouted = 0;
+      e = test_ul_route( &tinyS, 3, &nbRouted );
+      if( e != TA_TEST_PASS ) return e;
+      e = test_ul_route( &subS, 2, &nbRouted );
+      if( e != TA_TEST_PASS ) return e;
+      if( nbRouted != 2 )
+      {
+         printf( "ULCER tiny route Fail: routed %d calls\n", nbRouted );
+         return TA_SV_ROUTED_VACUOUS;
+      }
+   }
    return TA_TEST_PASS;
 }

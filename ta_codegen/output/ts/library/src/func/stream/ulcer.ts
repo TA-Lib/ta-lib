@@ -107,6 +107,7 @@ export class UlcerStream {
     const inReal = real;
     let peak = 0;
     let scale = 0;
+    let up = 0;
     let value = 0;
     let drawdown = 0;
     let sumSq = 0;
@@ -115,6 +116,7 @@ export class UlcerStream {
     let pkSlot0 = -1;
     let pkVal0 = 0;
     let pkIdx0 = 0;
+    let pkIdx1 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inReal;
     peak = 0.0;
@@ -132,6 +134,35 @@ export class UlcerStream {
       }
       drawdown = (value - peak) * scale;
       sumSq += drawdown * drawdown;
+    }
+    if (!(Number.isFinite(sumSq))) {
+      /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+       * again with each such peak and its differences scaled by 2^64,
+       * which is exact: every term keeps the bits it has on the series
+       * scaled up into range by a power of two.
+       */
+      peak = 0.0;
+      scale = 0.0;
+      up = 1.0;
+      sumSq = 0.0;
+      for (i = sp.optInTimePeriod; i-- !== 0; ) {
+        pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+        value = (pkIdx1 !== pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0;
+        if (i === sp.optInTimePeriod - 1 || value > peak) {
+          peak = value;
+          up = 1.0;
+          scale = 0.0;
+          if (peak !== 0.0) {
+            scale = 100.0 / peak;
+          }
+          if (!(Number.isFinite(scale))) {
+            up = 1.8446744073709552e19;
+            scale = 100.0 / (peak * up);
+          }
+        }
+        drawdown = (value - peak) * up * scale;
+        sumSq += drawdown * drawdown;
+      }
     }
     cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
     return cur_outReal;
@@ -164,6 +195,7 @@ export class UlcerStream {
 function ulcerStepImpl(sp: UlcerStream, inReal: number): void {
   let peak = 0;
   let scale = 0;
+  let up = 0;
   let value = 0;
   let drawdown = 0;
   let sumSq = 0;
@@ -183,6 +215,34 @@ function ulcerStepImpl(sp: UlcerStream, inReal: number): void {
     }
     drawdown = (value - peak) * scale;
     sumSq += drawdown * drawdown;
+  }
+  if (!(Number.isFinite(sumSq))) {
+    /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+     * again with each such peak and its differences scaled by 2^64,
+     * which is exact: every term keeps the bits it has on the series
+     * scaled up into range by a power of two.
+     */
+    peak = 0.0;
+    scale = 0.0;
+    up = 1.0;
+    sumSq = 0.0;
+    for (i = sp.optInTimePeriod; i-- !== 0; ) {
+      value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+      if (i === sp.optInTimePeriod - 1 || value > peak) {
+        peak = value;
+        up = 1.0;
+        scale = 0.0;
+        if (peak !== 0.0) {
+          scale = 100.0 / peak;
+        }
+        if (!(Number.isFinite(scale))) {
+          up = 1.8446744073709552e19;
+          scale = 100.0 / (peak * up);
+        }
+      }
+      drawdown = (value - peak) * up * scale;
+      sumSq += drawdown * drawdown;
+    }
   }
   sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
   sp.winPos_i = sp.winPos_i + 1;
@@ -239,6 +299,7 @@ function ulcerOpenImpl(
   while (today <= endIdx) {
     let peak = 0;
     let scale = 0;
+    let up = 0;
     let value = 0;
     let drawdown = 0;
     let sumSq = 0;
@@ -257,6 +318,34 @@ function ulcerOpenImpl(
       }
       drawdown = (value - peak) * scale;
       sumSq += drawdown * drawdown;
+    }
+    if (!(Number.isFinite(sumSq))) {
+      /* 100/peak overflows on a peak under 100/DBL_MAX. Sum the window
+       * again with each such peak and its differences scaled by 2^64,
+       * which is exact: every term keeps the bits it has on the series
+       * scaled up into range by a power of two.
+       */
+      peak = 0.0;
+      scale = 0.0;
+      up = 1.0;
+      sumSq = 0.0;
+      for (i = optInTimePeriod; i-- !== 0; ) {
+        value = inReal[today - i];
+        if (i === optInTimePeriod - 1 || value > peak) {
+          peak = value;
+          up = 1.0;
+          scale = 0.0;
+          if (peak !== 0.0) {
+            scale = 100.0 / peak;
+          }
+          if (!(Number.isFinite(scale))) {
+            up = 1.8446744073709552e19;
+            scale = 100.0 / (peak * up);
+          }
+        }
+        drawdown = (value - peak) * up * scale;
+        sumSq += drawdown * drawdown;
+      }
     }
     outReal[((outIdx++ * outStride) | 0)] = Math.sqrt(sumSq / optInTimePeriod);
     today += 1;
