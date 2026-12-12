@@ -37,6 +37,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  MF,CC    Mario Fortier, Claude Code
+ *  FM,CC    Flavio Martil (@flaviomartil), Claude Code
  *
  * Change history:
  *
@@ -44,7 +45,7 @@
  *  -------------------------------------------------------------------
  *  071726 MF,CC  First version. Close+volume indicators (NVI/PVI, #126).
  *  090426 MF,CC  Add PVT (Price Volume Trend, #364).
- *  121126 MF,CC  Add OBV hard-coded goldens (#704).
+ *  121126 FM,CC  Add OBV hard-coded goldens (#704).
  */
 
 /* Description:
