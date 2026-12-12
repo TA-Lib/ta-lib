@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	ed8782ba4f0f95768c0d500e47be627937c29e28
-#generated	2026-12-12T04:13:26Z
+#commit	aaa13fbc69026fca5f3a53bda522f67752ea8670
+#generated	2026-12-12T20:19:15Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -488,7 +488,7 @@ CMOU	open	0	720053
 CMOU	openfill	0	720045
 CMOU	peek	0	51216
 CMOU	update	0	89102
-COPPOCK	batch	0	848933
+COPPOCK	batch	0	754244
 COPPOCK	open	0	808646
 COPPOCK	openfill	0	868574
 COPPOCK	peek	0	65552
@@ -633,7 +633,7 @@ HA	open	0	220246
 HA	openfill	0	380269
 HA	peek	0	71695
 HA	update	0	89106
-HMA	batch	0	913894
+HMA	batch	0	767889
 HMA	open	0	873939
 HMA	openfill	0	955170
 HMA	peek	0	65552
@@ -1258,11 +1258,11 @@ WILLR	open	0	1346262
 WILLR	openfill	0	1426206
 WILLR	peek	0	77838
 WILLR	update	0	152812
-WMA	batch	0	335626
-WMA	open	0	315938
-WMA	openfill	0	356287
+WMA	batch	0	270071
+WMA	open	0	307646
+WMA	openfill	0	348034
 WMA	peek	0	37902
-WMA	update	0	89727
+WMA	update	0	85688
 ZIGZAG	batch	0	448099
 ZIGZAG	open	0	357056
 ZIGZAG	openfill	0	473410
