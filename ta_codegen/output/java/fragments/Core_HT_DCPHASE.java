@@ -815,10 +815,11 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-    * degrees) of the dominant market cycle, derived from a homodyne
-    * discriminator on a Hilbert-transformed, smoothed price. One real output
-    * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+    * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+    * dominant price cycle in degrees. The angle wraps over a full rotation
+    * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+    * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+    * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -830,9 +831,9 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Price series to analyze.
-    * @param outReal Dominant cycle phase in degrees. Must hold at least
-    *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-    *        never be empty: an empty array is an absent output.
+    * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+    *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+    *        values, and never be empty: an empty array is an absent output.
     * @return The range written: {@code begIdx} is the first bar with a value,
     *        {@code count} how many were written.
     * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
@@ -874,10 +875,11 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-    * degrees) of the dominant market cycle, derived from a homodyne
-    * discriminator on a Hilbert-transformed, smoothed price. One real output
-    * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+    * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+    * dominant price cycle in degrees. The angle wraps over a full rotation
+    * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+    * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+    * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -892,9 +894,9 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Price series to analyze.
-    * @param outReal Dominant cycle phase in degrees. Must hold at least
-    *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-    *        never be empty: an empty array is an absent output.
+    * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+    *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+    *        values, and never be empty: an empty array is an absent output.
     * @return The range written: {@code begIdx} is the first bar with a value,
     *        {@code count} how many were written.
     * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is

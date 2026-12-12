@@ -12,7 +12,7 @@ The angle wraps over a full rotation (−45° to 315°). In the modeled cycle, 9
 
 ## Outputs
 
-- `outReal` — Dominant cycle phase in degrees
+- `outReal` — Dominant cycle phase in degrees, from −45 to 315
 
 ## Aliases
 

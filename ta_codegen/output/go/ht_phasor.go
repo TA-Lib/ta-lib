@@ -378,9 +378,8 @@ func (c *Core) HT_PHASORDisplayShift(outputIdx int) (int, error) {
 // HT_PHASOR computes the Hilbert Transform - Phasor Components over bars
 // startIdx through endIdx.
 //
-// Hilbert Transform indicator that decomposes the price series into its
-// in-phase (I) and quadrature (Q) phasor components. Shares the same
-// detrend/Hilbert machinery as the other HT_* cycle functions.
+// Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+// components of the price cycle.
 //
 // Formula and more info at https://ta-lib.org/functions/ht_phasor.
 //

@@ -127227,10 +127227,11 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-        * degrees) of the dominant market cycle, derived from a homodyne
-        * discriminator on a Hilbert-transformed, smoothed price. One real output
-        * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+        * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+        * dominant price cycle in degrees. The angle wraps over a full rotation
+        * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+        * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+        * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
         * <p>Values are written only where the indicator is defined. The returned
@@ -127242,9 +127243,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Price series to analyze.
-        * @param outReal Dominant cycle phase in degrees. Must hold at least
-        *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-        *        never be empty: an empty array is an absent output.
+        * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+        *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
         * @return The range written: {@code begIdx} is the first bar with a value,
         *        {@code count} how many were written.
         * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
@@ -127286,10 +127287,11 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-        * degrees) of the dominant market cycle, derived from a homodyne
-        * discriminator on a Hilbert-transformed, smoothed price. One real output
-        * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+        * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+        * dominant price cycle in degrees. The angle wraps over a full rotation
+        * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+        * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+        * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -127304,9 +127306,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Price series to analyze.
-        * @param outReal Dominant cycle phase in degrees. Must hold at least
-        *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-        *        never be empty: an empty array is an absent output.
+        * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+        *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
         * @return The range written: {@code begIdx} is the first bar with a value,
         *        {@code count} how many were written.
         * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
@@ -129242,11 +129244,12 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * Hilbert Transform indicator that decomposes the price series into its
-        * in-phase (I) and quadrature (Q) phasor components. Shares the same
-        * detrend/Hilbert machinery as the other HT_* cycle functions. This function
-        * is meant for building your own cycle analysis on top of the raw phasor,
-        * not as a ready-made signal.
+        * Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+        * components of the price cycle. I and Q describe the rotating cycle vector
+        * in Cartesian coordinates. They are raw components for custom cycle
+        * analysis, not standalone signals. See {@code HT_DCPERIOD},
+        * {@code HT_DCPHASE}, {@code HT_SINE}, and {@code HT_TRENDMODE} for derived
+        * cycle measures.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_phasor">ta-lib.org/functions/ht_phasor</a>.
         * <p>Values are written only where the indicator is defined. The returned
@@ -129307,11 +129310,12 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * Hilbert Transform indicator that decomposes the price series into its
-        * in-phase (I) and quadrature (Q) phasor components. Shares the same
-        * detrend/Hilbert machinery as the other HT_* cycle functions. This function
-        * is meant for building your own cycle analysis on top of the raw phasor,
-        * not as a ready-made signal.
+        * Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+        * components of the price cycle. I and Q describe the rotating cycle vector
+        * in Cartesian coordinates. They are raw components for custom cycle
+        * analysis, not standalone signals. See {@code HT_DCPERIOD},
+        * {@code HT_DCPHASE}, {@code HT_SINE}, and {@code HT_TRENDMODE} for derived
+        * cycle measures.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_phasor">ta-lib.org/functions/ht_phasor</a>.
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -135550,10 +135554,10 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * Hilbert Transform classifier that labels each bar 1 (trending — favor
-        * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-        * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-        * across the other HT_* functions.
+        * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+        * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+        * favors mean-reversion (buying near the low of the range and selling near
+        * the high).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
         * <p>Values are written only where the indicator is defined. The returned
@@ -135607,10 +135611,10 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * Hilbert Transform classifier that labels each bar 1 (trending — favor
-        * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-        * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-        * across the other HT_* functions.
+        * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+        * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+        * favors mean-reversion (buying near the low of the range and selling near
+        * the high).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -260701,7 +260705,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "398c886a64c30ef2";
+    static final String SPLICED_GENCODE_DIGEST = "6c8c723bc04ed7c8";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

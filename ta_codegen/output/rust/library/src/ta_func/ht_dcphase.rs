@@ -547,10 +547,10 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in degrees) of the dominant
-    /// market cycle, derived from a homodyne discriminator on a Hilbert-transformed, smoothed
-    /// price. One real output per bar. Output is degrees, in the range −45 to 315 (a full 360°
-    /// span).
+    /// Hilbert Transform Dominant Cycle Phase estimates the current phase of the dominant price
+    /// cycle in degrees. The angle wraps over a full rotation (−45° to 315°). In the modeled
+    /// cycle, 90° marks the high, 270° the low, and 0° and 180° the midpoints. `HT_SINE`
+    /// expresses phase as a sine wave; `HT_TRENDMODE` helps distinguish cycling from trending bars.
     ///
     /// Formula and more info at
     /// [ta-lib.org/functions/ht_dcphase](https://ta-lib.org/functions/ht_dcphase).
@@ -560,7 +560,7 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Price series to analyze.
-    /// * `outReal` — Dominant cycle phase in degrees.
+    /// * `outReal` — Dominant cycle phase in degrees, from −45 to 315.
     ///
     /// # Returns
     ///

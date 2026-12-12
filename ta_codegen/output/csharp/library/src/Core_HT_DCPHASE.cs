@@ -868,10 +868,11 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-   /// degrees) of the dominant market cycle, derived from a homodyne
-   /// discriminator on a Hilbert-transformed, smoothed price. One real output
-   /// per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+   /// Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+   /// dominant price cycle in degrees. The angle wraps over a full rotation
+   /// (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+   /// and 0° and 180° the midpoints. <c>HT_SINE</c> expresses phase as a sine
+   /// wave; <c>HT_TRENDMODE</c> helps distinguish cycling from trending bars.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -894,9 +895,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Price series to analyze.</param>
-   /// <param name="outReal">Dominant cycle phase in degrees. Must hold at least <c>endIdx -
-   /// max(startIdx, HtDcphaseLookback(...)) + 1</c> values, and never be empty:
-   /// an empty span is an absent output.</param>
+   /// <param name="outReal">Dominant cycle phase in degrees, from −45 to 315. Must hold at least
+   /// <c>endIdx - max(startIdx, HtDcphaseLookback(...)) + 1</c> values, and
+   /// never be empty: an empty span is an absent output.</param>
    /// <returns>The range written: <c>BegIdx</c> is the first bar with a value,
    /// <c>Count</c> how many were written.</returns>
    /// <exception cref="System.ArgumentOutOfRangeException"><c>startIdx</c> or <c>endIdx</c> is negative or above
@@ -944,10 +945,11 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-   /// degrees) of the dominant market cycle, derived from a homodyne
-   /// discriminator on a Hilbert-transformed, smoothed price. One real output
-   /// per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+   /// Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+   /// dominant price cycle in degrees. The angle wraps over a full rotation
+   /// (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+   /// and 0° and 180° the midpoints. <c>HT_SINE</c> expresses phase as a sine
+   /// wave; <c>HT_TRENDMODE</c> helps distinguish cycling from trending bars.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -976,9 +978,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Price series to analyze.</param>
-   /// <param name="outReal">Dominant cycle phase in degrees. Must hold at least <c>endIdx -
-   /// max(startIdx, HtDcphaseLookback(...)) + 1</c> values, and never be empty:
-   /// an empty span is an absent output.</param>
+   /// <param name="outReal">Dominant cycle phase in degrees, from −45 to 315. Must hold at least
+   /// <c>endIdx - max(startIdx, HtDcphaseLookback(...)) + 1</c> values, and
+   /// never be empty: an empty span is an absent output.</param>
    /// <returns>The range written: <c>BegIdx</c> is the first bar with a value,
    /// <c>Count</c> how many were written.</returns>
    /// <exception cref="System.ArgumentOutOfRangeException"><c>startIdx</c> or <c>endIdx</c> is negative or above
@@ -2243,8 +2245,8 @@ public partial class Core
    /// <see cref="HtDcphaseStream.OutRange"/>.</para>
    /// </remarks>
    /// <param name="inReal">Price series to analyze. The warm-up history, oldest bar first.</param>
-   /// <param name="outReal">Dominant cycle phase in degrees. Must hold at least <c>historyLen -
-   /// HtDcphaseLookback(...)</c> values.</param>
+   /// <param name="outReal">Dominant cycle phase in degrees, from −45 to 315. Must hold at least
+   /// <c>historyLen - HtDcphaseLookback(...)</c> values.</param>
    /// <returns>The open stream handle, with its fill range set.</returns>
    /// <exception cref="InsufficientHistoryException">The history holds fewer than <c>HtDcphaseLookback(...) + 1</c> bars, an
    /// empty one included — which is what a null array becomes, since a span

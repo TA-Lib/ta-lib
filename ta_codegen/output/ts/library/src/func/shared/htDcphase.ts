@@ -85,8 +85,8 @@ export interface HtDcphaseResult {
   /** Input bar of the first value; 0 when there is none. */
   begIdx: number;
   /**
-   * Dominant cycle phase in degrees. `values[k]` is the value at input bar
-   * `begIdx + k`.
+   * Dominant cycle phase in degrees, from −45 to 315. `values[k]` is the value at
+   * input bar `begIdx + k`.
    */
   values: Float64Array<ArrayBuffer>;
 }

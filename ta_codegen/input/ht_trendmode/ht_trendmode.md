@@ -4,7 +4,7 @@
 
 Hilbert Transform Trend Mode classifies each bar as trending (1) or cycling (0).
 
-A trending reading describes directional movement; a cycling reading describes oscillation around a recent level. The classification indicates the modeled regime rather than guaranteeing continuation or reversal.
+Use it to choose a strategy: 1 favors trend-following, 0 favors mean-reversion (buying near the low of the range and selling near the high).
 
 ## Inputs
 

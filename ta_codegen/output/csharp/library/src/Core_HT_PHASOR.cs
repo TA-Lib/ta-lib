@@ -743,11 +743,12 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Hilbert Transform indicator that decomposes the price series into its
-   /// in-phase (I) and quadrature (Q) phasor components. Shares the same
-   /// detrend/Hilbert machinery as the other HT_* cycle functions. This function
-   /// is meant for building your own cycle analysis on top of the raw phasor,
-   /// not as a ready-made signal.
+   /// Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+   /// components of the price cycle. I and Q describe the rotating cycle vector
+   /// in Cartesian coordinates. They are raw components for custom cycle
+   /// analysis, not standalone signals. See <c>HT_DCPERIOD</c>,
+   /// <c>HT_DCPHASE</c>, <c>HT_SINE</c>, and <c>HT_TRENDMODE</c> for derived
+   /// cycle measures.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -825,11 +826,12 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Hilbert Transform indicator that decomposes the price series into its
-   /// in-phase (I) and quadrature (Q) phasor components. Shares the same
-   /// detrend/Hilbert machinery as the other HT_* cycle functions. This function
-   /// is meant for building your own cycle analysis on top of the raw phasor,
-   /// not as a ready-made signal.
+   /// Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+   /// components of the price cycle. I and Q describe the rotating cycle vector
+   /// in Cartesian coordinates. They are raw components for custom cycle
+   /// analysis, not standalone signals. See <c>HT_DCPERIOD</c>,
+   /// <c>HT_DCPHASE</c>, <c>HT_SINE</c>, and <c>HT_TRENDMODE</c> for derived
+   /// cycle measures.
    /// </summary>
    /// <remarks>
    /// <para>

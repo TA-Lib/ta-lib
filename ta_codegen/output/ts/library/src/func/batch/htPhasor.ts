@@ -542,10 +542,11 @@ export function htPhasorPositional(
 }
 
 /**
- * Hilbert Transform indicator that decomposes the price series into its in-phase
- * (I) and quadrature (Q) phasor components. Shares the same detrend/Hilbert
- * machinery as the other HT_* cycle functions. This function is meant for building
- * your own cycle analysis on top of the raw phasor, not as a ready-made signal.
+ * Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q) components
+ * of the price cycle. I and Q describe the rotating cycle vector in Cartesian
+ * coordinates. They are raw components for custom cycle analysis, not standalone
+ * signals. See `HT_DCPERIOD`, `HT_DCPHASE`, `HT_SINE`, and `HT_TRENDMODE` for
+ * derived cycle measures.
  *
  * Formula and more info at
  * [ta-lib.org/functions/ht_phasor](https://ta-lib.org/functions/ht_phasor).

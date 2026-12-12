@@ -491,10 +491,8 @@ func (c *Core) HT_TRENDMODEDisplayShift(outputIdx int) (int, error) {
 // HT_TRENDMODE computes the Hilbert Transform - Trend vs Cycle Mode over bars
 // startIdx through endIdx.
 //
-// Hilbert Transform classifier that labels each bar 1 (trending — favor
-// trend-following) or 0 (cycling — favor mean-reversion). Built from the same
-// MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used across the
-// other HT_* functions.
+// Hilbert Transform Trend Mode classifies each bar as trending (1) or cycling
+// (0).
 //
 // Formula and more info at https://ta-lib.org/functions/ht_trendmode.
 //

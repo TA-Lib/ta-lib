@@ -977,10 +977,10 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Hilbert Transform classifier that labels each bar 1 (trending — favor
-    * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-    * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-    * across the other HT_* functions.
+    * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+    * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+    * favors mean-reversion (buying near the low of the range and selling near
+    * the high).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -1034,10 +1034,10 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hilbert Transform classifier that labels each bar 1 (trending — favor
-    * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-    * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-    * across the other HT_* functions.
+    * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+    * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+    * favors mean-reversion (buying near the low of the range and selling near
+    * the high).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
