@@ -917,7 +917,7 @@ static ErrorNumber test_smi_tulip_vector( const TA_History *history )
 
 /* Build the reference from shipped primitives only: TA_ROC(p1) + TA_ROC(p2),
  * summed over the aligned overlap, into TA_WMA(w). `startIdx` matters beyond
- * range selection: TA_WMA's 8*w re-anchor counts from its own clamped start,
+ * range selection: TA_WMA's 6*w re-anchor counts from its own clamped start,
  * and TA_COPPOCK's fused stage counts from ITS clamped start, so the WMA leg
  * must start at the S-coordinate of the caller's clamped start or the phases
  * -- and the memcmp -- drift apart.

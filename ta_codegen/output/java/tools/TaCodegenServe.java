@@ -96119,6 +96119,7 @@ class Core {
      *  MMDDYY BY     Description
      *  -------------------------------------------------------------------
      *  090526 KL     First version (issue #362).
+     *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
      */
 
        /**
@@ -96204,12 +96205,11 @@ class Core {
           int outIdx;
           int inIdx;
           int lookbackTotal;
-          int i;
+          int runEndIdx;
           int q;
-          int rw;
           int ringWalk;
           int ringSize;
-          int barsSinceReseed;
+          int runLength;
           int roc1Idx;
           int roc2Idx;
           double periodSum;
@@ -96217,6 +96217,8 @@ class Core {
           double tempReal;
           double tempReal2;
           double trailingValue;
+          double rw;
+          double newestWeight;
           double divider;
           double base1;
           double base2;
@@ -96263,14 +96265,16 @@ class Core {
            * outside the stream classifier's index grammar.
            *
            * The WMA stage reproduces TA_WMA's recurrence verbatim -- the triangle
-           * divider computed in double (#142), the periodSum/periodSub carry and the
-           * 8*w re-anchor (#254) -- because anything short of verbatim breaks the
+           * divider computed in double (#142), one step per total and bar, and the
+           * same re-anchor bars -- because anything short of verbatim breaks the
            * bit-exact composite differential against TA_ROC + TA_ROC + TA_WMA. S is
            * a DERIVED series that is never materialised, so, exactly as in TA_HMA's
            * outer stage, each S value is computed once and carried in a
            * (optInWMAPeriod-1)-slot ring: the trailing subtraction reads the
            * expiring slot and the re-anchor walks the ring, oldest first, weight
-           * counting up from 1, then adds the current bar at weight w.
+           * counting up from 1, then adds the current bar at weight w. Both steps stay
+           * additions here: with TA_WMA's subtraction, same bits, Java on arm64 is 10%
+           * slower.
            */
           lookbackTotal = coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period);
           if( startIdx < lookbackTotal ) {
@@ -96285,6 +96289,7 @@ class Core {
           /* Triangle divider in double: the int product w*(w+1) overflows int32 at
            * w >= 46341 (#142), exactly as in TA_WMA.
            */
+          newestWeight = (double)optInWMAPeriod;
           divider = (double)optInWMAPeriod * (optInWMAPeriod + 1) / 2.0;
           outIdx = 0;
           /* The S value computed at bar t expires optInWMAPeriod-1 bars later, so a
@@ -96301,23 +96306,19 @@ class Core {
           sRing = new double[ringSize];
           maxIdx_sRing = (ringSize)-1;
           sRing_Idx = 0;
-          /* At w == 1 the priming loop below never runs, so the first trailing read
-           * would see an undefined slot; at w > 1 priming overwrites every slot.
+          /* At w == 1 the warm-up below never runs, so the first ring read would see
+           * an undefined slot; at w > 1 the warm-up overwrites every slot.
            */
           sRing[0] = 0.0;
           /* One trailing cursor per ROC denominator, advanced in lock-step from the
-           * priming scan onward.
+           * warm-up onward.
            */
           inIdx = startIdx - (optInWMAPeriod - 1);
           roc1Idx = inIdx - optInROC1Period;
           roc2Idx = inIdx - optInROC2Period;
-          /* Priming: the w-1 S values before the first output, oldest first with
-           * the weight counting up from 1 -- TA_WMA's own priming order, which the
-           * re-anchor below must reproduce. They also fill the ring.
+          /* Warm-up: the w-1 S values before the first output fill the ring, which
+           * the first bar's re-anchor then reads.
            */
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          i = 1;
           while( inIdx < startIdx ) {
              base1 = inReal[roc1Idx];
              roc1Idx += 1;
@@ -96326,16 +96327,11 @@ class Core {
              roc1 = (base1 != 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
              if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
              inIdx += 1;
           }
-          barsSinceReseed = 8 * optInWMAPeriod;
-          trailingValue = 0.0;
           /* Tight loop for the requested range. */
           while( inIdx <= endIdx ) {
              base1 = inReal[roc1Idx];
@@ -96345,34 +96341,26 @@ class Core {
              roc1 = (base1 != 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInWMAPeriod;
-             /* Re-anchor every 8*w bars: rebuild both totals from the window
-              * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-              * The window lives in the ring (w-1 prior S values, sRing_Idx the
-              * oldest) plus the current bar's tempReal at weight w.
+             /* Build both totals from the window on TA_WMA's bars: the first, then
+              * every 6*w. The window lives in the ring (w-1 prior S values, sRing_Idx
+              * the oldest) plus the current bar's tempReal at weight w.
               */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInWMAPeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                ringWalk = sRing_Idx;
-                for( q = 0; q < ringSize; q += 1 ) {
-                   tempReal2 = sRing[ringWalk];
-                   periodSub += tempReal2;
-                   periodSum += tempReal2 * rw;
-                   rw += 1;
-                   ringWalk += 1;
-                   if( ringWalk >= ringSize ) {
-                      ringWalk = 0;
-                   }
+             periodSub = 0.0;
+             periodSum = 0.0;
+             rw = 1.0;
+             ringWalk = sRing_Idx;
+             for( q = 0; q < ringSize; q += 1 ) {
+                tempReal2 = sRing[ringWalk];
+                periodSub += tempReal2;
+                periodSum += tempReal2 * rw;
+                rw += 1;
+                ringWalk += 1;
+                if( ringWalk >= ringSize ) {
+                   ringWalk = 0;
                 }
-                periodSub += tempReal;
-                periodSum += tempReal * optInWMAPeriod;
              }
+             periodSub += tempReal;
+             periodSum += tempReal * newestWeight;
              /* Read the expiring S value BEFORE overwriting its slot with the
               * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
               * "save the trailing value before the store" rule.
@@ -96381,12 +96369,8 @@ class Core {
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
              if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
-             /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-              * and TA_WMA ships an exact copy fast path, but the recurrence here is
-              * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-              * read-before-write ring hands back the wrong trailing value. Deleting
-              * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-              * to -6.4591709868291103.
+             /* Keep the identity arm: at w == 1 ringSize clamps to 1, so the window
+              * above holds one value too many.
               */
              if( optInWMAPeriod == 1 ) {
                 outReal[outIdx] = tempReal;
@@ -96394,8 +96378,32 @@ class Core {
                 outReal[outIdx] = periodSum / divider;
              }
              outIdx += 1;
-             periodSum -= periodSub;
              inIdx += 1;
+             runLength = 0;
+             if( optInWMAPeriod > 1 ) {
+                runLength = 6 * optInWMAPeriod - 1;
+             }
+             if( runLength > endIdx + 1 - inIdx ) {
+                runLength = endIdx + 1 - inIdx;
+             }
+             runEndIdx = inIdx + runLength;
+             while( inIdx < runEndIdx ) {
+                base1 = inReal[roc1Idx];
+                roc1Idx += 1;
+                base2 = inReal[roc2Idx];
+                roc2Idx += 1;
+                roc1 = (base1 != 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
+                roc2 = (base2 != 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
+                inIdx += 1;
+                tempReal = roc1 + roc2;
+                periodSum += tempReal * newestWeight - periodSub;
+                periodSub += tempReal - trailingValue;
+                trailingValue = sRing[sRing_Idx];
+                sRing[sRing_Idx] = tempReal;
+                sRing_Idx++;
+                if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
+                outReal[outIdx++] = periodSum / divider;
+             }
           }
           outBegIdx.value = startIdx;
           outNBElement.value = outIdx;
@@ -96414,12 +96422,11 @@ class Core {
           int outIdx;
           int inIdx;
           int lookbackTotal;
-          int i;
+          int runEndIdx;
           int q;
-          int rw;
           int ringWalk;
           int ringSize;
-          int barsSinceReseed;
+          int runLength;
           int roc1Idx;
           int roc2Idx;
           double periodSum;
@@ -96427,6 +96434,8 @@ class Core {
           double tempReal;
           double tempReal2;
           double trailingValue;
+          double rw;
+          double newestWeight;
           double divider;
           double base1;
           double base2;
@@ -96465,6 +96474,7 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
+          newestWeight = (double)optInWMAPeriod;
           divider = (double)optInWMAPeriod * (optInWMAPeriod + 1) / 2.0;
           outIdx = 0;
           ringSize = optInWMAPeriod - 1;
@@ -96479,9 +96489,6 @@ class Core {
           inIdx = startIdx - (optInWMAPeriod - 1);
           roc1Idx = inIdx - optInROC1Period;
           roc2Idx = inIdx - optInROC2Period;
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          i = 1;
           while( inIdx < startIdx ) {
              base1 = (double)inReal[roc1Idx];
              roc1Idx += 1;
@@ -96490,16 +96497,11 @@ class Core {
              roc1 = (base1 != 0.0) ? ((double)inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? ((double)inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
              if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
              inIdx += 1;
           }
-          barsSinceReseed = 8 * optInWMAPeriod;
-          trailingValue = 0.0;
           while( inIdx <= endIdx ) {
              base1 = (double)inReal[roc1Idx];
              roc1Idx += 1;
@@ -96508,29 +96510,22 @@ class Core {
              roc1 = (base1 != 0.0) ? ((double)inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? ((double)inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInWMAPeriod;
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInWMAPeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                ringWalk = sRing_Idx;
-                for( q = 0; q < ringSize; q += 1 ) {
-                   tempReal2 = sRing[ringWalk];
-                   periodSub += tempReal2;
-                   periodSum += tempReal2 * rw;
-                   rw += 1;
-                   ringWalk += 1;
-                   if( ringWalk >= ringSize ) {
-                      ringWalk = 0;
-                   }
+             periodSub = 0.0;
+             periodSum = 0.0;
+             rw = 1.0;
+             ringWalk = sRing_Idx;
+             for( q = 0; q < ringSize; q += 1 ) {
+                tempReal2 = sRing[ringWalk];
+                periodSub += tempReal2;
+                periodSum += tempReal2 * rw;
+                rw += 1;
+                ringWalk += 1;
+                if( ringWalk >= ringSize ) {
+                   ringWalk = 0;
                 }
-                periodSub += tempReal;
-                periodSum += tempReal * optInWMAPeriod;
              }
+             periodSub += tempReal;
+             periodSum += tempReal * newestWeight;
              trailingValue = sRing[sRing_Idx];
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
@@ -96541,8 +96536,32 @@ class Core {
                 outReal[outIdx] = periodSum / divider;
              }
              outIdx += 1;
-             periodSum -= periodSub;
              inIdx += 1;
+             runLength = 0;
+             if( optInWMAPeriod > 1 ) {
+                runLength = 6 * optInWMAPeriod - 1;
+             }
+             if( runLength > endIdx + 1 - inIdx ) {
+                runLength = endIdx + 1 - inIdx;
+             }
+             runEndIdx = inIdx + runLength;
+             while( inIdx < runEndIdx ) {
+                base1 = (double)inReal[roc1Idx];
+                roc1Idx += 1;
+                base2 = (double)inReal[roc2Idx];
+                roc2Idx += 1;
+                roc1 = (base1 != 0.0) ? ((double)inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
+                roc2 = (base2 != 0.0) ? ((double)inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
+                inIdx += 1;
+                tempReal = roc1 + roc2;
+                periodSum += tempReal * newestWeight - periodSub;
+                periodSub += tempReal - trailingValue;
+                trailingValue = sRing[sRing_Idx];
+                sRing[sRing_Idx] = tempReal;
+                sRing_Idx++;
+                if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
+                outReal[outIdx++] = periodSum / divider;
+             }
           }
           outBegIdx.value = startIdx;
           outNBElement.value = outIdx;
@@ -96695,6 +96714,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using coppock_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live COPPOCK stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#coppock} over the same series.
@@ -96715,7 +96736,7 @@ class Core {
           private int optInROC1Period;
           private int optInROC2Period;
           private int ringSize;
-          private int barsSinceReseed;
+          private int barsUntilAnchor;
           private double periodSum;
           private double periodSub;
           private double trailingValue;
@@ -96775,7 +96796,7 @@ class Core {
              this.optInROC1Period = other.optInROC1Period;
              this.optInROC2Period = other.optInROC2Period;
              this.ringSize = other.ringSize;
-             this.barsSinceReseed = other.barsSinceReseed;
+             this.barsUntilAnchor = other.barsUntilAnchor;
              this.periodSum = other.periodSum;
              this.periodSub = other.periodSub;
              this.trailingValue = other.trailingValue;
@@ -96835,15 +96856,15 @@ class Core {
                 throw nonFiniteBar("COPPOCK peek", "inReal");
              CoppockStream sp = this;
              int q;
-             int rw;
              int ringWalk;
              double tempReal;
              double tempReal2;
+             double rw;
              double base1;
              double base2;
              double roc1;
              double roc2;
-             int barsSinceReseed = sp.barsSinceReseed;
+             int barsUntilAnchor = sp.barsUntilAnchor;
              double cur_outReal;
              double periodSub = sp.periodSub;
              double periodSum = sp.periodSum;
@@ -96854,19 +96875,15 @@ class Core {
              roc1 = (base1 != 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * sp.optInWMAPeriod;
-             /* Re-anchor every 8*w bars: rebuild both totals from the window
-              * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-              * The window lives in the ring (w-1 prior S values, sRing_Idx the
-              * oldest) plus the current bar's tempReal at weight w.
+             /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+              * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+              * current bar's tempReal at weight w.
               */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
+             barsUntilAnchor -= 1;
+             if( barsUntilAnchor <= 0 ) {
+                periodSub = 0.0;
+                periodSum = 0.0;
+                rw = 1.0;
                 ringWalk = sRing_Idx;
                 for( q = 0; q < sp.ringSize; q += 1 ) {
                    tempReal2 = sp.cb_sRing[ringWalk];
@@ -96880,18 +96897,15 @@ class Core {
                 }
                 periodSub += tempReal;
                 periodSum += tempReal * sp.optInWMAPeriod;
+             } else {
+                periodSum += tempReal * sp.optInWMAPeriod - periodSub;
+                periodSub += tempReal - trailingValue;
              }
              /* Read the expiring S value BEFORE overwriting its slot with the
               * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
               * "save the trailing value before the store" rule.
               */
-             /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-              * and TA_WMA ships an exact copy fast path, but the recurrence here is
-              * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-              * read-before-write ring hands back the wrong trailing value. Deleting
-              * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-              * to -6.4591709868291103.
-              */
+             /* Keep the identity arm, as in the batch body. */
              if( sp.optInWMAPeriod == 1 ) {
                 cur_outReal = tempReal;
              } else {
@@ -96929,10 +96943,10 @@ class Core {
        private void coppockStepImpl( CoppockStream sp, double inReal )
        {
           int q;
-          int rw;
           int ringWalk;
           double tempReal;
           double tempReal2;
+          double rw;
           double base1;
           double base2;
           double roc1;
@@ -96946,20 +96960,16 @@ class Core {
           roc1 = (base1 != 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
           roc2 = (base2 != 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
           tempReal = roc1 + roc2;
-          sp.periodSub += tempReal;
-          sp.periodSub -= sp.trailingValue;
-          sp.periodSum += tempReal * sp.optInWMAPeriod;
-          /* Re-anchor every 8*w bars: rebuild both totals from the window
-           * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-           * The window lives in the ring (w-1 prior S values, sRing_Idx the
-           * oldest) plus the current bar's tempReal at weight w.
+          /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+           * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+           * current bar's tempReal at weight w.
            */
-          sp.barsSinceReseed -= 1;
-          if( sp.barsSinceReseed <= 0 ) {
-             sp.barsSinceReseed = 8 * sp.optInWMAPeriod;
-             sp.periodSub = (double)0.0;
-             sp.periodSum = (double)0.0;
-             rw = 1;
+          sp.barsUntilAnchor -= 1;
+          if( sp.barsUntilAnchor <= 0 ) {
+             sp.barsUntilAnchor = 6 * sp.optInWMAPeriod;
+             sp.periodSub = 0.0;
+             sp.periodSum = 0.0;
+             rw = 1.0;
              ringWalk = sp.sRing_Idx;
              for( q = 0; q < sp.ringSize; q += 1 ) {
                 tempReal2 = sp.cb_sRing[ringWalk];
@@ -96973,6 +96983,9 @@ class Core {
              }
              sp.periodSub += tempReal;
              sp.periodSum += tempReal * sp.optInWMAPeriod;
+          } else {
+             sp.periodSum += tempReal * sp.optInWMAPeriod - sp.periodSub;
+             sp.periodSub += tempReal - sp.trailingValue;
           }
           /* Read the expiring S value BEFORE overwriting its slot with the
            * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
@@ -96984,19 +96997,12 @@ class Core {
           if( sp.sRing_Idx > sp.maxIdx_sRing ) {
              sp.sRing_Idx = 0;
           }
-          /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-           * and TA_WMA ships an exact copy fast path, but the recurrence here is
-           * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-           * read-before-write ring hands back the wrong trailing value. Deleting
-           * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-           * to -6.4591709868291103.
-           */
+          /* Keep the identity arm, as in the batch body. */
           if( sp.optInWMAPeriod == 1 ) {
              sp.cur_outReal = tempReal;
           } else {
              sp.cur_outReal = sp.periodSum / sp.divider;
           }
-          sp.periodSum -= sp.periodSub;
           ringCapL_roc1Idx = sp.ringCap_roc1Idx;
           ringPosL_roc1Idx = sp.ringPos_roc1Idx;
           sp.ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal;
@@ -97015,12 +97021,10 @@ class Core {
           int outIdx;
           int inIdx;
           int lookbackTotal;
-          int i;
           int q = 0;
-          int rw = 0;
           int ringWalk = 0;
           int ringSize;
-          int barsSinceReseed;
+          int barsUntilAnchor;
           int roc1Idx;
           int roc2Idx;
           double periodSum;
@@ -97028,6 +97032,7 @@ class Core {
           double tempReal = 0;
           double tempReal2 = 0;
           double trailingValue;
+          double rw = 0;
           double divider;
           double base1 = 0;
           double base2 = 0;
@@ -97061,32 +97066,6 @@ class Core {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY;
           }
-          /* Coppock Curve: a WMA(optInWMAPeriod) of the SUM of two rates of change,
-           * ROC(optInROC1Period) + ROC(optInROC2Period). The sum, not the mean:
-           * every published definition sums them; Tulip's beta/copp.c averages and
-           * therefore reads at exactly half this amplitude. A clean 2.000000x ratio
-           * against Tulip is Tulip's variant, not a defect here (issue #362).
-           *
-           * The smoothed series is the inline expression
-           *    S(j) = R(j,p1) + R(j,p2)
-           *    R(j,p) = (inReal[j-p] != 0.0) ? ((inReal[j]/inReal[j-p])-1.0)*100.0
-           *                                  : 0.0
-           * -- TA_ROC's own zero guard included, so a zero price yields 0.0 exactly
-           * where TA_ROC yields 0.0, never an inf that pollutes the window. Each
-           * lagged denominator goes through its own trailing cursor advanced in
-           * lock-step (TA_ROC's own shape) -- a parameter-sized lag subscript is
-           * outside the stream classifier's index grammar.
-           *
-           * The WMA stage reproduces TA_WMA's recurrence verbatim -- the triangle
-           * divider computed in double (#142), the periodSum/periodSub carry and the
-           * 8*w re-anchor (#254) -- because anything short of verbatim breaks the
-           * bit-exact composite differential against TA_ROC + TA_ROC + TA_WMA. S is
-           * a DERIVED series that is never materialised, so, exactly as in TA_HMA's
-           * outer stage, each S value is computed once and carried in a
-           * (optInWMAPeriod-1)-slot ring: the trailing subtraction reads the
-           * expiring slot and the re-anchor walks the ring, oldest first, weight
-           * counting up from 1, then adds the current bar at weight w.
-           */
           lookbackTotal = coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period);
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -97116,23 +97095,19 @@ class Core {
           sRing = new double[ringSize];
           maxIdx_sRing = (ringSize)-1;
           sRing_Idx = 0;
-          /* At w == 1 the priming loop below never runs, so the first trailing read
-           * would see an undefined slot; at w > 1 priming overwrites every slot.
+          /* At w == 1 the warm-up below never runs, so the first ring read would see
+           * an undefined slot; at w > 1 the warm-up overwrites every slot.
            */
           sRing[0] = 0.0;
           /* One trailing cursor per ROC denominator, advanced in lock-step from the
-           * priming scan onward.
+           * warm-up onward.
            */
           inIdx = startIdx - (optInWMAPeriod - 1);
           roc1Idx = inIdx - optInROC1Period;
           roc2Idx = inIdx - optInROC2Period;
-          /* Priming: the w-1 S values before the first output, oldest first with
-           * the weight counting up from 1 -- TA_WMA's own priming order, which the
-           * re-anchor below must reproduce. They also fill the ring.
+          /* Warm-up: the w-1 S values before the first output fill the ring, which
+           * the first bar's re-anchor then reads.
            */
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          i = 1;
           while( inIdx < startIdx ) {
              base1 = inReal[roc1Idx];
              roc1Idx += 1;
@@ -97141,16 +97116,15 @@ class Core {
              roc1 = (base1 != 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
              if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
              inIdx += 1;
           }
-          barsSinceReseed = 8 * optInWMAPeriod;
           trailingValue = 0.0;
+          periodSub = trailingValue;
+          periodSum = periodSub;
+          barsUntilAnchor = 1;
           /* Tight loop for the requested range. */
           while( inIdx <= endIdx ) {
              base1 = inReal[roc1Idx];
@@ -97160,20 +97134,16 @@ class Core {
              roc1 = (base1 != 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
              roc2 = (base2 != 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
              tempReal = roc1 + roc2;
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInWMAPeriod;
-             /* Re-anchor every 8*w bars: rebuild both totals from the window
-              * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-              * The window lives in the ring (w-1 prior S values, sRing_Idx the
-              * oldest) plus the current bar's tempReal at weight w.
+             /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+              * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+              * current bar's tempReal at weight w.
               */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInWMAPeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
+             barsUntilAnchor -= 1;
+             if( barsUntilAnchor <= 0 ) {
+                barsUntilAnchor = 6 * optInWMAPeriod;
+                periodSub = 0.0;
+                periodSum = 0.0;
+                rw = 1.0;
                 ringWalk = sRing_Idx;
                 for( q = 0; q < ringSize; q += 1 ) {
                    tempReal2 = sRing[ringWalk];
@@ -97187,6 +97157,9 @@ class Core {
                 }
                 periodSub += tempReal;
                 periodSum += tempReal * optInWMAPeriod;
+             } else {
+                periodSum += tempReal * optInWMAPeriod - periodSub;
+                periodSub += tempReal - trailingValue;
              }
              /* Read the expiring S value BEFORE overwriting its slot with the
               * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
@@ -97196,20 +97169,13 @@ class Core {
              sRing[sRing_Idx] = tempReal;
              sRing_Idx++;
              if( sRing_Idx > maxIdx_sRing ) { sRing_Idx = 0; }
-             /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-              * and TA_WMA ships an exact copy fast path, but the recurrence here is
-              * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-              * read-before-write ring hands back the wrong trailing value. Deleting
-              * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-              * to -6.4591709868291103.
-              */
+             /* Keep the identity arm, as in the batch body. */
              if( optInWMAPeriod == 1 ) {
                 outReal[outIdx * outStride] = tempReal;
              } else {
                 outReal[outIdx * outStride] = periodSum / divider;
              }
              outIdx += 1;
-             periodSum -= periodSub;
              inIdx += 1;
           }
           outBegIdx.value = startIdx;
@@ -97237,7 +97203,7 @@ class Core {
           sp.optInROC1Period = optInROC1Period;
           sp.optInROC2Period = optInROC2Period;
           sp.ringSize = ringSize;
-          sp.barsSinceReseed = barsSinceReseed;
+          sp.barsUntilAnchor = barsUntilAnchor;
           sp.periodSum = periodSum;
           sp.periodSub = periodSub;
           sp.trailingValue = trailingValue;
@@ -122304,6 +122270,7 @@ class Core {
      *  102926 YV,CC  Weights in double (PR #565).
      *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
      *                unlikely re-anchors (PR #565).
+     *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
      */
 
        /**
@@ -122369,7 +122336,8 @@ class Core {
           int wmaStartIdx;
           int today;
           int outIdx;
-          int i;
+          int runEndIdx;
+          int runLength;
           double dividerFull;
           double dividerHalf;
           double dividerSqrt;
@@ -122394,11 +122362,13 @@ class Core {
           int ringWalk;
           int lookbackFull;
           int lookbackHalf;
-          int barsSinceReseedFull;
-          int barsSinceReseedHalf;
-          int barsSinceReseedSqrt;
+          int barsUntilAnchorFull;
+          int barsUntilAnchorHalf;
+          int barsUntilAnchorSqrt;
           double tempReal2;
-          double w;
+          double weightFull;
+          double weightHalf;
+          double weightSqrt;
           double rw;
           double[] dRing;
           int dRing_Idx = 0;
@@ -122414,6 +122384,7 @@ class Core {
           } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
              return RetCode.BAD_PARAM;
           }
+          /* The newest bar's weight in each stage: the stage's period. */
           /* Keep the weights double: they stay exact (never above the period), and
            * an integer weight slows the Rust loop.
            */
@@ -122432,7 +122403,7 @@ class Core {
            * line. See hma.md and issue #139.
            *
            * Each of the three WMAs keeps TA_WMA's exact accumulation order
-           * (periodSub/periodSum, trailing subtract), so this fused pass is
+           * (one step per total and bar, same re-anchor bars), so this fused pass is
            * BIT-IDENTICAL to composing three TA_WMA calls -- the composite
            * differential in test_composite1.c holds it to that, memcmp-exact.
            */
@@ -122472,24 +122443,16 @@ class Core {
            * wmaStartIdx >= optInTimePeriod-1 is implied by the clamp above.
            */
           wmaStartIdx = startIdx - lookbackSqrt;
+          weightFull = (double)optInTimePeriod;
           dividerFull = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-          /* Prime the full-period WMA over the optInTimePeriod-1 bars before
-           * wmaStartIdx, exactly as TA_WMA does (weights 1..period-1).
+          /* Each WMA stage counts its first bar as due for a re-anchor, as TA_WMA
+           * does: the window scan also primes the totals.
            */
           lookbackFull = optInTimePeriod - 1;
           periodSubFull = 0.0;
           periodSumFull = 0.0;
           trailingIdxFull = wmaStartIdx - lookbackFull;
-          i = trailingIdxFull;
-          w = 1.0;
-          while( i < wmaStartIdx ) {
-             tempReal = inReal[i];
-             i += 1;
-             periodSubFull += tempReal;
-             periodSumFull += tempReal * w;
-             w += 1;
-          }
-          barsSinceReseedFull = 8 * optInTimePeriod;
+          barsUntilAnchorFull = 1;
           trailingFull = 0.0;
           outIdx = 0;
           /* sqrtPeriod == 1 exactly when optInTimePeriod is 2 or 3; stated on the
@@ -122506,12 +122469,9 @@ class Core {
               */
              for( today = startIdx; today <= endIdx; today += 1 ) {
                 tempReal = inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122521,40 +122481,34 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 outReal[outIdx++] = 2.0 * tempReal - fullOut;
              }
           } else {
              /* General regime: optInTimePeriod >= 4, so halfPeriod >= 2 and
               * sqrtPeriod >= 2 -- no period-1 special cases below this point.
               */
+             weightHalf = (double)halfPeriod;
+             weightSqrt = (double)sqrtPeriod;
              dividerHalf = (double)halfPeriod * (halfPeriod + 1) / 2.0;
              dividerSqrt = (double)sqrtPeriod * (sqrtPeriod + 1) / 2.0;
-             /* Prime the half-period WMA the same way. */
              lookbackHalf = halfPeriod - 1;
              periodSubHalf = 0.0;
              periodSumHalf = 0.0;
              trailingIdxHalf = wmaStartIdx - lookbackHalf;
-             i = trailingIdxHalf;
-             w = 1.0;
-             while( i < wmaStartIdx ) {
-                tempReal = inReal[i];
-                i += 1;
-                periodSubHalf += tempReal;
-                periodSumHalf += tempReal * w;
-                w += 1;
-             }
-             barsSinceReseedHalf = 8 * halfPeriod;
+             barsUntilAnchorHalf = 1;
              trailingHalf = 0.0;
              /* The de-lagged value computed at bar t leaves the outer WMA's window
               * sqrtPeriod bars later, so a single-cursor ring of sqrtPeriod slots
               * still holds it when it leaves: subtract the slot, overwrite it with
-              * the current value, advance. The slot the warm-up does not fill is the
-              * first bar's departing value, which is zero.
+              * the current value, advance. The warm-up leaves the last slot unfilled;
+              * the first bar re-anchors and never subtracts it.
               */
              ringSize = sqrtPeriod;
              if( ringSize < 1 ) return RetCode.INTERNAL_ERROR;
@@ -122563,19 +122517,13 @@ class Core {
              dRing_Idx = 0;
              dRing[ringSize - 1] = 0.0;
              /* Warm-up: the sqrtPeriod-1 de-lagged values before the first output
-              * prime the outer WMA (weights 1..sqrtPeriod-1) and fill the ring.
+              * fill the ring, which the outer WMA's first re-anchor then reads.
               */
-             periodSubSqrt = 0.0;
-             periodSumSqrt = 0.0;
-             w = 1.0;
              for( today = wmaStartIdx; today < startIdx; today += 1 ) {
                 tempReal = inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122585,17 +122533,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
-                periodSubHalf += tempReal;
-                periodSubHalf -= trailingHalf;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    periodSubHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -122605,20 +122552,21 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= periodSubHalf - tempReal * weightHalf;
+                   periodSubHalf += tempReal - trailingHalf;
                 }
                 trailingHalf = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= periodSubHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSumSqrt += diffReal * w;
-                w += 1;
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
              }
-             barsSinceReseedSqrt = 8 * sqrtPeriod;
+             periodSubSqrt = 0.0;
+             periodSumSqrt = 0.0;
+             barsUntilAnchorSqrt = 1;
              /* Read each departing bar when it is subtracted: a value carried across
               * bars costs a register, and Java at 16 XMM registers then spills a
               * running sum every bar. Keep the steady loop's half-period sum apart
@@ -122631,17 +122579,18 @@ class Core {
              /* Steady state: one pass, three rolling WMAs. Each bar's trailing read
               * sits sqrtPeriod-2 or more slots ahead of its store, zero at periods
               * 4..8, so keep that read before the store for outReal == inReal.
+              *
+              * One bar that may re-anchor any stage, then a run up to the next
+              * re-anchor with no counter in it.
               */
-             for( today = startIdx; today <= endIdx; today += 1 ) {
+             today = startIdx;
+             while( today <= endIdx ) {
                 tempReal = inReal[today];
                 tempReal2 = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
-                periodSubFull += tempReal;
-                periodSubFull -= tempReal2;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122651,17 +122600,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - tempReal2;
                 }
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 tempReal2 = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
-                subHalf += tempReal;
-                subHalf -= tempReal2;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    subHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -122671,22 +122619,21 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= subHalf - tempReal * weightHalf;
+                   subHalf += tempReal - tempReal2;
                 }
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= subHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSubSqrt -= dRing[dRing_Idx];
-                periodSumSqrt += diffReal * sqrtPeriod;
                 /* The outer WMA consumes a DERIVED series that is never
                  * materialised, so its rescan walks the de-lag ring: the slots after
                  * dRing_Idx (which holds the departing value) and diffReal are the
                  * whole window. Oldest first, weight counting up from 1 -- the
                  * priming order above.
                  */
-                barsSinceReseedSqrt -= 1;
-                if( barsSinceReseedSqrt <= 0 ) {
-                   barsSinceReseedSqrt = 8 * sqrtPeriod;
+                barsUntilAnchorSqrt -= 1;
+                if( barsUntilAnchorSqrt <= 0 ) {
+                   barsUntilAnchorSqrt = 6 * sqrtPeriod;
                    periodSubSqrt = 0.0;
                    periodSumSqrt = 0.0;
                    rw = 1.0;
@@ -122702,13 +122649,50 @@ class Core {
                       rw += 1;
                    }
                    periodSubSqrt += diffReal;
-                   periodSumSqrt += diffReal * sqrtPeriod;
+                   periodSumSqrt += diffReal * weightSqrt;
+                } else {
+                   periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+                   periodSubSqrt += diffReal - dRing[dRing_Idx];
                 }
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
                 outReal[outIdx++] = periodSumSqrt / dividerSqrt;
-                periodSumSqrt -= periodSubSqrt;
+                today += 1;
+                runLength = barsUntilAnchorFull;
+                if( barsUntilAnchorHalf < runLength ) {
+                   runLength = barsUntilAnchorHalf;
+                }
+                if( barsUntilAnchorSqrt < runLength ) {
+                   runLength = barsUntilAnchorSqrt;
+                }
+                runLength -= 1;
+                if( runLength > endIdx + 1 - today ) {
+                   runLength = endIdx + 1 - today;
+                }
+                barsUntilAnchorFull -= runLength;
+                barsUntilAnchorHalf -= runLength;
+                barsUntilAnchorSqrt -= runLength;
+                runEndIdx = today + runLength;
+                while( today < runEndIdx ) {
+                   tempReal = inReal[today];
+                   today += 1;
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - inReal[trailingIdxFull];
+                   trailingIdxFull += 1;
+                   fullOut = periodSumFull / dividerFull;
+                   periodSumHalf -= subHalf - tempReal * weightHalf;
+                   subHalf += tempReal - inReal[trailingIdxHalf];
+                   trailingIdxHalf += 1;
+                   halfOut = periodSumHalf / dividerHalf;
+                   diffReal = 2.0 * halfOut - fullOut;
+                   periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+                   periodSubSqrt += diffReal - dRing[dRing_Idx];
+                   dRing[dRing_Idx] = diffReal;
+                   dRing_Idx++;
+                   if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
+                   outReal[outIdx++] = periodSumSqrt / dividerSqrt;
+                }
              }
           }
           outBegIdx.value = startIdx;
@@ -122731,7 +122715,8 @@ class Core {
           int wmaStartIdx;
           int today;
           int outIdx;
-          int i;
+          int runEndIdx;
+          int runLength;
           double dividerFull;
           double dividerHalf;
           double dividerSqrt;
@@ -122756,11 +122741,13 @@ class Core {
           int ringWalk;
           int lookbackFull;
           int lookbackHalf;
-          int barsSinceReseedFull;
-          int barsSinceReseedHalf;
-          int barsSinceReseedSqrt;
+          int barsUntilAnchorFull;
+          int barsUntilAnchorHalf;
+          int barsUntilAnchorSqrt;
           double tempReal2;
-          double w;
+          double weightFull;
+          double weightHalf;
+          double weightSqrt;
           double rw;
           double[] dRing;
           int dRing_Idx = 0;
@@ -122799,32 +122786,21 @@ class Core {
              return RetCode.SUCCESS ;
           }
           wmaStartIdx = startIdx - lookbackSqrt;
+          weightFull = (double)optInTimePeriod;
           dividerFull = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
           lookbackFull = optInTimePeriod - 1;
           periodSubFull = 0.0;
           periodSumFull = 0.0;
           trailingIdxFull = wmaStartIdx - lookbackFull;
-          i = trailingIdxFull;
-          w = 1.0;
-          while( i < wmaStartIdx ) {
-             tempReal = (double)inReal[i];
-             i += 1;
-             periodSubFull += tempReal;
-             periodSumFull += tempReal * w;
-             w += 1;
-          }
-          barsSinceReseedFull = 8 * optInTimePeriod;
+          barsUntilAnchorFull = 1;
           trailingFull = 0.0;
           outIdx = 0;
           if( optInTimePeriod == 2 || optInTimePeriod == 3 ) {
              for( today = startIdx; today <= endIdx; today += 1 ) {
                 tempReal = (double)inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122834,30 +122810,25 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = (double)inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 outReal[outIdx++] = 2.0 * tempReal - fullOut;
              }
           } else {
+             weightHalf = (double)halfPeriod;
+             weightSqrt = (double)sqrtPeriod;
              dividerHalf = (double)halfPeriod * (halfPeriod + 1) / 2.0;
              dividerSqrt = (double)sqrtPeriod * (sqrtPeriod + 1) / 2.0;
              lookbackHalf = halfPeriod - 1;
              periodSubHalf = 0.0;
              periodSumHalf = 0.0;
              trailingIdxHalf = wmaStartIdx - lookbackHalf;
-             i = trailingIdxHalf;
-             w = 1.0;
-             while( i < wmaStartIdx ) {
-                tempReal = (double)inReal[i];
-                i += 1;
-                periodSubHalf += tempReal;
-                periodSumHalf += tempReal * w;
-                w += 1;
-             }
-             barsSinceReseedHalf = 8 * halfPeriod;
+             barsUntilAnchorHalf = 1;
              trailingHalf = 0.0;
              ringSize = sqrtPeriod;
              if( ringSize < 1 ) return RetCode.INTERNAL_ERROR;
@@ -122865,17 +122836,11 @@ class Core {
              maxIdx_dRing = (ringSize)-1;
              dRing_Idx = 0;
              dRing[ringSize - 1] = 0.0;
-             periodSubSqrt = 0.0;
-             periodSumSqrt = 0.0;
-             w = 1.0;
              for( today = wmaStartIdx; today < startIdx; today += 1 ) {
                 tempReal = (double)inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122885,17 +122850,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = (double)inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
-                periodSubHalf += tempReal;
-                periodSubHalf -= trailingHalf;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    periodSubHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -122905,33 +122869,32 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= periodSubHalf - tempReal * weightHalf;
+                   periodSubHalf += tempReal - trailingHalf;
                 }
                 trailingHalf = (double)inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= periodSubHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSumSqrt += diffReal * w;
-                w += 1;
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
              }
-             barsSinceReseedSqrt = 8 * sqrtPeriod;
+             periodSubSqrt = 0.0;
+             periodSumSqrt = 0.0;
+             barsUntilAnchorSqrt = 1;
              trailingIdxFull -= 1;
              trailingIdxHalf -= 1;
              subHalf = periodSubHalf;
-             for( today = startIdx; today <= endIdx; today += 1 ) {
+             today = startIdx;
+             while( today <= endIdx ) {
                 tempReal = (double)inReal[today];
                 tempReal2 = (double)inReal[trailingIdxFull];
                 trailingIdxFull += 1;
-                periodSubFull += tempReal;
-                periodSubFull -= tempReal2;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -122941,17 +122904,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - tempReal2;
                 }
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 tempReal2 = (double)inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
-                subHalf += tempReal;
-                subHalf -= tempReal2;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    subHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -122961,16 +122923,15 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= subHalf - tempReal * weightHalf;
+                   subHalf += tempReal - tempReal2;
                 }
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= subHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSubSqrt -= dRing[dRing_Idx];
-                periodSumSqrt += diffReal * sqrtPeriod;
-                barsSinceReseedSqrt -= 1;
-                if( barsSinceReseedSqrt <= 0 ) {
-                   barsSinceReseedSqrt = 8 * sqrtPeriod;
+                barsUntilAnchorSqrt -= 1;
+                if( barsUntilAnchorSqrt <= 0 ) {
+                   barsUntilAnchorSqrt = 6 * sqrtPeriod;
                    periodSubSqrt = 0.0;
                    periodSumSqrt = 0.0;
                    rw = 1.0;
@@ -122986,13 +122947,50 @@ class Core {
                       rw += 1;
                    }
                    periodSubSqrt += diffReal;
-                   periodSumSqrt += diffReal * sqrtPeriod;
+                   periodSumSqrt += diffReal * weightSqrt;
+                } else {
+                   periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+                   periodSubSqrt += diffReal - dRing[dRing_Idx];
                 }
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
                 outReal[outIdx++] = periodSumSqrt / dividerSqrt;
-                periodSumSqrt -= periodSubSqrt;
+                today += 1;
+                runLength = barsUntilAnchorFull;
+                if( barsUntilAnchorHalf < runLength ) {
+                   runLength = barsUntilAnchorHalf;
+                }
+                if( barsUntilAnchorSqrt < runLength ) {
+                   runLength = barsUntilAnchorSqrt;
+                }
+                runLength -= 1;
+                if( runLength > endIdx + 1 - today ) {
+                   runLength = endIdx + 1 - today;
+                }
+                barsUntilAnchorFull -= runLength;
+                barsUntilAnchorHalf -= runLength;
+                barsUntilAnchorSqrt -= runLength;
+                runEndIdx = today + runLength;
+                while( today < runEndIdx ) {
+                   tempReal = (double)inReal[today];
+                   today += 1;
+                   periodSumFull -= periodSubFull - tempReal * weightFull;
+                   periodSubFull += tempReal - (double)inReal[trailingIdxFull];
+                   trailingIdxFull += 1;
+                   fullOut = periodSumFull / dividerFull;
+                   periodSumHalf -= subHalf - tempReal * weightHalf;
+                   subHalf += tempReal - (double)inReal[trailingIdxHalf];
+                   trailingIdxHalf += 1;
+                   halfOut = periodSumHalf / dividerHalf;
+                   diffReal = 2.0 * halfOut - fullOut;
+                   periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+                   periodSubSqrt += diffReal - dRing[dRing_Idx];
+                   dRing[dRing_Idx] = diffReal;
+                   dRing_Idx++;
+                   if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
+                   outReal[outIdx++] = periodSumSqrt / dividerSqrt;
+                }
              }
           }
           outBegIdx.value = startIdx;
@@ -123158,6 +123156,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using hma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live HMA stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#hma} over the same series.
@@ -123180,7 +123180,7 @@ class Core {
           private double periodSumFull;
           private double trailingFull;
           private int lookbackFull;
-          private int barsSinceReseedFull;
+          private int barsUntilAnchorFull;
           private int halfPeriod;
           private int sqrtPeriod;
           private int ringSize;
@@ -123191,8 +123191,8 @@ class Core {
           private double periodSubSqrt;
           private double periodSumSqrt;
           private int lookbackHalf;
-          private int barsSinceReseedHalf;
-          private int barsSinceReseedSqrt;
+          private int barsUntilAnchorHalf;
+          private int barsUntilAnchorSqrt;
           private int dRing_Idx;
           private int maxIdx_dRing;
           private int ringPos_trailingIdxFull;
@@ -123256,7 +123256,7 @@ class Core {
              this.periodSumFull = other.periodSumFull;
              this.trailingFull = other.trailingFull;
              this.lookbackFull = other.lookbackFull;
-             this.barsSinceReseedFull = other.barsSinceReseedFull;
+             this.barsUntilAnchorFull = other.barsUntilAnchorFull;
              this.halfPeriod = other.halfPeriod;
              this.sqrtPeriod = other.sqrtPeriod;
              this.ringSize = other.ringSize;
@@ -123267,8 +123267,8 @@ class Core {
              this.periodSubSqrt = other.periodSubSqrt;
              this.periodSumSqrt = other.periodSumSqrt;
              this.lookbackHalf = other.lookbackHalf;
-             this.barsSinceReseedHalf = other.barsSinceReseedHalf;
-             this.barsSinceReseedSqrt = other.barsSinceReseedSqrt;
+             this.barsUntilAnchorHalf = other.barsUntilAnchorHalf;
+             this.barsUntilAnchorSqrt = other.barsUntilAnchorSqrt;
              this.dRing_Idx = other.dRing_Idx;
              this.maxIdx_dRing = other.maxIdx_dRing;
              this.ringPos_trailingIdxFull = other.ringPos_trailingIdxFull;
@@ -123340,7 +123340,7 @@ class Core {
                 int jFull;
                 double tempReal2;
                 double rw;
-                int barsSinceReseedFull = sp.barsSinceReseedFull;
+                int barsUntilAnchorFull = sp.barsUntilAnchorFull;
                 double periodSubFull = sp.periodSubFull;
                 double periodSumFull = sp.periodSumFull;
                 double trailingFull = sp.trailingFull;
@@ -123350,11 +123350,8 @@ class Core {
                 pkSlot0 = sp.winPos_jFull;
                 pkVal0 = inReal;
                 tempReal = inReal;
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * sp.optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -123365,9 +123362,11 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 fullOut = periodSumFull / sp.dividerFull;
-                periodSumFull -= periodSubFull;
                 cur_outReal = 2.0 * tempReal - fullOut;
              } else {
                 double tempReal;
@@ -123380,9 +123379,9 @@ class Core {
                 int ringWalk;
                 double tempReal2;
                 double rw;
-                int barsSinceReseedFull = sp.barsSinceReseedFull;
-                int barsSinceReseedHalf = sp.barsSinceReseedHalf;
-                int barsSinceReseedSqrt = sp.barsSinceReseedSqrt;
+                int barsUntilAnchorFull = sp.barsUntilAnchorFull;
+                int barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
+                int barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt;
                 int dRing_Idx = sp.dRing_Idx;
                 double periodSubFull = sp.periodSubFull;
                 double periodSubSqrt = sp.periodSubSqrt;
@@ -123402,11 +123401,8 @@ class Core {
                 pkVal1 = inReal;
                 tempReal = inReal;
                 tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
-                periodSubFull += tempReal;
-                periodSubFull -= tempReal2;
-                periodSumFull += tempReal * sp.optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -123417,15 +123413,14 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                   periodSubFull += tempReal - tempReal2;
                 }
                 fullOut = periodSumFull / sp.dividerFull;
-                periodSumFull -= periodSubFull;
                 tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
-                subHalf += tempReal;
-                subHalf -= tempReal2;
-                periodSumHalf += tempReal * sp.halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
                    subHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -123436,21 +123431,20 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+                   subHalf += tempReal - tempReal2;
                 }
                 halfOut = periodSumHalf / sp.dividerHalf;
-                periodSumHalf -= subHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSubSqrt -= sp.cb_dRing[dRing_Idx];
-                periodSumSqrt += diffReal * sp.sqrtPeriod;
                 /* The outer WMA consumes a DERIVED series that is never
                  * materialised, so its rescan walks the de-lag ring: the slots after
                  * dRing_Idx (which holds the departing value) and diffReal are the
                  * whole window. Oldest first, weight counting up from 1 -- the
                  * priming order above.
                  */
-                barsSinceReseedSqrt -= 1;
-                if( barsSinceReseedSqrt <= 0 ) {
+                barsUntilAnchorSqrt -= 1;
+                if( barsUntilAnchorSqrt <= 0 ) {
                    periodSubSqrt = 0.0;
                    periodSumSqrt = 0.0;
                    rw = 1.0;
@@ -123467,6 +123461,9 @@ class Core {
                    }
                    periodSubSqrt += diffReal;
                    periodSumSqrt += diffReal * sp.sqrtPeriod;
+                } else {
+                   periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+                   periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
                 }
                 cur_outReal = periodSumSqrt / sp.dividerSqrt;
              }
@@ -123515,12 +123512,9 @@ class Core {
              int ringCapL_trailingIdxFull;
              sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
              tempReal = inReal;
-             sp.periodSubFull += tempReal;
-             sp.periodSubFull -= sp.trailingFull;
-             sp.periodSumFull += tempReal * sp.optInTimePeriod;
-             sp.barsSinceReseedFull -= 1;
-             if( sp.barsSinceReseedFull <= 0 ) {
-                sp.barsSinceReseedFull = 8 * sp.optInTimePeriod;
+             sp.barsUntilAnchorFull -= 1;
+             if( sp.barsUntilAnchorFull <= 0 ) {
+                sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
@@ -123530,10 +123524,12 @@ class Core {
                    sp.periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                sp.periodSubFull += tempReal - sp.trailingFull;
              }
              sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
              fullOut = sp.periodSumFull / sp.dividerFull;
-             sp.periodSumFull -= sp.periodSubFull;
              sp.cur_outReal = 2.0 * tempReal - fullOut;
              ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
              ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
@@ -123564,12 +123560,9 @@ class Core {
              sp.win_jHalf_inReal[sp.winPos_jHalf] = inReal;
              tempReal = inReal;
              tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
-             sp.periodSubFull += tempReal;
-             sp.periodSubFull -= tempReal2;
-             sp.periodSumFull += tempReal * sp.optInTimePeriod;
-             sp.barsSinceReseedFull -= 1;
-             if( sp.barsSinceReseedFull <= 0 ) {
-                sp.barsSinceReseedFull = 8 * sp.optInTimePeriod;
+             sp.barsUntilAnchorFull -= 1;
+             if( sp.barsUntilAnchorFull <= 0 ) {
+                sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
@@ -123579,16 +123572,15 @@ class Core {
                    sp.periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                sp.periodSubFull += tempReal - tempReal2;
              }
              fullOut = sp.periodSumFull / sp.dividerFull;
-             sp.periodSumFull -= sp.periodSubFull;
              tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
-             sp.subHalf += tempReal;
-             sp.subHalf -= tempReal2;
-             sp.periodSumHalf += tempReal * sp.halfPeriod;
-             sp.barsSinceReseedHalf -= 1;
-             if( sp.barsSinceReseedHalf <= 0 ) {
-                sp.barsSinceReseedHalf = 8 * sp.halfPeriod;
+             sp.barsUntilAnchorHalf -= 1;
+             if( sp.barsUntilAnchorHalf <= 0 ) {
+                sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
                 sp.subHalf = 0.0;
                 sp.periodSumHalf = 0.0;
                 rw = 1.0;
@@ -123598,22 +123590,21 @@ class Core {
                    sp.periodSumHalf += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+                sp.subHalf += tempReal - tempReal2;
              }
              halfOut = sp.periodSumHalf / sp.dividerHalf;
-             sp.periodSumHalf -= sp.subHalf;
              diffReal = 2.0 * halfOut - fullOut;
-             sp.periodSubSqrt += diffReal;
-             sp.periodSubSqrt -= sp.cb_dRing[sp.dRing_Idx];
-             sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
               * dRing_Idx (which holds the departing value) and diffReal are the
               * whole window. Oldest first, weight counting up from 1 -- the
               * priming order above.
               */
-             sp.barsSinceReseedSqrt -= 1;
-             if( sp.barsSinceReseedSqrt <= 0 ) {
-                sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
+             sp.barsUntilAnchorSqrt -= 1;
+             if( sp.barsUntilAnchorSqrt <= 0 ) {
+                sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
                 sp.periodSubSqrt = 0.0;
                 sp.periodSumSqrt = 0.0;
                 rw = 1.0;
@@ -123630,6 +123621,9 @@ class Core {
                 }
                 sp.periodSubSqrt += diffReal;
                 sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
+             } else {
+                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
              }
              sp.cb_dRing[sp.dRing_Idx] = diffReal;
              sp.dRing_Idx = sp.dRing_Idx + 1;
@@ -123637,7 +123631,6 @@ class Core {
                 sp.dRing_Idx = 0;
              }
              sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt;
-             sp.periodSumSqrt -= sp.periodSubSqrt;
              ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
              ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
              sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
@@ -123684,7 +123677,7 @@ class Core {
              sp.periodSumFull = 0.0;
              sp.trailingFull = 0.0;
              sp.lookbackFull = 0;
-             sp.barsSinceReseedFull = 0;
+             sp.barsUntilAnchorFull = 0;
              sp.halfPeriod = 0;
              sp.sqrtPeriod = 0;
              sp.ringSize = 0;
@@ -123695,8 +123688,8 @@ class Core {
              sp.periodSubSqrt = 0.0;
              sp.periodSumSqrt = 0.0;
              sp.lookbackHalf = 0;
-             sp.barsSinceReseedHalf = 0;
-             sp.barsSinceReseedSqrt = 0;
+             sp.barsUntilAnchorHalf = 0;
+             sp.barsUntilAnchorSqrt = 0;
              sp.dRing_Idx = 0;
              sp.maxIdx_dRing = 0;
              sp.ringPos_trailingIdxFull = 0;
@@ -123733,7 +123726,6 @@ class Core {
              int wmaStartIdx;
              int today;
              int outIdx;
-             int i;
              double dividerFull;
              double dividerHalf = 0;
              double dividerSqrt = 0;
@@ -123758,37 +123750,15 @@ class Core {
              int ringWalk = 0;
              int lookbackFull;
              int lookbackHalf = 0;
-             int barsSinceReseedFull;
-             int barsSinceReseedHalf = 0;
-             int barsSinceReseedSqrt = 0;
+             int barsUntilAnchorFull;
+             int barsUntilAnchorHalf = 0;
+             int barsUntilAnchorSqrt = 0;
              double tempReal2 = 0;
-             double w;
              double rw = 0;
              double[] dRing;
              int dRing_Idx = 0;
              int maxIdx_dRing = 0;
-             /* Keep the weights double: they stay exact (never above the period), and
-              * an integer weight slows the Rust loop.
-              */
-             /* The de-lagged series needs only its last sqrt(n) values, so the whole
-              * computation runs in one pass over a single window into the input:
-              * three interleaved WMA rolling sums plus this small ring. The ring has
-              * sqrt(n) slots: on the stack while that fits the 50-slot prolog
-              * (optInTimePeriod <= 2600), TA_Malloc from optInTimePeriod = 2601 up.
-              */
-             /* Hull Moving Average (Alan Hull, 2005):
-              *
-              *    HMA(n) = WMA( 2*WMA(price, Integer(n/2)) - WMA(price, n), Integer(SquareRoot(n)) )
-              *
-              * Both derived periods use the author's Integer() truncation; some other
-              * published sources round to nearest instead, which is a visibly different
-              * line. See hma.md and issue #139.
-              *
-              * Each of the three WMAs keeps TA_WMA's exact accumulation order
-              * (periodSub/periodSum, trailing subtract), so this fused pass is
-              * BIT-IDENTICAL to composing three TA_WMA calls -- the composite
-              * differential in test_composite1.c holds it to that, memcmp-exact.
-              */
+             /* Double: an integer weight slows the Rust loop. */
              halfPeriod = optInTimePeriod / 2;
              sqrtPeriod = (int)Math.sqrt((double)optInTimePeriod);
              lookbackSqrt = wmaLookback(sqrtPeriod);
@@ -123811,23 +123781,14 @@ class Core {
               */
              wmaStartIdx = startIdx - lookbackSqrt;
              dividerFull = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-             /* Prime the full-period WMA over the optInTimePeriod-1 bars before
-              * wmaStartIdx, exactly as TA_WMA does (weights 1..period-1).
+             /* Each WMA stage counts its first bar as due for a re-anchor, as TA_WMA
+              * does: the window scan also primes the totals.
               */
              lookbackFull = optInTimePeriod - 1;
              periodSubFull = 0.0;
              periodSumFull = 0.0;
              trailingIdxFull = wmaStartIdx - lookbackFull;
-             i = trailingIdxFull;
-             w = 1.0;
-             while( i < wmaStartIdx ) {
-                tempReal = inReal[i];
-                i += 1;
-                periodSubFull += tempReal;
-                periodSumFull += tempReal * w;
-                w += 1;
-             }
-             barsSinceReseedFull = 8 * optInTimePeriod;
+             barsUntilAnchorFull = 1;
              trailingFull = 0.0;
              outIdx = 0;
              /* sqrtPeriod == 1 exactly when optInTimePeriod is 2 or 3; stated on the
@@ -123843,12 +123804,9 @@ class Core {
               */
              for( today = startIdx; today <= endIdx; today += 1 ) {
                 tempReal = inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -123858,11 +123816,13 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 outReal[outIdx++ * outStride] = 2.0 * tempReal - fullOut;
              }
              outBegIdx.value = startIdx;
@@ -123887,7 +123847,7 @@ class Core {
              sp.periodSumFull = periodSumFull;
              sp.trailingFull = trailingFull;
              sp.lookbackFull = lookbackFull;
-             sp.barsSinceReseedFull = barsSinceReseedFull;
+             sp.barsUntilAnchorFull = barsUntilAnchorFull;
              sp.halfPeriod = halfPeriod;
              sp.sqrtPeriod = sqrtPeriod;
              sp.ringSize = ringSize;
@@ -123898,8 +123858,8 @@ class Core {
              sp.periodSubSqrt = periodSubSqrt;
              sp.periodSumSqrt = periodSumSqrt;
              sp.lookbackHalf = lookbackHalf;
-             sp.barsSinceReseedHalf = barsSinceReseedHalf;
-             sp.barsSinceReseedSqrt = barsSinceReseedSqrt;
+             sp.barsUntilAnchorHalf = barsUntilAnchorHalf;
+             sp.barsUntilAnchorSqrt = barsUntilAnchorSqrt;
              sp.dRing_Idx = dRing_Idx;
              sp.maxIdx_dRing = maxIdx_dRing;
              sp.ringPos_trailingIdxFull = 0;
@@ -123922,7 +123882,6 @@ class Core {
              int wmaStartIdx;
              int today;
              int outIdx;
-             int i;
              double dividerFull;
              double dividerHalf;
              double dividerSqrt;
@@ -123947,37 +123906,15 @@ class Core {
              int ringWalk = 0;
              int lookbackFull;
              int lookbackHalf;
-             int barsSinceReseedFull;
-             int barsSinceReseedHalf;
-             int barsSinceReseedSqrt;
+             int barsUntilAnchorFull;
+             int barsUntilAnchorHalf;
+             int barsUntilAnchorSqrt;
              double tempReal2 = 0;
-             double w;
              double rw = 0;
              double[] dRing;
              int dRing_Idx = 0;
              int maxIdx_dRing = 0;
-             /* Keep the weights double: they stay exact (never above the period), and
-              * an integer weight slows the Rust loop.
-              */
-             /* The de-lagged series needs only its last sqrt(n) values, so the whole
-              * computation runs in one pass over a single window into the input:
-              * three interleaved WMA rolling sums plus this small ring. The ring has
-              * sqrt(n) slots: on the stack while that fits the 50-slot prolog
-              * (optInTimePeriod <= 2600), TA_Malloc from optInTimePeriod = 2601 up.
-              */
-             /* Hull Moving Average (Alan Hull, 2005):
-              *
-              *    HMA(n) = WMA( 2*WMA(price, Integer(n/2)) - WMA(price, n), Integer(SquareRoot(n)) )
-              *
-              * Both derived periods use the author's Integer() truncation; some other
-              * published sources round to nearest instead, which is a visibly different
-              * line. See hma.md and issue #139.
-              *
-              * Each of the three WMAs keeps TA_WMA's exact accumulation order
-              * (periodSub/periodSum, trailing subtract), so this fused pass is
-              * BIT-IDENTICAL to composing three TA_WMA calls -- the composite
-              * differential in test_composite1.c holds it to that, memcmp-exact.
-              */
+             /* Double: an integer weight slows the Rust loop. */
              halfPeriod = optInTimePeriod / 2;
              sqrtPeriod = (int)Math.sqrt((double)optInTimePeriod);
              lookbackSqrt = wmaLookback(sqrtPeriod);
@@ -124000,23 +123937,14 @@ class Core {
               */
              wmaStartIdx = startIdx - lookbackSqrt;
              dividerFull = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-             /* Prime the full-period WMA over the optInTimePeriod-1 bars before
-              * wmaStartIdx, exactly as TA_WMA does (weights 1..period-1).
+             /* Each WMA stage counts its first bar as due for a re-anchor, as TA_WMA
+              * does: the window scan also primes the totals.
               */
              lookbackFull = optInTimePeriod - 1;
              periodSubFull = 0.0;
              periodSumFull = 0.0;
              trailingIdxFull = wmaStartIdx - lookbackFull;
-             i = trailingIdxFull;
-             w = 1.0;
-             while( i < wmaStartIdx ) {
-                tempReal = inReal[i];
-                i += 1;
-                periodSubFull += tempReal;
-                periodSumFull += tempReal * w;
-                w += 1;
-             }
-             barsSinceReseedFull = 8 * optInTimePeriod;
+             barsUntilAnchorFull = 1;
              trailingFull = 0.0;
              outIdx = 0;
              /* sqrtPeriod == 1 exactly when optInTimePeriod is 2 or 3; stated on the
@@ -124027,27 +123955,17 @@ class Core {
               */
              dividerHalf = (double)halfPeriod * (halfPeriod + 1) / 2.0;
              dividerSqrt = (double)sqrtPeriod * (sqrtPeriod + 1) / 2.0;
-             /* Prime the half-period WMA the same way. */
              lookbackHalf = halfPeriod - 1;
              periodSubHalf = 0.0;
              periodSumHalf = 0.0;
              trailingIdxHalf = wmaStartIdx - lookbackHalf;
-             i = trailingIdxHalf;
-             w = 1.0;
-             while( i < wmaStartIdx ) {
-                tempReal = inReal[i];
-                i += 1;
-                periodSubHalf += tempReal;
-                periodSumHalf += tempReal * w;
-                w += 1;
-             }
-             barsSinceReseedHalf = 8 * halfPeriod;
+             barsUntilAnchorHalf = 1;
              trailingHalf = 0.0;
              /* The de-lagged value computed at bar t leaves the outer WMA's window
               * sqrtPeriod bars later, so a single-cursor ring of sqrtPeriod slots
               * still holds it when it leaves: subtract the slot, overwrite it with
-              * the current value, advance. The slot the warm-up does not fill is the
-              * first bar's departing value, which is zero.
+              * the current value, advance. The warm-up leaves the last slot unfilled;
+              * the first bar re-anchors and never subtracts it.
               */
              ringSize = sqrtPeriod;
              if( ringSize < 1 ) return RetCode.INTERNAL_ERROR;
@@ -124056,19 +123974,13 @@ class Core {
              dRing_Idx = 0;
              dRing[ringSize - 1] = 0.0;
              /* Warm-up: the sqrtPeriod-1 de-lagged values before the first output
-              * prime the outer WMA (weights 1..sqrtPeriod-1) and fill the ring.
+              * fill the ring, which the outer WMA's first re-anchor then reads.
               */
-             periodSubSqrt = 0.0;
-             periodSumSqrt = 0.0;
-             w = 1.0;
              for( today = wmaStartIdx; today < startIdx; today += 1 ) {
                 tempReal = inReal[today];
-                periodSubFull += tempReal;
-                periodSubFull -= trailingFull;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -124078,17 +123990,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
+                   periodSubFull += tempReal - trailingFull;
                 }
                 trailingFull = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
-                periodSubHalf += tempReal;
-                periodSubHalf -= trailingHalf;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    periodSubHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -124098,20 +124009,21 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= periodSubHalf - tempReal * halfPeriod;
+                   periodSubHalf += tempReal - trailingHalf;
                 }
                 trailingHalf = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= periodSubHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSumSqrt += diffReal * w;
-                w += 1;
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
              }
-             barsSinceReseedSqrt = 8 * sqrtPeriod;
+             periodSubSqrt = 0.0;
+             periodSumSqrt = 0.0;
+             barsUntilAnchorSqrt = 1;
              /* Read each departing bar when it is subtracted: a value carried across
               * bars costs a register, and Java at 16 XMM registers then spills a
               * running sum every bar. Keep the steady loop's half-period sum apart
@@ -124129,12 +124041,9 @@ class Core {
                 tempReal = inReal[today];
                 tempReal2 = inReal[trailingIdxFull];
                 trailingIdxFull += 1;
-                periodSubFull += tempReal;
-                periodSubFull -= tempReal2;
-                periodSumFull += tempReal * optInTimePeriod;
-                barsSinceReseedFull -= 1;
-                if( barsSinceReseedFull <= 0 ) {
-                   barsSinceReseedFull = 8 * optInTimePeriod;
+                barsUntilAnchorFull -= 1;
+                if( barsUntilAnchorFull <= 0 ) {
+                   barsUntilAnchorFull = 6 * optInTimePeriod;
                    periodSubFull = 0.0;
                    periodSumFull = 0.0;
                    rw = 1.0;
@@ -124144,17 +124053,16 @@ class Core {
                       periodSumFull += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
+                   periodSubFull += tempReal - tempReal2;
                 }
                 fullOut = periodSumFull / dividerFull;
-                periodSumFull -= periodSubFull;
                 tempReal2 = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
-                subHalf += tempReal;
-                subHalf -= tempReal2;
-                periodSumHalf += tempReal * halfPeriod;
-                barsSinceReseedHalf -= 1;
-                if( barsSinceReseedHalf <= 0 ) {
-                   barsSinceReseedHalf = 8 * halfPeriod;
+                barsUntilAnchorHalf -= 1;
+                if( barsUntilAnchorHalf <= 0 ) {
+                   barsUntilAnchorHalf = 6 * halfPeriod;
                    subHalf = 0.0;
                    periodSumHalf = 0.0;
                    rw = 1.0;
@@ -124164,22 +124072,21 @@ class Core {
                       periodSumHalf += tempReal2 * rw;
                       rw += 1;
                    }
+                } else {
+                   periodSumHalf -= subHalf - tempReal * halfPeriod;
+                   subHalf += tempReal - tempReal2;
                 }
                 halfOut = periodSumHalf / dividerHalf;
-                periodSumHalf -= subHalf;
                 diffReal = 2.0 * halfOut - fullOut;
-                periodSubSqrt += diffReal;
-                periodSubSqrt -= dRing[dRing_Idx];
-                periodSumSqrt += diffReal * sqrtPeriod;
                 /* The outer WMA consumes a DERIVED series that is never
                  * materialised, so its rescan walks the de-lag ring: the slots after
                  * dRing_Idx (which holds the departing value) and diffReal are the
                  * whole window. Oldest first, weight counting up from 1 -- the
                  * priming order above.
                  */
-                barsSinceReseedSqrt -= 1;
-                if( barsSinceReseedSqrt <= 0 ) {
-                   barsSinceReseedSqrt = 8 * sqrtPeriod;
+                barsUntilAnchorSqrt -= 1;
+                if( barsUntilAnchorSqrt <= 0 ) {
+                   barsUntilAnchorSqrt = 6 * sqrtPeriod;
                    periodSubSqrt = 0.0;
                    periodSumSqrt = 0.0;
                    rw = 1.0;
@@ -124196,12 +124103,14 @@ class Core {
                    }
                    periodSubSqrt += diffReal;
                    periodSumSqrt += diffReal * sqrtPeriod;
+                } else {
+                   periodSumSqrt -= periodSubSqrt - diffReal * sqrtPeriod;
+                   periodSubSqrt += diffReal - dRing[dRing_Idx];
                 }
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
                 outReal[outIdx++ * outStride] = periodSumSqrt / dividerSqrt;
-                periodSumSqrt -= periodSubSqrt;
              }
              outBegIdx.value = startIdx;
              outNBElement.value = outIdx;
@@ -124242,7 +124151,7 @@ class Core {
              sp.periodSumFull = periodSumFull;
              sp.trailingFull = trailingFull;
              sp.lookbackFull = lookbackFull;
-             sp.barsSinceReseedFull = barsSinceReseedFull;
+             sp.barsUntilAnchorFull = barsUntilAnchorFull;
              sp.halfPeriod = halfPeriod;
              sp.sqrtPeriod = sqrtPeriod;
              sp.ringSize = ringSize;
@@ -124253,8 +124162,8 @@ class Core {
              sp.periodSubSqrt = periodSubSqrt;
              sp.periodSumSqrt = periodSumSqrt;
              sp.lookbackHalf = lookbackHalf;
-             sp.barsSinceReseedHalf = barsSinceReseedHalf;
-             sp.barsSinceReseedSqrt = barsSinceReseedSqrt;
+             sp.barsUntilAnchorHalf = barsUntilAnchorHalf;
+             sp.barsUntilAnchorSqrt = barsUntilAnchorSqrt;
              sp.dRing_Idx = dRing_Idx;
              sp.maxIdx_dRing = maxIdx_dRing;
              sp.ringPos_trailingIdxFull = 0;
@@ -124357,12 +124266,9 @@ class Core {
              double tempReal2;
              double rw;
              tempReal = inReal;
-             sp.periodSubFull += tempReal;
-             sp.periodSubFull -= sp.trailingFull;
-             sp.periodSumFull += tempReal * sp.optInTimePeriod;
-             sp.barsSinceReseedFull -= 1;
-             if( sp.barsSinceReseedFull <= 0 ) {
-                sp.barsSinceReseedFull = 8 * sp.optInTimePeriod;
+             sp.barsUntilAnchorFull -= 1;
+             if( sp.barsUntilAnchorFull <= 0 ) {
+                sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
@@ -124372,10 +124278,12 @@ class Core {
                    sp.periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                sp.periodSubFull += tempReal - sp.trailingFull;
              }
              sp.trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
              fullOut = sp.periodSumFull / sp.dividerFull;
-             sp.periodSumFull -= sp.periodSubFull;
              sp.cur_outReal = 2.0 * tempReal - fullOut;
           } else {
              double tempReal;
@@ -124390,12 +124298,9 @@ class Core {
              double rw;
              tempReal = inReal;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
-             sp.periodSubFull += tempReal;
-             sp.periodSubFull -= tempReal2;
-             sp.periodSumFull += tempReal * sp.optInTimePeriod;
-             sp.barsSinceReseedFull -= 1;
-             if( sp.barsSinceReseedFull <= 0 ) {
-                sp.barsSinceReseedFull = 8 * sp.optInTimePeriod;
+             sp.barsUntilAnchorFull -= 1;
+             if( sp.barsUntilAnchorFull <= 0 ) {
+                sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
@@ -124405,16 +124310,15 @@ class Core {
                    sp.periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                sp.periodSubFull += tempReal - tempReal2;
              }
              fullOut = sp.periodSumFull / sp.dividerFull;
-             sp.periodSumFull -= sp.periodSubFull;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
-             sp.subHalf += tempReal;
-             sp.subHalf -= tempReal2;
-             sp.periodSumHalf += tempReal * sp.halfPeriod;
-             sp.barsSinceReseedHalf -= 1;
-             if( sp.barsSinceReseedHalf <= 0 ) {
-                sp.barsSinceReseedHalf = 8 * sp.halfPeriod;
+             sp.barsUntilAnchorHalf -= 1;
+             if( sp.barsUntilAnchorHalf <= 0 ) {
+                sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
                 sp.subHalf = 0.0;
                 sp.periodSumHalf = 0.0;
                 rw = 1.0;
@@ -124424,22 +124328,21 @@ class Core {
                    sp.periodSumHalf += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+                sp.subHalf += tempReal - tempReal2;
              }
              halfOut = sp.periodSumHalf / sp.dividerHalf;
-             sp.periodSumHalf -= sp.subHalf;
              diffReal = 2.0 * halfOut - fullOut;
-             sp.periodSubSqrt += diffReal;
-             sp.periodSubSqrt -= sp.cb_dRing[sp.dRing_Idx];
-             sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
               * dRing_Idx (which holds the departing value) and diffReal are the
               * whole window. Oldest first, weight counting up from 1 -- the
               * priming order above.
               */
-             sp.barsSinceReseedSqrt -= 1;
-             if( sp.barsSinceReseedSqrt <= 0 ) {
-                sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
+             sp.barsUntilAnchorSqrt -= 1;
+             if( sp.barsUntilAnchorSqrt <= 0 ) {
+                sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
                 sp.periodSubSqrt = 0.0;
                 sp.periodSumSqrt = 0.0;
                 rw = 1.0;
@@ -124456,6 +124359,9 @@ class Core {
                 }
                 sp.periodSubSqrt += diffReal;
                 sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
+             } else {
+                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
              }
              sp.cb_dRing[sp.dRing_Idx] = diffReal;
              sp.dRing_Idx = sp.dRing_Idx + 1;
@@ -124463,7 +124369,6 @@ class Core {
                 sp.dRing_Idx = 0;
              }
              sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt;
-             sp.periodSumSqrt -= sp.periodSubSqrt;
           }
           sp.outRangeCount++;
           return sp.cur_outReal;
@@ -124477,7 +124382,7 @@ class Core {
              int jFull;
              double tempReal2;
              double rw;
-             int barsSinceReseedFull = sp.barsSinceReseedFull;
+             int barsUntilAnchorFull = sp.barsUntilAnchorFull;
              double periodSubFull = sp.periodSubFull;
              double periodSumFull = sp.periodSumFull;
              double trailingFull = sp.trailingFull;
@@ -124486,11 +124391,8 @@ class Core {
              pkSlot0 = tapeBase & tapeMask;
              pkVal0 = inReal;
              tempReal = inReal;
-             periodSubFull += tempReal;
-             periodSubFull -= trailingFull;
-             periodSumFull += tempReal * sp.optInTimePeriod;
-             barsSinceReseedFull -= 1;
-             if( barsSinceReseedFull <= 0 ) {
+             barsUntilAnchorFull -= 1;
+             if( barsUntilAnchorFull <= 0 ) {
                 periodSubFull = 0.0;
                 periodSumFull = 0.0;
                 rw = 1.0;
@@ -124500,9 +124402,11 @@ class Core {
                    periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                periodSubFull += tempReal - trailingFull;
              }
              fullOut = periodSumFull / sp.dividerFull;
-             periodSumFull -= periodSubFull;
              cur_outReal = 2.0 * tempReal - fullOut;
           } else {
              double tempReal;
@@ -124515,9 +124419,9 @@ class Core {
              int ringWalk;
              double tempReal2;
              double rw;
-             int barsSinceReseedFull = sp.barsSinceReseedFull;
-             int barsSinceReseedHalf = sp.barsSinceReseedHalf;
-             int barsSinceReseedSqrt = sp.barsSinceReseedSqrt;
+             int barsUntilAnchorFull = sp.barsUntilAnchorFull;
+             int barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
+             int barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt;
              int dRing_Idx = sp.dRing_Idx;
              double periodSubFull = sp.periodSubFull;
              double periodSubSqrt = sp.periodSubSqrt;
@@ -124531,11 +124435,8 @@ class Core {
              pkVal0 = inReal;
              tempReal = inReal;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
-             periodSubFull += tempReal;
-             periodSubFull -= tempReal2;
-             periodSumFull += tempReal * sp.optInTimePeriod;
-             barsSinceReseedFull -= 1;
-             if( barsSinceReseedFull <= 0 ) {
+             barsUntilAnchorFull -= 1;
+             if( barsUntilAnchorFull <= 0 ) {
                 periodSubFull = 0.0;
                 periodSumFull = 0.0;
                 rw = 1.0;
@@ -124545,15 +124446,14 @@ class Core {
                    periodSumFull += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                periodSubFull += tempReal - tempReal2;
              }
              fullOut = periodSumFull / sp.dividerFull;
-             periodSumFull -= periodSubFull;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
-             subHalf += tempReal;
-             subHalf -= tempReal2;
-             periodSumHalf += tempReal * sp.halfPeriod;
-             barsSinceReseedHalf -= 1;
-             if( barsSinceReseedHalf <= 0 ) {
+             barsUntilAnchorHalf -= 1;
+             if( barsUntilAnchorHalf <= 0 ) {
                 subHalf = 0.0;
                 periodSumHalf = 0.0;
                 rw = 1.0;
@@ -124563,21 +124463,20 @@ class Core {
                    periodSumHalf += tempReal2 * rw;
                    rw += 1;
                 }
+             } else {
+                periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+                subHalf += tempReal - tempReal2;
              }
              halfOut = periodSumHalf / sp.dividerHalf;
-             periodSumHalf -= subHalf;
              diffReal = 2.0 * halfOut - fullOut;
-             periodSubSqrt += diffReal;
-             periodSubSqrt -= sp.cb_dRing[dRing_Idx];
-             periodSumSqrt += diffReal * sp.sqrtPeriod;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
               * dRing_Idx (which holds the departing value) and diffReal are the
               * whole window. Oldest first, weight counting up from 1 -- the
               * priming order above.
               */
-             barsSinceReseedSqrt -= 1;
-             if( barsSinceReseedSqrt <= 0 ) {
+             barsUntilAnchorSqrt -= 1;
+             if( barsUntilAnchorSqrt <= 0 ) {
                 periodSubSqrt = 0.0;
                 periodSumSqrt = 0.0;
                 rw = 1.0;
@@ -124594,6 +124493,9 @@ class Core {
                 }
                 periodSubSqrt += diffReal;
                 periodSumSqrt += diffReal * sp.sqrtPeriod;
+             } else {
+                periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+                periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
              }
              cur_outReal = periodSumSqrt / sp.dividerSqrt;
           }
@@ -256433,6 +256335,7 @@ class Core {
      *  052603 MF   Adapt code to compile with .NET Managed C++
      *  082426 MF,CC Fix #255. Re-anchor the running sums: every 32*period bars,
      *               and on the bar a large value leaves the window.
+     *  121226 MF,CC Fix #692. Faster: each total changes in one step per bar.
      */
 
        /**
@@ -256491,13 +256394,13 @@ class Core {
           int i;
           int trailingIdx;
           int j;
-          int rw;
-          int lookbackWin;
-          int barsSinceReseed;
+          int runEndIdx;
           double periodSum;
           double periodSub;
           double tempReal;
           double trailingValue;
+          double weight;
+          double newestWeight;
           double divider;
           int lookbackTotal;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -256545,128 +256448,56 @@ class Core {
           /* Weighted denominator 1+2+...+n = n(n+1)/2. Computed in double: the
            * int product n*(n+1) overflows int32 at n>=46341 (#142).
            */
+          newestWeight = (double)optInTimePeriod;
           divider = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-          /* The algo used here use a very basic property of
-           * multiplication/addition: (x*2) = x+x
+          /* periodSum is the weighted sum (oldest bar 1, newest bar optInTimePeriod)
+           * and periodSub the plain sum of the same window. One bar forward, every
+           * weight drops by one, which takes periodSub off periodSum, and the new bar
+           * enters at full weight.
            *
-           * As an example, a 3 period weighted can be
-           * interpreted in two way:
-           *  (x1*1)+(x2*2)+(x3*3)
-           *      OR
-           *  x1+x2+x2+x3+x3+x3 (this is the periodSum)
-           *
-           * When you move forward in the time serie
-           * you can quickly adjust the periodSum for the
-           * period by substracting:
-           *   x1+x2+x3 (This is the periodSub)
-           * Making the new periodSum equals to:
-           *   x2+x3+x3
-           *
-           * You can then add the new price bar
-           * which is x4+x4+x4 giving:
-           *   x2+x3+x3+x4+x4+x4
-           *
-           * At this point one iteration is completed and you can
-           * see that we are back to the step 1 of this example.
-           *
-           * Why making it so un-intuitive? The number of memory
-           * access and floating point operations are kept to a
-           * minimum with this algo.
+           * Keep each total's two changes in one parenthesised step: two additions in
+           * a row on a total cap the loop's speed. Keep one step a subtraction and the
+           * other an addition: clang packs two like ones into a vector register, which
+           * makes each total wait for the other. Do not multiply by 1/divider: the
+           * average of a flat 100 is then 100.00000000000001.
            */
           outIdx = 0;
           trailingIdx = startIdx - lookbackTotal;
-          /* Evaluate the initial periodSum/periodSub and trailingValue. */
-          lookbackWin = optInTimePeriod - 1;
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          inIdx = trailingIdx;
-          i = 1;
-          while( inIdx < startIdx ) {
-             tempReal = inReal[inIdx];
-             inIdx += 1;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
-          }
-          barsSinceReseed = 8 * optInTimePeriod;
-          trailingValue = 0.0;
-          /* Tight loop for the requested range. */
+          inIdx = startIdx;
           while( inIdx <= endIdx ) {
-             /* Add the current price bar to the sum
-              * who are carried through the iterations.
+             /* Build both totals from the window, at the first bar and again every
+              * 6*optInTimePeriod bars: each bar's rounding stays in the totals until
+              * the next rebuild, so without it the error grows with the length of the
+              * call (#255).
+              *
+              * Safe when outReal is inReal: the window starts at or after outIdx.
               */
-             tempReal = inReal[inIdx];
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInTimePeriod;
-             /* Re-anchor: rebuild both totals from the window itself.
-              *
-              * periodSum and periodSub were running totals that were never
-              * recomputed, so each bar's rounding joined a residue no later bar
-              * could subtract, and its size was set by the largest value the totals
-              * had ever held rather than by the current window. That is the defect
-              * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-              * below is the same weight-shifting identity as that family's
-              * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-              * it and TA_SMA, whose output lives at its own sum's scale, does not.
-              * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-              * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-              * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-              * length.
-              *
-              * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-              * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-              * departing value outweighs the window) because for a slope the
-              * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-              * that position: its weights are bounded by `period` and its divider is
-              * period*(period+1)/2, which dilutes the residue enough that the
-              * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-              * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-              * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-              * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-              * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-              * shorter interval buys most of the accuracy for ~1.1x instead.
-              *
-              * The rebuild walks the window OLDEST FIRST with the weight counting UP
-              * from 1 -- the priming scan's own order and weighting -- so a
-              * re-anchored bar is bit-identical to the same bar computed by a call
-              * that started there. That identity is what the range-stability
-              * contract measures, and what test_wma.c W2/W3 assert.
-              *
-              * The loop start is written INLINE rather than through a `windowStart`
-              * local: only that form is recognised as a rescan window, which is what
-              * keeps this on the stream classifier's primary path. See
-              * docs/ta_codegen_input_code.md.
-              *
-              * Reading the window is safe when outReal aliases inReal: the outputs
-              * written so far occupy [0, outIdx-1], and the window starts at
-              * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-              */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInTimePeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                for( j = inIdx - lookbackWin; j <= inIdx; j += 1 ) {
-                   tempReal = inReal[j];
-                   periodSub += tempReal;
-                   periodSum += tempReal * rw;
-                   rw += 1;
-                }
+             periodSub = 0.0;
+             periodSum = 0.0;
+             weight = 1.0;
+             for( j = inIdx - lookbackTotal; j <= inIdx; j += 1 ) {
+                tempReal = inReal[j];
+                periodSub += tempReal;
+                periodSum += tempReal * weight;
+                weight += 1;
              }
-             /* Save the trailing value for being substract at
-              * the next iteration.
-              * (must be saved here just in case outReal and
-              *  inReal are the same buffer).
+             runEndIdx = inIdx + 6 * optInTimePeriod - 1;
+             if( runEndIdx > endIdx ) {
+                runEndIdx = endIdx;
+             }
+             /* Read each departing bar before the store: at outReal == inReal it can
+              * be the same slot.
               */
-             trailingValue = inReal[trailingIdx];
-             trailingIdx += 1;
-             /* Calculate the WMA for this price bar. */
+             trailingValue = inReal[trailingIdx++];
              outReal[outIdx++] = periodSum / divider;
-             /* Prepare the periodSum for the next iteration. */
-             periodSum -= periodSub;
              inIdx += 1;
+             while( inIdx <= runEndIdx ) {
+                tempReal = inReal[inIdx++];
+                periodSum -= periodSub - tempReal * newestWeight;
+                periodSub += tempReal - trailingValue;
+                trailingValue = inReal[trailingIdx++];
+                outReal[outIdx++] = periodSum / divider;
+             }
           }
           /* Set output limits. */
           outNBElement.value = outIdx;
@@ -256686,13 +256517,13 @@ class Core {
           int i;
           int trailingIdx;
           int j;
-          int rw;
-          int lookbackWin;
-          int barsSinceReseed;
+          int runEndIdx;
           double periodSum;
           double periodSub;
           double tempReal;
           double trailingValue;
+          double weight;
+          double newestWeight;
           double divider;
           int lookbackTotal;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -256724,46 +256555,35 @@ class Core {
              }
              return RetCode.SUCCESS ;
           }
+          newestWeight = (double)optInTimePeriod;
           divider = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
           outIdx = 0;
           trailingIdx = startIdx - lookbackTotal;
-          lookbackWin = optInTimePeriod - 1;
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          inIdx = trailingIdx;
-          i = 1;
-          while( inIdx < startIdx ) {
-             tempReal = (double)inReal[inIdx];
-             inIdx += 1;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
-          }
-          barsSinceReseed = 8 * optInTimePeriod;
-          trailingValue = 0.0;
+          inIdx = startIdx;
           while( inIdx <= endIdx ) {
-             tempReal = (double)inReal[inIdx];
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInTimePeriod;
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInTimePeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                for( j = inIdx - lookbackWin; j <= inIdx; j += 1 ) {
-                   tempReal = (double)inReal[j];
-                   periodSub += tempReal;
-                   periodSum += tempReal * rw;
-                   rw += 1;
-                }
+             periodSub = 0.0;
+             periodSum = 0.0;
+             weight = 1.0;
+             for( j = inIdx - lookbackTotal; j <= inIdx; j += 1 ) {
+                tempReal = (double)inReal[j];
+                periodSub += tempReal;
+                periodSum += tempReal * weight;
+                weight += 1;
              }
-             trailingValue = (double)inReal[trailingIdx];
-             trailingIdx += 1;
+             runEndIdx = inIdx + 6 * optInTimePeriod - 1;
+             if( runEndIdx > endIdx ) {
+                runEndIdx = endIdx;
+             }
+             trailingValue = (double)inReal[trailingIdx++];
              outReal[outIdx++] = periodSum / divider;
-             periodSum -= periodSub;
              inIdx += 1;
+             while( inIdx <= runEndIdx ) {
+                tempReal = (double)inReal[inIdx++];
+                periodSum -= periodSub - tempReal * newestWeight;
+                periodSub += tempReal - trailingValue;
+                trailingValue = (double)inReal[trailingIdx++];
+                outReal[outIdx++] = periodSum / divider;
+             }
           }
           outNBElement.value = outIdx;
           outBegIdx.value = startIdx;
@@ -256900,6 +256720,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using wma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live WMA stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#wma} over the same series.
@@ -256917,12 +256739,12 @@ class Core {
        public static final class WmaStream {
           private Core core;
           private int optInTimePeriod;
-          private int lookbackWin;
-          private int barsSinceReseed;
+          private int barsUntilAnchor;
+          private double trailingValue;
           private double periodSum;
           private double periodSub;
-          private double trailingValue;
           private double divider;
+          private int lookbackTotal;
           private int ringPos_trailingIdx;
           private int ringCap_trailingIdx;
           private double[] ring_trailingIdx_inReal;
@@ -256972,12 +256794,12 @@ class Core {
           private WmaStream( WmaStream other ) {
              this.core = other.core;
              this.optInTimePeriod = other.optInTimePeriod;
-             this.lookbackWin = other.lookbackWin;
-             this.barsSinceReseed = other.barsSinceReseed;
+             this.barsUntilAnchor = other.barsUntilAnchor;
+             this.trailingValue = other.trailingValue;
              this.periodSum = other.periodSum;
              this.periodSub = other.periodSub;
-             this.trailingValue = other.trailingValue;
              this.divider = other.divider;
+             this.lookbackTotal = other.lookbackTotal;
              this.ringPos_trailingIdx = other.ringPos_trailingIdx;
              this.ringCap_trailingIdx = other.ringCap_trailingIdx;
              this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -257030,9 +256852,9 @@ class Core {
                 throw nonFiniteBar("WMA peek", "inReal");
              WmaStream sp = this;
              int j;
-             int rw;
              double tempReal;
-             int barsSinceReseed = sp.barsSinceReseed;
+             double weight;
+             int barsUntilAnchor = sp.barsUntilAnchor;
              double cur_outReal;
              double periodSub = sp.periodSub;
              double periodSum = sp.periodSum;
@@ -257046,75 +256868,24 @@ class Core {
              }
              pkSlot0 = sp.winPos_j;
              pkVal0 = inReal;
-             /* Add the current price bar to the sum
-              * who are carried through the iterations.
-              */
-             tempReal = inReal;
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * sp.optInTimePeriod;
-             /* Re-anchor: rebuild both totals from the window itself.
-              *
-              * periodSum and periodSub were running totals that were never
-              * recomputed, so each bar's rounding joined a residue no later bar
-              * could subtract, and its size was set by the largest value the totals
-              * had ever held rather than by the current window. That is the defect
-              * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-              * below is the same weight-shifting identity as that family's
-              * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-              * it and TA_SMA, whose output lives at its own sum's scale, does not.
-              * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-              * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-              * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-              * length.
-              *
-              * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-              * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-              * departing value outweighs the window) because for a slope the
-              * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-              * that position: its weights are bounded by `period` and its divider is
-              * period*(period+1)/2, which dilutes the residue enough that the
-              * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-              * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-              * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-              * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-              * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-              * shorter interval buys most of the accuracy for ~1.1x instead.
-              *
-              * The rebuild walks the window OLDEST FIRST with the weight counting UP
-              * from 1 -- the priming scan's own order and weighting -- so a
-              * re-anchored bar is bit-identical to the same bar computed by a call
-              * that started there. That identity is what the range-stability
-              * contract measures, and what test_wma.c W2/W3 assert.
-              *
-              * The loop start is written INLINE rather than through a `windowStart`
-              * local: only that form is recognised as a rescan window, which is what
-              * keeps this on the stream classifier's primary path. See
-              * docs/ta_codegen_input_code.md.
-              *
-              * Reading the window is safe when outReal aliases inReal: the outputs
-              * written so far occupy [0, outIdx-1], and the window starts at
-              * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-              */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                for( j = sp.lookbackWin; j >= 0; j -= 1 ) {
+             barsUntilAnchor -= 1;
+             if( barsUntilAnchor <= 0 ) {
+                periodSub = 0.0;
+                periodSum = 0.0;
+                weight = 1.0;
+                for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
                    pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
                    tempReal = (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
                    periodSub += tempReal;
-                   periodSum += tempReal * rw;
-                   rw += 1;
+                   periodSum += tempReal * weight;
+                   weight += 1;
                 }
+             } else {
+                tempReal = inReal;
+                periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+                periodSub += tempReal - trailingValue;
              }
-             /* Save the trailing value for being substract at
-              * the next iteration.
-              * (must be saved here just in case outReal and
-              *  inReal are the same buffer).
-              */
-             /* Calculate the WMA for this price bar. */
+             /* Read before the store below: at outReal == inReal it can be the same slot. */
              cur_outReal = periodSum / sp.divider;
              return cur_outReal;
           }
@@ -257148,8 +256919,8 @@ class Core {
        private void wmaStepImpl( WmaStream sp, double inReal )
        {
           int j;
-          int rw;
           double tempReal;
+          double weight;
           int ringPosL_trailingIdx;
           int ringCapL_trailingIdx;
           if( sp.optInTimePeriod == 1 ) {
@@ -257157,79 +256928,26 @@ class Core {
              return ;
           }
           sp.win_j_inReal[sp.winPos_j] = inReal;
-          /* Add the current price bar to the sum
-           * who are carried through the iterations.
-           */
-          tempReal = inReal;
-          sp.periodSub += tempReal;
-          sp.periodSub -= sp.trailingValue;
-          sp.periodSum += tempReal * sp.optInTimePeriod;
-          /* Re-anchor: rebuild both totals from the window itself.
-           *
-           * periodSum and periodSub were running totals that were never
-           * recomputed, so each bar's rounding joined a residue no later bar
-           * could subtract, and its size was set by the largest value the totals
-           * had ever held rather than by the current window. That is the defect
-           * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-           * below is the same weight-shifting identity as that family's
-           * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-           * it and TA_SMA, whose output lives at its own sum's scale, does not.
-           * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-           * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-           * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-           * length.
-           *
-           * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-           * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-           * departing value outweighs the window) because for a slope the
-           * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-           * that position: its weights are bounded by `period` and its divider is
-           * period*(period+1)/2, which dilutes the residue enough that the
-           * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-           * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-           * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-           * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-           * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-           * shorter interval buys most of the accuracy for ~1.1x instead.
-           *
-           * The rebuild walks the window OLDEST FIRST with the weight counting UP
-           * from 1 -- the priming scan's own order and weighting -- so a
-           * re-anchored bar is bit-identical to the same bar computed by a call
-           * that started there. That identity is what the range-stability
-           * contract measures, and what test_wma.c W2/W3 assert.
-           *
-           * The loop start is written INLINE rather than through a `windowStart`
-           * local: only that form is recognised as a rescan window, which is what
-           * keeps this on the stream classifier's primary path. See
-           * docs/ta_codegen_input_code.md.
-           *
-           * Reading the window is safe when outReal aliases inReal: the outputs
-           * written so far occupy [0, outIdx-1], and the window starts at
-           * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-           */
-          sp.barsSinceReseed -= 1;
-          if( sp.barsSinceReseed <= 0 ) {
-             sp.barsSinceReseed = 8 * sp.optInTimePeriod;
-             sp.periodSub = (double)0.0;
-             sp.periodSum = (double)0.0;
-             rw = 1;
-             for( j = sp.lookbackWin; j >= 0; j -= 1 ) {
+          sp.barsUntilAnchor -= 1;
+          if( sp.barsUntilAnchor <= 0 ) {
+             sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
+             sp.periodSub = 0.0;
+             sp.periodSum = 0.0;
+             weight = 1.0;
+             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
                 tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
                 sp.periodSub += tempReal;
-                sp.periodSum += tempReal * rw;
-                rw += 1;
+                sp.periodSum += tempReal * weight;
+                weight += 1;
              }
+          } else {
+             tempReal = inReal;
+             sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+             sp.periodSub += tempReal - sp.trailingValue;
           }
-          /* Save the trailing value for being substract at
-           * the next iteration.
-           * (must be saved here just in case outReal and
-           *  inReal are the same buffer).
-           */
+          /* Read before the store below: at outReal == inReal it can be the same slot. */
           sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-          /* Calculate the WMA for this price bar. */
           sp.cur_outReal = sp.periodSum / sp.divider;
-          /* Prepare the periodSum for the next iteration. */
-          sp.periodSum -= sp.periodSub;
           ringCapL_trailingIdx = sp.ringCap_trailingIdx;
           ringPosL_trailingIdx = sp.ringPos_trailingIdx;
           sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -257245,16 +256963,15 @@ class Core {
        {
           int inIdx;
           int outIdx;
-          int i;
+          int i = 0;
           int trailingIdx;
           int j = 0;
-          int rw = 0;
-          int lookbackWin;
-          int barsSinceReseed;
+          int barsUntilAnchor;
+          double trailingValue;
           double periodSum;
           double periodSub;
           double tempReal = 0;
-          double trailingValue;
+          double weight = 0;
           double divider;
           int lookbackTotal;
           int historyLen = inReal.length;
@@ -257279,12 +256996,12 @@ class Core {
                 return RetCode.INSUFFICIENT_HISTORY;
              }
              sp.optInTimePeriod = optInTimePeriod;
-             sp.lookbackWin = 0;
-             sp.barsSinceReseed = 0;
+             sp.barsUntilAnchor = 0;
+             sp.trailingValue = 0.0;
              sp.periodSum = 0.0;
              sp.periodSub = 0.0;
-             sp.trailingValue = 0.0;
              sp.divider = 0.0;
+             sp.lookbackTotal = 0;
              sp.ringPos_trailingIdx = 0;
              sp.ringCap_trailingIdx = 0;
              sp.ring_trailingIdx_inReal = new double[1];
@@ -257303,6 +257020,10 @@ class Core {
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
              return RetCode.SUCCESS;
           }
+          /* Keep periodSub and trailingValue apart in this list: it orders the C
+           * handle, and side by side gcc loads the two as one 16-byte value the last
+           * bar stored as two, which stalls every Update.
+           */
           lookbackTotal = optInTimePeriod - 1;
           /* Move up the start index if there is not
            * enough initial data.
@@ -257320,126 +257041,36 @@ class Core {
            * int product n*(n+1) overflows int32 at n>=46341 (#142).
            */
           divider = (double)optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-          /* The algo used here use a very basic property of
-           * multiplication/addition: (x*2) = x+x
-           *
-           * As an example, a 3 period weighted can be
-           * interpreted in two way:
-           *  (x1*1)+(x2*2)+(x3*3)
-           *      OR
-           *  x1+x2+x2+x3+x3+x3 (this is the periodSum)
-           *
-           * When you move forward in the time serie
-           * you can quickly adjust the periodSum for the
-           * period by substracting:
-           *   x1+x2+x3 (This is the periodSub)
-           * Making the new periodSum equals to:
-           *   x2+x3+x3
-           *
-           * You can then add the new price bar
-           * which is x4+x4+x4 giving:
-           *   x2+x3+x3+x4+x4+x4
-           *
-           * At this point one iteration is completed and you can
-           * see that we are back to the step 1 of this example.
-           *
-           * Why making it so un-intuitive? The number of memory
-           * access and floating point operations are kept to a
-           * minimum with this algo.
-           */
           outIdx = 0;
           trailingIdx = startIdx - lookbackTotal;
-          /* Evaluate the initial periodSum/periodSub and trailingValue. */
-          lookbackWin = optInTimePeriod - 1;
-          periodSub = (double)0.0;
-          periodSum = periodSub;
-          inIdx = trailingIdx;
-          i = 1;
-          while( inIdx < startIdx ) {
-             tempReal = inReal[inIdx];
-             inIdx += 1;
-             periodSub += tempReal;
-             periodSum += tempReal * i;
-             i += 1;
-          }
-          barsSinceReseed = 8 * optInTimePeriod;
+          inIdx = startIdx;
           trailingValue = 0.0;
-          /* Tight loop for the requested range. */
+          periodSub = trailingValue;
+          periodSum = periodSub;
+          /* The first bar counts as due: the window scan below also primes the totals. */
+          barsUntilAnchor = 1;
           while( inIdx <= endIdx ) {
-             /* Add the current price bar to the sum
-              * who are carried through the iterations.
-              */
-             tempReal = inReal[inIdx];
-             periodSub += tempReal;
-             periodSub -= trailingValue;
-             periodSum += tempReal * optInTimePeriod;
-             /* Re-anchor: rebuild both totals from the window itself.
-              *
-              * periodSum and periodSub were running totals that were never
-              * recomputed, so each bar's rounding joined a residue no later bar
-              * could subtract, and its size was set by the largest value the totals
-              * had ever held rather than by the current window. That is the defect
-              * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-              * below is the same weight-shifting identity as that family's
-              * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-              * it and TA_SMA, whose output lives at its own sum's scale, does not.
-              * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-              * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-              * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-              * length.
-              *
-              * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-              * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-              * departing value outweighs the window) because for a slope the
-              * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-              * that position: its weights are bounded by `period` and its divider is
-              * period*(period+1)/2, which dilutes the residue enough that the
-              * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-              * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-              * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-              * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-              * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-              * shorter interval buys most of the accuracy for ~1.1x instead.
-              *
-              * The rebuild walks the window OLDEST FIRST with the weight counting UP
-              * from 1 -- the priming scan's own order and weighting -- so a
-              * re-anchored bar is bit-identical to the same bar computed by a call
-              * that started there. That identity is what the range-stability
-              * contract measures, and what test_wma.c W2/W3 assert.
-              *
-              * The loop start is written INLINE rather than through a `windowStart`
-              * local: only that form is recognised as a rescan window, which is what
-              * keeps this on the stream classifier's primary path. See
-              * docs/ta_codegen_input_code.md.
-              *
-              * Reading the window is safe when outReal aliases inReal: the outputs
-              * written so far occupy [0, outIdx-1], and the window starts at
-              * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-              */
-             barsSinceReseed -= 1;
-             if( barsSinceReseed <= 0 ) {
-                barsSinceReseed = 8 * optInTimePeriod;
-                periodSub = (double)0.0;
-                periodSum = (double)0.0;
-                rw = 1;
-                for( j = inIdx - lookbackWin; j <= inIdx; j += 1 ) {
+             barsUntilAnchor -= 1;
+             if( barsUntilAnchor <= 0 ) {
+                barsUntilAnchor = 6 * optInTimePeriod;
+                periodSub = 0.0;
+                periodSum = 0.0;
+                weight = 1.0;
+                for( j = inIdx - lookbackTotal; j <= inIdx; j += 1 ) {
                    tempReal = inReal[j];
                    periodSub += tempReal;
-                   periodSum += tempReal * rw;
-                   rw += 1;
+                   periodSum += tempReal * weight;
+                   weight += 1;
                 }
+             } else {
+                tempReal = inReal[inIdx];
+                periodSum -= periodSub - tempReal * optInTimePeriod;
+                periodSub += tempReal - trailingValue;
              }
-             /* Save the trailing value for being substract at
-              * the next iteration.
-              * (must be saved here just in case outReal and
-              *  inReal are the same buffer).
-              */
+             /* Read before the store below: at outReal == inReal it can be the same slot. */
              trailingValue = inReal[trailingIdx];
              trailingIdx += 1;
-             /* Calculate the WMA for this price bar. */
              outReal[outIdx++ * outStride] = periodSum / divider;
-             /* Prepare the periodSum for the next iteration. */
-             periodSum -= periodSub;
              inIdx += 1;
           }
           /* Set output limits. */
@@ -257453,19 +257084,19 @@ class Core {
           int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
           double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
           System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-          int cap_j = (int)(lookbackWin + 1);
+          int cap_j = (int)(lookbackTotal + 1);
           if( cap_j < 1 || cap_j > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
           double[] capWin_j_inReal = new double[cap_j];
           System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
           sp.optInTimePeriod = optInTimePeriod;
-          sp.lookbackWin = lookbackWin;
-          sp.barsSinceReseed = barsSinceReseed;
+          sp.barsUntilAnchor = barsUntilAnchor;
+          sp.trailingValue = trailingValue;
           sp.periodSum = periodSum;
           sp.periodSub = periodSub;
-          sp.trailingValue = trailingValue;
           sp.divider = divider;
+          sp.lookbackTotal = lookbackTotal;
           sp.ringPos_trailingIdx = 0;
           sp.ringCap_trailingIdx = cap_trailingIdx;
           sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -257552,90 +257183,37 @@ class Core {
        private double wmaStepTape( WmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
        {
           int j;
-          int rw;
           double tempReal;
-          /* Add the current price bar to the sum
-           * who are carried through the iterations.
-           */
-          tempReal = inReal;
-          sp.periodSub += tempReal;
-          sp.periodSub -= sp.trailingValue;
-          sp.periodSum += tempReal * sp.optInTimePeriod;
-          /* Re-anchor: rebuild both totals from the window itself.
-           *
-           * periodSum and periodSub were running totals that were never
-           * recomputed, so each bar's rounding joined a residue no later bar
-           * could subtract, and its size was set by the largest value the totals
-           * had ever held rather than by the current window. That is the defect
-           * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-           * below is the same weight-shifting identity as that family's
-           * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-           * it and TA_SMA, whose output lives at its own sum's scale, does not.
-           * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-           * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-           * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-           * length.
-           *
-           * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-           * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-           * departing value outweighs the window) because for a slope the
-           * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-           * that position: its weights are bounded by `period` and its divider is
-           * period*(period+1)/2, which dilutes the residue enough that the
-           * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-           * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-           * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-           * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-           * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-           * shorter interval buys most of the accuracy for ~1.1x instead.
-           *
-           * The rebuild walks the window OLDEST FIRST with the weight counting UP
-           * from 1 -- the priming scan's own order and weighting -- so a
-           * re-anchored bar is bit-identical to the same bar computed by a call
-           * that started there. That identity is what the range-stability
-           * contract measures, and what test_wma.c W2/W3 assert.
-           *
-           * The loop start is written INLINE rather than through a `windowStart`
-           * local: only that form is recognised as a rescan window, which is what
-           * keeps this on the stream classifier's primary path. See
-           * docs/ta_codegen_input_code.md.
-           *
-           * Reading the window is safe when outReal aliases inReal: the outputs
-           * written so far occupy [0, outIdx-1], and the window starts at
-           * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-           */
-          sp.barsSinceReseed -= 1;
-          if( sp.barsSinceReseed <= 0 ) {
-             sp.barsSinceReseed = 8 * sp.optInTimePeriod;
-             sp.periodSub = (double)0.0;
-             sp.periodSum = (double)0.0;
-             rw = 1;
-             for( j = sp.lookbackWin; j >= 0; j -= 1 ) {
+          double weight;
+          sp.barsUntilAnchor -= 1;
+          if( sp.barsUntilAnchor <= 0 ) {
+             sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
+             sp.periodSub = 0.0;
+             sp.periodSum = 0.0;
+             weight = 1.0;
+             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
                 tempReal = tape[(tapeBase - j) & tapeMask];
                 sp.periodSub += tempReal;
-                sp.periodSum += tempReal * rw;
-                rw += 1;
+                sp.periodSum += tempReal * weight;
+                weight += 1;
              }
+          } else {
+             tempReal = inReal;
+             sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+             sp.periodSub += tempReal - sp.trailingValue;
           }
-          /* Save the trailing value for being substract at
-           * the next iteration.
-           * (must be saved here just in case outReal and
-           *  inReal are the same buffer).
-           */
+          /* Read before the store below: at outReal == inReal it can be the same slot. */
           sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-          /* Calculate the WMA for this price bar. */
           sp.cur_outReal = sp.periodSum / sp.divider;
-          /* Prepare the periodSum for the next iteration. */
-          sp.periodSum -= sp.periodSub;
           sp.outRangeCount++;
           return sp.cur_outReal;
        }
        private double wmaPeekTape( WmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
        {
           int j;
-          int rw;
           double tempReal;
-          int barsSinceReseed = sp.barsSinceReseed;
+          double weight;
+          int barsUntilAnchor = sp.barsUntilAnchor;
           double cur_outReal;
           double periodSub = sp.periodSub;
           double periodSum = sp.periodSum;
@@ -257644,74 +257222,23 @@ class Core {
           double pkVal0;
           pkSlot0 = tapeBase & tapeMask;
           pkVal0 = inReal;
-          /* Add the current price bar to the sum
-           * who are carried through the iterations.
-           */
-          tempReal = inReal;
-          periodSub += tempReal;
-          periodSub -= trailingValue;
-          periodSum += tempReal * sp.optInTimePeriod;
-          /* Re-anchor: rebuild both totals from the window itself.
-           *
-           * periodSum and periodSub were running totals that were never
-           * recomputed, so each bar's rounding joined a residue no later bar
-           * could subtract, and its size was set by the largest value the totals
-           * had ever held rather than by the current window. That is the defect
-           * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-           * below is the same weight-shifting identity as that family's
-           * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-           * it and TA_SMA, whose output lives at its own sum's scale, does not.
-           * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-           * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-           * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-           * length.
-           *
-           * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-           * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-           * departing value outweighs the window) because for a slope the
-           * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-           * that position: its weights are bounded by `period` and its divider is
-           * period*(period+1)/2, which dilutes the residue enough that the
-           * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-           * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-           * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-           * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-           * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-           * shorter interval buys most of the accuracy for ~1.1x instead.
-           *
-           * The rebuild walks the window OLDEST FIRST with the weight counting UP
-           * from 1 -- the priming scan's own order and weighting -- so a
-           * re-anchored bar is bit-identical to the same bar computed by a call
-           * that started there. That identity is what the range-stability
-           * contract measures, and what test_wma.c W2/W3 assert.
-           *
-           * The loop start is written INLINE rather than through a `windowStart`
-           * local: only that form is recognised as a rescan window, which is what
-           * keeps this on the stream classifier's primary path. See
-           * docs/ta_codegen_input_code.md.
-           *
-           * Reading the window is safe when outReal aliases inReal: the outputs
-           * written so far occupy [0, outIdx-1], and the window starts at
-           * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-           */
-          barsSinceReseed -= 1;
-          if( barsSinceReseed <= 0 ) {
-             periodSub = (double)0.0;
-             periodSum = (double)0.0;
-             rw = 1;
-             for( j = sp.lookbackWin; j >= 0; j -= 1 ) {
+          barsUntilAnchor -= 1;
+          if( barsUntilAnchor <= 0 ) {
+             periodSub = 0.0;
+             periodSum = 0.0;
+             weight = 1.0;
+             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
                 tempReal = (((tapeBase - j) & tapeMask) != pkSlot0) ? tape[(tapeBase - j) & tapeMask] : pkVal0;
                 periodSub += tempReal;
-                periodSum += tempReal * rw;
-                rw += 1;
+                periodSum += tempReal * weight;
+                weight += 1;
              }
+          } else {
+             tempReal = inReal;
+             periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+             periodSub += tempReal - trailingValue;
           }
-          /* Save the trailing value for being substract at
-           * the next iteration.
-           * (must be saved here just in case outReal and
-           *  inReal are the same buffer).
-           */
-          /* Calculate the WMA for this price bar. */
+          /* Read before the store below: at outReal == inReal it can be the same slot. */
           cur_outReal = periodSum / sp.divider;
           return cur_outReal;
        }
@@ -260705,7 +260232,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "6c8c723bc04ed7c8";
+    static final String SPLICED_GENCODE_DIGEST = "7491b6f7fe3f3adf";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

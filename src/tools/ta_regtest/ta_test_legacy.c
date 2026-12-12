@@ -151,8 +151,9 @@ static const TA_LegacyTol LEGACY_TOL[] =
    { "TSF",                 2e-11 },  /* #103  measured 3.42e-12             */
    { "LINEARREG",           1e-11 },  /* #103  measured 3.07e-12             */
    { "LINEARREG_INTERCEPT", 1e-11 },  /* #103  measured 3.21e-12             */
-   { "APO",                 1e-13 },  /* #255  measured 4.26e-14            */
-   { "PPO",                 1e-13 },  /* #255  measured 3.90e-14            */
+   { "WMA",                 4e-13 },  /* #692  measured 1.14e-13             */
+   { "APO",                 9e-13 },  /* #692  measured 2.98e-13             */
+   { "PPO",                 8e-13 },  /* #692  measured 2.73e-13             */
    { "LINEARREG_SLOPE",     2e-12 },  /* #103  measured 3.49e-13             */
    { "STOCH",               3e-13 },  /* #390  measured 8.53e-14             */
    { "STOCHF",              2e-13 },  /* #390  measured 4.26e-14             */

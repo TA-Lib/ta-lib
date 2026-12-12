@@ -50,7 +50,7 @@ static const TaRefTol TOL[] = {
    { "LINEARREG_INTERCEPT", TA_REF_TOL_REL_IN,  1e-9,  0.0 },
    { "LINEARREG_ANGLE",     TA_REF_TOL_REL_IN,  1e-9,  LINREG_ANGLE_CAP }, /* bounded degrees */
    { "TSF",                 TA_REF_TOL_REL_IN,  1e-9,  0.0 },
-   /* #255 WMA re-anchors its weighted totals every 8*period bars. STOCH/STOCHF
+   /* #255 WMA re-anchors its weighted totals every 6*period bars. STOCH/STOCHF
     * are here only because their smoothing dispatches to TA_MAType_WMA. */
    { "WMA",                 TA_REF_TOL_REL_IN,  1e-9,  0.0 },
    { "STOCH",               TA_REF_TOL_REL_IN,  1e-9,  0.0 },

@@ -2502,7 +2502,7 @@ mod tests {
 
     #[test]
     fn hma_general_mode_counts_its_bounded_warm_up() {
-        let hma = load("hma");
+        let hma = load("hma").resolved_for(crate::ir::Lang::C).into_owned();
         let callees = [load("wma")];
         let lookup = crate::streaming::FuncsLookup(&callees);
         let d = crate::streaming::analyze_dual_mode(&hma).expect("dual mode");

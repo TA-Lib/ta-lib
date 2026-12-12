@@ -65,12 +65,11 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	var outIdx int32
 	var inIdx int32
 	var lookbackTotal int32
-	var i int32
+	var runEndIdx int32
 	var q int32
-	var rw int32
 	var ringWalk int32
 	var ringSize int32
-	var barsSinceReseed int32
+	var runLength int32
 	var roc1Idx int32
 	var roc2Idx int32
 	var periodSum float64
@@ -78,6 +77,8 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	var tempReal float64
 	var tempReal2 float64
 	var trailingValue float64
+	var rw float64
+	var newestWeight float64
 	var divider float64
 	var base1 float64
 	var base2 float64
@@ -117,6 +118,7 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 		*outNBElement = 0
 		return Success
 	}
+	newestWeight = float64(optInWMAPeriod)
 	divider = float64(float64(optInWMAPeriod)*float64(optInWMAPeriod+1)) / 2.0
 	outIdx = 0
 	ringSize = optInWMAPeriod - 1
@@ -137,9 +139,6 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	inIdx = startIdx - (optInWMAPeriod - 1)
 	roc1Idx = inIdx - optInROC1Period
 	roc2Idx = inIdx - optInROC2Period
-	periodSub = 0.0
-	periodSum = periodSub
-	i = 1
 	if _n0 := int(startIdx) - int(inIdx); _n0 > 0 {
 		_r2 := inReal[roc1Idx:][:_n0]
 		_r3 := inReal[roc2Idx:][:_n0]
@@ -161,8 +160,6 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 			}
 			roc2 = _T5
 			tempReal = roc1 + roc2
-			periodSub += tempReal
-			periodSum += float64(tempReal * float64(i+int32(_k1)))
 			sRing[sRing_Idx] = tempReal
 			sRing_Idx++
 			if sRing_Idx > maxIdx_sRing {
@@ -173,67 +170,100 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 		roc1Idx += int32(_n0)
 		roc2Idx += int32(_n0)
 	}
-	barsSinceReseed = 8 * optInWMAPeriod
-	trailingValue = 0.0
-	if _n6 := int(endIdx) - int(inIdx) + 1; _n6 > 0 {
-		_r8 := inReal[roc1Idx:][:_n6]
-		_r9 := inReal[roc2Idx:][:_n6]
-		_r10 := outReal[outIdx:][:_n6]
-		for _k7 := range _r8 {
-			base1 = _r8[_k7]
-			base2 = _r9[_k7]
-			var _T11 float64
-			if base1 != 0.0 {
-				_T11 = float64((inReal[inIdx+int32(_k7)]/base1 - 1.0) * 100.0)
-			} else {
-				_T11 = 0.0
-			}
-			roc1 = _T11
-			var _T12 float64
-			if base2 != 0.0 {
-				_T12 = float64((inReal[inIdx+int32(_k7)]/base2 - 1.0) * 100.0)
-			} else {
-				_T12 = 0.0
-			}
-			roc2 = _T12
-			tempReal = roc1 + roc2
-			periodSub += tempReal
-			periodSub -= trailingValue
-			periodSum += float64(tempReal * float64(optInWMAPeriod))
-			barsSinceReseed -= 1
-			if barsSinceReseed <= 0 {
-				barsSinceReseed = 8 * optInWMAPeriod
-				periodSub = 0.0
-				periodSum = 0.0
-				rw = 1
-				ringWalk = sRing_Idx
-				for q = 0; q < ringSize; q += 1 {
-					tempReal2 = sRing[ringWalk]
-					periodSub += tempReal2
-					periodSum += float64(tempReal2 * float64(rw))
-					rw += 1
-					ringWalk += 1
-					if ringWalk >= ringSize {
-						ringWalk = 0
-					}
-				}
-				periodSub += tempReal
-				periodSum += float64(tempReal * float64(optInWMAPeriod))
-			}
-			trailingValue = sRing[sRing_Idx]
-			sRing[sRing_Idx] = tempReal
-			sRing_Idx++
-			if sRing_Idx > maxIdx_sRing {
-				sRing_Idx = 0
-			}
-			if optInWMAPeriod == 1 {
-				_r10[_k7] = tempReal
-			} else {
-				_r10[_k7] = periodSum / divider
-			}
-			periodSum -= periodSub
+	for inIdx <= endIdx {
+		base1 = inReal[roc1Idx]
+		roc1Idx += 1
+		base2 = inReal[roc2Idx]
+		roc2Idx += 1
+		var _T6 float64
+		if base1 != 0.0 {
+			_T6 = float64((inReal[inIdx]/base1 - 1.0) * 100.0)
+		} else {
+			_T6 = 0.0
 		}
-		outIdx += int32(_n6)
+		roc1 = _T6
+		var _T7 float64
+		if base2 != 0.0 {
+			_T7 = float64((inReal[inIdx]/base2 - 1.0) * 100.0)
+		} else {
+			_T7 = 0.0
+		}
+		roc2 = _T7
+		tempReal = roc1 + roc2
+		periodSub = 0.0
+		periodSum = 0.0
+		rw = 1.0
+		ringWalk = sRing_Idx
+		for q = 0; q < ringSize; q += 1 {
+			tempReal2 = sRing[ringWalk]
+			periodSub += tempReal2
+			periodSum += float64(tempReal2 * rw)
+			rw += 1.0
+			ringWalk += 1
+			if ringWalk >= ringSize {
+				ringWalk = 0
+			}
+		}
+		periodSub += tempReal
+		periodSum += float64(tempReal * newestWeight)
+		trailingValue = sRing[sRing_Idx]
+		sRing[sRing_Idx] = tempReal
+		sRing_Idx++
+		if sRing_Idx > maxIdx_sRing {
+			sRing_Idx = 0
+		}
+		if optInWMAPeriod == 1 {
+			outReal[outIdx] = tempReal
+		} else {
+			outReal[outIdx] = periodSum / divider
+		}
+		outIdx += 1
+		inIdx += 1
+		runLength = 0
+		if optInWMAPeriod > 1 {
+			runLength = 6*optInWMAPeriod - 1
+		}
+		if runLength > endIdx+1-inIdx {
+			runLength = endIdx + 1 - inIdx
+		}
+		runEndIdx = inIdx + runLength
+		if _n8 := int(runEndIdx) - int(inIdx); _n8 > 0 {
+			_r10 := inReal[roc1Idx:][:_n8]
+			_r11 := inReal[roc2Idx:][:_n8]
+			_r12 := outReal[outIdx:][:_n8]
+			for _k9 := range _r10 {
+				base1 = _r10[_k9]
+				base2 = _r11[_k9]
+				var _T13 float64
+				if base1 != 0.0 {
+					_T13 = float64((inReal[inIdx+int32(_k9)]/base1 - 1.0) * 100.0)
+				} else {
+					_T13 = 0.0
+				}
+				roc1 = _T13
+				var _T14 float64
+				if base2 != 0.0 {
+					_T14 = float64((inReal[inIdx+int32(_k9)]/base2 - 1.0) * 100.0)
+				} else {
+					_T14 = 0.0
+				}
+				roc2 = _T14
+				tempReal = roc1 + roc2
+				periodSum += float64(tempReal*newestWeight) - periodSub
+				periodSub += tempReal - trailingValue
+				trailingValue = sRing[sRing_Idx]
+				sRing[sRing_Idx] = tempReal
+				sRing_Idx++
+				if sRing_Idx > maxIdx_sRing {
+					sRing_Idx = 0
+				}
+				_r12[_k9] = periodSum / divider
+			}
+			inIdx += int32(_n8)
+			outIdx += int32(_n8)
+			roc1Idx += int32(_n8)
+			roc2Idx += int32(_n8)
+		}
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -353,6 +383,8 @@ func (c *Core) COPPOCK(startIdx, endIdx int, inReal []float64, optInWMAPeriod, o
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using coppock_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // COPPOCKStream is a live COPPOCK over a growing series: [COPPOCKStream.Update]
 // takes each new closed bar and returns the value [Core.COPPOCK] computes at
 // that bar over the same series. Open one with [Core.COPPOCKOpen] or
@@ -365,7 +397,7 @@ type COPPOCKStream struct {
 	optInROC1Period     int32
 	optInROC2Period     int32
 	ringSize            int32
-	barsSinceReseed     int32
+	barsUntilAnchor     int32
 	periodSum           float64
 	periodSub           float64
 	trailingValue       float64
@@ -414,10 +446,10 @@ func (sp *COPPOCKStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var q int32
-	var rw int32
 	var ringWalk int32
 	var tempReal float64
 	var tempReal2 float64
+	var rw float64
 	var base1 float64
 	var base2 float64
 	var roc1 float64
@@ -447,15 +479,12 @@ func (sp *COPPOCKStream) Update(inReal float64) (float64, error) {
 	}
 	roc2 = _T3
 	tempReal = roc1 + roc2
-	sp.periodSub += tempReal
-	sp.periodSub -= sp.trailingValue
-	sp.periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
-	sp.barsSinceReseed -= 1
-	if sp.barsSinceReseed <= 0 {
-		sp.barsSinceReseed = 8 * sp.optInWMAPeriod
+	sp.barsUntilAnchor -= 1
+	if sp.barsUntilAnchor <= 0 {
+		sp.barsUntilAnchor = 6 * sp.optInWMAPeriod
 		sp.periodSub = 0.0
 		sp.periodSum = 0.0
-		rw = 1
+		rw = 1.0
 		ringWalk = sp.sRing_Idx
 		cb_sRing = sp.cb_sRing
 		periodSub = sp.periodSub
@@ -464,8 +493,8 @@ func (sp *COPPOCKStream) Update(inReal float64) (float64, error) {
 		for q = 0; q < ringSize; q += 1 {
 			tempReal2 = cb_sRing[ringWalk]
 			periodSub += tempReal2
-			periodSum += float64(tempReal2 * float64(rw))
-			rw += 1
+			periodSum += float64(tempReal2 * rw)
+			rw += 1.0
 			ringWalk += 1
 			if ringWalk >= ringSize {
 				ringWalk = 0
@@ -475,6 +504,9 @@ func (sp *COPPOCKStream) Update(inReal float64) (float64, error) {
 		sp.periodSum = periodSum
 		sp.periodSub += tempReal
 		sp.periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
+	} else {
+		sp.periodSum += float64(tempReal*float64(sp.optInWMAPeriod)) - sp.periodSub
+		sp.periodSub += tempReal - sp.trailingValue
 	}
 	sp.trailingValue = sp.cb_sRing[sp.sRing_Idx]
 	sp.cb_sRing[sp.sRing_Idx] = tempReal
@@ -487,7 +519,6 @@ func (sp *COPPOCKStream) Update(inReal float64) (float64, error) {
 	} else {
 		sp.cur_outReal = sp.periodSum / sp.divider
 	}
-	sp.periodSum -= sp.periodSub
 	ringCapL_roc1Idx = sp.ringCap_roc1Idx
 	ringPosL_roc1Idx = sp.ringPos_roc1Idx
 	sp.ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal
@@ -514,20 +545,22 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var q int32
-	var rw int32
 	var ringWalk int32
 	var tempReal float64
 	var tempReal2 float64
+	var rw float64
 	var base1 float64
 	var base2 float64
 	var roc1 float64
 	var roc2 float64
 	var cb_sRing []float64
 	var ringSize int32
-	barsSinceReseed := sp.barsSinceReseed
+	barsUntilAnchor := sp.barsUntilAnchor
 	var cur_outReal float64
+	periodSub := sp.periodSub
 	periodSum := sp.periodSum
 	sRing_Idx := sp.sRing_Idx
+	trailingValue := sp.trailingValue
 	base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx]
 	base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx]
 	var _T0 float64
@@ -545,24 +578,29 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 	}
 	roc2 = _T1
 	tempReal = roc1 + roc2
-	periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
-	barsSinceReseed -= 1
-	if barsSinceReseed <= 0 {
+	barsUntilAnchor -= 1
+	if barsUntilAnchor <= 0 {
+		periodSub = 0.0
 		periodSum = 0.0
-		rw = 1
+		rw = 1.0
 		ringWalk = sRing_Idx
 		cb_sRing = sp.cb_sRing
 		ringSize = sp.ringSize
 		for q = 0; q < ringSize; q += 1 {
 			tempReal2 = cb_sRing[ringWalk]
-			periodSum += float64(tempReal2 * float64(rw))
-			rw += 1
+			periodSub += tempReal2
+			periodSum += float64(tempReal2 * rw)
+			rw += 1.0
 			ringWalk += 1
 			if ringWalk >= ringSize {
 				ringWalk = 0
 			}
 		}
+		periodSub += tempReal
 		periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
+	} else {
+		periodSum += float64(tempReal*float64(sp.optInWMAPeriod)) - periodSub
+		periodSub += tempReal - trailingValue
 	}
 	if sp.optInWMAPeriod == 1 {
 		cur_outReal = tempReal
@@ -591,12 +629,10 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	var outIdx int32
 	var inIdx int32
 	var lookbackTotal int32
-	var i int32
 	var q int32
-	var rw int32
 	var ringWalk int32
 	var ringSize int32
-	var barsSinceReseed int32
+	var barsUntilAnchor int32
 	var roc1Idx int32
 	var roc2Idx int32
 	var periodSum float64
@@ -604,6 +640,7 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	var tempReal float64
 	var tempReal2 float64
 	var trailingValue float64
+	var rw float64
 	var divider float64
 	var base1 float64
 	var base2 float64
@@ -662,9 +699,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	inIdx = startIdx - (optInWMAPeriod - 1)
 	roc1Idx = inIdx - optInROC1Period
 	roc2Idx = inIdx - optInROC2Period
-	periodSub = 0.0
-	periodSum = periodSub
-	i = 1
 	for inIdx < startIdx {
 		base1 = inReal[roc1Idx]
 		roc1Idx += 1
@@ -685,9 +719,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 		}
 		roc2 = _T5
 		tempReal = roc1 + roc2
-		periodSub += tempReal
-		periodSum += float64(tempReal * float64(i))
-		i += 1
 		sRing[sRing_Idx] = tempReal
 		sRing_Idx++
 		if sRing_Idx > maxIdx_sRing {
@@ -695,8 +726,10 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 		}
 		inIdx += 1
 	}
-	barsSinceReseed = 8 * optInWMAPeriod
 	trailingValue = 0.0
+	periodSub = trailingValue
+	periodSum = periodSub
+	barsUntilAnchor = 1
 	for inIdx <= endIdx {
 		base1 = inReal[roc1Idx]
 		roc1Idx += 1
@@ -717,21 +750,18 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 		}
 		roc2 = _T7
 		tempReal = roc1 + roc2
-		periodSub += tempReal
-		periodSub -= trailingValue
-		periodSum += float64(tempReal * float64(optInWMAPeriod))
-		barsSinceReseed -= 1
-		if barsSinceReseed <= 0 {
-			barsSinceReseed = 8 * optInWMAPeriod
+		barsUntilAnchor -= 1
+		if barsUntilAnchor <= 0 {
+			barsUntilAnchor = 6 * optInWMAPeriod
 			periodSub = 0.0
 			periodSum = 0.0
-			rw = 1
+			rw = 1.0
 			ringWalk = sRing_Idx
 			for q = 0; q < ringSize; q += 1 {
 				tempReal2 = sRing[ringWalk]
 				periodSub += tempReal2
-				periodSum += float64(tempReal2 * float64(rw))
-				rw += 1
+				periodSum += float64(tempReal2 * rw)
+				rw += 1.0
 				ringWalk += 1
 				if ringWalk >= ringSize {
 					ringWalk = 0
@@ -739,6 +769,9 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 			}
 			periodSub += tempReal
 			periodSum += float64(tempReal * float64(optInWMAPeriod))
+		} else {
+			periodSum += float64(tempReal*float64(optInWMAPeriod)) - periodSub
+			periodSub += tempReal - trailingValue
 		}
 		trailingValue = sRing[sRing_Idx]
 		sRing[sRing_Idx] = tempReal
@@ -752,7 +785,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 			outReal[outIdx*outStride] = periodSum / divider
 		}
 		outIdx += 1
-		periodSum -= periodSub
 		inIdx += 1
 	}
 	*outBegIdx = startIdx
@@ -777,7 +809,7 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	sp.optInROC1Period = optInROC1Period
 	sp.optInROC2Period = optInROC2Period
 	sp.ringSize = ringSize
-	sp.barsSinceReseed = barsSinceReseed
+	sp.barsUntilAnchor = barsUntilAnchor
 	sp.periodSum = periodSum
 	sp.periodSub = periodSub
 	sp.trailingValue = trailingValue

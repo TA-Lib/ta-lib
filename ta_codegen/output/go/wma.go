@@ -54,13 +54,13 @@ func (c *Core) wmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var i int32
 	var trailingIdx int32
 	var j int32
-	var rw int32
-	var lookbackWin int32
-	var barsSinceReseed int32
+	var runEndIdx int32
 	var periodSum float64
 	var periodSub float64
 	var tempReal float64
 	var trailingValue float64
+	var weight float64
+	var newestWeight float64
 	var divider float64
 	var lookbackTotal int32
 	if startIdx < 0 || startIdx > IndexMax {
@@ -112,52 +112,49 @@ func (c *Core) wmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		}
 		return Success
 	}
+	newestWeight = float64(optInTimePeriod)
 	divider = float64(float64(optInTimePeriod)*float64(optInTimePeriod+1)) / 2.0
 	outIdx = 0
 	trailingIdx = startIdx - lookbackTotal
-	lookbackWin = optInTimePeriod - 1
-	periodSub = 0.0
-	periodSum = periodSub
-	inIdx = trailingIdx
-	i = 1
-	if _n9 := int(startIdx) - int(inIdx); _n9 > 0 {
-		_r11 := inReal[inIdx:][:_n9]
-		for _k10 := range _r11 {
-			tempReal = _r11[_k10]
-			periodSub += tempReal
-			periodSum += float64(tempReal * float64(i+int32(_k10)))
-		}
-		inIdx += int32(_n9)
-	}
-	barsSinceReseed = 8 * optInTimePeriod
-	trailingValue = 0.0
-	if _n12 := int(endIdx) - int(inIdx) + 1; _n12 > 0 {
-		_r14 := inReal[inIdx:][:_n12]
-		_r15 := inReal[trailingIdx:][:_n12]
-		_r16 := outReal[outIdx:][:_n12]
-		for _k13 := range _r14 {
-			tempReal = _r14[_k13]
-			periodSub += tempReal
-			periodSub -= trailingValue
-			periodSum += float64(tempReal * float64(optInTimePeriod))
-			barsSinceReseed -= 1
-			if barsSinceReseed <= 0 {
-				barsSinceReseed = 8 * optInTimePeriod
-				periodSub = 0.0
-				periodSum = 0.0
-				rw = 1
-				for j = inIdx + int32(_k13) - lookbackWin; j <= inIdx+int32(_k13); j += 1 {
-					tempReal = inReal[j]
-					periodSub += tempReal
-					periodSum += float64(tempReal * float64(rw))
-					rw += 1
-				}
+	inIdx = startIdx
+	for inIdx <= endIdx {
+		periodSub = 0.0
+		periodSum = 0.0
+		weight = 1.0
+		j = inIdx - lookbackTotal
+		if _n9 := int(inIdx) - int(j) + 1; _n9 > 0 {
+			_r11 := inReal[j:][:_n9]
+			for _k10 := range _r11 {
+				tempReal = _r11[_k10]
+				periodSub += tempReal
+				periodSum += float64(tempReal * weight)
+				weight += 1.0
 			}
-			trailingValue = _r15[_k13]
-			_r16[_k13] = periodSum / divider
-			periodSum -= periodSub
 		}
-		outIdx += int32(_n12)
+		runEndIdx = inIdx + 6*optInTimePeriod - 1
+		if runEndIdx > endIdx {
+			runEndIdx = endIdx
+		}
+		trailingValue = inReal[trailingIdx]
+		trailingIdx++
+		outReal[outIdx] = periodSum / divider
+		outIdx++
+		inIdx += 1
+		if _n12 := int(runEndIdx) - int(inIdx) + 1; _n12 > 0 {
+			_r14 := inReal[inIdx:][:_n12]
+			_r15 := inReal[trailingIdx:][:_n12]
+			_r16 := outReal[outIdx:][:_n12]
+			for _k13 := range _r14 {
+				tempReal = _r14[_k13]
+				periodSum -= periodSub - float64(tempReal*newestWeight)
+				periodSub += tempReal - trailingValue
+				trailingValue = _r15[_k13]
+				_r16[_k13] = periodSum / divider
+			}
+			inIdx += int32(_n12)
+			outIdx += int32(_n12)
+			trailingIdx += int32(_n12)
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
@@ -261,6 +258,8 @@ func (c *Core) WMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using wma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // WMAStream is a live WMA over a growing series: [WMAStream.Update] takes each
 // new closed bar and returns the value [Core.WMA] computes at that bar over the
 // same series. Open one with [Core.WMAOpen] or [Core.WMAOpenAndFill].
@@ -269,12 +268,12 @@ func (c *Core) WMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 type WMAStream struct {
 	core                    *Core
 	optInTimePeriod         int32
-	lookbackWin             int32
-	barsSinceReseed         int32
+	barsUntilAnchor         int32
+	trailingValue           float64
 	periodSum               float64
 	periodSub               float64
-	trailingValue           float64
 	divider                 float64
+	lookbackTotal           int32
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
@@ -315,11 +314,11 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var j int32
-	var rw int32
 	var tempReal float64
+	var weight float64
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
-	var lookbackWin int32
+	var lookbackTotal int32
 	var periodSub float64
 	var periodSum float64
 	var winCap_j int32
@@ -330,23 +329,19 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 		return sp.cur_outReal, nil
 	}
 	sp.win_j_inReal[sp.winPos_j] = inReal
-	tempReal = inReal
-	sp.periodSub += tempReal
-	sp.periodSub -= sp.trailingValue
-	sp.periodSum += float64(tempReal * float64(sp.optInTimePeriod))
-	sp.barsSinceReseed -= 1
-	if sp.barsSinceReseed <= 0 {
-		sp.barsSinceReseed = 8 * sp.optInTimePeriod
+	sp.barsUntilAnchor -= 1
+	if sp.barsUntilAnchor <= 0 {
+		sp.barsUntilAnchor = 6 * sp.optInTimePeriod
 		sp.periodSub = 0.0
 		sp.periodSum = 0.0
-		rw = 1
-		lookbackWin = sp.lookbackWin
+		weight = 1.0
+		lookbackTotal = sp.lookbackTotal
 		periodSub = sp.periodSub
 		periodSum = sp.periodSum
 		winCap_j = sp.winCap_j
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
-		for j = lookbackWin; j >= 0; j -= 1 {
+		for j = lookbackTotal; j >= 0; j -= 1 {
 			var _T3 int32
 			if winPos_j+winCap_j-j >= winCap_j {
 				_T3 = winPos_j + winCap_j - j - winCap_j
@@ -355,15 +350,18 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 			}
 			tempReal = win_j_inReal[_T3]
 			periodSub += tempReal
-			periodSum += float64(tempReal * float64(rw))
-			rw += 1
+			periodSum += float64(tempReal * weight)
+			weight += 1.0
 		}
 		sp.periodSub = periodSub
 		sp.periodSum = periodSum
+	} else {
+		tempReal = inReal
+		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		sp.periodSub += tempReal - sp.trailingValue
 	}
 	sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
 	sp.cur_outReal = sp.periodSum / sp.divider
-	sp.periodSum -= sp.periodSub
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
@@ -386,15 +384,17 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var j int32
-	var rw int32
 	var tempReal float64
-	var lookbackWin int32
+	var weight float64
+	var lookbackTotal int32
 	var winCap_j int32
 	var winPos_j int32
 	var win_j_inReal []float64
-	barsSinceReseed := sp.barsSinceReseed
+	barsUntilAnchor := sp.barsUntilAnchor
 	var cur_outReal float64
+	periodSub := sp.periodSub
 	periodSum := sp.periodSum
+	trailingValue := sp.trailingValue
 	var pkSlot0 int32
 	var pkVal0 float64
 	if sp.optInTimePeriod == 1 {
@@ -403,17 +403,16 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	}
 	pkSlot0 = sp.winPos_j
 	pkVal0 = inReal
-	tempReal = inReal
-	periodSum += float64(tempReal * float64(sp.optInTimePeriod))
-	barsSinceReseed -= 1
-	if barsSinceReseed <= 0 {
+	barsUntilAnchor -= 1
+	if barsUntilAnchor <= 0 {
+		periodSub = 0.0
 		periodSum = 0.0
-		rw = 1
-		lookbackWin = sp.lookbackWin
+		weight = 1.0
+		lookbackTotal = sp.lookbackTotal
 		winCap_j = sp.winCap_j
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
-		for j = lookbackWin; j >= 0; j -= 1 {
+		for j = lookbackTotal; j >= 0; j -= 1 {
 			var _T0 int32
 			if winPos_j+winCap_j-j >= winCap_j {
 				_T0 = winPos_j + winCap_j - j - winCap_j
@@ -433,9 +432,14 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 				_T2 = pkVal0
 			}
 			tempReal = _T2
-			periodSum += float64(tempReal * float64(rw))
-			rw += 1
+			periodSub += tempReal
+			periodSum += float64(tempReal * weight)
+			weight += 1.0
 		}
+	} else {
+		tempReal = inReal
+		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		periodSub += tempReal - trailingValue
 	}
 	cur_outReal = periodSum / sp.divider
 	return cur_outReal, nil
@@ -458,16 +462,14 @@ func (sp *WMAStream) Clone() *WMAStream {
 func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var inIdx int32
 	var outIdx int32
-	var i int32
 	var trailingIdx int32
 	var j int32
-	var rw int32
-	var lookbackWin int32
-	var barsSinceReseed int32
+	var barsUntilAnchor int32
+	var trailingValue float64
 	var periodSum float64
 	var periodSub float64
 	var tempReal float64
-	var trailingValue float64
+	var weight float64
 	var divider float64
 	var lookbackTotal int32
 	if len(inReal) > IndexMax+1 {
@@ -494,12 +496,12 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 			return InsufficientHistory
 		}
 		sp.optInTimePeriod = optInTimePeriod
-		sp.lookbackWin = 0
-		sp.barsSinceReseed = 0
+		sp.barsUntilAnchor = 0
+		sp.trailingValue = 0
 		sp.periodSum = 0
 		sp.periodSub = 0
-		sp.trailingValue = 0
 		sp.divider = 0
+		sp.lookbackTotal = 0
 		sp.ringPos_trailingIdx = 0
 		sp.ringCap_trailingIdx = 0
 		sp.ring_trailingIdx_inReal = make([]float64, 1)
@@ -530,43 +532,33 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 	divider = float64(float64(optInTimePeriod)*float64(optInTimePeriod+1)) / 2.0
 	outIdx = 0
 	trailingIdx = startIdx - lookbackTotal
-	lookbackWin = optInTimePeriod - 1
-	periodSub = 0.0
-	periodSum = periodSub
-	inIdx = trailingIdx
-	i = 1
-	for inIdx < startIdx {
-		tempReal = inReal[inIdx]
-		inIdx += 1
-		periodSub += tempReal
-		periodSum += float64(tempReal * float64(i))
-		i += 1
-	}
-	barsSinceReseed = 8 * optInTimePeriod
+	inIdx = startIdx
 	trailingValue = 0.0
+	periodSub = trailingValue
+	periodSum = periodSub
+	barsUntilAnchor = 1
 	for inIdx <= endIdx {
-		tempReal = inReal[inIdx]
-		periodSub += tempReal
-		periodSub -= trailingValue
-		periodSum += float64(tempReal * float64(optInTimePeriod))
-		barsSinceReseed -= 1
-		if barsSinceReseed <= 0 {
-			barsSinceReseed = 8 * optInTimePeriod
+		barsUntilAnchor -= 1
+		if barsUntilAnchor <= 0 {
+			barsUntilAnchor = 6 * optInTimePeriod
 			periodSub = 0.0
 			periodSum = 0.0
-			rw = 1
-			for j = inIdx - lookbackWin; j <= inIdx; j += 1 {
+			weight = 1.0
+			for j = inIdx - lookbackTotal; j <= inIdx; j += 1 {
 				tempReal = inReal[j]
 				periodSub += tempReal
-				periodSum += float64(tempReal * float64(rw))
-				rw += 1
+				periodSum += float64(tempReal * weight)
+				weight += 1.0
 			}
+		} else {
+			tempReal = inReal[inIdx]
+			periodSum -= periodSub - float64(tempReal*float64(optInTimePeriod))
+			periodSub += tempReal - trailingValue
 		}
 		trailingValue = inReal[trailingIdx]
 		trailingIdx += 1
 		outReal[outIdx*outStride] = periodSum / divider
 		outIdx++
-		periodSum -= periodSub
 		inIdx += 1
 	}
 	*outNBElement = outIdx
@@ -577,19 +569,19 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	cap_j := lookbackWin + 1
+	cap_j := lookbackTotal + 1
 	if cap_j < 1 || cap_j > historyLen {
 		return InternalError
 	}
 	capWin_j_inReal := make([]float64, cap_j)
 	copy(capWin_j_inReal, inReal[historyLen-cap_j:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
-	sp.lookbackWin = lookbackWin
-	sp.barsSinceReseed = barsSinceReseed
+	sp.barsUntilAnchor = barsUntilAnchor
+	sp.trailingValue = trailingValue
 	sp.periodSum = periodSum
 	sp.periodSub = periodSub
-	sp.trailingValue = trailingValue
 	sp.divider = divider
+	sp.lookbackTotal = lookbackTotal
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal
@@ -683,60 +675,60 @@ func (c *Core) WMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal []f
 
 func wmaStepTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	var j int32
-	var rw int32
 	var tempReal float64
-	var lookbackWin int32
+	var weight float64
+	var lookbackTotal int32
 	var periodSub float64
 	var periodSum float64
-	tempReal = inReal
-	sp.periodSub += tempReal
-	sp.periodSub -= sp.trailingValue
-	sp.periodSum += float64(tempReal * float64(sp.optInTimePeriod))
-	sp.barsSinceReseed -= 1
-	if sp.barsSinceReseed <= 0 {
-		sp.barsSinceReseed = 8 * sp.optInTimePeriod
+	sp.barsUntilAnchor -= 1
+	if sp.barsUntilAnchor <= 0 {
+		sp.barsUntilAnchor = 6 * sp.optInTimePeriod
 		sp.periodSub = 0.0
 		sp.periodSum = 0.0
-		rw = 1
-		lookbackWin = sp.lookbackWin
+		weight = 1.0
+		lookbackTotal = sp.lookbackTotal
 		periodSub = sp.periodSub
 		periodSum = sp.periodSum
-		for j = lookbackWin; j >= 0; j -= 1 {
+		for j = lookbackTotal; j >= 0; j -= 1 {
 			tempReal = tape[(tapeBase-j)&tapeMask]
 			periodSub += tempReal
-			periodSum += float64(tempReal * float64(rw))
-			rw += 1
+			periodSum += float64(tempReal * weight)
+			weight += 1.0
 		}
 		sp.periodSub = periodSub
 		sp.periodSum = periodSum
+	} else {
+		tempReal = inReal
+		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		sp.periodSub += tempReal - sp.trailingValue
 	}
 	sp.trailingValue = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 	sp.cur_outReal = sp.periodSum / sp.divider
-	sp.periodSum -= sp.periodSub
 	sp.outRangeCount++
 	return sp.cur_outReal
 }
 
 func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
 	var j int32
-	var rw int32
 	var tempReal float64
-	var lookbackWin int32
-	barsSinceReseed := sp.barsSinceReseed
+	var weight float64
+	var lookbackTotal int32
+	barsUntilAnchor := sp.barsUntilAnchor
 	var cur_outReal float64
+	periodSub := sp.periodSub
 	periodSum := sp.periodSum
+	trailingValue := sp.trailingValue
 	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal
-	tempReal = inReal
-	periodSum += float64(tempReal * float64(sp.optInTimePeriod))
-	barsSinceReseed -= 1
-	if barsSinceReseed <= 0 {
+	barsUntilAnchor -= 1
+	if barsUntilAnchor <= 0 {
+		periodSub = 0.0
 		periodSum = 0.0
-		rw = 1
-		lookbackWin = sp.lookbackWin
-		for j = lookbackWin; j >= 0; j -= 1 {
+		weight = 1.0
+		lookbackTotal = sp.lookbackTotal
+		for j = lookbackTotal; j >= 0; j -= 1 {
 			var _T4 float64
 			if (tapeBase-j)&tapeMask != pkSlot0 {
 				_T4 = tape[(tapeBase-j)&tapeMask]
@@ -744,9 +736,14 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 				_T4 = pkVal0
 			}
 			tempReal = _T4
-			periodSum += float64(tempReal * float64(rw))
-			rw += 1
+			periodSub += tempReal
+			periodSum += float64(tempReal * weight)
+			weight += 1.0
 		}
+	} else {
+		tempReal = inReal
+		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		periodSub += tempReal - trailingValue
 	}
 	cur_outReal = periodSum / sp.divider
 	return cur_outReal, nil
