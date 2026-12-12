@@ -42,6 +42,27 @@ updates:
     cooldown:
       default-days: 7
 
+  # A RUSTSEC advisory raises no alert until GitHub's database has it too, so
+  # these bumps are what clears the others. Lockfiles only: `ta-lib` pins its
+  # `ta-lib-dispatch` release exactly, on purpose.
+  - package-ecosystem: "cargo"
+    directories:
+      - "/ta_codegen/generator"
+      - "/ta_codegen/output/rust"
+    target-branch: "dev"
+    versioning-strategy: "lockfile-only"
+    # The default is direct dependencies only.
+    allow:
+      - dependency-type: "all"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns:
+          - "*"
+
   - package-ecosystem: "github-actions"
     directories:
       - "/"
