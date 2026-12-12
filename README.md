@@ -4,11 +4,6 @@ TA-Lib implements the standard technical analysis algorithms used across the
 industry since 2001, and is often the reference other libraries test their
 results against.
 
-Official packages of this project: `npm install ta-lib` (TypeScript and JavaScript),
-`cargo add ta-lib` (Rust), `dotnet add package TA-Lib` (C#), `io.github.ta-lib:ta-lib` on Maven
-Central (Java), `go get ta-lib.github.io/go` (Go), and `pip install TA-Lib` for the Python wrapper.
-For C/C++, see [Install](#install).
-
 [![release](https://img.shields.io/github/v/release/TA-Lib/ta-lib?color=brightgreen)](https://github.com/TA-Lib/ta-lib/releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/TA-Lib/ta-lib/badge)](https://scorecard.dev/viewer/?uri=github.com/TA-Lib/ta-lib)
 [![Discord chat](https://img.shields.io/discord/1038616996062953554.svg?logo=discord&style=flat-square)](https://discord.gg/Erb6SwsVbH)
@@ -61,6 +56,20 @@ automation and generated bindings.
 - No third-party dependencies.
 - All native implementations are generated from one source and tested against
   the C reference.
+
+## Install
+
+| Docs | Official Packages |
+|---|---|
+| [C/C++](https://ta-lib.org/api/) | `brew install ta-lib`, `vcpkg install talib`, or [installers and packages](https://ta-lib.org/install/c/) |
+| [Java](https://ta-lib.org/api/java/) | `io.github.ta-lib:ta-lib` ([Maven Central](https://central.sonatype.com/artifact/io.github.ta-lib/ta-lib)) |
+| [C#](https://ta-lib.org/api/csharp/) | `dotnet add package TA-Lib` ([NuGet](https://www.nuget.org/packages/TA-Lib)) |
+| [Rust](https://ta-lib.org/api/rust/) | `cargo add ta-lib` ([crates.io](https://crates.io/crates/ta-lib)) |
+| [TypeScript](https://ta-lib.org/api/typescript/) | `npm install ta-lib` ([npm](https://www.npmjs.com/package/ta-lib)) |
+| [Go](https://ta-lib.org/api/go/) | `go get ta-lib.github.io/go` ([pkg.go.dev](https://pkg.go.dev/ta-lib.github.io/go)) |
+| [Python](https://github.com/TA-Lib/ta-lib-python) | `pip install TA-Lib` ([PyPI](https://pypi.org/project/TA-Lib/)), a wrapper of this library |
+
+Community wrappers: [R, Ruby, PHP and more](https://ta-lib.org/install/#wrappers).
 
 ## Example
 
@@ -157,19 +166,6 @@ double p = s.Peek(formingClose);     // bar still forming; state unchanged
 [API](https://ta-lib.org/api/csharp/) · [Streaming](https://ta-lib.org/api/csharp/stream/)
 
 </details>
-
-## Install
-
-| Language | |
-|---|---|
-| C/C++ | `brew install ta-lib`, `vcpkg install talib`, or [installers and packages](https://ta-lib.org/install/c/) |
-| Java | [Maven Central](https://central.sonatype.com/artifact/io.github.ta-lib/ta-lib) |
-| C# | [NuGet](https://www.nuget.org/packages/TA-Lib) |
-| Rust | [crates.io](https://crates.io/crates/ta-lib) |
-| TypeScript | `npm install ta-lib` ([npm](https://www.npmjs.com/package/ta-lib)) |
-| Go | `go get ta-lib.github.io/go` ([API](https://ta-lib.org/api/go/)) |
-| Python | `pip install TA-Lib` ([ta-lib-python](https://github.com/TA-Lib/ta-lib-python), a wrapper of this library) |
-| Others | [R, Ruby, PHP and more](https://ta-lib.org/install/#wrappers) |
 
 ## Links
 
