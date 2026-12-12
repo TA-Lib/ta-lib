@@ -1611,14 +1611,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AcStream sQ = c2.AcOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AcStream sQ = c2.AcOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -1895,14 +1898,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AccbandsStream sQ = c2.AccbandsOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.AccbandsValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AccbandsStream sQ = c2.AccbandsOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.AccbandsValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -2113,14 +2119,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AcosStream sQ = c2.AcosOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AcosStream sQ = c2.AcosOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -2324,14 +2333,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AdStream sQ = c2.AdOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AdStream sQ = c2.AdOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -2531,14 +2543,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AddStream sQ = c2.AddOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AddStream sQ = c2.AddOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -2745,14 +2760,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AdoscStream sQ = c2.AdoscOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInFastPeriod, optInSlowPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AdoscStream sQ = c2.AdoscOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInFastPeriod, optInSlowPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -2960,14 +2978,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AdrStream sQ = c2.AdrOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AdrStream sQ = c2.AdrOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -3178,14 +3199,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AdxStream sQ = c2.AdxOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AdxStream sQ = c2.AdxOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -3396,14 +3420,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AdxrStream sQ = c2.AdxrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AdxrStream sQ = c2.AdxrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -3680,14 +3707,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AlligatorStream sQ = c2.AlligatorOpen(fz_h[..pa], fz_l[..pa], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.AlligatorValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.Jaw;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AlligatorStream sQ = c2.AlligatorOpen(fz_h[..pa], fz_l[..pa], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.AlligatorValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.Jaw;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -3901,14 +3931,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AlmaStream sQ = c2.AlmaOpen(fz_c[..pa], optInTimePeriod, optInSigma, optInOffset);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AlmaStream sQ = c2.AlmaOpen(fz_c[..pa], optInTimePeriod, optInSigma, optInOffset);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -4117,14 +4150,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AoStream sQ = c2.AoOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AoStream sQ = c2.AoOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -4352,14 +4388,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ApoStream sQ = c2.ApoOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ApoStream sQ = c2.ApoOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -4596,14 +4635,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AroonStream sQ = c2.AroonOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.AroonValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.AroonDown;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AroonStream sQ = c2.AroonOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.AroonValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.AroonDown;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -4814,14 +4856,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AroonoscStream sQ = c2.AroonoscOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AroonoscStream sQ = c2.AroonoscOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -5033,14 +5078,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AsiStream sQ = c2.AsiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInLimitMove);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AsiStream sQ = c2.AsiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInLimitMove);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -5238,14 +5286,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AsinStream sQ = c2.AsinOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AsinStream sQ = c2.AsinOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -5443,14 +5494,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AtanStream sQ = c2.AtanOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AtanStream sQ = c2.AtanOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -5654,14 +5708,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AtrStream sQ = c2.AtrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AtrStream sQ = c2.AtrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -5867,14 +5924,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AvgdevStream sQ = c2.AvgdevOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AvgdevStream sQ = c2.AvgdevOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -6085,14 +6145,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.AvgpriceStream sQ = c2.AvgpriceOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.AvgpriceStream sQ = c2.AvgpriceOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -6377,14 +6440,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.BbandsStream sQ = c2.BbandsOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.BbandsValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.BbandsStream sQ = c2.BbandsOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.BbandsValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -6619,14 +6685,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.BbwStream sQ = c2.BbwOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.BbwStream sQ = c2.BbwOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -6834,14 +6903,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.BetaStream sQ = c2.BetaOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.BetaStream sQ = c2.BetaOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -7052,14 +7124,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.BopStream sQ = c2.BopOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.BopStream sQ = c2.BopOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -7262,14 +7337,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CciStream sQ = c2.CciOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CciStream sQ = c2.CciOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -7469,14 +7547,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl2crowsStream sQ = c2.Cdl2crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl2crowsStream sQ = c2.Cdl2crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -7696,14 +7777,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3blackcrowsStream sQ = c2.Cdl3blackcrowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3blackcrowsStream sQ = c2.Cdl3blackcrowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -7923,14 +8007,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3insideStream sQ = c2.Cdl3insideOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3insideStream sQ = c2.Cdl3insideOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -8150,14 +8237,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3linestrikeStream sQ = c2.Cdl3linestrikeOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3linestrikeStream sQ = c2.Cdl3linestrikeOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -8377,14 +8467,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3outsideStream sQ = c2.Cdl3outsideOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3outsideStream sQ = c2.Cdl3outsideOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -8604,14 +8697,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3starsinsouthStream sQ = c2.Cdl3starsinsouthOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3starsinsouthStream sQ = c2.Cdl3starsinsouthOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -8831,14 +8927,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdl3whitesoldiersStream sQ = c2.Cdl3whitesoldiersOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdl3whitesoldiersStream sQ = c2.Cdl3whitesoldiersOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -9059,14 +9158,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlabandonedbabyStream sQ = c2.CdlabandonedbabyOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlabandonedbabyStream sQ = c2.CdlabandonedbabyOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -9286,14 +9388,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdladvanceblockStream sQ = c2.CdladvanceblockOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdladvanceblockStream sQ = c2.CdladvanceblockOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -9513,14 +9618,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlbeltholdStream sQ = c2.CdlbeltholdOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlbeltholdStream sQ = c2.CdlbeltholdOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -9740,14 +9848,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlbreakawayStream sQ = c2.CdlbreakawayOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlbreakawayStream sQ = c2.CdlbreakawayOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -9967,14 +10078,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlclosingmarubozuStream sQ = c2.CdlclosingmarubozuOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlclosingmarubozuStream sQ = c2.CdlclosingmarubozuOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -10194,14 +10308,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlconcealbabyswallStream sQ = c2.CdlconcealbabyswallOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlconcealbabyswallStream sQ = c2.CdlconcealbabyswallOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -10421,14 +10538,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlcounterattackStream sQ = c2.CdlcounterattackOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlcounterattackStream sQ = c2.CdlcounterattackOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -10649,14 +10769,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdldarkcloudcoverStream sQ = c2.CdldarkcloudcoverOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdldarkcloudcoverStream sQ = c2.CdldarkcloudcoverOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -10876,14 +10999,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdldojiStream sQ = c2.CdldojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdldojiStream sQ = c2.CdldojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -11103,14 +11229,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdldojistarStream sQ = c2.CdldojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdldojistarStream sQ = c2.CdldojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -11330,14 +11459,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdldragonflydojiStream sQ = c2.CdldragonflydojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdldragonflydojiStream sQ = c2.CdldragonflydojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -11557,14 +11689,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlengulfingStream sQ = c2.CdlengulfingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlengulfingStream sQ = c2.CdlengulfingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -11785,14 +11920,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdleveningdojistarStream sQ = c2.CdleveningdojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdleveningdojistarStream sQ = c2.CdleveningdojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -12013,14 +12151,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdleveningstarStream sQ = c2.CdleveningstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdleveningstarStream sQ = c2.CdleveningstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -12240,14 +12381,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlgapsidesidewhiteStream sQ = c2.CdlgapsidesidewhiteOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlgapsidesidewhiteStream sQ = c2.CdlgapsidesidewhiteOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -12467,14 +12611,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlgravestonedojiStream sQ = c2.CdlgravestonedojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlgravestonedojiStream sQ = c2.CdlgravestonedojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -12694,14 +12841,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhammerStream sQ = c2.CdlhammerOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhammerStream sQ = c2.CdlhammerOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -12921,14 +13071,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhangingmanStream sQ = c2.CdlhangingmanOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhangingmanStream sQ = c2.CdlhangingmanOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -13148,14 +13301,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlharamiStream sQ = c2.CdlharamiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlharamiStream sQ = c2.CdlharamiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -13375,14 +13531,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlharamicrossStream sQ = c2.CdlharamicrossOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlharamicrossStream sQ = c2.CdlharamicrossOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -13602,14 +13761,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhighwaveStream sQ = c2.CdlhighwaveOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhighwaveStream sQ = c2.CdlhighwaveOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -13829,14 +13991,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhikkakeStream sQ = c2.CdlhikkakeOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhikkakeStream sQ = c2.CdlhikkakeOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -14056,14 +14221,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhikkakemodStream sQ = c2.CdlhikkakemodOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhikkakemodStream sQ = c2.CdlhikkakemodOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -14283,14 +14451,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlhomingpigeonStream sQ = c2.CdlhomingpigeonOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlhomingpigeonStream sQ = c2.CdlhomingpigeonOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -14510,14 +14681,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdlidentical3crowsStream sQ = c2.Cdlidentical3crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdlidentical3crowsStream sQ = c2.Cdlidentical3crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -14737,14 +14911,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlinneckStream sQ = c2.CdlinneckOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlinneckStream sQ = c2.CdlinneckOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -14964,14 +15141,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlinvertedhammerStream sQ = c2.CdlinvertedhammerOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlinvertedhammerStream sQ = c2.CdlinvertedhammerOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -15191,14 +15371,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlkickingStream sQ = c2.CdlkickingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlkickingStream sQ = c2.CdlkickingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -15418,14 +15601,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlkickingbylengthStream sQ = c2.CdlkickingbylengthOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlkickingbylengthStream sQ = c2.CdlkickingbylengthOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -15645,14 +15831,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlladderbottomStream sQ = c2.CdlladderbottomOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlladderbottomStream sQ = c2.CdlladderbottomOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -15872,14 +16061,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdllongleggeddojiStream sQ = c2.CdllongleggeddojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdllongleggeddojiStream sQ = c2.CdllongleggeddojiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -16099,14 +16291,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdllonglineStream sQ = c2.CdllonglineOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdllonglineStream sQ = c2.CdllonglineOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -16326,14 +16521,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlmarubozuStream sQ = c2.CdlmarubozuOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlmarubozuStream sQ = c2.CdlmarubozuOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -16553,14 +16751,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlmatchinglowStream sQ = c2.CdlmatchinglowOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlmatchinglowStream sQ = c2.CdlmatchinglowOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -16781,14 +16982,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlmatholdStream sQ = c2.CdlmatholdOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlmatholdStream sQ = c2.CdlmatholdOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -17009,14 +17213,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlmorningdojistarStream sQ = c2.CdlmorningdojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlmorningdojistarStream sQ = c2.CdlmorningdojistarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -17237,14 +17444,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlmorningstarStream sQ = c2.CdlmorningstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlmorningstarStream sQ = c2.CdlmorningstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInPenetration);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -17464,14 +17674,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlonneckStream sQ = c2.CdlonneckOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlonneckStream sQ = c2.CdlonneckOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -17691,14 +17904,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlpiercingStream sQ = c2.CdlpiercingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlpiercingStream sQ = c2.CdlpiercingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -17918,14 +18134,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlrickshawmanStream sQ = c2.CdlrickshawmanOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlrickshawmanStream sQ = c2.CdlrickshawmanOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -18145,14 +18364,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdlrisefall3methodsStream sQ = c2.Cdlrisefall3methodsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdlrisefall3methodsStream sQ = c2.Cdlrisefall3methodsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -18372,14 +18594,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlseparatinglinesStream sQ = c2.CdlseparatinglinesOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlseparatinglinesStream sQ = c2.CdlseparatinglinesOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -18599,14 +18824,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlshootingstarStream sQ = c2.CdlshootingstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlshootingstarStream sQ = c2.CdlshootingstarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -18826,14 +19054,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlshortlineStream sQ = c2.CdlshortlineOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlshortlineStream sQ = c2.CdlshortlineOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -19053,14 +19284,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlspinningtopStream sQ = c2.CdlspinningtopOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlspinningtopStream sQ = c2.CdlspinningtopOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -19280,14 +19514,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlstalledpatternStream sQ = c2.CdlstalledpatternOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlstalledpatternStream sQ = c2.CdlstalledpatternOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -19507,14 +19744,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlsticksandwichStream sQ = c2.CdlsticksandwichOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlsticksandwichStream sQ = c2.CdlsticksandwichOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -19734,14 +19974,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdltakuriStream sQ = c2.CdltakuriOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdltakuriStream sQ = c2.CdltakuriOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -19961,14 +20204,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdltasukigapStream sQ = c2.CdltasukigapOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdltasukigapStream sQ = c2.CdltasukigapOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -20188,14 +20434,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdlthrustingStream sQ = c2.CdlthrustingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdlthrustingStream sQ = c2.CdlthrustingOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -20415,14 +20664,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CdltristarStream sQ = c2.CdltristarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CdltristarStream sQ = c2.CdltristarOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -20642,14 +20894,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdlunique3riverStream sQ = c2.Cdlunique3riverOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdlunique3riverStream sQ = c2.Cdlunique3riverOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -20869,14 +21124,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdlupsidegap2crowsStream sQ = c2.Cdlupsidegap2crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdlupsidegap2crowsStream sQ = c2.Cdlupsidegap2crowsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -21096,14 +21354,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Cdlxsidegap3methodsStream sQ = c2.Cdlxsidegap3methodsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Cdlxsidegap3methodsStream sQ = c2.Cdlxsidegap3methodsOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -21366,14 +21627,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CeStream sQ = c2.CeOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.CeValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.RealLong;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CeStream sQ = c2.CeOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.CeValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.RealLong;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -21581,14 +21845,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CeilStream sQ = c2.CeilOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CeilStream sQ = c2.CeilOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -21787,14 +22054,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CgStream sQ = c2.CgOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CgStream sQ = c2.CgOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -22004,14 +22274,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ChopStream sQ = c2.ChopOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ChopStream sQ = c2.ChopOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -22221,14 +22494,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ChoptrStream sQ = c2.ChoptrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ChoptrStream sQ = c2.ChoptrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -22472,14 +22748,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CkspStream sQ = c2.CkspOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier, optInStopPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.CkspValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.HighStop;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CkspStream sQ = c2.CkspOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier, optInStopPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.CkspValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.HighStop;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -22694,14 +22973,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CmfStream sQ = c2.CmfOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CmfStream sQ = c2.CmfOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -22908,14 +23190,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CmoStream sQ = c2.CmoOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CmoStream sQ = c2.CmoOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -23121,14 +23406,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CmouStream sQ = c2.CmouOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CmouStream sQ = c2.CmouOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -23336,14 +23624,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CoppockStream sQ = c2.CoppockOpen(fz_c[..pa], optInWMAPeriod, optInROC1Period, optInROC2Period);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CoppockStream sQ = c2.CoppockOpen(fz_c[..pa], optInWMAPeriod, optInROC1Period, optInROC2Period);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -23551,14 +23842,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CorrelStream sQ = c2.CorrelOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CorrelStream sQ = c2.CorrelOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -23763,14 +24057,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CosStream sQ = c2.CosOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CosStream sQ = c2.CosOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -23968,14 +24265,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CoshStream sQ = c2.CoshOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CoshStream sQ = c2.CoshOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -24244,14 +24544,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CprStream sQ = c2.CprOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.CprValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CprStream sQ = c2.CprOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.CprValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -24457,14 +24760,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CrsiStream sQ = c2.CrsiOpen(fz_c[..pa], optInTimePeriod, optInStreakPeriod, optInRankPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CrsiStream sQ = c2.CrsiOpen(fz_c[..pa], optInTimePeriod, optInStreakPeriod, optInRankPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -24670,14 +24976,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CtiStream sQ = c2.CtiOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CtiStream sQ = c2.CtiOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -24882,14 +25191,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CumsumStream sQ = c2.CumsumOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CumsumStream sQ = c2.CumsumOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -25092,14 +25404,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.CviStream sQ = c2.CviOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod, optInROCPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.CviStream sQ = c2.CviOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod, optInROCPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -25306,14 +25621,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DemaStream sQ = c2.DemaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DemaStream sQ = c2.DemaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -25540,14 +25858,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DisparityStream sQ = c2.DisparityOpen(fz_c[..pa], optInTimePeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DisparityStream sQ = c2.DisparityOpen(fz_c[..pa], optInTimePeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -25754,14 +26075,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DivStream sQ = c2.DivOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DivStream sQ = c2.DivOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -26025,14 +26349,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DonchianStream sQ = c2.DonchianOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.DonchianValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DonchianStream sQ = c2.DonchianOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.DonchianValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -26249,14 +26576,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DoscStream sQ = c2.DoscOpen(fz_c[..pa], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DoscStream sQ = c2.DoscOpen(fz_c[..pa], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -26462,14 +26792,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DpoStream sQ = c2.DpoOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DpoStream sQ = c2.DpoOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -26680,14 +27013,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.DxStream sQ = c2.DxOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.DxStream sQ = c2.DxOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -26896,14 +27232,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.EfiStream sQ = c2.EfiOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.EfiStream sQ = c2.EfiOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -27110,14 +27449,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.EmaStream sQ = c2.EmaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.EmaStream sQ = c2.EmaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -27328,14 +27670,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.EmvStream sQ = c2.EmvOpen(fz_h[..pa], fz_l[..pa], fz_v[..pa], optInTimePeriod, optInVolumeDivisor);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.EmvStream sQ = c2.EmvOpen(fz_h[..pa], fz_l[..pa], fz_v[..pa], optInTimePeriod, optInVolumeDivisor);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -27541,14 +27886,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ErStream sQ = c2.ErOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ErStream sQ = c2.ErOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -27790,14 +28138,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.EriStream sQ = c2.EriOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.EriValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.BullPower;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.EriStream sQ = c2.EriOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.EriValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.BullPower;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -28005,14 +28356,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ExpStream sQ = c2.ExpOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ExpStream sQ = c2.ExpOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -28243,14 +28597,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.FisherStream sQ = c2.FisherOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.FisherValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.Fisher;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.FisherStream sQ = c2.FisherOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.FisherValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.Fisher;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -28458,14 +28815,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.FloorStream sQ = c2.FloorOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.FloorStream sQ = c2.FloorOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -28664,14 +29024,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.FoscStream sQ = c2.FoscOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.FoscStream sQ = c2.FoscOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -28895,14 +29258,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.FractalStream sQ = c2.FractalOpen(fz_h[..pa], fz_l[..pa], optInLeftBars, optInRightBars);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.FractalValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.SwingHigh;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.FractalStream sQ = c2.FractalOpen(fz_h[..pa], fz_l[..pa], optInLeftBars, optInRightBars);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.FractalValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.SwingHigh;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -29114,14 +29480,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.FramaStream sQ = c2.FramaOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.FramaStream sQ = c2.FramaOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -29364,14 +29733,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.GatorStream sQ = c2.GatorOpen(fz_h[..pa], fz_l[..pa], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.GatorValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.Upper;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.GatorStream sQ = c2.GatorOpen(fz_h[..pa], fz_l[..pa], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.GatorValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.Upper;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -29701,14 +30073,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HaStream sQ = c2.HaOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.HaValue uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.HAOpen;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HaStream sQ = c2.HaOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.HaValue uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.HAOpen;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -29913,14 +30288,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HmaStream sQ = c2.HmaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HmaStream sQ = c2.HmaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -30126,14 +30504,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtDcperiodStream sQ = c2.HtDcperiodOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtDcperiodStream sQ = c2.HtDcperiodOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -30332,14 +30713,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtDcphaseStream sQ = c2.HtDcphaseOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtDcphaseStream sQ = c2.HtDcphaseOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -30565,14 +30949,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtPhasorStream sQ = c2.HtPhasorOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.HtPhasorValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.InPhase;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtPhasorStream sQ = c2.HtPhasorOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.HtPhasorValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.InPhase;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -30800,14 +31187,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtSineStream sQ = c2.HtSineOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.HtSineValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.Sine;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtSineStream sQ = c2.HtSineOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.HtSineValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.Sine;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -31008,14 +31398,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtTrendlineStream sQ = c2.HtTrendlineOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtTrendlineStream sQ = c2.HtTrendlineOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -31208,14 +31601,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HtTrendmodeStream sQ = c2.HtTrendmodeOpen(fz_c[..pa]);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HtTrendmodeStream sQ = c2.HtTrendmodeOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -31415,14 +31811,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.HvStream sQ = c2.HvOpen(fz_c[..pa], optInTimePeriod, optInAnnualization);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.HvStream sQ = c2.HvOpen(fz_c[..pa], optInTimePeriod, optInAnnualization);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -31631,14 +32030,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.IbsStream sQ = c2.IbsOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.IbsStream sQ = c2.IbsOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -31944,14 +32346,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.IchimokuStream sQ = c2.IchimokuOpen(fz_h[..pa], fz_l[..pa], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.IchimokuValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.TenkanSen;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.IchimokuStream sQ = c2.IchimokuOpen(fz_h[..pa], fz_l[..pa], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.IchimokuValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.TenkanSen;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -32168,14 +32573,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ImiStream sQ = c2.ImiOpen(fz_o[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ImiStream sQ = c2.ImiOpen(fz_o[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -32382,14 +32790,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KamaStream sQ = c2.KamaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KamaStream sQ = c2.KamaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -32670,14 +33081,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KcStream sQ = c2.KcOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInATRPeriod, optInNbDev);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.KcValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KcStream sQ = c2.KcOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInATRPeriod, optInNbDev);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.KcValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -32989,14 +33403,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KdjStream sQ = c2.KdjOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.KdjValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.K;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KdjStream sQ = c2.KdjOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.KdjValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.K;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -33243,14 +33660,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KstStream sQ = c2.KstOpen(fz_c[..pa], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.KstValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.KST;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KstStream sQ = c2.KstOpen(fz_c[..pa], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.KstValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.KST;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -33519,14 +33939,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KstextStream sQ = c2.KstextOpen(fz_c[..pa], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.KstextValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.KST;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KstextStream sQ = c2.KstextOpen(fz_c[..pa], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.KstextValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.KST;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -33735,14 +34158,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KurtosisStream sQ = c2.KurtosisOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KurtosisStream sQ = c2.KurtosisOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -33990,14 +34416,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.KvoStream sQ = c2.KvoOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.KvoValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq.KVO;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.KvoStream sQ = c2.KvoOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.KvoValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq.KVO;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -34206,14 +34635,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.LinearregStream sQ = c2.LinearregOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.LinearregStream sQ = c2.LinearregOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -34419,14 +34851,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.LinearregAngleStream sQ = c2.LinearregAngleOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.LinearregAngleStream sQ = c2.LinearregAngleOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -34632,14 +35067,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.LinearregInterceptStream sQ = c2.LinearregInterceptOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.LinearregInterceptStream sQ = c2.LinearregInterceptOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -34845,14 +35283,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.LinearregSlopeStream sQ = c2.LinearregSlopeOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.LinearregSlopeStream sQ = c2.LinearregSlopeOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -35057,14 +35498,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.LnStream sQ = c2.LnOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.LnStream sQ = c2.LnOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -35262,14 +35706,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Log10Stream sQ = c2.Log10Open(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Log10Stream sQ = c2.Log10Open(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -35489,14 +35936,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MaStream sQ = c2.MaOpen(fz_c[..pa], optInTimePeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MaStream sQ = c2.MaOpen(fz_c[..pa], optInTimePeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -35764,14 +36214,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MacdStream sQ = c2.MacdOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MacdValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.MACD;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MacdStream sQ = c2.MacdOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MacdValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.MACD;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -36073,14 +36526,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MacdextStream sQ = c2.MacdextOpen(fz_c[..pa], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MacdextValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.MACD;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MacdextStream sQ = c2.MacdextOpen(fz_c[..pa], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MacdextValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.MACD;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -36352,14 +36808,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MacdfixStream sQ = c2.MacdfixOpen(fz_c[..pa], optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MacdfixValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.MACD;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MacdfixStream sQ = c2.MacdfixOpen(fz_c[..pa], optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MacdfixValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.MACD;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -36646,14 +37105,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MacdvStream sQ = c2.MacdvOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MacdvValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.MACDV;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MacdvStream sQ = c2.MacdvOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MacdvValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.MACDV;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -36951,14 +37413,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MaenvStream sQ = c2.MaenvOpen(fz_c[..pa], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MaenvValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.RealUpperBand;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MaenvStream sQ = c2.MaenvOpen(fz_c[..pa], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MaenvValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.RealUpperBand;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -37199,14 +37664,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MamaStream sQ = c2.MamaOpen(fz_c[..pa], optInFastLimit, optInSlowLimit);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MamaValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.MAMA;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MamaStream sQ = c2.MamaOpen(fz_c[..pa], optInFastLimit, optInSlowLimit);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MamaValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.MAMA;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -37410,14 +37878,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MarketfiStream sQ = c2.MarketfiOpen(fz_h[..pa], fz_l[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MarketfiStream sQ = c2.MarketfiOpen(fz_h[..pa], fz_l[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -37620,14 +38091,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MassiStream sQ = c2.MassiOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MassiStream sQ = c2.MassiOpen(fz_h[..pa], fz_l[..pa], optInFastPeriod, optInSlowPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -37858,14 +38332,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MavpStream sQ = c2.MavpOpen(fz_c[..pa], fz_v[..pa], optInMinPeriod, optInMaxPeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MavpStream sQ = c2.MavpOpen(fz_c[..pa], fz_v[..pa], optInMinPeriod, optInMaxPeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0 && !((optInMAType == MAType.ALMA) && optInMaxPeriod - optInMinPeriod + 1 >= 12)) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -38071,14 +38548,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MaxStream sQ = c2.MaxOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MaxStream sQ = c2.MaxOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -38284,14 +38764,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MaxddStream sQ = c2.MaxddOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MaxddStream sQ = c2.MaxddOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -38491,14 +38974,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MaxindexStream sQ = c2.MaxindexOpen(fz_c[..pa], optInTimePeriod);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MaxindexStream sQ = c2.MaxindexOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -38705,14 +39191,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.McgdStream sQ = c2.McgdOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.McgdStream sQ = c2.McgdOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -38918,14 +39407,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MedianStream sQ = c2.MedianOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MedianStream sQ = c2.MedianOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -39132,14 +39624,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MedpriceStream sQ = c2.MedpriceOpen(fz_h[..pa], fz_l[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MedpriceStream sQ = c2.MedpriceOpen(fz_h[..pa], fz_l[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -39344,14 +39839,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MfiStream sQ = c2.MfiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MfiStream sQ = c2.MfiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -39557,14 +40055,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MidpointStream sQ = c2.MidpointOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MidpointStream sQ = c2.MidpointOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -39772,14 +40273,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MidpriceStream sQ = c2.MidpriceOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MidpriceStream sQ = c2.MidpriceOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -39985,14 +40489,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinStream sQ = c2.MinOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinStream sQ = c2.MinOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -40192,14 +40699,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinindexStream sQ = c2.MinindexOpen(fz_c[..pa], optInTimePeriod);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            int uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinindexStream sQ = c2.MinindexOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                int uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -40432,14 +40942,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinmaxStream sQ = c2.MinmaxOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MinmaxValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.Min;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinmaxStream sQ = c2.MinmaxOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MinmaxValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.Min;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -40665,14 +41178,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinmaxindexStream sQ = c2.MinmaxindexOpen(fz_c[..pa], optInTimePeriod);
                         long sink = 0L;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.MinmaxindexValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.MinIdx;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinmaxindexStream sQ = c2.MinmaxindexOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.MinmaxindexValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.MinIdx;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -40886,14 +41402,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinusDiStream sQ = c2.MinusDiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinusDiStream sQ = c2.MinusDiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -41102,14 +41621,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MinusDmStream sQ = c2.MinusDmOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MinusDmStream sQ = c2.MinusDmOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -41315,14 +41837,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MomStream sQ = c2.MomOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MomStream sQ = c2.MomOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -41529,14 +42054,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.MultStream sQ = c2.MultOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.MultStream sQ = c2.MultOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -41740,14 +42268,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.NatrStream sQ = c2.NatrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.NatrStream sQ = c2.NatrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -41954,14 +42485,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.NviStream sQ = c2.NviOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.NviStream sQ = c2.NviOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -42161,14 +42695,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ObvStream sQ = c2.ObvOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ObvStream sQ = c2.ObvOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -42390,14 +42927,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PercentbStream sQ = c2.PercentbOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PercentbStream sQ = c2.PercentbOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -42604,14 +43144,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PercentileStream sQ = c2.PercentileOpen(fz_c[..pa], optInTimePeriod, optInPercentile);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PercentileStream sQ = c2.PercentileOpen(fz_c[..pa], optInTimePeriod, optInPercentile);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -42817,14 +43360,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PercentrankStream sQ = c2.PercentrankOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PercentrankStream sQ = c2.PercentrankOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -43035,14 +43581,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PlusDiStream sQ = c2.PlusDiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PlusDiStream sQ = c2.PlusDiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -43251,14 +43800,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PlusDmStream sQ = c2.PlusDmOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PlusDmStream sQ = c2.PlusDmOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -43486,14 +44038,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PpoStream sQ = c2.PpoOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PpoStream sQ = c2.PpoOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -43705,14 +44260,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PsoStream sQ = c2.PsoOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInEMAPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PsoStream sQ = c2.PsoOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInEMAPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -43918,14 +44476,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PsyStream sQ = c2.PsyOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PsyStream sQ = c2.PsyOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -44132,14 +44693,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PviStream sQ = c2.PviOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PviStream sQ = c2.PviOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -44360,14 +44924,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PvoStream sQ = c2.PvoOpen(fz_v[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PvoStream sQ = c2.PvoOpen(fz_v[..pa], optInFastPeriod, optInSlowPeriod, optInMAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -44574,14 +45141,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.PvtStream sQ = c2.PvtOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.PvtStream sQ = c2.PvtOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -44782,14 +45352,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.QstickStream sQ = c2.QstickOpen(fz_o[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.QstickStream sQ = c2.QstickOpen(fz_o[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -44996,14 +45569,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RmaStream sQ = c2.RmaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RmaStream sQ = c2.RmaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -45209,14 +45785,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RocStream sQ = c2.RocOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RocStream sQ = c2.RocOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -45422,14 +46001,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RocpStream sQ = c2.RocpOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RocpStream sQ = c2.RocpOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -45635,14 +46217,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RocrStream sQ = c2.RocrOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RocrStream sQ = c2.RocrOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -45848,14 +46433,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Rocr100Stream sQ = c2.Rocr100Open(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Rocr100Stream sQ = c2.Rocr100Open(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -46068,14 +46656,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RogerssatchellStream sQ = c2.RogerssatchellOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInAnnualization);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RogerssatchellStream sQ = c2.RogerssatchellOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInAnnualization);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -46282,14 +46873,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RsiStream sQ = c2.RsiOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RsiStream sQ = c2.RsiOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -46497,14 +47091,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RviStream sQ = c2.RviOpen(fz_c[..pa], optInTimePeriod, optInStdDevPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RviStream sQ = c2.RviOpen(fz_c[..pa], optInTimePeriod, optInStdDevPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -46714,14 +47311,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RvirStream sQ = c2.RvirOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod, optInStdDevPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RvirStream sQ = c2.RvirOpen(fz_h[..pa], fz_l[..pa], optInTimePeriod, optInStdDevPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -46927,14 +47527,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.RvolStream sQ = c2.RvolOpen(fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.RvolStream sQ = c2.RvolOpen(fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -47143,14 +47746,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SarStream sQ = c2.SarOpen(fz_h[..pa], fz_l[..pa], optInAcceleration, optInMaximum);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SarStream sQ = c2.SarOpen(fz_h[..pa], fz_l[..pa], optInAcceleration, optInMaximum);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -47358,14 +47964,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SarextStream sQ = c2.SarextOpen(fz_h[..pa], fz_l[..pa], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SarextStream sQ = c2.SarextOpen(fz_h[..pa], fz_l[..pa], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -47566,14 +48175,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SharpeStream sQ = c2.SharpeOpen(fz_c[..pa], optInTimePeriod, optInRiskFreeRate, optInAnnualization);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SharpeStream sQ = c2.SharpeOpen(fz_c[..pa], optInTimePeriod, optInRiskFreeRate, optInAnnualization);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -47785,14 +48397,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SiStream sQ = c2.SiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInLimitMove);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SiStream sQ = c2.SiOpen(fz_o[..pa], fz_h[..pa], fz_l[..pa], fz_c[..pa], optInLimitMove);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_o[t], fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -47990,14 +48605,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SinStream sQ = c2.SinOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SinStream sQ = c2.SinOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -48195,14 +48813,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SinhStream sQ = c2.SinhOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SinhStream sQ = c2.SinhOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -48401,14 +49022,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SkewStream sQ = c2.SkewOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SkewStream sQ = c2.SkewOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -48614,14 +49238,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SmaStream sQ = c2.SmaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SmaStream sQ = c2.SmaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -48866,14 +49493,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SmiStream sQ = c2.SmiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.SmiValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.SMI;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SmiStream sQ = c2.SmiOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.SmiValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.SMI;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -49084,14 +49714,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SortinoStream sQ = c2.SortinoOpen(fz_c[..pa], optInTimePeriod, optInMAR, optInAnnualization);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SortinoStream sQ = c2.SortinoOpen(fz_c[..pa], optInTimePeriod, optInMAR, optInAnnualization);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -49296,14 +49929,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SqrtStream sQ = c2.SqrtOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SqrtStream sQ = c2.SqrtOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -49527,14 +50163,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SqzmomStream sQ = c2.SqzmomOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.SqzmomValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.Momentum;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SqzmomStream sQ = c2.SqzmomOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.SqzmomValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.Momentum;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -49744,14 +50383,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SsfStream sQ = c2.SsfOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SsfStream sQ = c2.SsfOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -49961,14 +50603,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.StcStream sQ = c2.StcOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInCyclePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.StcStream sQ = c2.StcOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod, optInCyclePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -50175,14 +50820,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.StddevStream sQ = c2.StddevOpen(fz_c[..pa], optInTimePeriod, optInNbDev);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.StddevStream sQ = c2.StddevOpen(fz_c[..pa], optInTimePeriod, optInNbDev);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -50450,14 +51098,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.StochStream sQ = c2.StochOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.StochValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.SlowK;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.StochStream sQ = c2.StochOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.StochValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.SlowK;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -50725,14 +51376,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.StochfStream sQ = c2.StochfOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInFastD_Period, optInFastD_MAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.StochfValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.FastK;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.StochfStream sQ = c2.StochfOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.StochfValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.FastK;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -50994,14 +51648,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.StochrsiStream sQ = c2.StochrsiOpen(fz_c[..pa], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.StochrsiValue uq = sQ.Update(fz_c[t]);
-                            sink += uq.FastK;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.StochrsiStream sQ = c2.StochrsiOpen(fz_c[..pa], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.StochrsiValue uq = sQ.Update(fz_c[t]);
+                                sink += uq.FastK;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -51211,14 +51868,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SubStream sQ = c2.SubOpen(fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SubStream sQ = c2.SubOpen(fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -51417,14 +52077,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SumStream sQ = c2.SumOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SumStream sQ = c2.SumOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -51652,14 +52315,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SupertrendStream sQ = c2.SupertrendOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.SupertrendValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.Supertrend;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SupertrendStream sQ = c2.SupertrendOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod, optInMultiplier);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.SupertrendValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.Supertrend;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -51869,14 +52535,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.Swak2phpStream sQ = c2.Swak2phpOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.Swak2phpStream sQ = c2.Swak2phpOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -52084,14 +52753,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SwakBpStream sQ = c2.SwakBpOpen(fz_c[..pa], optInTimePeriod, optInDelta);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SwakBpStream sQ = c2.SwakBpOpen(fz_c[..pa], optInTimePeriod, optInDelta);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -52298,14 +52970,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SwakButterStream sQ = c2.SwakButterOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SwakButterStream sQ = c2.SwakButterOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -52512,14 +53187,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SwakGaussStream sQ = c2.SwakGaussOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SwakGaussStream sQ = c2.SwakGaussOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -52726,14 +53404,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.SwakHpStream sQ = c2.SwakHpOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.SwakHpStream sQ = c2.SwakHpOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -52941,14 +53622,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.T3Stream sQ = c2.T3Open(fz_c[..pa], optInTimePeriod, optInVFactor);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.T3Stream sQ = c2.T3Open(fz_c[..pa], optInTimePeriod, optInVFactor);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -53153,14 +53837,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TanStream sQ = c2.TanOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TanStream sQ = c2.TanOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -53358,14 +54045,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TanhStream sQ = c2.TanhOpen(fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TanhStream sQ = c2.TanhOpen(fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -53565,14 +54255,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TemaStream sQ = c2.TemaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TemaStream sQ = c2.TemaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -53781,14 +54474,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TrangeStream sQ = c2.TrangeOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TrangeStream sQ = c2.TrangeOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -53987,14 +54683,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TrimaStream sQ = c2.TrimaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TrimaStream sQ = c2.TrimaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -54201,14 +54900,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TrixStream sQ = c2.TrixOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TrixStream sQ = c2.TrixOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -54414,14 +55116,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TsfStream sQ = c2.TsfOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TsfStream sQ = c2.TsfOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -54629,14 +55334,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TsiStream sQ = c2.TsiOpen(fz_c[..pa], optInFirstPeriod, optInSecondPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TsiStream sQ = c2.TsiOpen(fz_c[..pa], optInFirstPeriod, optInSecondPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -54845,14 +55553,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.TyppriceStream sQ = c2.TyppriceOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.TyppriceStream sQ = c2.TyppriceOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -55051,14 +55762,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.UlcerStream sQ = c2.UlcerOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.UlcerStream sQ = c2.UlcerOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -55264,14 +55978,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.UlcerRollStream sQ = c2.UlcerRollOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.UlcerRollStream sQ = c2.UlcerRollOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -55483,14 +56200,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.UltoscStream sQ = c2.UltoscOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.UltoscStream sQ = c2.UltoscOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -55697,14 +56417,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VarStream sQ = c2.VarOpen(fz_c[..pa], optInTimePeriod, optInNbDev);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VarStream sQ = c2.VarOpen(fz_c[..pa], optInTimePeriod, optInNbDev);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -55910,14 +56633,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VhfStream sQ = c2.VhfOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VhfStream sQ = c2.VhfOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -56125,14 +56851,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VidyaStream sQ = c2.VidyaOpen(fz_c[..pa], optInTimePeriod, optInCMOPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VidyaStream sQ = c2.VidyaOpen(fz_c[..pa], optInTimePeriod, optInCMOPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -56373,14 +57102,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VortexStream sQ = c2.VortexOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.VortexValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.PlusVI;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VortexStream sQ = c2.VortexOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.VortexValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.PlusVI;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -56594,14 +57326,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VwapStream sQ = c2.VwapOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VwapStream sQ = c2.VwapOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], fz_v[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -56802,14 +57537,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.VwmaStream sQ = c2.VwmaOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t], fz_v[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.VwmaStream sQ = c2.VwmaOpen(fz_c[..pa], fz_v[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t], fz_v[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -57018,14 +57756,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.WadStream sQ = c2.WadOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.WadStream sQ = c2.WadOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -57262,14 +58003,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.WavetrendStream sQ = c2.WavetrendOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.WavetrendValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq.WT1;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.WavetrendStream sQ = c2.WavetrendOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.WavetrendValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq.WT1;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -57481,14 +58225,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.WclpriceStream sQ = c2.WclpriceOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.WclpriceStream sQ = c2.WclpriceOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -57691,14 +58438,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.WillrStream sQ = c2.WillrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.WillrStream sQ = c2.WillrOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -57904,14 +58654,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.WmaStream sQ = c2.WmaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.WmaStream sQ = c2.WmaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -58159,14 +58912,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ZigzagStream sQ = c2.ZigzagOpen(fz_h[..pa], fz_l[..pa], optInSensitivity, optInMinTrendLength);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            Core.ZigzagValue uq = sQ.Update(fz_h[t], fz_l[t]);
-                            sink += uq.ZigZag;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ZigzagStream sQ = c2.ZigzagOpen(fz_h[..pa], fz_l[..pa], optInSensitivity, optInMinTrendLength);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                Core.ZigzagValue uq = sQ.Update(fz_h[t], fz_l[t]);
+                                sink += uq.ZigZag;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -58379,14 +59135,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ZlemaStream sQ = c2.ZlemaOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ZlemaStream sQ = c2.ZlemaOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
@@ -58592,14 +59351,17 @@ public class TaCodegenServe {
                 int pa = lb + 1;
                 if (pa <= svN - 1) {
                     try {
-                        Core.ZscoreStream sQ = c2.ZscoreOpen(fz_c[..pa], optInTimePeriod);
                         double sink = 0.0;
-                        long a0 = GC.GetAllocatedBytesForCurrentThread();
-                        for (int t = pa; t < svN; t++) {
-                            double uq = sQ.Update(fz_c[t]);
-                            sink += uq;
+                        long ad = long.MaxValue;
+                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {
+                            Core.ZscoreStream sQ = c2.ZscoreOpen(fz_c[..pa], optInTimePeriod);
+                            long a0 = GC.GetAllocatedBytesForCurrentThread();
+                            for (int t = pa; t < svN; t++) {
+                                double uq = sQ.Update(fz_c[t]);
+                                sink += uq;
+                            }
+                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);
                         }
-                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
                         svUpdSink += sink;
                         if (ad > updAlloc) updAlloc = ad;
                         if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }

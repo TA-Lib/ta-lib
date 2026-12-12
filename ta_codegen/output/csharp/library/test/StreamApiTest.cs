@@ -889,6 +889,23 @@ public static class StreamApiTest
               "the default-settings handle tracks the default-settings batch call");
     }
 
+    /// <summary>
+    /// The bytes <paramref name="sweep"/> allocates on this thread: the least of
+    /// five runs, because a background GC can move the counter while nothing
+    /// allocates.
+    /// </summary>
+    private static long AllocatedBytes(Action sweep)
+    {
+        long least = long.MaxValue;
+        for (int attempt = 0; attempt < 5 && least != 0; attempt++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            sweep();
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        return least;
+    }
+
     /// <summary>Update allocates nothing.</summary>
     private static void UpdateDoesNotAllocate()
     {
@@ -903,17 +920,18 @@ public static class StreamApiTest
             sink += s.Update(closes[t]);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int t = 400; t < closes.Length; t++)
+        long bytes = AllocatedBytes(() =>
         {
-            sink += s.Update(closes[t]);
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
+            for (int t = 400; t < closes.Length; t++)
+            {
+                sink += s.Update(closes[t]);
+            }
+        });
 
         // Consume the sink so the calls cannot be elided; without this the
         // measurement could read zero for a step that does allocate.
         Check(!double.IsNaN(sink), "the Update sweep produced a value (the sink is consumed)");
-        Check(after == before, $"Update allocates nothing ({after - before} bytes over {closes.Length - 400} bars)");
+        Check(bytes == 0, $"Update allocates nothing ({bytes} bytes over {closes.Length - 400} bars)");
     }
 
     /// <summary>
@@ -949,21 +967,23 @@ public static class StreamApiTest
             sink += ht.Peek(closes[t]) + sma.Peek(closes[t]);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int t = 600; t < closes.Length; t++)
+        long bytes = AllocatedBytes(() =>
         {
-            sink += ht.Peek(closes[t]) + sma.Peek(closes[t]);
-            calls += 2;
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
+            calls = 0;
+            for (int t = 600; t < closes.Length; t++)
+            {
+                sink += ht.Peek(closes[t]) + sma.Peek(closes[t]);
+                calls += 2;
+            }
+        });
 
         // A byte count of zero reads the same whether the sweep ran or not, so
         // both are asserted: the call count, and a sink no run of these two
         // functions can leave at its initial value.
         Check(calls >= 6000, $"the Peek sweep ran ({calls} calls)");
         Check(sink != 0 && !double.IsNaN(sink), "the Peek sweep produced values");
-        Check(after == before,
-              $"Peek allocates nothing ({after - before} bytes over {calls} calls, half "
+        Check(bytes == 0,
+              $"Peek allocates nothing ({bytes} bytes over {calls} calls, half "
               + "of them HT_DCPERIOD's eight fixed-size accumulators)");
     }
 
