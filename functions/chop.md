@@ -216,7 +216,7 @@ TA-Lib Definition: [`chop.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | Rust | [`chop.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/chop.rs) |
 | Java | [`Core_CHOP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CHOP.java) |
 | C# | [`Core_CHOP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CHOP.cs) |
-| TypeScript | [`chop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/chop.ts) |
+| TypeScript | [`chop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/chop.ts) · [`shared/chop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/chop.ts) · [`batch/chop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/chop.ts) · [`stream/chop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/chop.ts) |
 | Go | [`chop.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/chop.go) |
 
 Python: `talib.CHOP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

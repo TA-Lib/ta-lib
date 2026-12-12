@@ -220,7 +220,7 @@ TA-Lib Definition: [`cdlinneck.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | Rust | [`cdlinneck.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlinneck.rs) |
 | Java | [`Core_CDLINNECK.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLINNECK.java) |
 | C# | [`Core_CDLINNECK.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLINNECK.cs) |
-| TypeScript | [`cdlinneck.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlinneck.ts) |
+| TypeScript | [`cdlinneck.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlinneck.ts) · [`shared/cdlinneck.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlinneck.ts) · [`batch/cdlinneck.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlinneck.ts) · [`stream/cdlinneck.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlinneck.ts) |
 | Go | [`cdlinneck.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlinneck.go) |
 
 Python: `talib.CDLINNECK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

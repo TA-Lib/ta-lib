@@ -216,7 +216,7 @@ TA-Lib Definition: [`cdlthrusting.c`](https://github.com/TA-Lib/ta-lib/blob/main
 | Rust | [`cdlthrusting.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlthrusting.rs) |
 | Java | [`Core_CDLTHRUSTING.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLTHRUSTING.java) |
 | C# | [`Core_CDLTHRUSTING.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLTHRUSTING.cs) |
-| TypeScript | [`cdlthrusting.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlthrusting.ts) |
+| TypeScript | [`cdlthrusting.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlthrusting.ts) · [`shared/cdlthrusting.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlthrusting.ts) · [`batch/cdlthrusting.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlthrusting.ts) · [`stream/cdlthrusting.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlthrusting.ts) |
 | Go | [`cdlthrusting.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlthrusting.go) |
 
 Python: `talib.CDLTHRUSTING`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

@@ -215,7 +215,7 @@ TA-Lib Definition: [`cdlspinningtop.c`](https://github.com/TA-Lib/ta-lib/blob/ma
 | Rust | [`cdlspinningtop.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlspinningtop.rs) |
 | Java | [`Core_CDLSPINNINGTOP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLSPINNINGTOP.java) |
 | C# | [`Core_CDLSPINNINGTOP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLSPINNINGTOP.cs) |
-| TypeScript | [`cdlspinningtop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlspinningtop.ts) |
+| TypeScript | [`cdlspinningtop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlspinningtop.ts) · [`shared/cdlspinningtop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlspinningtop.ts) · [`batch/cdlspinningtop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlspinningtop.ts) · [`stream/cdlspinningtop.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlspinningtop.ts) |
 | Go | [`cdlspinningtop.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlspinningtop.go) |
 
 Python: `talib.CDLSPINNINGTOP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

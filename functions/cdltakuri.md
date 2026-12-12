@@ -210,7 +210,7 @@ TA-Lib Definition: [`cdltakuri.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | Rust | [`cdltakuri.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdltakuri.rs) |
 | Java | [`Core_CDLTAKURI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLTAKURI.java) |
 | C# | [`Core_CDLTAKURI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLTAKURI.cs) |
-| TypeScript | [`cdltakuri.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdltakuri.ts) |
+| TypeScript | [`cdltakuri.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdltakuri.ts) · [`shared/cdltakuri.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdltakuri.ts) · [`batch/cdltakuri.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdltakuri.ts) · [`stream/cdltakuri.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdltakuri.ts) |
 | Go | [`cdltakuri.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdltakuri.go) |
 
 Python: `talib.CDLTAKURI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

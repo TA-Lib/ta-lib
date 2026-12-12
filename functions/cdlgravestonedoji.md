@@ -220,7 +220,7 @@ TA-Lib Definition: [`cdlgravestonedoji.c`](https://github.com/TA-Lib/ta-lib/blob
 | Rust | [`cdlgravestonedoji.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlgravestonedoji.rs) |
 | Java | [`Core_CDLGRAVESTONEDOJI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLGRAVESTONEDOJI.java) |
 | C# | [`Core_CDLGRAVESTONEDOJI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLGRAVESTONEDOJI.cs) |
-| TypeScript | [`cdlgravestonedoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlgravestonedoji.ts) |
+| TypeScript | [`cdlgravestonedoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlgravestonedoji.ts) · [`shared/cdlgravestonedoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlgravestonedoji.ts) · [`batch/cdlgravestonedoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlgravestonedoji.ts) · [`stream/cdlgravestonedoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlgravestonedoji.ts) |
 | Go | [`cdlgravestonedoji.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlgravestonedoji.go) |
 
 Python: `talib.CDLGRAVESTONEDOJI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

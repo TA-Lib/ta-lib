@@ -200,7 +200,7 @@ TA-Lib Definition: [`maxdd.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`maxdd.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/maxdd.rs) |
 | Java | [`Core_MAXDD.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MAXDD.java) |
 | C# | [`Core_MAXDD.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MAXDD.cs) |
-| TypeScript | [`maxdd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/maxdd.ts) |
+| TypeScript | [`maxdd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/maxdd.ts) · [`shared/maxdd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/maxdd.ts) · [`batch/maxdd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/maxdd.ts) · [`stream/maxdd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/maxdd.ts) |
 | Go | [`maxdd.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/maxdd.go) |
 
 Python: `talib.MAXDD`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

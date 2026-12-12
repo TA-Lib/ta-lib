@@ -196,7 +196,7 @@ TA-Lib Definition: [`psy.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`psy.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/psy.rs) |
 | Java | [`Core_PSY.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_PSY.java) |
 | C# | [`Core_PSY.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_PSY.cs) |
-| TypeScript | [`psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/psy.ts) |
+| TypeScript | [`psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/psy.ts) · [`shared/psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/psy.ts) · [`batch/psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/psy.ts) · [`stream/psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/psy.ts) |
 | Go | [`psy.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/psy.go) |
 
 Python: `talib.PSY`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

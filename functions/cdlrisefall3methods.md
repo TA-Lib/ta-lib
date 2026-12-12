@@ -220,7 +220,7 @@ TA-Lib Definition: [`cdlrisefall3methods.c`](https://github.com/TA-Lib/ta-lib/bl
 | Rust | [`cdlrisefall3methods.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlrisefall3methods.rs) |
 | Java | [`Core_CDLRISEFALL3METHODS.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLRISEFALL3METHODS.java) |
 | C# | [`Core_CDLRISEFALL3METHODS.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLRISEFALL3METHODS.cs) |
-| TypeScript | [`cdlrisefall3methods.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlrisefall3methods.ts) |
+| TypeScript | [`cdlrisefall3methods.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlrisefall3methods.ts) · [`shared/cdlrisefall3methods.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlrisefall3methods.ts) · [`batch/cdlrisefall3methods.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlrisefall3methods.ts) · [`stream/cdlrisefall3methods.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlrisefall3methods.ts) |
 | Go | [`cdlrisefall3methods.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlrisefall3methods.go) |
 
 Python: `talib.CDLRISEFALL3METHODS`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

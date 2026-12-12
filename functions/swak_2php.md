@@ -209,7 +209,7 @@ TA-Lib Definition: [`swak_2php.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | Rust | [`swak_2php.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/swak_2php.rs) |
 | Java | [`Core_SWAK_2PHP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_SWAK_2PHP.java) |
 | C# | [`Core_SWAK_2PHP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_SWAK_2PHP.cs) |
-| TypeScript | [`swak2php.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swak2php.ts) |
+| TypeScript | [`swak2php.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swak2php.ts) · [`shared/swak2php.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/swak2php.ts) · [`batch/swak2php.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/swak2php.ts) · [`stream/swak2php.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/swak2php.ts) |
 | Go | [`swak_2php.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_2php.go) |
 
 Python: `talib.SWAK_2PHP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).

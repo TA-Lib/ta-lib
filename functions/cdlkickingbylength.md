@@ -216,7 +216,7 @@ TA-Lib Definition: [`cdlkickingbylength.c`](https://github.com/TA-Lib/ta-lib/blo
 | Rust | [`cdlkickingbylength.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlkickingbylength.rs) |
 | Java | [`Core_CDLKICKINGBYLENGTH.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLKICKINGBYLENGTH.java) |
 | C# | [`Core_CDLKICKINGBYLENGTH.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLKICKINGBYLENGTH.cs) |
-| TypeScript | [`cdlkickingbylength.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlkickingbylength.ts) |
+| TypeScript | [`cdlkickingbylength.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlkickingbylength.ts) · [`shared/cdlkickingbylength.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlkickingbylength.ts) · [`batch/cdlkickingbylength.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlkickingbylength.ts) · [`stream/cdlkickingbylength.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlkickingbylength.ts) |
 | Go | [`cdlkickingbylength.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlkickingbylength.go) |
 
 Python: `talib.CDLKICKINGBYLENGTH`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

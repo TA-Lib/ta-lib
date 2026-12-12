@@ -217,7 +217,7 @@ TA-Lib Definition: [`cdltasukigap.c`](https://github.com/TA-Lib/ta-lib/blob/main
 | Rust | [`cdltasukigap.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdltasukigap.rs) |
 | Java | [`Core_CDLTASUKIGAP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLTASUKIGAP.java) |
 | C# | [`Core_CDLTASUKIGAP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLTASUKIGAP.cs) |
-| TypeScript | [`cdltasukigap.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdltasukigap.ts) |
+| TypeScript | [`cdltasukigap.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdltasukigap.ts) · [`shared/cdltasukigap.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdltasukigap.ts) · [`batch/cdltasukigap.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdltasukigap.ts) · [`stream/cdltasukigap.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdltasukigap.ts) |
 | Go | [`cdltasukigap.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdltasukigap.go) |
 
 Python: `talib.CDLTASUKIGAP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

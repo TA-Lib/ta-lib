@@ -199,7 +199,7 @@ TA-Lib Definition: [`ulcer_roll.c`](https://github.com/TA-Lib/ta-lib/blob/main/t
 | Rust | [`ulcer_roll.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ulcer_roll.rs) |
 | Java | [`Core_ULCER_ROLL.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ULCER_ROLL.java) |
 | C# | [`Core_ULCER_ROLL.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ULCER_ROLL.cs) |
-| TypeScript | [`ulcerRoll.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ulcerRoll.ts) |
+| TypeScript | [`ulcerRoll.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ulcerRoll.ts) · [`shared/ulcerRoll.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/ulcerRoll.ts) · [`batch/ulcerRoll.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/ulcerRoll.ts) · [`stream/ulcerRoll.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/ulcerRoll.ts) |
 | Go | [`ulcer_roll.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ulcer_roll.go) |
 
 Python: `talib.ULCER_ROLL`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

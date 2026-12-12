@@ -208,7 +208,7 @@ TA-Lib Definition: [`adr.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`adr.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/adr.rs) |
 | Java | [`Core_ADR.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ADR.java) |
 | C# | [`Core_ADR.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ADR.cs) |
-| TypeScript | [`adr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/adr.ts) |
+| TypeScript | [`adr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/adr.ts) · [`shared/adr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/adr.ts) · [`batch/adr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/adr.ts) · [`stream/adr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/adr.ts) |
 | Go | [`adr.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/adr.go) |
 
 Python: `talib.ADR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

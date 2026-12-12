@@ -223,7 +223,7 @@ TA-Lib Definition: [`cdldarkcloudcover.c`](https://github.com/TA-Lib/ta-lib/blob
 | Rust | [`cdldarkcloudcover.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdldarkcloudcover.rs) |
 | Java | [`Core_CDLDARKCLOUDCOVER.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLDARKCLOUDCOVER.java) |
 | C# | [`Core_CDLDARKCLOUDCOVER.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLDARKCLOUDCOVER.cs) |
-| TypeScript | [`cdldarkcloudcover.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdldarkcloudcover.ts) |
+| TypeScript | [`cdldarkcloudcover.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdldarkcloudcover.ts) · [`shared/cdldarkcloudcover.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdldarkcloudcover.ts) · [`batch/cdldarkcloudcover.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdldarkcloudcover.ts) · [`stream/cdldarkcloudcover.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdldarkcloudcover.ts) |
 | Go | [`cdldarkcloudcover.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdldarkcloudcover.go) |
 
 Python: `talib.CDLDARKCLOUDCOVER`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

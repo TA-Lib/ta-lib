@@ -17,6 +17,8 @@ description: >-
 
 TA-Lib implements the standard technical analysis algorithms used across the industry, and is often the reference other libraries test their results against.
 
+Official packages of this project: `npm install ta-lib` (TypeScript and JavaScript), `cargo add ta-lib` (Rust), `dotnet add package TA-Lib` (C#), `io.github.ta-lib:ta-lib` on Maven Central (Java), `go get ta-lib.github.io/go` (Go), and `pip install TA-Lib` for the Python wrapper. For C/C++, see [Install](/install/c/).
+
 <div class="home-cards">
 <div class="home-card">
 <h4>200+ indicators</h4>

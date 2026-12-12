@@ -199,7 +199,7 @@ TA-Lib Definition: [`cg.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codege
 | Rust | [`cg.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cg.rs) |
 | Java | [`Core_CG.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CG.java) |
 | C# | [`Core_CG.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CG.cs) |
-| TypeScript | [`cg.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cg.ts) |
+| TypeScript | [`cg.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cg.ts) · [`shared/cg.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cg.ts) · [`batch/cg.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cg.ts) · [`stream/cg.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cg.ts) |
 | Go | [`cg.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cg.go) |
 
 Python: `talib.CG`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

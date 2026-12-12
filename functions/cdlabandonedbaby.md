@@ -226,7 +226,7 @@ TA-Lib Definition: [`cdlabandonedbaby.c`](https://github.com/TA-Lib/ta-lib/blob/
 | Rust | [`cdlabandonedbaby.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlabandonedbaby.rs) |
 | Java | [`Core_CDLABANDONEDBABY.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLABANDONEDBABY.java) |
 | C# | [`Core_CDLABANDONEDBABY.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLABANDONEDBABY.cs) |
-| TypeScript | [`cdlabandonedbaby.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlabandonedbaby.ts) |
+| TypeScript | [`cdlabandonedbaby.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlabandonedbaby.ts) · [`shared/cdlabandonedbaby.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlabandonedbaby.ts) · [`batch/cdlabandonedbaby.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlabandonedbaby.ts) · [`stream/cdlabandonedbaby.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlabandonedbaby.ts) |
 | Go | [`cdlabandonedbaby.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlabandonedbaby.go) |
 
 Python: `talib.CDLABANDONEDBABY`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

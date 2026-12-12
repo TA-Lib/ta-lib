@@ -197,7 +197,7 @@ TA-Lib Definition: [`zscore.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | Rust | [`zscore.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/zscore.rs) |
 | Java | [`Core_ZSCORE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ZSCORE.java) |
 | C# | [`Core_ZSCORE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ZSCORE.cs) |
-| TypeScript | [`zscore.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/zscore.ts) |
+| TypeScript | [`zscore.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/zscore.ts) · [`shared/zscore.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/zscore.ts) · [`batch/zscore.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/zscore.ts) · [`stream/zscore.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/zscore.ts) |
 | Go | [`zscore.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/zscore.go) |
 
 Python: `talib.ZSCORE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).

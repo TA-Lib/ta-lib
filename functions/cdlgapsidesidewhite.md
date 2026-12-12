@@ -219,7 +219,7 @@ TA-Lib Definition: [`cdlgapsidesidewhite.c`](https://github.com/TA-Lib/ta-lib/bl
 | Rust | [`cdlgapsidesidewhite.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlgapsidesidewhite.rs) |
 | Java | [`Core_CDLGAPSIDESIDEWHITE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLGAPSIDESIDEWHITE.java) |
 | C# | [`Core_CDLGAPSIDESIDEWHITE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLGAPSIDESIDEWHITE.cs) |
-| TypeScript | [`cdlgapsidesidewhite.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlgapsidesidewhite.ts) |
+| TypeScript | [`cdlgapsidesidewhite.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlgapsidesidewhite.ts) · [`shared/cdlgapsidesidewhite.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlgapsidesidewhite.ts) · [`batch/cdlgapsidesidewhite.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlgapsidesidewhite.ts) · [`stream/cdlgapsidesidewhite.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlgapsidesidewhite.ts) |
 | Go | [`cdlgapsidesidewhite.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlgapsidesidewhite.go) |
 
 Python: `talib.CDLGAPSIDESIDEWHITE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

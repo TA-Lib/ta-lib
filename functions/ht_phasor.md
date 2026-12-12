@@ -1,16 +1,16 @@
 ---
 url: 'https://ta-lib.org/functions/ht_phasor.md'
 description: >-
-  Hilbert Transform indicator that decomposes the price series into its in-phase
-  (I) and quadrature (Q) phasor components.
+  Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+  components of the price cycle.
 ---
 # Hilbert Transform - Phasor Components (HT_PHASOR)
 
 ## Summary
 
-Hilbert Transform indicator that decomposes the price series into its in-phase (I) and quadrature (Q) phasor components. Shares the same detrend/Hilbert machinery as the other HT\_\* cycle functions.
+Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q) components of the price cycle.
 
-This function is meant for building your own cycle analysis on top of the raw phasor, not as a ready-made signal.
+I and Q describe the rotating cycle vector in Cartesian coordinates. They are raw components for custom cycle analysis, not standalone signals. See `HT_DCPERIOD`, `HT_DCPHASE`, `HT_SINE`, and `HT_TRENDMODE` for derived cycle measures.
 
 ## Chart
 
@@ -38,10 +38,6 @@ This function is meant for building your own cycle analysis on top of the raw ph
 ## Formula
 
 Smooth price with a 4-bar WMA (weights 1,2,3,4 /10). Apply the Hilbert Transform (a=0.0962, b=0.5769, scaled per bar by adjustedPrevPeriod = 0.075\*period + 0.54) to get detrender = HT(smoothed) and Q1 = HT(detrender). Output: outInPhase = detrender delayed 3 price bars; outQuadrature = Q1.
-
-## Interpretation
-
-I and Q are the Cartesian coordinates of the rotating cycle vector — the same phasor `HT_DCPHASE` reports as an angle (`atan(Q/I)`), exposed here raw and unsmoothed, one step before that estimate. There's no standalone I/Q trading rule from Ehlers; the practical signals sit downstream, in `HT_DCPERIOD`, `HT_DCPHASE`, `HT_SINE`, and `HT_TRENDMODE`, which each smooth this same decomposition into a usable period, phase, or trend/cycle read.
 
 ## Inputs
 
@@ -205,7 +201,7 @@ TA-Lib Definition: [`ht_phasor.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | Rust | [`ht_phasor.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ht_phasor.rs) |
 | Java | [`Core_HT_PHASOR.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_HT_PHASOR.java) |
 | C# | [`Core_HT_PHASOR.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_HT_PHASOR.cs) |
-| TypeScript | [`htPhasor.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/htPhasor.ts) |
+| TypeScript | [`htPhasor.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/htPhasor.ts) · [`shared/htPhasor.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/htPhasor.ts) · [`batch/htPhasor.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/htPhasor.ts) · [`stream/htPhasor.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/htPhasor.ts) |
 | Go | [`ht_phasor.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ht_phasor.go) |
 
 Python: `talib.HT_PHASOR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).

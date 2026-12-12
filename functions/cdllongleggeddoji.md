@@ -220,7 +220,7 @@ TA-Lib Definition: [`cdllongleggeddoji.c`](https://github.com/TA-Lib/ta-lib/blob
 | Rust | [`cdllongleggeddoji.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdllongleggeddoji.rs) |
 | Java | [`Core_CDLLONGLEGGEDDOJI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLLONGLEGGEDDOJI.java) |
 | C# | [`Core_CDLLONGLEGGEDDOJI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLLONGLEGGEDDOJI.cs) |
-| TypeScript | [`cdllongleggeddoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdllongleggeddoji.ts) |
+| TypeScript | [`cdllongleggeddoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdllongleggeddoji.ts) · [`shared/cdllongleggeddoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdllongleggeddoji.ts) · [`batch/cdllongleggeddoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdllongleggeddoji.ts) · [`stream/cdllongleggeddoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdllongleggeddoji.ts) |
 | Go | [`cdllongleggeddoji.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdllongleggeddoji.go) |
 
 Python: `talib.CDLLONGLEGGEDDOJI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

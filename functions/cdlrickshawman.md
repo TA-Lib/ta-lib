@@ -214,7 +214,7 @@ TA-Lib Definition: [`cdlrickshawman.c`](https://github.com/TA-Lib/ta-lib/blob/ma
 | Rust | [`cdlrickshawman.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlrickshawman.rs) |
 | Java | [`Core_CDLRICKSHAWMAN.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLRICKSHAWMAN.java) |
 | C# | [`Core_CDLRICKSHAWMAN.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLRICKSHAWMAN.cs) |
-| TypeScript | [`cdlrickshawman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlrickshawman.ts) |
+| TypeScript | [`cdlrickshawman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlrickshawman.ts) · [`shared/cdlrickshawman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlrickshawman.ts) · [`batch/cdlrickshawman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlrickshawman.ts) · [`stream/cdlrickshawman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlrickshawman.ts) |
 | Go | [`cdlrickshawman.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlrickshawman.go) |
 
 Python: `talib.CDLRICKSHAWMAN`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

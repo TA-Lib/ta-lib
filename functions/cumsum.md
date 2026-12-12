@@ -190,7 +190,7 @@ TA-Lib Definition: [`cumsum.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | Rust | [`cumsum.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cumsum.rs) |
 | Java | [`Core_CUMSUM.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CUMSUM.java) |
 | C# | [`Core_CUMSUM.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CUMSUM.cs) |
-| TypeScript | [`cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cumsum.ts) |
+| TypeScript | [`cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cumsum.ts) · [`shared/cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cumsum.ts) · [`batch/cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cumsum.ts) · [`stream/cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cumsum.ts) |
 | Go | [`cumsum.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cumsum.go) |
 
 Python: `talib.CUMSUM`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/math_operators.html).

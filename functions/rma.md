@@ -206,7 +206,7 @@ TA-Lib Definition: [`rma.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`rma.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/rma.rs) |
 | Java | [`Core_RMA.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_RMA.java) |
 | C# | [`Core_RMA.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_RMA.cs) |
-| TypeScript | [`rma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rma.ts) |
+| TypeScript | [`rma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rma.ts) · [`shared/rma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/rma.ts) · [`batch/rma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/rma.ts) · [`stream/rma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/rma.ts) |
 | Go | [`rma.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/rma.go) |
 
 Python: `talib.RMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

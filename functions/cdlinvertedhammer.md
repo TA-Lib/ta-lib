@@ -216,7 +216,7 @@ TA-Lib Definition: [`cdlinvertedhammer.c`](https://github.com/TA-Lib/ta-lib/blob
 | Rust | [`cdlinvertedhammer.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlinvertedhammer.rs) |
 | Java | [`Core_CDLINVERTEDHAMMER.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLINVERTEDHAMMER.java) |
 | C# | [`Core_CDLINVERTEDHAMMER.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLINVERTEDHAMMER.cs) |
-| TypeScript | [`cdlinvertedhammer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlinvertedhammer.ts) |
+| TypeScript | [`cdlinvertedhammer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlinvertedhammer.ts) · [`shared/cdlinvertedhammer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlinvertedhammer.ts) · [`batch/cdlinvertedhammer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlinvertedhammer.ts) · [`stream/cdlinvertedhammer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlinvertedhammer.ts) |
 | Go | [`cdlinvertedhammer.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlinvertedhammer.go) |
 
 Python: `talib.CDLINVERTEDHAMMER`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

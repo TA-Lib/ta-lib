@@ -201,7 +201,7 @@ TA-Lib Definition: [`median.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | Rust | [`median.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/median.rs) |
 | Java | [`Core_MEDIAN.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MEDIAN.java) |
 | C# | [`Core_MEDIAN.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MEDIAN.cs) |
-| TypeScript | [`median.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/median.ts) |
+| TypeScript | [`median.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/median.ts) · [`shared/median.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/median.ts) · [`batch/median.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/median.ts) · [`stream/median.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/median.ts) |
 | Go | [`median.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/median.go) |
 
 Python: `talib.MEDIAN`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).

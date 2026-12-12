@@ -207,7 +207,7 @@ TA-Lib Definition: [`rvi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`rvi.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/rvi.rs) |
 | Java | [`Core_RVI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_RVI.java) |
 | C# | [`Core_RVI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_RVI.cs) |
-| TypeScript | [`rvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rvi.ts) |
+| TypeScript | [`rvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rvi.ts) · [`shared/rvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/rvi.ts) · [`batch/rvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/rvi.ts) · [`stream/rvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/rvi.ts) |
 | Go | [`rvi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/rvi.go) |
 
 Python: `talib.RVI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

@@ -215,7 +215,7 @@ TA-Lib Definition: [`cdladvanceblock.c`](https://github.com/TA-Lib/ta-lib/blob/m
 | Rust | [`cdladvanceblock.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdladvanceblock.rs) |
 | Java | [`Core_CDLADVANCEBLOCK.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLADVANCEBLOCK.java) |
 | C# | [`Core_CDLADVANCEBLOCK.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLADVANCEBLOCK.cs) |
-| TypeScript | [`cdladvanceblock.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdladvanceblock.ts) |
+| TypeScript | [`cdladvanceblock.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdladvanceblock.ts) · [`shared/cdladvanceblock.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdladvanceblock.ts) · [`batch/cdladvanceblock.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdladvanceblock.ts) · [`stream/cdladvanceblock.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdladvanceblock.ts) |
 | Go | [`cdladvanceblock.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdladvanceblock.go) |
 
 Python: `talib.CDLADVANCEBLOCK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

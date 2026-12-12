@@ -205,7 +205,7 @@ TA-Lib Definition: [`ssf.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`ssf.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ssf.rs) |
 | Java | [`Core_SSF.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_SSF.java) |
 | C# | [`Core_SSF.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_SSF.cs) |
-| TypeScript | [`ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ssf.ts) |
+| TypeScript | [`ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ssf.ts) · [`shared/ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/ssf.ts) · [`batch/ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/ssf.ts) · [`stream/ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/ssf.ts) |
 | Go | [`ssf.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ssf.go) |
 
 Python: `talib.SSF`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

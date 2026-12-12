@@ -204,7 +204,7 @@ TA-Lib Definition: [`marketfi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_
 | Rust | [`marketfi.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/marketfi.rs) |
 | Java | [`Core_MARKETFI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MARKETFI.java) |
 | C# | [`Core_MARKETFI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MARKETFI.cs) |
-| TypeScript | [`marketfi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/marketfi.ts) |
+| TypeScript | [`marketfi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/marketfi.ts) · [`shared/marketfi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/marketfi.ts) · [`batch/marketfi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/marketfi.ts) · [`stream/marketfi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/marketfi.ts) |
 | Go | [`marketfi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/marketfi.go) |
 
 Python: `talib.MARKETFI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volume_indicators.html).

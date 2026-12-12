@@ -245,7 +245,7 @@ TA-Lib Definition: [`rogerssatchell.c`](https://github.com/TA-Lib/ta-lib/blob/ma
 | Rust | [`rogerssatchell.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/rogerssatchell.rs) |
 | Java | [`Core_ROGERSSATCHELL.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ROGERSSATCHELL.java) |
 | C# | [`Core_ROGERSSATCHELL.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ROGERSSATCHELL.cs) |
-| TypeScript | [`rogerssatchell.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rogerssatchell.ts) |
+| TypeScript | [`rogerssatchell.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/rogerssatchell.ts) · [`shared/rogerssatchell.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/rogerssatchell.ts) · [`batch/rogerssatchell.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/rogerssatchell.ts) · [`stream/rogerssatchell.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/rogerssatchell.ts) |
 | Go | [`rogerssatchell.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/rogerssatchell.go) |
 
 Python: `talib.ROGERSSATCHELL`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

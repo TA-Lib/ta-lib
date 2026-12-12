@@ -219,7 +219,7 @@ TA-Lib Definition: [`cdlhighwave.c`](https://github.com/TA-Lib/ta-lib/blob/main/
 | Rust | [`cdlhighwave.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlhighwave.rs) |
 | Java | [`Core_CDLHIGHWAVE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLHIGHWAVE.java) |
 | C# | [`Core_CDLHIGHWAVE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLHIGHWAVE.cs) |
-| TypeScript | [`cdlhighwave.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhighwave.ts) |
+| TypeScript | [`cdlhighwave.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhighwave.ts) · [`shared/cdlhighwave.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlhighwave.ts) · [`batch/cdlhighwave.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlhighwave.ts) · [`stream/cdlhighwave.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlhighwave.ts) |
 | Go | [`cdlhighwave.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlhighwave.go) |
 
 Python: `talib.CDLHIGHWAVE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

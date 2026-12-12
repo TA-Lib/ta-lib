@@ -211,7 +211,7 @@ TA-Lib Definition: [`percentb.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_
 | Rust | [`percentb.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/percentb.rs) |
 | Java | [`Core_PERCENTB.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_PERCENTB.java) |
 | C# | [`Core_PERCENTB.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_PERCENTB.cs) |
-| TypeScript | [`percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/percentb.ts) |
+| TypeScript | [`percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/percentb.ts) · [`shared/percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/percentb.ts) · [`batch/percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/percentb.ts) · [`stream/percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/percentb.ts) |
 | Go | [`percentb.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/percentb.go) |
 
 Python: `talib.PERCENTB`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

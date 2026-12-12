@@ -197,7 +197,7 @@ TA-Lib Definition: [`qstick.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | Rust | [`qstick.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/qstick.rs) |
 | Java | [`Core_QSTICK.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_QSTICK.java) |
 | C# | [`Core_QSTICK.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_QSTICK.cs) |
-| TypeScript | [`qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/qstick.ts) |
+| TypeScript | [`qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/qstick.ts) · [`shared/qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/qstick.ts) · [`batch/qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/qstick.ts) · [`stream/qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/qstick.ts) |
 | Go | [`qstick.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/qstick.go) |
 
 Python: `talib.QSTICK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

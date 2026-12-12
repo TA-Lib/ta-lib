@@ -210,7 +210,7 @@ TA-Lib Definition: [`swak_hp.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 | Rust | [`swak_hp.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/swak_hp.rs) |
 | Java | [`Core_SWAK_HP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_SWAK_HP.java) |
 | C# | [`Core_SWAK_HP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_SWAK_HP.cs) |
-| TypeScript | [`swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakHp.ts) |
+| TypeScript | [`swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakHp.ts) · [`shared/swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/swakHp.ts) · [`batch/swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/swakHp.ts) · [`stream/swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/swakHp.ts) |
 | Go | [`swak_hp.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_hp.go) |
 
 Python: `talib.SWAK_HP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).

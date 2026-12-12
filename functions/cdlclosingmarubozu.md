@@ -220,7 +220,7 @@ TA-Lib Definition: [`cdlclosingmarubozu.c`](https://github.com/TA-Lib/ta-lib/blo
 | Rust | [`cdlclosingmarubozu.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlclosingmarubozu.rs) |
 | Java | [`Core_CDLCLOSINGMARUBOZU.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLCLOSINGMARUBOZU.java) |
 | C# | [`Core_CDLCLOSINGMARUBOZU.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLCLOSINGMARUBOZU.cs) |
-| TypeScript | [`cdlclosingmarubozu.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlclosingmarubozu.ts) |
+| TypeScript | [`cdlclosingmarubozu.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlclosingmarubozu.ts) · [`shared/cdlclosingmarubozu.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlclosingmarubozu.ts) · [`batch/cdlclosingmarubozu.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlclosingmarubozu.ts) · [`stream/cdlclosingmarubozu.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlclosingmarubozu.ts) |
 | Go | [`cdlclosingmarubozu.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlclosingmarubozu.go) |
 
 Python: `talib.CDLCLOSINGMARUBOZU`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

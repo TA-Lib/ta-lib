@@ -211,7 +211,7 @@ TA-Lib Definition: [`bbw.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`bbw.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/bbw.rs) |
 | Java | [`Core_BBW.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_BBW.java) |
 | C# | [`Core_BBW.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_BBW.cs) |
-| TypeScript | [`bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/bbw.ts) |
+| TypeScript | [`bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/bbw.ts) · [`shared/bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/bbw.ts) · [`batch/bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/bbw.ts) · [`stream/bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/bbw.ts) |
 | Go | [`bbw.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/bbw.go) |
 
 Python: `talib.BBW`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

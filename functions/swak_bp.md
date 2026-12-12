@@ -215,7 +215,7 @@ TA-Lib Definition: [`swak_bp.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 | Rust | [`swak_bp.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/swak_bp.rs) |
 | Java | [`Core_SWAK_BP.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_SWAK_BP.java) |
 | C# | [`Core_SWAK_BP.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_SWAK_BP.cs) |
-| TypeScript | [`swakBp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakBp.ts) |
+| TypeScript | [`swakBp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakBp.ts) · [`shared/swakBp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/swakBp.ts) · [`batch/swakBp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/swakBp.ts) · [`stream/swakBp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/swakBp.ts) |
 | Go | [`swak_bp.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_bp.go) |
 
 Python: `talib.SWAK_BP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).
