@@ -703,22 +703,11 @@ static ErrorNumber do_test( const TA_History *history,
       }
       else
       {
-         int nearBefore = server_verify_vmath_comparisons();
          errNb = server_verify(funcName, test->startIdx, test->endIdx, history->nbBars,
                                retCode, outBegIdx, outNbElement,
                                (const TA_Real*[]){ gBuffer[0].in, NULL },
                                NULL, 0,
                                (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL);
-         if( errNb == TA_TEST_PASS &&
-             ( server_verify_vmath_comparisons() > nearBefore )
-             != ( server_verify_vmath_pipes( funcName ) > 0 ) )
-         {
-            printf( "\nFail: TA_%s: %d server value(s) held by the kernel comparator "
-                    "on %d pipe(s) that call for it\n", funcName,
-                    server_verify_vmath_comparisons() - nearBefore,
-                    server_verify_vmath_pipes( funcName ) );
-            return TA_SV_ROUTED_VACUOUS;
-         }
       }
       if( errNb != TA_TEST_PASS ) return errNb;
    }

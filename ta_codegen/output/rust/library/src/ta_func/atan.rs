@@ -109,15 +109,21 @@ impl Core {
         let mut i: usize = 0_usize;
         let inReal = &inReal[..=endIdx];
         // Default return values
-        i = startIdx;
-        outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            let _w0 = &inReal[i..][.._wn];
-            let _w1 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                _w1[_wk] = _w0[_wk].atan() as f64;
-                outIdx += 1;
+        if let Some(_vk) = ta_lib_dispatch::vmath::kernel(ta_lib_dispatch::vmath::Function::Atan) {
+            let _v0 = &inReal[startIdx..=endIdx];
+            _vk.map(_v0, &mut outReal[.._v0.len()]);
+            outIdx = endIdx + 1 - startIdx;
+        } else {
+            i = startIdx;
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                let _w0 = &inReal[i..][.._wn];
+                let _w1 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    _w1[_wk] = _w0[_wk].atan() as f64;
+                    outIdx += 1;
+                }
             }
         }
         *outNBElement = outIdx;
@@ -224,7 +230,9 @@ impl Core {
 /**** Streaming API *****/
 
 /// Live ATAN stream: one value per closed bar, bit-identical to [`Core::atan`]
-/// over the same series. Open with [`Core::atan_open`]; dropping the handle
+/// over the same series, but for the last bits where that call uses a vectorized
+/// math library, which [`crate::abstract_api::get_runtime_info`] tells under
+/// `vmath.transcendental`. Open with [`Core::atan_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
 ///
 /// [`Self::out_range`] reports the bars this handle has an output for.
@@ -266,13 +274,19 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut i: usize = 0_usize;
         // Default return values
-        // for( i = startIdx, outIdx = 0; i <= endIdx; i += 1, outIdx += 1 )
-        i = startIdx;
-        outIdx = 0;
-        while i <= endIdx {
-            outReal[outIdx * outStride] = inReal[i].atan() as f64;
-            i += 1;
-            outIdx += 1;
+        if let Some(_vk) = ta_lib_dispatch::vmath::kernel(ta_lib_dispatch::vmath::Function::Atan) {
+            let _v0 = &inReal[if outStride == 0 { endIdx } else { startIdx }..=endIdx];
+            _vk.map(_v0, &mut outReal[.._v0.len()]);
+            outIdx = endIdx + 1 - startIdx;
+        } else {
+            // for( i = startIdx, outIdx = 0; i <= endIdx; i += 1, outIdx += 1 )
+            i = startIdx;
+            outIdx = 0;
+            while i <= endIdx {
+                outReal[outIdx * outStride] = inReal[i].atan() as f64;
+                i += 1;
+                outIdx += 1;
+            }
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;

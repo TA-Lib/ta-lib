@@ -306,7 +306,7 @@ def get_version_string_cargo(root_dir: str) -> str:
       version = "0.6.4"
 
     Only `library` and `tools` track VERSION. The third workspace member,
-    ta-lib-dispatch, is versioned independently — it changes when its one macro
+    ta-lib-dispatch, is versioned independently — it changes when its own code
     does, not when TA-Lib releases — so it is deliberately absent here. Its
     number lives in the generator (`DISPATCH_VERSION`, ta_codegen/generator/src/main.rs),
     which writes both the manifest and the `=` pin ta-lib depends on; bump it

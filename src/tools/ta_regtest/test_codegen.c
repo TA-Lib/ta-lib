@@ -157,11 +157,9 @@ int codegen_lang_serves_float(const char *lang)
     return !(lang && (strcmp(lang, "rust") == 0 || strcmp(lang, "go") == 0));
 }
 
-int codegen_call_needs_vmath_tol(const char *lang, const char *funcName)
+int codegen_lang_has_vmath_kernel(const char *lang)
 {
-    if( lang && strcmp(lang, "c") == 0 ) return 0;
-    if( codegen_lang_transcendental_tol(lang) > 0.0 ) return 0;
-    return regtest_vmath_batch(funcName);
+    return strcmp(lang, "c") == 0 || strcmp(lang, "rust") == 0;
 }
 
 double codegen_scaled_dev(double c, double s)
@@ -424,11 +422,6 @@ static int lang_drops_oob_stores(const char *lang)
  * banner claims a pass only off this, never off a count of servers that
  * started. Zero on an unfiltered run means the sweep went dark. */
 static long g_codegenCompared[NUM_LANGUAGES];
-
-/* Output elements the value comparison held by fuzz_vmath_near instead of by
- * bits. Per language and two-sided: it must move where a function that
- * codegen_call_needs_vmath_tol names passed, and nowhere else. */
-static long g_vmathCompared[NUM_LANGUAGES];
 
 /* Offsets above each IntegerRange default that the large-period pass stresses.
  * Two, because one alone fixes the PARITY of every stressed period: the defaults
@@ -1595,26 +1588,11 @@ static void compare_codegen_output_generic(
                 optVals[k] = request_opt_value(p, k);
             transcendental = codegen_call_is_transcendental(p->funcInfo->handle, optVals, (int)k);
         }
-        int vmath = !p->widenFloatInputs
-                    && p->langIndex >= 0 && p->langIndex < (int)NUM_LANGUAGES
-                    && codegen_call_needs_vmath_tol(ALL_LANGUAGES[p->langIndex].name,
-                                                    p->funcInfo->name);
         for( int i = 0; i < p->lastNbElement && i < parsed; i++ )
         {
             double cVal = p->outRealBufs[outputNb][i];
             double diff = fabs(cVal - cg_out[i]);
             double threshold;
-            if( vmath )
-            {
-                g_vmathCompared[p->langIndex]++;
-                if( fuzz_vmath_near(cVal, cg_out[i]) )
-                    continue;
-                printf("CODEGEN MISMATCH [TA_%s]: %s[%d] C=%.17g (%a) codegen=%.17g (%a), "
-                       "kernel against libm\n", p->funcInfo->name, fieldName, i,
-                       cVal, cVal, cg_out[i], cg_out[i]);
-                p->codegenError = TA_CODEGEN_OUTPUT_MISMATCH;
-                return;
-            }
             /* The float leg compares one server with itself, its float entry
              * point against its double one on the same widened inputs: the same
              * computation, so the same bits in every language. */
@@ -2611,7 +2589,6 @@ typedef struct {
     long long         streamRangeMinLegs;   /* value legs compared on a range-minimum vector */
     long long         streamBenign;        /* cross-tier +0.0/-0.0 pairs (#147) — never a failure */
     long long         streamVmath;         /* pairs the server held by fuzz_vmath_near */
-    int               vmathFunctions;      /* passed functions codegen_call_needs_vmath_tol names */
     /* Ride-along counters: the server's own batch-vs-stream check on whatever
      * data the request carried. Separate from every stream_verify counter
      * above on purpose -- those are already non-zero corpus-wide, so folding
@@ -2999,8 +2976,6 @@ static void test_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
     else
         printf("PASS\n");
     ctx->passed++;
-    if( codegen_call_needs_vmath_tol(ctx->lang->name, funcInfo->name) )
-        ctx->vmathFunctions++;
     if( rangeChecked )
     {
         ctx->rangeChecked++;
@@ -4743,10 +4718,10 @@ static void stream_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
             return;
         }
     }
-    /* The C server alone compares its own kernel batch with its own libm
+    /* A server whose batch has the kernel compares it with its own libm
      * step. Two-sided, so a listed function the server does not relax and a
      * relaxed one that is not listed both fail. */
-    if( strcmp(ctx->lang->name, "c") == 0 &&
+    if( codegen_lang_has_vmath_kernel(ctx->lang->name) &&
         (vmath > 0) != (regtest_vmath_batch(funcInfo->name) != 0) )
     {
         printf("STREAM VMATH MISMATCH [TA_%s]: the server held %lld step-vs-batch "
@@ -4760,7 +4735,7 @@ static void stream_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
     /* Its step legs' zero signs go through the lane, so what is left to count
      * as benign are kernel-against-kernel legs: a zero whose sign depends on
      * another element. */
-    if( strcmp(ctx->lang->name, "c") == 0 && benign > 0 &&
+    if( codegen_lang_has_vmath_kernel(ctx->lang->name) && benign > 0 &&
         regtest_vmath_batch(funcInfo->name) )
     {
         printf("STREAM VMATH MISMATCH [TA_%s]: %lld signed-zero difference(s) between "
@@ -5518,7 +5493,7 @@ static ErrorNumber codegen_check_gencode_digest( CodegenPipe *cp, const CodegenL
  * request: afterwards the C server's loops have loaded their own routines.
  *
  * A common key is asked of every server, against values stated here per
- * language. Rust, Java and C# have no kernel and no TA_Initialize; the C server
+ * language. Only C has a TA_Initialize, and only C and Rust a kernel; the C server
  * is this library in another process, which has called TA_Initialize once, and
  * ta_regtest held its own kernel answer to the platform before any function ran.
  * A backend's own key is asked of that backend alone, and held to 0..max.
@@ -5531,11 +5506,12 @@ static const char *codegen_backend_name( const char *langName )
 }
 
 /* 0 for a common key this check states no C value for. */
-static int codegen_runtime_info_want( const char *key, int isC, int *want )
+static int codegen_runtime_info_want( const char *key, const char *lang, int *want )
 {
    *want = 0;
-   if( !isC ) return 1;
-   if( strcmp( key, "vmath.transcendental" ) == 0 ) return TA_GetRuntimeInfo( key, want ) == TA_SUCCESS;
+   if( strcmp( key, "vmath.transcendental" ) == 0 && codegen_lang_has_vmath_kernel( lang ) )
+      return TA_GetRuntimeInfo( key, want ) == TA_SUCCESS;
+   if( strcmp( lang, "c" ) != 0 ) return 1;
    if( strcmp( key, "count.initialize" ) == 0 ) { *want = 1; return 1; }
    return strcmp( key, "count.shutdown" ) == 0;
 }
@@ -5570,7 +5546,6 @@ static ErrorNumber codegen_ask_runtime_info( CodegenPipe *cp, const CodegenLangu
 
 static ErrorNumber codegen_check_runtime_info( CodegenPipe *cp, const CodegenLanguage *lang )
 {
-   const int isC = strcmp( lang->name, "c" ) == 0;
    const char *backend = codegen_backend_name( lang->name );
    unsigned int i, j;
    ErrorNumber errNb;
@@ -5582,7 +5557,7 @@ static ErrorNumber codegen_check_runtime_info( CodegenPipe *cp, const CodegenLan
 
       if( row->backend[0] == '\0' )
       {
-         if( !codegen_runtime_info_want( row->key, isC, &want ) )
+         if( !codegen_runtime_info_want( row->key, lang->name, &want ) )
          {
             printf( "\nCODEGEN FAILED: no value is stated here for the common key \"%s\" in %s\n",
                     row->key, lang->display );
@@ -6167,18 +6142,6 @@ static ErrorNumber test_codegen_for_language(
     if( langIndex >= 0 && (unsigned int)langIndex < NUM_LANGUAGES )
         g_codegenCompared[langIndex] = ctx.passed;
     g_langRan[langIndex] = 1;
-
-    if( (g_vmathCompared[langIndex] > 0) != (ctx.vmathFunctions > 0) )
-    {
-        printf("CODEGEN FAILED: fuzz_vmath_near held %ld value(s) on %s, where %d "
-               "passed function(s) call for it\n",
-               g_vmathCompared[langIndex], lang->name, ctx.vmathFunctions);
-        return TA_CODEGEN_OUTPUT_MISMATCH;
-    }
-    if( ctx.vmathFunctions > 0 )
-        printf("  kernel lane: %ld value(s) of %d function(s) within %d "
-               "representable double(s) of the in-process library\n",
-               g_vmathCompared[langIndex], ctx.vmathFunctions, FUZZ_VMATH_MAX_STEPS);
 
     /* Every passed function with output at its defaults reaches the
      * range-stability leg; one that did not has gone unverified. */
@@ -7005,7 +6968,7 @@ static int fuzz_classify_and_report(FuzzContext *ctx, const TA_FuncInfo *fi,
         return 0;   /* treat as real; a pipe failure is also counted */
 
     int realDiff = 0, benignDiff = 0, tolDiff = 0, vmathDiff = 0;
-    int vm = codegen_call_needs_vmath_tol(NULL, fi->name);
+    int vm = regtest_vmath_batch(fi->name);
     RefTol *row = ref_tol_for(ctx->m, fi->name);
     double inBound = 0.0;
     if( row && row->mode == TOL_REL_IN )
@@ -7738,8 +7701,7 @@ ErrorNumber fuzz_ref(const char *version, const char *functionFilter)
  * the C libm. HT_DCPHASE/HT_SINE/HT_TRENDMODE on the constant shape are
  * skipped for those servers (xlang_illcond).
  * Current-vs-current, so no release's carve-outs apply: every other case is
- * bitwise, bar a kernel-batch function on a kernel build. See fuzz_data.h and
- * src/tools/ta_regtest/CLAUDE.md.
+ * bitwise. See fuzz_data.h and src/tools/ta_regtest/CLAUDE.md.
  * ======================================================================== */
 
 /* The non-zero unstable period this gate sweeps (#116). Small on purpose: the
@@ -7788,7 +7750,7 @@ typedef struct {
     long long          tolCases;  /* of cases, those compared at tolTranscendental
                                    * instead of bitwise: floored and capped below */
     long long          laneEligible; /* cases the lane could have taken: accepted
-                                   * vectors off the kernel lane; the cap's base */
+                                   * vectors; the cap's base */
     int                restarts;  /* recovered subprocess crashes             */
 } XlangServer;
 
@@ -7847,9 +7809,6 @@ typedef struct {
                                       * must be non-empty for the gate to bite)   */
     long long    tolCases;           /* calls routed to a server's transcendental
                                       * tolerance path (the rest are bitwise)     */
-    long long    vmathCases;         /* calls whose values fuzz_vmath_near held  */
-    long long    vmathDue;           /* (function, server) pairs swept that
-                                      * codegen_call_needs_vmath_tol names        */
     long long    illcondSkipped;     /* HT_DCPHASE/HT_SINE/HT_TRENDMODE calls skipped on
                                       * the zero-variance constant shape (phase of
                                       * a null signal — see xlang_illcond)    */
@@ -7921,7 +7880,6 @@ typedef struct {
     long long    l3OAFCases;
     long long    l3DataCases;
     long long    l3Benign;           /* same two benign classes as tierBenign */
-    long long    l3VmathCases;       /* of l3DataCases, held by fuzz_vmath_near */
     int          reportedThisFunc;
     int          funcsWithFailures;
     ErrorNumber  error;
@@ -8082,12 +8040,7 @@ CTolVerdict codegen_compare_tol(const char *resp,
                 double diff = fabs(c - sv);
                 double t = (fabs(c) > 1.0) ? tol * fabs(c) : tol;
                 int bad;
-                if( tol == CODEGEN_TOL_VMATH )
-                {
-                    detail->nbNear++;
-                    bad = !fuzz_vmath_near(c, sv);
-                }
-                else if( tol < 0.0 )
+                if( tol < 0.0 )
                     bad = memcmp(&c, &sv, sizeof(double)) != 0;
                 else
                 {
@@ -8675,11 +8628,6 @@ static int xlang_tier_data_diff(const TA_FuncInfo *fi, const LbTierResp *a,
             for( int j = 0; j < n; j++ )
             {
                 double x = a->real[o][j], y = b->real[o][j];
-                if( tol == CODEGEN_TOL_VMATH )
-                {
-                    if( fuzz_vmath_near(x, y) ) continue;
-                    return 1;
-                }
                 if( memcmp(&x, &y, sizeof(double)) == 0 ) continue;
                 if( isnan(x) && isnan(y) ) { (*benign)++; continue; }
                 if( x == y ) { (*benign)++; continue; }   /* +0.0 vs -0.0 */
@@ -9272,9 +9220,7 @@ static void xlang_tier_gold_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
     double tol = ( sv->tolTranscendental > 0.0 &&
                    codegen_call_is_transcendental(funcInfo->handle, optVals,
                                                   (int)funcInfo->nbOptInput) )
-                 ? sv->tolTranscendental
-                 : codegen_call_needs_vmath_tol(sv->name, funcInfo->name)
-                 ? CODEGEN_TOL_VMATH : 0.0;
+                 ? sv->tolTranscendental : 0.0;
 
     if( g->haveBatch && r->haveBatch )
     {
@@ -9302,7 +9248,6 @@ static void xlang_tier_gold_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
             long long benignHere = 0;
             sv->cases++;
             ctx->l3DataCases++;
-            if( tol == CODEGEN_TOL_VMATH ) ctx->l3VmathCases++;
             double maxDev = 0.0;
             int diverged = xlang_tier_data_diff(funcInfo, &g->batchR, &r->batchR, tol,
                                                 &benignHere, &maxDev);
@@ -9375,7 +9320,6 @@ static void xlang_tier_gold_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
             long long benignHere = 0;
             sv->cases++;
             ctx->l3DataCases++;
-            if( tol == CODEGEN_TOL_VMATH ) ctx->l3VmathCases++;
             double maxDev = 0.0;
             int diverged = xlang_tier_data_diff(funcInfo, &g->oafR, &r->oafR, tol,
                                                 &benignHere, &maxDev);
@@ -10066,10 +10010,6 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
     ctx->reportedThisFunc = 0;
     long long mismBefore = 0;
     for( int s = 0; s < ctx->nsv; s++ ) mismBefore += ctx->sv[s].mism;
-    for( int s = 0; s < ctx->nsv; s++ )
-        if( ctx->sv[s].open &&
-            codegen_call_needs_vmath_tol(ctx->sv[s].name, funcInfo->name) )
-            ctx->vmathDue++;
 
     /* Lookback tier first — same vectors, no data needed (issue #148). */
     xlang_lookback_leg(funcInfo, ctx, paramHolder, (const double (*)[FUZZ_MAX_OPT])vec,
@@ -10347,20 +10287,15 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                      * a SEPARATE per-server flag, not implied by the transport:
                      * every server but Rust (tolTranscendental) drops a
                      * transcendental-using call to the element compare. */
-                    /* A hash cannot be held within a tolerance, so such a call
-                     * leaves the seed transport for the arrays. */
-                    int vm = kind[k] != FUZZ_VEC_REJECT &&
-                             codegen_call_needs_vmath_tol(sv->name, funcInfo->name);
                     /* A rejected vector stays on the hash path even on a
                      * transcendental: want_hash returns right after the call,
                      * whereas the tolerance path serialises the outputs, and
                      * sending a rejected vector down that path killed the Java
                      * server. */
-                    int tolPath = vm ||
-                                  ( sv->tolTranscendental > 0.0 &&
-                                    kind[k] != FUZZ_VEC_REJECT &&
-                                    codegen_call_is_transcendental(funcInfo->handle, vec[k],
-                                                                   (int)funcInfo->nbOptInput) );
+                    int tolPath = sv->tolTranscendental > 0.0 &&
+                                  kind[k] != FUZZ_VEC_REJECT &&
+                                  codegen_call_is_transcendental(funcInfo->handle, vec[k],
+                                                                 (int)funcInfo->nbOptInput);
                     /* Chaotic phase of a null signal — not comparable across
                      * libms. Gated on tolPath, so exactly the servers that
                      * cannot be held bitwise on transcendentals skip it
@@ -10384,8 +10319,8 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                         continue;
                     }
                     sv->cases++;
-                    if( !vm && kind[k] != FUZZ_VEC_REJECT ) sv->laneEligible++;
-                    if( tolPath && !vm ) { ctx->tolCases++; sv->tolCases++; }
+                    if( kind[k] != FUZZ_VEC_REJECT ) sv->laneEligible++;
+                    if( tolPath ) { ctx->tolCases++; sv->tolCases++; }
                     if( curUnst )  ctx->unstCases++;
                     if( curEv )    ctx->evCases++;
                     if( kind[k] == FUZZ_VEC_REJECT ) ctx->oorCases++;
@@ -10393,15 +10328,12 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                     if( tolPath )
                     {
                         CTolDetail d;
-                        XlangTolRow *row = vm ? NULL
-                                              : xlang_tol_row(sv->name, funcInfo->name, shape);
-                        double callTol = vm ? CODEGEN_TOL_VMATH
-                                            : row ? row->tol : sv->tolTranscendental;
+                        XlangTolRow *row = xlang_tol_row(sv->name, funcInfo->name, shape);
+                        double callTol = row ? row->tol : sv->tolTranscendental;
                         CTolVerdict cv = codegen_compare_tol(ctx->respBuf, funcInfo->nbOutput,
                                                              p.outputIsInteger, goldBufs,
                                                              curRc, curBeg, curNb, callTol, &d);
-                        if( d.nbNear > 0 ) ctx->vmathCases++;
-                        if( !vm && cv != CTOL_RETCODE && cv != CTOL_SHAPE && cv != CTOL_COUNT
+                        if( cv != CTOL_RETCODE && cv != CTOL_SHAPE && cv != CTOL_COUNT
                             && curRc == TA_SUCCESS && curNb > 0 )
                         {
                             /* A row's excess stays out of the function's maximum,
@@ -10426,12 +10358,7 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                                 xlang_print_params(funcInfo, vec[k]);
                                 printf("\n    retCode %d/%d  begIdx %d/%d  nbElem %d/%d",
                                        (int)curRc, d.rc, curBeg, d.begIdx, curNb, d.nbElement);
-                                if( cv == CTOL_VALUE && !d.isInt && vm )
-                                    printf("  out%d[%d] C=%.17g (%a) server=%.17g (%a), "
-                                           "kernel against libm",
-                                           d.output, d.element, d.cReal, d.cReal,
-                                           d.sReal, d.sReal);
-                                else if( cv == CTOL_VALUE && !d.isInt )
+                                if( cv == CTOL_VALUE && !d.isInt )
                                     printf("  out%d[%d] C=%.17g (%a) server=%.17g (%a) "
                                            "scaled diff=%.3g (tol %g)",
                                            d.output, d.element, d.cReal, d.cReal,
@@ -10660,11 +10587,6 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
         printf("  (%lld tolerance-lane call(s) compared at their language's "
                "transcendental bound)\n", ctx.tolCases);
     transcOver = codegen_transcendental_report();
-    if( ctx.vmathCases > 0 || ctx.l3VmathCases > 0 )
-        printf("  (%lld kernel-lane call(s) and %lld golden-check compare(s) held "
-               "within %d representable double(s): the in-process batch is a "
-               "vector kernel, the server's is libm)\n",
-               ctx.vmathCases, ctx.l3VmathCases, FUZZ_VMATH_MAX_STEPS);
     if( ctx.illcondSkipped > 0 )
         printf("  (%lld HT_DCPHASE/HT_SINE/HT_TRENDMODE call(s) skipped on the constant shape "
                "across the tolerance-lane servers: atan2 phase of a null signal, "
@@ -10867,17 +10789,6 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
                ctx.l3BatchCases, ctx.l3OpenCases, ctx.l3OAFCases, ctx.l3DataCases);
         return TA_CODEGEN_OUTPUT_MISMATCH;
     }
-    /* Two-sided, so it holds under any filter and on a build without the
-     * kernel, where all three are zero. */
-    if( (ctx.vmathCases > 0) != (ctx.vmathDue > 0) ||
-        (ctx.l3VmathCases > 0) != (ctx.vmathDue > 0) )
-    {
-        printf("FAIL: KERNEL LANE: fuzz_vmath_near held %lld call(s) and %lld "
-               "golden-check compare(s), where %lld (function, server) pair(s) "
-               "swept call for it.\n",
-               ctx.vmathCases, ctx.l3VmathCases, ctx.vmathDue);
-        return TA_CODEGEN_OUTPUT_MISMATCH;
-    }
     /* The choice-list sentinel needs a floor of its OWN. It is a strict subset of
      * sentCases and the range params alone keep that in the thousands, so with
      * this leg excluded the guard above stays green — which is how #162 survived.
@@ -10900,9 +10811,8 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
     {
         printf("PASS — %lld function(s) swept: every server matches the in-process C "
                "library: BIT-IDENTICAL (zero tolerance), transcendentals within "
-               "their language's bound%s (current-vs-current, all shapes).\n",
-               ctx.funcsSwept,
-               ctx.vmathDue > 0 ? ", kernel-batch functions within the kernel lane" : "");
+               "their language's bound (current-vs-current, all shapes).\n",
+               ctx.funcsSwept);
         return TA_TEST_PASS;
     }
     printf("FAIL — %lld output mismatch(es) + %d input-port mismatch(es) + %d "

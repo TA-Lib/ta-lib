@@ -748,3 +748,18 @@ fn fuzz_hash_fin(mut h: u64) -> u64 {
     h ^= h >> 33;
     h
 }
+
+// A batch kernel's value against the same value from libm: `fuzz_data.h`'s
+// `fuzz_vmath_near` and `FUZZ_VMATH_MAX_STEPS`.
+fn fuzz_vmath_near(a: f64, b: f64) -> bool {
+    if a.is_nan() || b.is_nan() {
+        return a.is_nan() && b.is_nan();
+    }
+    if a == b {
+        return true;
+    }
+    if a.is_infinite() || b.is_infinite() || a.is_sign_negative() != b.is_sign_negative() {
+        return false;
+    }
+    a.to_bits().abs_diff(b.to_bits()) <= 8
+}

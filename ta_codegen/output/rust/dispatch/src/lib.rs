@@ -2,6 +2,8 @@
 // see README.md for the actual text).
 #![doc = include_str!("../README.md")]
 
+pub mod vmath;
+
 /// Dispatch one indicator call to its hardware-FMA clone when the CPU supports
 /// FMA, else to the portable implementation.
 ///

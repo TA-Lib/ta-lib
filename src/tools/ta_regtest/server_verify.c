@@ -227,9 +227,6 @@ static int              g_valueComparisons;
 /* Lookback numbers compared with the in-process library, summed over pipes. */
 static int              g_lookbackValues;
 
-/* Output values held by fuzz_vmath_near, summed over pipes. */
-static int              g_vmathComparisons;
-
 /* ---- Init / shutdown ---- */
 
 void server_verify_init(CodegenPipe *pipes[], const char *langs[], int nbPipes)
@@ -259,7 +256,6 @@ void server_verify_init(CodegenPipe *pipes[], const char *langs[], int nbPipes)
         g_comparisons = 0;
         g_valueComparisons = 0;
         g_lookbackValues = 0;
-        g_vmathComparisons = 0;
     }
 }
 
@@ -314,20 +310,6 @@ int server_verify_value_comparisons(void)
 int server_verify_lookback_values(void)
 {
     return g_lookbackValues;
-}
-
-int server_verify_vmath_comparisons(void)
-{
-    return g_vmathComparisons;
-}
-
-int server_verify_vmath_pipes(const char *funcName)
-{
-    int n = 0;
-    for( int p = 0; p < g_nbPipes; p++ )
-        if( codegen_call_needs_vmath_tol(g_pipeLang[p], funcName) )
-            n++;
-    return n;
 }
 
 int server_verify_active(void)
@@ -734,7 +716,6 @@ static ErrorNumber compare_output_tol(const char *funcName,
     CTolVerdict v = codegen_compare_tol(resp, nbOutput, isInt, bufs,
                                         crefRetCode, (int)crefOutBegIdx,
                                         (int)crefOutNbElement, tol, &d);
-    g_vmathComparisons += d.nbNear;
     /* A real over the transcendental bound does not fail here: it lands in the
      * function's TRANSCENDENTAL MAX, which fails the --codegen run at its end
      * with every function's maximum complete. */
@@ -778,11 +759,6 @@ static ErrorNumber compare_output_tol(const char *funcName,
         if( d.isInt )
             printf("  SV FAIL [%s]: int output %d [%d] C=%d server=%d\n",
                    funcName, d.output, d.element, d.cInt, d.sInt);
-        else if( tol == CODEGEN_TOL_VMATH )
-            printf("  SV FAIL [%s] (pipe %d, %s): output %d [%d] C=%.17g (%a) "
-                   "server=%.17g (%a), kernel against libm\n",
-                   funcName, g_curPipe, g_pipeLang[g_curPipe] ? g_pipeLang[g_curPipe] : "?",
-                   d.output, d.element, d.cReal, d.cReal, d.sReal, d.sReal);
         else
             printf("  SV FAIL [%s]: output %d [%d] C=%.15g server=%.15g (diff=%.15g)\n",
                    funcName, d.output, d.element, d.cReal, d.sReal,
@@ -840,10 +816,6 @@ ErrorNumber server_verify(
          * out_hash is always of the double tier. */
         double transcTol = codegen_lang_transcendental_tol(lang);
         int bitwise = !g_svFloat && !(transcTol > 0.0 && isTranscendental);
-        /* A hash cannot be held within a tolerance: such a call asks for the
-         * arrays. */
-        int vmath = bitwise && codegen_call_needs_vmath_tol(lang, funcName);
-        bitwise = bitwise && !vmath;
 
         if( g_svFloat && !codegen_lang_serves_float(lang) )
             continue;
@@ -937,9 +909,7 @@ ErrorNumber server_verify(
             err = compare_output_tol(funcName, g_respBuf,
                                      crefRetCode, crefOutBegIdx, crefOutNbElement,
                                      outReal, outInteger,
-                                     g_svFloat ? CODEGEN_TOL_BITWISE
-                                     : vmath   ? CODEGEN_TOL_VMATH
-                                               : transcTol);
+                                     g_svFloat ? CODEGEN_TOL_BITWISE : transcTol);
             if( err != TA_TEST_PASS )
                 return err;
             g_comparisons++;

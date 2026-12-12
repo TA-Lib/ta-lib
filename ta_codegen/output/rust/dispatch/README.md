@@ -2,11 +2,11 @@
 
 [![crates.io](https://img.shields.io/crates/v/ta-lib-dispatch.svg)](https://crates.io/crates/ta-lib-dispatch) [![docs.rs](https://docs.rs/ta-lib-dispatch/badge.svg)](https://docs.rs/ta-lib-dispatch)
 
-Runtime CPU-feature dispatch for fused multiply-add (FMA), used internally
-by the [`ta-lib`](https://crates.io/crates/ta-lib) crate — part of the
-[TA-Lib](https://ta-lib.org) project.
+The run-time dispatch of the [`ta-lib`](https://crates.io/crates/ta-lib) crate,
+part of the [TA-Lib](https://ta-lib.org) project. Every line of `unsafe` in the
+pair is here, so that `ta-lib` itself can be `#![forbid(unsafe_code)]`.
 
-## Why this exists
+## Fused multiply-add
 
 [Fused multiply-add](https://en.wikipedia.org/wiki/Multiply%E2%80%93accumulate_operation)
 (FMA) computes `a * b + c` in one rounding step instead of two, and has
@@ -15,21 +15,25 @@ has to run on any x86-64 CPU, though, so it can't require that instruction
 at compile time — the safe fallback is a software `fma()` call through
 libm, which costs up to ~7x in execution speed on FMA-heavy code.
 
-This crate is one macro: check `is_x86_feature_detected!("fma")` once,
-then call whichever of two compiled clones — one built with
+`dispatch_fma!` checks `is_x86_feature_detected!("fma")` once, then calls
+whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
-## Not a novel trick
+## Vector math
 
-Runtime CPU-feature dispatch for numerical code is standard practice —
-NumPy and OpenBLAS both select their FMA/SIMD kernels the same way, at
-runtime, based on detected CPU features.
+On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,
+`exp`, `ln` and nine more from vForce, the array routines of Apple's
+Accelerate framework. They are bound at run time with `dlopen`, never linked,
+so a program that does not use them pays nothing at start-up. Their results
+can differ from the `f64` methods' in the last bits. On every other platform
+the module answers that there is no such library, and the caller uses the
+`f64` methods.
 
 ## Do you need this crate directly?
 
 Almost certainly not. `ta-lib` already depends on an exact-pinned version
-of this crate — the macro is an internal contract between the two, not a
+of this crate — what is here is an internal contract between the two, not a
 public API.
 
 ## License

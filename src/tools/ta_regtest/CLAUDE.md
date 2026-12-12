@@ -114,11 +114,11 @@ declared minimum.
 
 **The kernel lane.** Where the batch tier is a vector kernel (`TA_VMATH_KERNEL`
 is 1), every "bitwise" in this file has one exception: for a
-`regtest_vmath_batch` function, a kernel value against a libm value (a Rust
-server, a frozen release, the C server's own Update) is held by
-`fuzz_vmath_near`. Kernel against kernel stays bitwise. The lane compiles to
-nothing on every other build, so a comparison site added without it stays green
-there.
+`regtest_vmath_batch` function, a kernel value against a libm value (a frozen
+release, the C or Rust server's own Update) is held by `fuzz_vmath_near`. Kernel
+against kernel stays bitwise: that includes the Rust server's batch against C's.
+The lane compiles to nothing on every other build, so a comparison site added
+without it stays green there.
 
 The lane cannot tell a kernel that silently gave way to the plain loop: the
 values still pass, and only the speed is lost. `ta_regtest` asks the library
@@ -821,7 +821,7 @@ on it. Needs cmake + gcc + cargo plus the **JDK**, the **.NET SDK**, **Node** an
 
 Scope rules (deliberate):
 
-- **No waivers; the transcendental tolerance, the kernel lane, the tolerance rows and two skips.** Current against current, so no
+- **No waivers; the transcendental tolerance, the tolerance rows and two skips.** Current against current, so no
   frozen-release carve-out applies. A non-tolerated mismatch is a real
   fusion-site or codegen divergence to fix.
 - **The choice-list default sentinel, Java only.** Every optional parameter gets

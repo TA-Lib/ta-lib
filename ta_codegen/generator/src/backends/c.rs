@@ -1313,14 +1313,14 @@ fn vmath_kernel(name: &str) -> Option<&'static str> {
 }
 
 /// The arguments of one `TA_VMATH_MAP( .. )`.
-struct VmathMap<'a> {
-    kernel: &'static str,
-    cursor: &'a str,
-    first: &'a Expr,
-    last: &'a Expr,
-    out_cursor: &'a str,
-    target: &'a Expr,
-    source: &'a Expr,
+pub(crate) struct VmathMap<'a> {
+    pub(crate) kernel: &'static str,
+    pub(crate) cursor: &'a str,
+    pub(crate) first: &'a Expr,
+    pub(crate) last: &'a Expr,
+    pub(crate) out_cursor: &'a str,
+    pub(crate) target: &'a Expr,
+    pub(crate) source: &'a Expr,
 }
 
 /// `for( i = first, o = 0; i <= last; i += 1, o += 1 ) { out[o] = fn(in[i]); }`
@@ -1328,8 +1328,9 @@ struct VmathMap<'a> {
 ///
 /// Keep every clause checked. The macro's kernel expansion computes this loop
 /// and no other, so a loop taken here that is not exactly this one is wrong on
-/// the kernel platform only, where no other platform's run can show it.
-fn vmath_map<'a>(
+/// the kernel platform only, where no other platform's run can show it. The Rust
+/// backend takes the same loops, so the two batch tiers keep the same bits there.
+pub(crate) fn vmath_map<'a>(
     init: &'a Statement,
     condition: &'a Expr,
     update: &'a Statement,

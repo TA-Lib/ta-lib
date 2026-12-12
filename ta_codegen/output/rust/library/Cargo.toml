@@ -17,7 +17,7 @@ name = "ta_lib"
 path = "src/lib.rs"
 
 [dependencies]
-# Exact pin (companion-crate pattern, like serde_derive): the macro is an
+# Exact pin (companion-crate pattern, like serde_derive): that crate is an
 # internal contract, so a published ta-lib must never float onto a newer
 # dispatch release. Publish order when releasing to crates.io: dispatch
 # first, then ta-lib (cargo strips `path` and resolves by version).
@@ -26,4 +26,4 @@ path = "src/lib.rs"
 # ta-lib` on its own cannot resolve it. Package the pair — `cargo package -p
 # ta-lib-dispatch -p ta-lib` — and cargo verifies ta-lib against a temporary
 # registry built from the sibling.
-ta-lib-dispatch = { path = "../dispatch", version = "=0.1.2" }
+ta-lib-dispatch = { path = "../dispatch", version = "=0.2.0" }

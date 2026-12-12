@@ -22,10 +22,10 @@ The Rust workspace (`ta_codegen/output/rust/`) has three members; **two of them 
 | `dispatch/` | `ta-lib-dispatch` | yes | independent (`DISPATCH_VERSION`) |
 | `tools/` | `ta-lib-tools` | **no** — `publish = false` | — |
 
-`dispatch` is one macro: the runtime FMA CPU-feature check, which is where the workspace's
-only `unsafe` lives so the library can keep `#![forbid(unsafe_code)]`. It is versioned
-independently because it changes when that macro changes, which is close to never — it is
-**not** part of the lockstep in §2.
+`dispatch` is the runtime FMA CPU-feature check and the run-time binding of Apple's vForce,
+which is where the workspace's only `unsafe` lives so the library can keep
+`#![forbid(unsafe_code)]`. It is versioned independently because it changes when one of those
+changes, which is close to never — it is **not** part of the lockstep in §2.
 
 Both crate manifests, both READMEs and both `LICENSE` files are **generated**
 (`generate_rust_crate_scaffolding`, `ta_codegen/generator/src/main.rs`). Never hand-edit
@@ -49,7 +49,7 @@ upgrades itself into consumers' builds with no signal.
 **`ta-lib-dispatch` first, then `ta-lib`** — and only when dispatch actually changed.
 
 `library/Cargo.toml` pins the support crate exactly (`version = "=<DISPATCH_VERSION>"`, the
-companion-crate pattern), so a published `ta-lib` can never float onto a newer macro. The
+companion-crate pattern), so a published `ta-lib` can never float onto a newer one. The
 cost is that **while the pinned dispatch version is not yet on crates.io, `cargo package -p
 ta-lib` and `cargo publish -p ta-lib` cannot resolve it at all.** Package the pair instead
 and cargo verifies `ta-lib` against a temporary registry built from the sibling:

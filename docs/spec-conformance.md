@@ -704,6 +704,8 @@ exception: where the batch tier is a vector kernel, `regtest_vmath_batch`
 (`test_util.c`) alone moves a comparison of a kernel value with a one-value
 result from bitwise to `fuzz_vmath_near`, and `test_elementary_lanes` holds
 every element of a batch call to one function of one value on every platform.
+Rust's batch takes the same kernel, and `--codegen` and `--xlang-hash` hold it to
+C's bits there too.
 
 rD2: `CODEGEN_TRANSCENDENTAL_TOL` (`test_codegen.h`) is the rule's figure and
 its shape, 1e-9 relative above a magnitude of 1 and absolute below. It holds

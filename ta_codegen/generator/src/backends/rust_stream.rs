@@ -1118,10 +1118,17 @@ fn emit_handle_struct(o: &mut String, func: &FuncDef) {
              \x20   {field}: CandleSetting,\n"
         );
     }
+    let last_bits = if crate::backends::c::batch_renders_vmath_map(func) {
+        "/// over the same series, but for the last bits where that call uses a vectorized\n\
+         /// math library, which [`crate::abstract_api::get_runtime_info`] tells under\n\
+         /// `vmath.transcendental`. Open with"
+    } else {
+        "/// over the same series. Open with"
+    };
     let _ = writeln!(
         o,
         "/// Live {n} stream: one value per closed bar, bit-identical to [`Core::{sn}`]\n\
-         /// over the same series. Open with [`Core::{sn}_open`]; dropping the handle\n\
+         {last_bits} [`Core::{sn}_open`]; dropping the handle\n\
          /// closes the stream. Cloning it forks an independent stream.\n\
          ///\n\
          /// [`Self::out_range`] reports the bars this handle has an output for.\n\

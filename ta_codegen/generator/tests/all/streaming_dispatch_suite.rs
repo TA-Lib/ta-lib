@@ -1333,12 +1333,54 @@ fn harness_vmath_list(test_util: &str) -> Option<std::collections::BTreeSet<Stri
     Some(list.split('"').skip(1).step_by(2).map(str::to_string).collect())
 }
 
+/// The functions whose committed Rust calls a kernel, and vForce's names for
+/// the routines they ask for. Each has two such loops: batch and the opener.
+fn rust_vmath_loops(dir: &Path) -> (std::collections::BTreeSet<String>, std::collections::BTreeSet<String>) {
+    let (mut funcs, mut routines) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    for entry in std::fs::read_dir(dir).expect("the Rust functions").flatten() {
+        let text = std::fs::read_to_string(entry.path()).expect("readable");
+        let calls: Vec<&str> = text.split("vmath::kernel(ta_lib_dispatch::vmath::Function::").skip(1).collect();
+        if calls.is_empty() {
+            continue;
+        }
+        let file = entry.file_name().to_string_lossy().into_owned();
+        assert_eq!(calls.len(), 2, "{file}: the batch loop and the opener's each take the kernel");
+        funcs.insert(file.trim_end_matches(".rs").to_uppercase());
+        for call in calls {
+            routines.insert(format!("vv{}", call.split(')').next().expect("the call closes").to_lowercase()));
+        }
+    }
+    (funcs, routines)
+}
+
+/// The Rust server spells `sv_step_ne` where a step's value meets a batch
+/// value, and nowhere else: see the C half below.
+fn assert_rust_server_step_legs(srv: &str, funcs: &[ir::FuncDef], kernel: &std::collections::BTreeSet<String>) {
+    let mut seen = std::collections::BTreeSet::new();
+    for f in funcs.iter().filter(|f| f.streaming) {
+        let sn = ta_codegen_lib::backends::common::snake_words(&f.name);
+        let body = |head: String| {
+            let at = srv.find(&head).unwrap_or_else(|| panic!("no `{head}` in the Rust server"));
+            &srv[at..at + srv[at..].find("\n}\n").expect("the function closes")]
+        };
+        let steps = [body(format!("fn sv_{sn}(")), body(format!("fn ride_{sn}("))]
+            .map(|b| b.matches("sv_step_ne(").count());
+        if steps == [0, 0] {
+            continue;
+        }
+        let reals = f.outputs.iter().filter(|o| o.param_type != ir::ParamType::Integer).count();
+        assert_eq!(steps, [4 * reals, reals], "{sn}: the Update leg, the three fork compares and the ride's Update bars");
+        seen.insert(f.name.clone());
+    }
+    assert_eq!(&seen, kernel, "the Rust server's step lane is not the kernel functions'");
+}
+
 /// The functions whose batch loop is a vector kernel on one platform are one
-/// set, held in four places: the `TA_VMATH_MAP` loops of the committed C, the
-/// routines `TA_Initialize` loads, the C server legs that spell `sv_step_ne`,
-/// and the harness's list. Where there is no kernel all four are inert, so a
-/// drift shows on no platform a PR runs on: a name too many loosens that
-/// function's compares for nothing, a name too few is red there alone.
+/// set, held in four places: the kernel loops of the committed C and Rust, the
+/// routines each of the two binds, the C and Rust server legs that spell
+/// `sv_step_ne`, and the harness's list. Where there is no kernel all four are
+/// inert, so a drift shows on no platform a PR runs on: a name too many loosens
+/// that function's compares for nothing, a name too few is red there alone.
 ///
 /// Which legs spell it is the other half. `sv_step_ne` is `sv_xtier_ne` where
 /// there is no kernel, so moving the fill, Open or anchored compare onto it
@@ -1392,10 +1434,40 @@ fn the_vmath_class_is_one_set_and_only_its_step_legs_take_the_lane() {
         "the routines the committed loops bind are not the ones TA_Initialize loads"
     );
 
+    let (in_rust, bound_by_rust) = rust_vmath_loops(&root.join("ta_codegen/output/rust/library/src/ta_func"));
+    assert_eq!(in_rust, in_c, "the functions whose Rust calls a kernel are not those whose C does");
+    assert_eq!(bound_by_rust, bound, "Rust's loops ask for other routines than C's");
+    let vmath = read("ta_codegen/output/rust/dispatch/src/vmath.rs");
+    let between = |open: &str, close: &str| {
+        let (_, rest) = vmath.split_once(open).unwrap_or_else(|| panic!("vmath.rs: no `{open}`"));
+        rest[..rest.find(close).expect("the list ends")].to_string()
+    };
+    let variants: Vec<String> = between("pub enum Function {", "\n}")
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with("///"))
+        .map(|l| format!("vv{}", l.trim_end_matches(',').to_lowercase()))
+        .collect();
+    let symbols: Vec<String> =
+        between("const SYMBOLS", "];").split('"').skip(1).step_by(2).map(str::to_string).collect();
+    assert_eq!(symbols, variants, "vmath.rs indexes SYMBOLS by Function: one order");
+    assert_eq!(symbols.iter().cloned().collect::<BTreeSet<_>>(), bound, "Rust and C bind other routines");
+
+    let fuzz_data = read("src/tools/ta_regtest/fuzz_data.h");
+    let steps = fuzz_data
+        .lines()
+        .find_map(|l| l.strip_prefix("#define FUZZ_VMATH_MAX_STEPS "))
+        .expect("fuzz_data.h states the bound");
+    assert!(
+        read("ta_codegen/generator/templates/rust/fuzz.rs").contains(&format!("abs_diff(b.to_bits()) <= {}\n", steps.trim())),
+        "the Rust server's step lane is not held to C's FUZZ_VMATH_MAX_STEPS"
+    );
+
     let base = root.join("ta_codegen/input");
     let enums = parser::enums::load_enums(&base.join("enums.yaml"));
     let funcs: Vec<ir::FuncDef> = discover_indicators().iter().map(|n| load_indicator(n).0).collect();
     let srv = ta_codegen_lib::server_gen::generate_c_server(&funcs, &enums);
+    assert_rust_server_step_legs(&ta_codegen_lib::server_gen::generate_rust_server(&funcs, &enums), &funcs, &in_c);
     let body = |head: String| {
         let at = srv.find(&head).unwrap_or_else(|| panic!("no `{head}` in the C server"));
         &srv[at..at + srv[at..].find("\n}\n").expect("the function closes")]

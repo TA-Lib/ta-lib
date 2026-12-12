@@ -2,8 +2,9 @@
 //! table `ta_regtest` asks every server from.
 //!
 //! A common key is answered in every backend, so a caller written against one
-//! probes the others without a rejection; no backend but C has an optional path
-//! a common key reports, nor a `TA_Initialize`, so each answers 0. A key that
+//! probes the others without a rejection. Only Rust has an optional path of C's
+//! that a common key reports, and no backend but C has a `TA_Initialize`, so
+//! every other answer is 0. A key that
 //! describes what only one backend has is answered there alone, and every other
 //! backend rejects it as unknown.
 
@@ -59,20 +60,28 @@ fn quoted(separator: &str) -> String {
     common().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(separator)
 }
 
+/// The common key [`rust_fn`] does not answer with 0.
+const VMATH: &str = "vmath.transcendental";
+
 /// `abstract_api::get_runtime_info`.
 pub fn rust_fn() -> String {
+    let zero: Vec<String> = common().filter(|k| *k != VMATH).map(|k| format!("\"{k}\"")).collect();
     format!(
         "\n/// Rust analog of C's `TA_GetRuntimeInfo()`: a run-time state of this library, by key.\n\
          /// The keys: <{SPEC}>.\n\
          ///\n\
+         /// There is no `TA_Initialize` to load the vectorized math library here: asking\n\
+         /// for `{VMATH}` loads it, as the first batch call that uses it does.\n\
+         ///\n\
          /// An unknown key is [`RetCode::BadParam`].\n\
          pub fn get_runtime_info(key: &str) -> Result<i32, crate::RetCode> {{\n\
          \x20   match key {{\n\
-         \x20       {keys} => Ok(0),\n\
+         \x20       \"{VMATH}\" => Ok(i32::from(ta_lib_dispatch::vmath::loaded())),\n\
+         \x20       {zero} => Ok(0),\n\
          \x20       _ => Err(crate::RetCode::BadParam),\n\
          \x20   }}\n\
          }}\n",
-        keys = quoted(" | "),
+        zero = zero.join(" | "),
     )
 }
 

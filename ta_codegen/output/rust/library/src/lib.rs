@@ -69,10 +69,16 @@
 //! of those with enough fused arithmetic per bar, are compiled twice and the
 //! hardware-FMA clone is selected at runtime (the same dispatch the C library
 //! performs via `target_clones`); both paths are correctly rounded, so results
-//! are bit-identical either way. Calling that clone is the one `unsafe` in the
-//! crate's shipped dependency graph: it lives in `ta-lib-dispatch`, inside the
-//! `is_x86_feature_detected!("fma")` test that has just proved it sound, and
-//! `forbid` here does not see it because it expands from another crate's macro.
+//! are bit-identical either way. On macOS on Apple Silicon, the batch entry
+//! points of the functions that are one math-library call per value (`sin`,
+//! `exp`, `ln` and the like) call vForce, the array routines of Apple's
+//! Accelerate framework, as the C library does; their results can differ from
+//! the stream `update`'s in the last bits, and
+//! [`abstract_api::get_runtime_info`] tells whether they are in use. Both need
+//! `unsafe`, and all of it is in `ta-lib-dispatch`: the clone is called inside
+//! the `is_x86_feature_detected!("fma")` test that has just proved it sound
+//! (`forbid` here does not see it because it expands from another crate's
+//! macro), and vForce is bound at run time behind a safe function over slices.
 //!
 //! On wasm32, leave the `relaxed-simd` target feature off: with it, results
 //! depend on whether the engine's host CPU has FMA.
@@ -116,7 +122,8 @@
 //! ```
 //!
 //! The handle's value at every bar is bit-identical to what the batch call
-//! reports for that bar. [`SmaStream::out_range`] carries the same
+//! reports for that bar, apart from
+//! [a few stated exceptions](https://ta-lib.org/spec/streaming/#rh1). [`SmaStream::out_range`] carries the same
 //! [`OutRange`] the batch tier returns — the bars the handle has an output for
 //! — and every bar [`SmaStream::update`] accepts advances it by one. A rejected
 //! bar advances nothing; [`SmaStream::advance`] is how a caller counts one it

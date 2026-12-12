@@ -7,11 +7,20 @@ respect. It exists so that the x86-64 work does not start from zero.
 ## What exists
 
 On Apple Silicon macOS the batch tier of these functions calls vForce, the array
-routines of Apple's Accelerate framework. `TA_VMATH_MAP` in `src/ta_func/ta_utility.h`
-is the loop, and the generator emits that token for a loop of exactly that shape;
-`src/ta_common/ta_global.c` binds the routines from one list, and `ta_global.h` holds
-the platform switch. It is always on there: no build option and no run-time switch.
-Every other platform computes them with scalar libm.
+routines of Apple's Accelerate framework, in C and in Rust, with the same bits. It is
+always on there: no build option and no run-time switch. Every other platform, and
+every other language, computes them with a scalar math library.
+
+- **C:** `TA_VMATH_MAP` in `src/ta_func/ta_utility.h` is the loop, and the generator
+  emits that token for a loop of exactly that shape; `src/ta_common/ta_global.c` binds
+  the routines from one list, and `ta_global.h` holds the platform switch.
+- **Rust:** the generator takes the same loops to `ta_lib_dispatch::vmath`
+  (`ta_codegen/generator/templates/rust/dispatch/vmath.rs`), which binds the routines,
+  all or none, at the first call and holds the platform switch. The `unsafe` this needs
+  is there, behind a safe function over slices, so `ta-lib` keeps
+  `#![forbid(unsafe_code)]`. Rust makes the calls C makes, 128 values at a time, so
+  both get the same bits whatever the values; only a call that ends in a partial
+  block goes through a scratch, where C's all do.
 
 ## Ruled (owner, 2026-10)
 
@@ -46,7 +55,9 @@ Every other platform computes them with scalar libm.
   tell, and none should try. `TA_Initialize` loads the kernel, and the library
   reports whether it is loaded through
   `TA_GetRuntimeInfo( "vmath.transcendental" )`, which `ta_regtest` asserts on
-  every build right after its first `TA_Initialize`. A new kernel for these
+  every build right after its first `TA_Initialize`. Rust has no initialize, so
+  `get_runtime_info` loads the kernel and then answers; `ta_regtest --codegen` holds
+  that answer to C's. A new kernel for these
   functions reports under the same key; another family of vectorized routines gets
   its own under `vmath`.
 - **A test lane that can be proven off the platform.** With `TA_VMATH_KERNEL` at 0
@@ -82,6 +93,9 @@ two-lane `_simd_<fn>_d2` in the system math library, and vForce.
   100,000 and 1,000,000 (5.19 ns against 1.28 below; libm 4.62 on a smooth series).
   Where the result is none it is slower than libm: SINH and COSH overflowing to
   infinity, TANH saturated.
+- **Rust without C's scratch copy** is 4% to 10% faster than C on 100,000 smooth values
+  between 0.1 and 1, and level with it up to 100 values. On calls of 1 to
+  10 values it can be slower than its own scalar loop, by under 12 ns a call.
 - **The two-lane routine was rejected.** It is slower than libm below 0.1 on a smooth
   series for SIN, COS, SINH, COSH and TANH, which an in-domain measurement had
   hidden, and slower than vForce on every batch of 100.
@@ -112,6 +126,15 @@ two-lane `_simd_<fn>_d2` in the system math library, and vForce.
   - Its results change between glibc versions for some of the functions, and each
     two-lane symbol resolves at load time to a body that may call scalar libm twice.
   - musl, Windows and macOS on x86-64 have no counterpart.
+- **C and Rust do the same work here,** one scalar libm call per value from the same
+  library. On a Raptor Lake i7 (issue #701) Rust trails C on some functions because LLVM
+  unrolls the loop four times and calls through a register, where gcc makes one direct
+  call per pass; C loops written in each shape reproduce both speeds. Why that chip
+  prefers one shape is not known. A never-inlined wrapper around the call gives Rust
+  gcc's shape with the same bits, but it slows Rust on Zen 4, where Rust does not trail,
+  and on random values it slows SINH, COSH, TANH and LOG10 on the i7.
+- **The Rust vector crates** (`wide` 1.7 was measured) return other last bits than libm,
+  so on Linux and Windows Rust would stop matching C. `wide` also has no `log10`.
 - **Four lanes need a CPU dispatch per function**, as the fused multiply-add clones
   have.
 - **Vendored kernels that were measured:**

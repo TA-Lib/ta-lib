@@ -3066,6 +3066,182 @@ fn wrapping_index(e: &Expr, idx: &dyn Fn(&Expr) -> String) -> String {
 }
 
 impl RustStmt<'_, '_> {
+    #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+    fn for_c_loop(&self, init: &Statement, condition: &Expr, update: &Statement, for_body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.for_c_loop(init, condition, update, for_body, indent)) {
+            return out;
+        }
+        if let Some(out) =
+            self.carrying(&[condition], &[init, update], for_body, indent, |s| s.for_c_loop(init, condition, update, for_body, indent))
+        {
+            return out;
+        }
+        let pad = " ".repeat(indent);
+        if let [one] = for_body {
+            let as_while = [one.clone(), update.clone()];
+            if let Some(shift) = self.shift_as_copy_within(condition, &as_while, &pad) {
+                return self.walk_stmt(init, indent) + &shift;
+            }
+        }
+        let mut after_init = for_body.to_vec();
+        after_init.push(update.clone());
+        let as_written = match condition {
+            // The countdown below, its init run again: the counter already
+            // holds that value. A literal start and bound make a few passes
+            // that the window's entry checks would outweigh.
+            Expr::BinOp(c, BinOp::GreaterEq, b) => match (c.as_ref(), b.as_ref()) {
+                (Expr::Var(c), b) if is_simple_decrement(update, c) => extract_init_value(init, c)
+                    .filter(|x| !reads_var(x, c) && !matches!((x, b), (Expr::IntLiteral(_), Expr::IntLiteral(_))))
+                    .map(|_| Statement::ForC { init: Box::new(init.clone()), condition: condition.clone(), update: Box::new(update.clone()), body: for_body.to_vec() }),
+                _ => None,
+            },
+            _ => Some(Statement::While { condition: condition.clone(), body: after_init }),
+        };
+        if let Some(out) = as_written.and_then(|w| self.windowed(condition, for_body, Some(update), &w, false, indent)) {
+            let inits = match init {
+                Statement::Block { body } => body.clone(),
+                other => vec![other.clone()],
+            };
+            return inits.iter().map(|s| self.walk_stmt(s, indent)).collect::<String>() + &out;
+        }
+        // Range-iteration fast path: for(i=start; i<=end; i++) → for i in start..(end+1)
+        // Uses exclusive range (not ..=) because LLVM vectorizes exclusive ranges
+        // but generates suboptimal cinc+double-compare for inclusive ranges.
+        if let Expr::BinOp(cond_left, BinOp::LessEq, cond_right) = condition {
+            if let Expr::Var(iter_name) = cond_left.as_ref() {
+                // A dotted iter var (stream-state field, `sp.j`) is not a valid
+                // `for` pattern binding — those loops take the generic fallback.
+                if let Some(start_expr) = (self.ctx.for_range_lowering
+                    && !iter_name.contains('.'))
+                .then(|| extract_init_value(init, iter_name))
+                .flatten()
+                {
+                    if is_simple_increment(update, iter_name) {
+                        let start_str = render_expr(start_expr, self.ctx, self.opt_real_params, self.registry, self.helpers);
+                        let end_str = render_expr(cond_right, self.ctx, self.opt_real_params, self.registry, self.helpers);
+                        let start = as_index(start_expr, start_str, self.ctx);
+                        let end = as_index(cond_right, end_str.clone(), self.ctx);
+                        let mut out = format!("{pad}for {iter_name} in {start}..{end} + 1 {{\n");
+                        for s in for_body {
+                            out.push_str(&self.walk_stmt(s, indent + 4));
+                        }
+                        out.push_str(&format!("{pad}}}\n"));
+                        // In C, after for(i=start; i<=end; i++), i == end+1.
+                        // Rust's for-in leaves the variable at the last iteration value.
+                        // Fixup so downstream code sees the same post-loop value.
+                        out.push_str(&format!(
+                            "{pad}{iter_name} = {end} + 1;\n"
+                        ));
+                        return out;
+                    }
+                }
+            }
+        }
+        // Countdown loop: for(v = start; v >= bound; v--) with usize
+        // The `v -= 1` from `bound` wraps to usize::MAX, causing OOB.
+        // Emit a loop-with-break pattern:
+        //   v = start; loop { body; if v == bound { break; } v -= 1; }
+        if let Some(iter_name) = extract_init_var(init) {
+            if is_simple_decrement(update, &iter_name) {
+                if let Expr::BinOp(cond_left, BinOp::GreaterEq, cond_right) = condition {
+                    if let Expr::Var(cname) = cond_left.as_ref() {
+                        if cname == &iter_name {
+                            if let Some(start_expr) = extract_init_value(init, &iter_name) {
+                                let start_str = render_expr(
+                                    start_expr, self.ctx, self.opt_real_params, self.registry, self.helpers,
+                                );
+                                let bound_str = render_expr(
+                                    cond_right, self.ctx, self.opt_real_params, self.registry, self.helpers,
+                                );
+                                let mut out = format!(
+                                    "{pad}// for( {iter_name} = {start_str}; \
+                                     {iter_name} >= {bound_str}; {iter_name} -= 1 )\n"
+                                );
+                                // A usize iterator seeded from an i32-typed
+                                // start (stream transitions: `sp.optInX - 1`)
+                                // needs the same cast the assign ladder inserts.
+                                let start_str = if expr_is_i32_typed(start_expr)
+                                    && !self.ctx.sentinel_vars.contains(&iter_name)
+                                {
+                                    format!("({start_str}) as usize")
+                                } else {
+                                    start_str
+                                };
+                                out.push_str(&format!("{pad}{iter_name} = {start_str};\n"));
+                                out.push_str(&format!("{pad}loop {{\n"));
+                                for s in for_body {
+                                    out.push_str(&self.walk_stmt(s, indent + 4));
+                                }
+                                let inner_pad = " ".repeat(indent + 4);
+                                out.push_str(&format!(
+                                    "{inner_pad}if {iter_name} == {bound_str} {{ break; }}\n"
+                                ));
+                                out.push_str(&format!(
+                                    "{inner_pad}{iter_name} -= 1;\n"
+                                ));
+                                out.push_str(&format!("{pad}}}\n"));
+                                return out;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Generic fallback: init; while cond { body; update; }
+        // Collect init statements (may be a Block with multiple assigns)
+        let init_stmts = match init {
+            Statement::Block { body: block_body } => block_body.clone(),
+            other => vec![other.clone()],
+        };
+        // Collect update statements (may be a Block with multiple assigns)
+        let update_stmts = match update {
+            Statement::Block { body: block_body } => block_body.clone(),
+            other => vec![other.clone()],
+        };
+        let cond_str =
+            render_expr(condition, self.ctx, self.opt_real_params, self.registry, self.helpers);
+        // Build single-line comment summarizing the original C for loop
+        let init_parts: Vec<String> = init_stmts
+            .iter()
+            .map(|s| {
+                self.walk_stmt(s, 0)
+                .trim()
+                .trim_end_matches(';')
+                .to_string()
+            })
+            .collect();
+        let update_parts: Vec<String> = update_stmts
+            .iter()
+            .map(|s| {
+                self.walk_stmt(s, 0)
+                .trim()
+                .trim_end_matches(';')
+                .to_string()
+            })
+            .collect();
+        let mut out = format!(
+            "{pad}// for( {}; {cond_str}; {} )\n",
+            init_parts.join(", "),
+            update_parts.join(", "),
+        );
+        // Emit init statements
+        for s in &init_stmts {
+            out.push_str(&self.walk_stmt(s, indent));
+        }
+        out.push_str(&format!(
+            "{pad}while {cond_str} {{\n"
+        ));
+        for s in for_body {
+            out.push_str(&self.walk_stmt(s, indent + 4));
+        }
+        // Emit update statements inside the while body
+        for s in &update_stmts {
+            out.push_str(&self.walk_stmt(s, indent + 4));
+        }
+        out.push_str(&format!("{pad}}}\n"));
+        out
+    }
+
     /// `render` on a walker whose context has left function scope, or `None`
     /// when it already has.
     fn in_loop(&self, render: impl FnOnce(&RustStmt) -> String) -> Option<String> {
@@ -4310,180 +4486,41 @@ impl StatementEmitter for RustStmt<'_, '_> {
         out
     }
 
-    #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+    /// The loop `TA_VMATH_MAP` is in C, through `ta_lib_dispatch::vmath` where
+    /// that has a kernel, and as written everywhere else. Into the open tier's
+    /// sink (stride 0) only the last value is computed, as C does.
     fn for_c(&self, init: &Statement, condition: &Expr, update: &Statement, for_body: &[Statement], indent: usize) -> String {
-        if let Some(out) = self.in_loop(|s| s.for_c(init, condition, update, for_body, indent)) {
-            return out;
+        let as_written = |indent| self.for_c_loop(init, condition, update, for_body, indent);
+        let Some(map) = super::c::vmath_map(init, condition, update, for_body) else {
+            return as_written(indent);
+        };
+        let (Expr::ArrayAccess(target, out_idx), Expr::ArrayAccess(source, _)) = (map.target, map.source) else {
+            return as_written(indent);
+        };
+        if !expr_is_usize(map.first, self.ctx) || !expr_is_usize(map.last, self.ctx) {
+            return as_written(indent);
         }
-        if let Some(out) =
-            self.carrying(&[condition], &[init, update], for_body, indent, |s| s.for_c(init, condition, update, for_body, indent))
-        {
-            return out;
-        }
+        let render = |e: &Expr| render_expr(e, self.ctx, self.opt_real_params, self.registry, self.helpers);
+        let (first, last) = (render(map.first), render(map.last));
+        let start = match out_idx.as_ref() {
+            Expr::BinOp(_, BinOp::Mul, stride) => {
+                format!("if {} == 0 {{ {last} }} else {{ {first} }}", render(stride))
+            }
+            _ => first.clone(),
+        };
+        let (head, tail) = map.kernel.split_at(1);
+        let function = head.to_uppercase() + tail;
+        let (cursor, out_cursor) = (map.cursor, map.out_cursor);
         let pad = " ".repeat(indent);
-        if let [one] = for_body {
-            let as_while = [one.clone(), update.clone()];
-            if let Some(shift) = self.shift_as_copy_within(condition, &as_while, &pad) {
-                return self.walk_stmt(init, indent) + &shift;
-            }
-        }
-        let mut after_init = for_body.to_vec();
-        after_init.push(update.clone());
-        let as_written = match condition {
-            // The countdown below, its init run again: the counter already
-            // holds that value. A literal start and bound make a few passes
-            // that the window's entry checks would outweigh.
-            Expr::BinOp(c, BinOp::GreaterEq, b) => match (c.as_ref(), b.as_ref()) {
-                (Expr::Var(c), b) if is_simple_decrement(update, c) => extract_init_value(init, c)
-                    .filter(|x| !reads_var(x, c) && !matches!((x, b), (Expr::IntLiteral(_), Expr::IntLiteral(_))))
-                    .map(|_| Statement::ForC { init: Box::new(init.clone()), condition: condition.clone(), update: Box::new(update.clone()), body: for_body.to_vec() }),
-                _ => None,
-            },
-            _ => Some(Statement::While { condition: condition.clone(), body: after_init }),
-        };
-        if let Some(out) = as_written.and_then(|w| self.windowed(condition, for_body, Some(update), &w, false, indent)) {
-            let inits = match init {
-                Statement::Block { body } => body.clone(),
-                other => vec![other.clone()],
-            };
-            return inits.iter().map(|s| self.walk_stmt(s, indent)).collect::<String>() + &out;
-        }
-        // Range-iteration fast path: for(i=start; i<=end; i++) → for i in start..(end+1)
-        // Uses exclusive range (not ..=) because LLVM vectorizes exclusive ranges
-        // but generates suboptimal cinc+double-compare for inclusive ranges.
-        if let Expr::BinOp(cond_left, BinOp::LessEq, cond_right) = condition {
-            if let Expr::Var(iter_name) = cond_left.as_ref() {
-                // A dotted iter var (stream-state field, `sp.j`) is not a valid
-                // `for` pattern binding — those loops take the generic fallback.
-                if let Some(start_expr) = (self.ctx.for_range_lowering
-                    && !iter_name.contains('.'))
-                .then(|| extract_init_value(init, iter_name))
-                .flatten()
-                {
-                    if is_simple_increment(update, iter_name) {
-                        let start_str = render_expr(start_expr, self.ctx, self.opt_real_params, self.registry, self.helpers);
-                        let end_str = render_expr(cond_right, self.ctx, self.opt_real_params, self.registry, self.helpers);
-                        let start = as_index(start_expr, start_str, self.ctx);
-                        let end = as_index(cond_right, end_str.clone(), self.ctx);
-                        let mut out = format!("{pad}for {iter_name} in {start}..{end} + 1 {{\n");
-                        for s in for_body {
-                            out.push_str(&self.walk_stmt(s, indent + 4));
-                        }
-                        out.push_str(&format!("{pad}}}\n"));
-                        // In C, after for(i=start; i<=end; i++), i == end+1.
-                        // Rust's for-in leaves the variable at the last iteration value.
-                        // Fixup so downstream code sees the same post-loop value.
-                        out.push_str(&format!(
-                            "{pad}{iter_name} = {end} + 1;\n"
-                        ));
-                        return out;
-                    }
-                }
-            }
-        }
-        // Countdown loop: for(v = start; v >= bound; v--) with usize
-        // The `v -= 1` from `bound` wraps to usize::MAX, causing OOB.
-        // Emit a loop-with-break pattern:
-        //   v = start; loop { body; if v == bound { break; } v -= 1; }
-        if let Some(iter_name) = extract_init_var(init) {
-            if is_simple_decrement(update, &iter_name) {
-                if let Expr::BinOp(cond_left, BinOp::GreaterEq, cond_right) = condition {
-                    if let Expr::Var(cname) = cond_left.as_ref() {
-                        if cname == &iter_name {
-                            if let Some(start_expr) = extract_init_value(init, &iter_name) {
-                                let start_str = render_expr(
-                                    start_expr, self.ctx, self.opt_real_params, self.registry, self.helpers,
-                                );
-                                let bound_str = render_expr(
-                                    cond_right, self.ctx, self.opt_real_params, self.registry, self.helpers,
-                                );
-                                let mut out = format!(
-                                    "{pad}// for( {iter_name} = {start_str}; \
-                                     {iter_name} >= {bound_str}; {iter_name} -= 1 )\n"
-                                );
-                                // A usize iterator seeded from an i32-typed
-                                // start (stream transitions: `sp.optInX - 1`)
-                                // needs the same cast the assign ladder inserts.
-                                let start_str = if expr_is_i32_typed(start_expr)
-                                    && !self.ctx.sentinel_vars.contains(&iter_name)
-                                {
-                                    format!("({start_str}) as usize")
-                                } else {
-                                    start_str
-                                };
-                                out.push_str(&format!("{pad}{iter_name} = {start_str};\n"));
-                                out.push_str(&format!("{pad}loop {{\n"));
-                                for s in for_body {
-                                    out.push_str(&self.walk_stmt(s, indent + 4));
-                                }
-                                let inner_pad = " ".repeat(indent + 4);
-                                out.push_str(&format!(
-                                    "{inner_pad}if {iter_name} == {bound_str} {{ break; }}\n"
-                                ));
-                                out.push_str(&format!(
-                                    "{inner_pad}{iter_name} -= 1;\n"
-                                ));
-                                out.push_str(&format!("{pad}}}\n"));
-                                return out;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // Generic fallback: init; while cond { body; update; }
-        // Collect init statements (may be a Block with multiple assigns)
-        let init_stmts = match init {
-            Statement::Block { body: block_body } => block_body.clone(),
-            other => vec![other.clone()],
-        };
-        // Collect update statements (may be a Block with multiple assigns)
-        let update_stmts = match update {
-            Statement::Block { body: block_body } => block_body.clone(),
-            other => vec![other.clone()],
-        };
-        let cond_str =
-            render_expr(condition, self.ctx, self.opt_real_params, self.registry, self.helpers);
-        // Build single-line comment summarizing the original C for loop
-        let init_parts: Vec<String> = init_stmts
-            .iter()
-            .map(|s| {
-                self.walk_stmt(s, 0)
-                .trim()
-                .trim_end_matches(';')
-                .to_string()
-            })
-            .collect();
-        let update_parts: Vec<String> = update_stmts
-            .iter()
-            .map(|s| {
-                self.walk_stmt(s, 0)
-                .trim()
-                .trim_end_matches(';')
-                .to_string()
-            })
-            .collect();
-        let mut out = format!(
-            "{pad}// for( {}; {cond_str}; {} )\n",
-            init_parts.join(", "),
-            update_parts.join(", "),
-        );
-        // Emit init statements
-        for s in &init_stmts {
-            out.push_str(&self.walk_stmt(s, indent));
-        }
-        out.push_str(&format!(
-            "{pad}while {cond_str} {{\n"
-        ));
-        for s in for_body {
-            out.push_str(&self.walk_stmt(s, indent + 4));
-        }
-        // Emit update statements inside the while body
-        for s in &update_stmts {
-            out.push_str(&self.walk_stmt(s, indent + 4));
-        }
-        out.push_str(&format!("{pad}}}\n"));
-        out
+        format!(
+            "{pad}if let Some(_vk) = ta_lib_dispatch::vmath::kernel(ta_lib_dispatch::vmath::Function::{function}) {{\n\
+             {pad}    let _v0 = &{source}[{start}..={last}];\n\
+             {pad}    _vk.map(_v0, &mut {target}[.._v0.len()]);\n\
+             {pad}    {cursor} = {last} + 1;\n\
+             {pad}    {out_cursor} = {last} + 1 - {first};\n\
+             {pad}}} else {{\n{}{pad}}}\n",
+            as_written(indent + 4)
+        )
     }
 
     #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]

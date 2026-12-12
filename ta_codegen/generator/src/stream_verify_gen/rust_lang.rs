@@ -314,8 +314,9 @@ pub(crate) fn emit_rust_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashM
     s.push_str(&rust_canary_check(&out_is_int));
     s.push_str("                }\n            }\n        }\n        }\n");
 
-    emit_rust_sv_prefix_sweep(&mut s, fname, &arrays, &pfx_ins, &opts_tail, &out_is_int);
-    emit_rust_sv_clone_leg(&mut s, fname, &arrays, &pfx_ins, &opts_tail, &out_is_int, &fdecls, &fargs);
+    let step_ne = step_compare(func);
+    emit_rust_sv_prefix_sweep(&mut s, fname, &arrays, &pfx_ins, &opts_tail, &out_is_int, step_ne);
+    emit_rust_sv_clone_leg(&mut s, fname, &arrays, &pfx_ins, &opts_tail, &out_is_int, &fdecls, &fargs, step_ne);
 
     // Short-history reject leg: at `lb` bars no output is defined for ANY
     // configuration, so open must reject.
@@ -344,9 +345,15 @@ pub(crate) fn emit_rust_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashM
     // reading only `ok` — e.g. the debug sweep — still fails on a fill regression.
     let digest = if candle { "" } else { "{}" };
     let digest_args = if candle { "" } else { ", sv_digest(sv_ev, beg, nb, sv_hash)" };
-    s.push_str("    format!(\"{{\\\"retCode\\\":0,\\\"beg\\\":{},\\\"nb\\\":{},\\\"legs\\\":{},\\\"fill_checked\\\":{},\\\"fill_ok\\\":{},\\\"range_checked\\\":{},\\\"range_legs\\\":{},\\\"range_sites\\\":{},\\\"range_sites_all\\\":"); s.push_str(&SV_RANGE_MASK_RUST.to_string()); s.push_str(",\\\"range_ok\\\":{},\\\"value_checked\\\":{},\\\"value_legs\\\":{},\\\"value_ok\\\":{},\\\"step_ok\\\":{},\\\"ok\\\":{},\\\"peek_ok\\\":{},\\\"peek_reps\\\":{},\\\"peek_rep_ok\\\":{},\\\"peek_rejects\\\":{},\\\"benign\\\":{},\\\"round_mask\\\":{}{}"); s.push_str(digest); s.push_str("}}\", beg, nb, legs, fill_checked, i32::from(fill_ok), range_checked, range_legs, range_sites, i32::from(range_ok), value_checked, value_legs, i32::from(value_ok), i32::from(all_ok), i32::from(all_ok && fill_ok && range_ok && value_ok), i32::from(peek_all), peek_reps, i32::from(peek_rep_all), peek_rejects, zsign, round_mask, diag"); s.push_str(digest_args); s.push_str(")\n");
+    s.push_str("    format!(\"{{\\\"retCode\\\":0,\\\"beg\\\":{},\\\"nb\\\":{},\\\"legs\\\":{},\\\"fill_checked\\\":{},\\\"fill_ok\\\":{},\\\"range_checked\\\":{},\\\"range_legs\\\":{},\\\"range_sites\\\":{},\\\"range_sites_all\\\":"); s.push_str(&SV_RANGE_MASK_RUST.to_string()); s.push_str(",\\\"range_ok\\\":{},\\\"value_checked\\\":{},\\\"value_legs\\\":{},\\\"value_ok\\\":{},\\\"step_ok\\\":{},\\\"ok\\\":{},\\\"peek_ok\\\":{},\\\"peek_reps\\\":{},\\\"peek_rep_ok\\\":{},\\\"peek_rejects\\\":{},\\\"benign\\\":{},\\\"vmath\\\":{},\\\"round_mask\\\":{}{}"); s.push_str(digest); s.push_str("}}\", beg, nb, legs, fill_checked, i32::from(fill_ok), range_checked, range_legs, range_sites, i32::from(range_ok), value_checked, value_legs, i32::from(value_ok), i32::from(all_ok), i32::from(all_ok && fill_ok && range_ok && value_ok), i32::from(peek_all), peek_reps, i32::from(peek_rep_all), peek_rejects, zsign, SV_VMATH.with(std::cell::Cell::get), round_mask, diag"); s.push_str(digest_args); s.push_str(")\n");
     s.push_str("}\n\n");
     s
+}
+
+/// The compare of a step's value against a batch value. Only a site with a
+/// step's value on one side may spell it: see the C server's `sv_step_ne`.
+pub(crate) fn step_compare(func: &FuncDef) -> &'static str {
+    if crate::backends::c::batch_renders_vmath_map(func) { "sv_step_ne" } else { "sv_xtier_ne" }
 }
 
 /// The sweep over `pcs` (the earliest / mid-corpus / tail prefixes): open at
@@ -359,6 +366,7 @@ fn emit_rust_sv_prefix_sweep(
     pfx_ins: &str,
     opts_tail: &str,
     out_is_int: &[bool],
+    step_ne: &str,
 ) {
     let n_out = out_is_int.len();
     s.push_str("        let mut pcs = vec![lb + 1, lb + 13, svN / 2, svN - 1];\n");
@@ -445,7 +453,7 @@ fn emit_rust_sv_prefix_sweep(
         if out_is_int[i] {
             let _ = writeln!(s, "                        if {up} != b{i}[t - beg] {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"badBar\\\":{{}},\\\"badOut\\\":{i},\\\"batchv\\\":\\\"{{}}\\\",\\\"streamv\\\":\\\"{{}}\\\"\", t, b{i}[t - beg], {up}); }} }}");
         } else {
-            let _ = writeln!(s, "                        if sv_xtier_ne({up}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"badBar\\\":{{}},\\\"badOut\\\":{i},\\\"batchv\\\":\\\"{{:016x}}\\\",\\\"streamv\\\":\\\"{{:016x}}\\\"\", t, b{i}[t - beg].to_bits(), {up}.to_bits()); }} }}");
+            let _ = writeln!(s, "                        if {step_ne}({up}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"badBar\\\":{{}},\\\"badOut\\\":{i},\\\"batchv\\\":\\\"{{:016x}}\\\",\\\"streamv\\\":\\\"{{:016x}}\\\"\", t, b{i}[t - beg].to_bits(), {up}.to_bits()); }} }}");
         }
     }
     s.push_str("                    }\n");
@@ -491,6 +499,7 @@ fn emit_rust_sv_clone_leg(
     out_is_int: &[bool],
     fdecls: &str,
     fargs: &str,
+    step_ne: &str,
 ) {
     let n_out = out_is_int.len();
     let destructure = |var: &str| -> Vec<String> {
@@ -534,7 +543,7 @@ fn emit_rust_sv_clone_leg(
         if out_is_int[i] {
             let _ = writeln!(s, "                        if {u_pre} != b{i}[t - beg] {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyPreDiverged\\\":{{}}\", t); }} }}");
         } else {
-            let _ = writeln!(s, "                        if sv_xtier_ne({u_pre}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyPreDiverged\\\":{{}}\", t); }} }}");
+            let _ = writeln!(s, "                        if {step_ne}({u_pre}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyPreDiverged\\\":{{}}\", t); }} }}");
         }
     }
     s.push_str("                    }\n");
@@ -553,7 +562,7 @@ fn emit_rust_sv_clone_leg(
         if out_is_int[i] {
             let _ = writeln!(s, "                        if {u_fork} != b{i}[t - beg] {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
         } else {
-            let _ = writeln!(s, "                        if sv_xtier_ne({u_fork}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
+            let _ = writeln!(s, "                        if {step_ne}({u_fork}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
         }
     }
     // Every accepted update refreshes `value()`, on the fork as much as on the
@@ -590,7 +599,7 @@ fn emit_rust_sv_clone_leg(
             let _ = writeln!(s, "                        if {u_src} != b{i}[t - beg] {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
         } else {
             let _ = writeln!(s, "                        if {u_src}.to_bits() != {u_fork}.to_bits() {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
-            let _ = writeln!(s, "                        if sv_xtier_ne({u_src}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
+            let _ = writeln!(s, "                        if {step_ne}({u_src}, b{i}[t - beg], &mut zsign) {{ all_ok = false; if diag.is_empty() {{ diag = format!(\",\\\"copyDiverged\\\":{{}}\", t); }} }}");
         }
     }
     value_check(s, "sa", "u_src");
@@ -612,6 +621,23 @@ fn emit_rust_sv_clone_leg(
     s.push_str("                }\n            }\n        }\n");
 }
 
+/// `sv_step_ne`, the C server's: where the batch is a vector kernel its step is
+/// still libm, and the pair is held by `fuzz_vmath_near`. The platform is stated
+/// here, not asked of the library, so a kernel it lost is not agreed with.
+const RUST_STEP_NE: &str = r#"thread_local! {
+    static SV_VMATH: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+fn sv_step_ne(a: f64, b: f64, zsign: &mut i64) -> bool {
+    if cfg!(not(all(target_os = "macos", target_arch = "aarch64"))) {
+        return sv_xtier_ne(a, b, zsign);
+    }
+    SV_VMATH.with(|n| n.set(n.get() + 1));
+    !fuzz_vmath_near(a, b)
+}
+
+"#;
+
 /// The Rust `stream_verify` helpers and dispatcher. Each `sv_<name>` lives in
 /// its indicator's module.
 pub(crate) fn generate_rust_stream_verify(funcs: &[FuncDef]) -> String {
@@ -629,6 +655,7 @@ pub(crate) fn generate_rust_stream_verify(funcs: &[FuncDef]) -> String {
     s.push_str("    if a == b { *zsign += 1; return false; }\n");
     s.push_str("    true\n");
     s.push_str("}\n\n");
+    s.push_str(RUST_STEP_NE);
     // Candle-settings rounds (mirror the C sweep): defaults / avgPeriod+3 /
     // avgPeriod=0 (instant candle) / rangeType=Shadows / the other range type.
     s.push_str("fn sv_apply_candle_round(mut b: CoreBuilder, rd: i32) -> CoreBuilder {\n");
@@ -657,6 +684,7 @@ pub(crate) fn generate_rust_stream_verify(funcs: &[FuncDef]) -> String {
         .filter(|f| crate::backends::rust_stream::emits_stream(f, &lookup))
         .collect();
     s.push_str("fn handle_stream_verify(core: &Core, params: &Value) -> String {\n");
+    s.push_str("    SV_VMATH.with(|n| n.set(0));\n");
     s.push_str("    let func_name = params[\"funcName\"].as_str().unwrap_or(\"\");\n");
     s.push_str("    match func_name {\n");
     for f in &emitted {

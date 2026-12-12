@@ -672,7 +672,8 @@ flag_newtype!(
     /// the price series.
     OVERLAP = 0x0100_0000,
     /// The function also has a streaming tier — `*_open`, then `update` /
-    /// `peek` — bit-identical to the batch function.
+    /// `peek` — bit-identical to the batch function, but for the last bits under
+    /// [`USES_TRANSCENDENTAL`](Self::USES_TRANSCENDENTAL).
     STREAM = 0x0200_0000,
     /// Output is over the volume data rather than the price scale.
     VOLUME = 0x0400_0000,
@@ -9037,10 +9038,14 @@ pub fn function_description_xml() -> &'static str {
 /// Rust analog of C's `TA_GetRuntimeInfo()`: a run-time state of this library, by key.
 /// The keys: <https://ta-lib.org/spec/abstract/#runtime-info>.
 ///
+/// There is no `TA_Initialize` to load the vectorized math library here: asking
+/// for `vmath.transcendental` loads it, as the first batch call that uses it does.
+///
 /// An unknown key is [`RetCode::BadParam`].
 pub fn get_runtime_info(key: &str) -> Result<i32, crate::RetCode> {
     match key {
-        "vmath.transcendental" | "count.initialize" | "count.shutdown" => Ok(0),
+        "vmath.transcendental" => Ok(i32::from(ta_lib_dispatch::vmath::loaded())),
+        "count.initialize" | "count.shutdown" => Ok(0),
         _ => Err(crate::RetCode::BadParam),
     }
 }

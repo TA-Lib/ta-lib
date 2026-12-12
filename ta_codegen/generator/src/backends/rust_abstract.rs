@@ -1686,7 +1686,8 @@ flag_newtype!(
     /// the price series.
     OVERLAP = 0x0100_0000,
     /// The function also has a streaming tier — `*_open`, then `update` /
-    /// `peek` — bit-identical to the batch function.
+    /// `peek` — bit-identical to the batch function, but for the last bits under
+    /// [`USES_TRANSCENDENTAL`](Self::USES_TRANSCENDENTAL).
     STREAM = 0x0200_0000,
     /// Output is over the volume data rather than the price scale.
     VOLUME = 0x0400_0000,

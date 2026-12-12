@@ -166,12 +166,13 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
         }
     }
 
+    let step_ne = crate::stream_verify_gen::rust_lang::step_compare(func);
     // Single-output tiers hand back a bare value; multi-output ones a tuple.
     let field = |k: usize| -> String {
         if nouts == 1 { "u".to_string() } else { format!("u.{k}") }
     };
 
-    let cmp_bar = |idx: &str, indent: &str, leg: i32, barexpr: &str| -> String {
+    let cmp_bar = |idx: &str, indent: &str, leg: i32, barexpr: &str, ne: &str| -> String {
         let mut c = String::new();
         let _ = writeln!(c, "{indent}let mut cmp = true;");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
@@ -184,7 +185,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
             } else {
                 let _ = writeln!(
                     c,
-                    "{indent}if cmp && sv_xtier_ne(rb{slot}[{idx}], {v}, &mut r.benign) {{ cmp = false; r.out = {k}; r.batch = rb{slot}[{idx}].to_bits(); r.stream = {v}.to_bits(); }}"
+                    "{indent}if cmp && {ne}(rb{slot}[{idx}], {v}, &mut r.benign) {{ cmp = false; r.out = {k}; r.batch = rb{slot}[{idx}].to_bits(); r.stream = {v}.to_bits(); }}"
                 );
             }
         }
@@ -301,7 +302,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     );
     s.push_str("        Err(_) => { r.ok = false; r.leg = 1; r.bar = lb as i32; }\n");
     s.push_str("        Ok((mut st, u)) => {\n");
-    s.push_str(&cmp_bar("lb - beg", "            ", 1, "lb as i32"));
+    s.push_str(&cmp_bar("lb - beg", "            ", 1, "lb as i32", "sv_xtier_ne"));
     s.push_str("            for t in (lb + 1)..m {\n");
     let _ = writeln!(
         s,
@@ -310,7 +311,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     );
     s.push_str("                    Err(_) => { r.ok = false; r.leg = 1; r.bar = t as i32; break; }\n");
     s.push_str("                    Ok(u) => {\n");
-    s.push_str(&cmp_bar("t - beg", "                        ", 1, "t as i32"));
+    s.push_str(&cmp_bar("t - beg", "                        ", 1, "t as i32", step_ne));
     s.push_str("                    }\n                }\n");
     s.push_str("                if !r.ok { break; }\n");
     s.push_str("            }\n        }\n    }\n\n");

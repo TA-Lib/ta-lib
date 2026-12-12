@@ -3452,15 +3452,15 @@ const RUST_GENERATED_TEST_MODULES: &[&str] = &["no_phantom_io"];
 
 /// Version of the `ta-lib-dispatch` support crate — deliberately decoupled from
 /// the repo `VERSION` the other three members track, because it changes only
-/// when its one macro does.
+/// when what it dispatches does.
 ///
-/// Bumped 0.1.1 -> 0.1.2 to carry a LICENSE file and crates.io
-/// `keywords`/`categories` (#179 A3/A4): a published `.crate` is immutable, so
-/// altering what 0.1.1 contains is only expressible as a new version. **The
-/// consequence is a publish order, not just a number** — `ta-lib` pins
-/// `=DISPATCH_VERSION`, so `cargo publish` of dispatch has to land first or
-/// ta-lib's dependency does not resolve.
-const DISPATCH_VERSION: &str = "0.1.2";
+/// A published `.crate` is immutable, so any change to what it contains needs a
+/// new version here, and a new MINOR: cargo keeps one version of a crate per
+/// compatible range, so two `ta-lib` releases pinning two 0.1.x could not be in
+/// one dependency graph. **The consequence is a publish order, not just a number** —
+/// `ta-lib` pins `=DISPATCH_VERSION`, so `cargo publish` of dispatch has to land
+/// first or ta-lib's dependency does not resolve.
+const DISPATCH_VERSION: &str = "0.2.0";
 
 /// A Rust sample that both crate front pages carry -- the `lib.rs` crate docs
 /// and `README.md` -- and, for the builder, the `Core` and `CoreBuilder` item
@@ -3668,10 +3668,10 @@ fn generate_rust_crate_scaffolding(
         [profile.tuned]\ninherits = \"release\"\nlto = \"thin\"\ncodegen-units = 1\n";
     write_if_changed(rust_dir.join("Cargo.toml"), workspace_toml).unwrap();
 
-    // --- dispatch/ (issue #156): the runtime FMA-dispatch macro crate ---
-    // The one `unsafe` in the Rust workspace lives here, next to the CPU-feature
-    // check that justifies it, so the library crate keeps #![forbid(unsafe_code)]
-    // (unsafe expanded from an external macro is exempt from the caller's lint).
+    // --- dispatch/: the run-time dispatch crate, FMA clones (#156) and vForce (#701) ---
+    // Every `unsafe` in the Rust workspace lives here, next to what justifies it,
+    // so the library crate keeps #![forbid(unsafe_code)] (unsafe expanded from an
+    // external macro is exempt from the caller's lint).
     // The vendoring unit is therefore this workspace directory, not library/ alone.
     let dispatch_dir = rust_dir.join("dispatch");
     let dispatch_src = dispatch_dir.join("src");
@@ -3679,7 +3679,7 @@ fn generate_rust_crate_scaffolding(
     write_if_changed(dispatch_dir.join("LICENSE"), &license_text).unwrap();
     let dispatch_toml = format!(
         "[package]\nname = \"ta-lib-dispatch\"\nversion = \"{DISPATCH_VERSION}\"\nedition = \"2021\"\nrust-version = \"1.86\"\n\
-        description = \"Runtime CPU-feature dispatch macro for the ta-lib crate (internal support crate).\"\n\
+        description = \"Runtime dispatch to CPU features and the platform's vector math library for the ta-lib crate (internal support crate).\"\n\
         license = \"BSD-3-Clause\"\nhomepage = \"https://ta-lib.org\"\nrepository = \"https://github.com/TA-Lib/ta-lib\"\n\
         documentation = \"https://docs.rs/ta-lib-dispatch\"\nreadme = \"README.md\"\n\
         keywords = [\"fma\", \"target-feature\", \"cpu-features\", \"dispatch\", \"ta-lib\"]\n\
@@ -3691,11 +3691,11 @@ fn generate_rust_crate_scaffolding(
 
 [![crates.io](https://img.shields.io/crates/v/ta-lib-dispatch.svg)](https://crates.io/crates/ta-lib-dispatch) [![docs.rs](https://docs.rs/ta-lib-dispatch/badge.svg)](https://docs.rs/ta-lib-dispatch)
 
-Runtime CPU-feature dispatch for fused multiply-add (FMA), used internally
-by the [`ta-lib`](https://crates.io/crates/ta-lib) crate — part of the
-[TA-Lib](https://ta-lib.org) project.
+The run-time dispatch of the [`ta-lib`](https://crates.io/crates/ta-lib) crate,
+part of the [TA-Lib](https://ta-lib.org) project. Every line of `unsafe` in the
+pair is here, so that `ta-lib` itself can be `#![forbid(unsafe_code)]`.
 
-## Why this exists
+## Fused multiply-add
 
 [Fused multiply-add](https://en.wikipedia.org/wiki/Multiply%E2%80%93accumulate_operation)
 (FMA) computes `a * b + c` in one rounding step instead of two, and has
@@ -3704,21 +3704,25 @@ has to run on any x86-64 CPU, though, so it can't require that instruction
 at compile time — the safe fallback is a software `fma()` call through
 libm, which costs up to ~7x in execution speed on FMA-heavy code.
 
-This crate is one macro: check `is_x86_feature_detected!("fma")` once,
-then call whichever of two compiled clones — one built with
+`dispatch_fma!` checks `is_x86_feature_detected!("fma")` once, then calls
+whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
-## Not a novel trick
+## Vector math
 
-Runtime CPU-feature dispatch for numerical code is standard practice —
-NumPy and OpenBLAS both select their FMA/SIMD kernels the same way, at
-runtime, based on detected CPU features.
+On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,
+`exp`, `ln` and nine more from vForce, the array routines of Apple's
+Accelerate framework. They are bound at run time with `dlopen`, never linked,
+so a program that does not use them pays nothing at start-up. Their results
+can differ from the `f64` methods' in the last bits. On every other platform
+the module answers that there is no such library, and the caller uses the
+`f64` methods.
 
 ## Do you need this crate directly?
 
 Almost certainly not. `ta-lib` already depends on an exact-pinned version
-of this crate — the macro is an internal contract between the two, not a
+of this crate — what is here is an internal contract between the two, not a
 public API.
 
 ## License
@@ -3730,6 +3734,8 @@ BSD-3-Clause — see
     let dispatch_lib = r#"// Crate docs = README.md verbatim (single source for crates.io + docs.rs;
 // see README.md for the actual text).
 #![doc = include_str!("../README.md")]
+
+pub mod vmath;
 
 /// Dispatch one indicator call to its hardware-FMA clone when the CPU supports
 /// FMA, else to the portable implementation.
@@ -3755,11 +3761,12 @@ macro_rules! dispatch_fma {
 }
 "#;
     write_if_changed(dispatch_src.join("lib.rs"), dispatch_lib).unwrap();
+    copy_if_changed(&templates.join("dispatch/vmath.rs"), &dispatch_src.join("vmath.rs")).unwrap();
     println!("  Scaffolding -> {}", dispatch_dir.join("Cargo.toml").display());
     println!("  Scaffolding -> {}", dispatch_dir.join("README.md").display());
 
     // --- library/Cargo.toml (the published `ta-lib` crate — no bin; one
-    //     internal dep: the dispatch macro crate, exact-pinned) ---
+    //     internal dep: the dispatch crate, exact-pinned) ---
     // rust-version: `std::hint::select_unpredictable` (1.88), without which
     // LLVM leaves some C selects as data-dependent branches (#438). The
     // dispatch crate's own floor stays at its published 1.86.
@@ -3783,7 +3790,7 @@ name = "ta_lib"
 path = "src/lib.rs"
 
 [dependencies]
-# Exact pin (companion-crate pattern, like serde_derive): the macro is an
+# Exact pin (companion-crate pattern, like serde_derive): that crate is an
 # internal contract, so a published ta-lib must never float onto a newer
 # dispatch release. Publish order when releasing to crates.io: dispatch
 # first, then ta-lib (cargo strips `path` and resolves by version).
@@ -3906,10 +3913,16 @@ $EX_CONFIGURATION_DOC
 //! of those with enough fused arithmetic per bar, are compiled twice and the
 //! hardware-FMA clone is selected at runtime (the same dispatch the C library
 //! performs via `target_clones`); both paths are correctly rounded, so results
-//! are bit-identical either way. Calling that clone is the one `unsafe` in the
-//! crate's shipped dependency graph: it lives in `ta-lib-dispatch`, inside the
-//! `is_x86_feature_detected!("fma")` test that has just proved it sound, and
-//! `forbid` here does not see it because it expands from another crate's macro.
+//! are bit-identical either way. On macOS on Apple Silicon, the batch entry
+//! points of the functions that are one math-library call per value (`sin`,
+//! `exp`, `ln` and the like) call vForce, the array routines of Apple's
+//! Accelerate framework, as the C library does; their results can differ from
+//! the stream `update`'s in the last bits, and
+//! [`abstract_api::get_runtime_info`] tells whether they are in use. Both need
+//! `unsafe`, and all of it is in `ta-lib-dispatch`: the clone is called inside
+//! the `is_x86_feature_detected!("fma")` test that has just proved it sound
+//! (`forbid` here does not see it because it expands from another crate's
+//! macro), and vForce is bound at run time behind a safe function over slices.
 //!
 //! On wasm32, leave the `relaxed-simd` target feature off: with it, results
 //! depend on whether the engine's host CPU has FMA.
@@ -3924,7 +3937,8 @@ $EX_CONFIGURATION_DOC
 $EX_LIVE_DATA_DOC
 //!
 //! The handle's value at every bar is bit-identical to what the batch call
-//! reports for that bar. [`SmaStream::out_range`] carries the same
+//! reports for that bar, apart from
+//! [a few stated exceptions](https://ta-lib.org/spec/streaming/#rh1). [`SmaStream::out_range`] carries the same
 //! [`OutRange`] the batch tier returns — the bars the handle has an output for
 //! — and every bar [`SmaStream::update`] accepts advances it by one. A rejected
 //! bar advances nothing; [`SmaStream::advance`] is how a caller counts one it
@@ -4051,7 +4065,8 @@ The calls above take a whole series at once. For a feed that arrives one bar at
 a time, each indicator also has a **streaming** form: an `*_open` method warms a
 handle up on the history you already have, and from then on one bar in gives
 that bar's value out, bit-identical to what the batch call reports for the
-same bar.
+same bar, apart from
+[a few stated exceptions](https://ta-lib.org/spec/streaming/#rh1).
 
 $EX_LIVE_DATA_MD
 

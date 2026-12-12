@@ -77,12 +77,10 @@ double codegen_scaled_dev(double c, double s);
  * language's bound. */
 int codegen_transcendental_report(void);
 
-/* True if a real output of funcName from `lang` is held to the in-process
- * library's by fuzz_vmath_near instead of by bits: the library answers from a
- * batch kernel (regtest_vmath_batch) and `lang` from libm. Never the C server,
- * whose batch has the kernel too, nor a language with a transcendental bound,
- * whose lane already takes every such function. A NULL lang is a frozen release. */
-int codegen_call_needs_vmath_tol(const char *lang, const char *funcName);
+/* True if `lang`'s batch calls the kernel a regtest_vmath_batch function has in
+ * C, on the platforms that have one. It is then held to C's bits, and its
+ * Update to its own batch by fuzz_vmath_near. */
+int codegen_lang_has_vmath_kernel(const char *lang);
 
 /* fuzz_vmath_near, for a suite that does not include fuzz_data.h. */
 int codegen_vmath_near(double a, double b);
@@ -150,10 +148,6 @@ void codegen_hash_report(const char *who, TA_RetCode goldRc, int goldBeg,
 /* Passed as codegen_compare_tol's tol, compares bits: the sign of a zero counts. */
 #define CODEGEN_TOL_BITWISE (-1.0)
 
-/* Passed as codegen_compare_tol's tol, holds reals by fuzz_vmath_near. Negative
- * like the one above: test for it before any `tol < 0.0`. */
-#define CODEGEN_TOL_VMATH (-2.0)
-
 /* True if THIS CALL reaches a transcendental — TA_FUNC_FLG_USES_TRANSCENDENTAL, OR an
  * MA-dispatch function (MA/MAVP/BBANDS/MACDEXT/APO/PPO/STOCH*) whose *MAType
  * optional parameter selects TA_MAType_MAMA (atan), TA_MAType_ALMA (exp) or TA_MAType_SSF
@@ -190,7 +184,6 @@ typedef struct {
     double cReal, sReal;          /* golden vs server value (real outputs) */
     int    cInt, sInt;            /* golden vs server value (integer outputs) */
     int    srvCount;              /* server array length (CTOL_COUNT only) */
-    int    nbNear;                /* reals taken through fuzz_vmath_near */
     double maxDev;                /* largest codegen_scaled_dev over every real
                                    * element, when tol > 0 */
 } CTolDetail;

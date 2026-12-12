@@ -102,10 +102,11 @@ fn every_backend_compares_every_ride_output() {
             want_fns,
             "{lang}: emitted ride functions != streaming functions"
         );
-        // C spells the Update-bar compare `sv_step_ne` for a function whose batch
-        // loop is `TA_VMATH_MAP`.
+        // C and Rust spell the Update-bar compare `sv_step_ne` for a function whose
+        // batch loop is a vector kernel.
+        let steps: usize = ["sv_step_ne(sr_b", "sv_step_ne(rb"].iter().map(|n| src.matches(n).count()).sum();
         assert_eq!(
-            src.matches(cmp_needle).count() + src.matches("sv_step_ne(sr_b").count(),
+            src.matches(cmp_needle).count() + steps,
             want_cmps,
             "{lang}: ride comparisons != 3 per real output. A deleted comparison \
              leaves its bar counter climbing, so no runtime floor can see this."
