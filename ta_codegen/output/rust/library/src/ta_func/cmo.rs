@@ -262,7 +262,10 @@ impl Core {
     }
     /// Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed average up-moves
     /// and down-moves. Identical to RSI except the numerator uses (gain-loss) instead of gain.
-    /// Bounded in \[-100,+100]; positive = net upward momentum, negative = net downward.
+    /// Bounded in \[-100,+100]; positive = net upward momentum, negative = net downward. This is a
+    /// smoothed variant of Chande's oscillator: his original definition uses plain sums of the
+    /// up-moves and down-moves over the period. See [`CMOU`](https://ta-lib.org/functions/cmou) for
+    /// the function that matches it.
     ///
     /// Formula and more info at [ta-lib.org/functions/cmo](https://ta-lib.org/functions/cmo).
     ///
@@ -317,7 +320,7 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`RSI`](Core::rsi)
+    /// [`CMOU`](Core::cmou) · [`RSI`](Core::rsi)
     ///
     /// # References
     ///

@@ -207,14 +207,13 @@ export function cmoPositional(
  * Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed
  * average up-moves and down-moves. Identical to RSI except the numerator uses
  * (gain-loss) instead of gain. Bounded in \[-100,+100]; positive = net upward
- * momentum, negative = net downward.
+ * momentum, negative = net downward. This is a smoothed variant of Chande's
+ * oscillator: his original definition uses plain sums of the up-moves and
+ * down-moves over the period. See [`CMOU`](https://ta-lib.org/functions/cmou) for
+ * the function that matches it.
  *
  * Formula and more info at
  * [ta-lib.org/functions/cmo](https://ta-lib.org/functions/cmo).
- *
- * **Notes**
- * - Gains and losses are smoothed with Wilder's method (as in RSI) rather than the
- *   simple period sums of Chande's original definition.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
@@ -243,6 +242,7 @@ export function cmoPositional(
  * const { begIdx, values } = cmo(series, { timePeriod: 14 });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`cmou`](https://ta-lib.org/functions/cmou)
  * @see [`rsi`](https://ta-lib.org/functions/rsi)
  */
 export function cmo(real: ArrayLike<number>, options?: CmoOptions): CmoResult {

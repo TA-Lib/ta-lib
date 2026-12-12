@@ -348,16 +348,17 @@ public partial class Core
    /// Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed
    /// average up-moves and down-moves. Identical to RSI except the numerator
    /// uses (gain-loss) instead of gain. Bounded in [-100,+100]; positive = net
-   /// upward momentum, negative = net downward.
+   /// upward momentum, negative = net downward. This is a smoothed variant of
+   /// Chande's oscillator: his original definition uses plain sums of the
+   /// up-moves and down-moves over the period. See
+   /// <see href="https://ta-lib.org/functions/cmou"><c>CMOU</c></see> for the
+   /// function that matches it.
    /// </summary>
    /// <remarks>
    /// <para>
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/cmo">ta-lib.org/functions/cmo</see>.
    /// </para>
-   /// <list type="bullet">
-   /// <item><description>Gains and losses are smoothed with Wilder's method (as in RSI) rather than the simple period sums of Chande's original definition.</description></item>
-   /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
    /// <see cref="OutRange"/> says where they start and how many there are, and
@@ -401,6 +402,7 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Cmou(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Rsi(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Cmo( int startIdx,
                         int endIdx,
@@ -424,16 +426,17 @@ public partial class Core
    /// Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed
    /// average up-moves and down-moves. Identical to RSI except the numerator
    /// uses (gain-loss) instead of gain. Bounded in [-100,+100]; positive = net
-   /// upward momentum, negative = net downward.
+   /// upward momentum, negative = net downward. This is a smoothed variant of
+   /// Chande's oscillator: his original definition uses plain sums of the
+   /// up-moves and down-moves over the period. See
+   /// <see href="https://ta-lib.org/functions/cmou"><c>CMOU</c></see> for the
+   /// function that matches it.
    /// </summary>
    /// <remarks>
    /// <para>
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/cmo">ta-lib.org/functions/cmo</see>.
    /// </para>
-   /// <list type="bullet">
-   /// <item><description>Gains and losses are smoothed with Wilder's method (as in RSI) rather than the simple period sums of Chande's original definition.</description></item>
-   /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
    /// <c>double</c> as they are read and all arithmetic is performed in
@@ -485,6 +488,7 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Cmou(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Rsi(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Cmo( int startIdx,
                         int endIdx,

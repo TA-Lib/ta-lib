@@ -94648,13 +94648,13 @@ class Core {
         * Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed
         * average up-moves and down-moves. Identical to RSI except the numerator
         * uses (gain-loss) instead of gain. Bounded in [-100,+100]; positive = net
-        * upward momentum, negative = net downward.
+        * upward momentum, negative = net downward. This is a smoothed variant of
+        * Chande's oscillator: his original definition uses plain sums of the
+        * up-moves and down-moves over the period. See <a
+        * href="https://ta-lib.org/functions/cmou">{@code CMOU}</a> for the function
+        * that matches it.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/cmo">ta-lib.org/functions/cmo</a>.
-        * <p><b>Notes</b>
-        * <ul>
-        * <li>Gains and losses are smoothed with Wilder's method (as in RSI) rather than the simple period sums of Chande's original definition.</li>
-        * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
         * library never pads with NaN. A valid range that ends before
@@ -94682,6 +94682,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#cmou
         * @see Core#rsi
         */
        public OutRange cmo( int startIdx,
@@ -94708,13 +94709,13 @@ class Core {
         * Chande Momentum Oscillator: bounded momentum measure from Wilder-smoothed
         * average up-moves and down-moves. Identical to RSI except the numerator
         * uses (gain-loss) instead of gain. Bounded in [-100,+100]; positive = net
-        * upward momentum, negative = net downward.
+        * upward momentum, negative = net downward. This is a smoothed variant of
+        * Chande's oscillator: his original definition uses plain sums of the
+        * up-moves and down-moves over the period. See <a
+        * href="https://ta-lib.org/functions/cmou">{@code CMOU}</a> for the function
+        * that matches it.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/cmo">ta-lib.org/functions/cmo</a>.
-        * <p><b>Notes</b>
-        * <ul>
-        * <li>Gains and losses are smoothed with Wilder's method (as in RSI) rather than the simple period sums of Chande's original definition.</li>
-        * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
         * result beyond {@code float} range is still representable.
@@ -94745,6 +94746,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#cmou
         * @see Core#rsi
         */
        public OutRange cmo( int startIdx,
@@ -260232,7 +260234,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "7491b6f7fe3f3adf";
+    static final String SPLICED_GENCODE_DIGEST = "1fd043b1a3d3a4af";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
