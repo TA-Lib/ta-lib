@@ -298,10 +298,11 @@ public final class KeyedScanTest {
         return out;
     }
 
+    /** Any NaN equals any NaN: which sign and payload an operation yields depends on how the JIT compiled it. */
     private static boolean same(Fn fn, double[][] x, int xFrom, double[][] y, int count) {
         for (int k = 0; k < fn.outputs; k++) {
             for (int i = 0; i < count; i++) {
-                if (Double.doubleToRawLongBits(x[k][xFrom + i]) != Double.doubleToRawLongBits(y[k][i])) {
+                if (Double.doubleToLongBits(x[k][xFrom + i]) != Double.doubleToLongBits(y[k][i])) {
                     return false;
                 }
             }
