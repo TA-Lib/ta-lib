@@ -851,6 +851,9 @@ fn emit_csharp_sv_func(
     // purpose -- a handle that allocates lazily on its first Update is a real
     // defect and this probe is meant to see it.
     //
+    // A background GC can move this thread's counter while nothing allocates, so
+    // a nonzero reading counts only if every one of five fresh handles repeats it.
+    //
     // `sink` accumulates ONE component and is consumed into a static field AFTER
     // the measured region, so the JIT cannot prove the Update results dead and
     // delete the calls. Nothing inside the region boxes the returned value (32
@@ -861,18 +864,21 @@ fn emit_csharp_sv_func(
     s.push_str("                int pa = lb + 1;\n");
     s.push_str("                if (pa <= svN - 1) {\n");
     s.push_str("                    try {\n");
+    let _ = writeln!(s, "                        {sink_ty} sink = {sink_zero};");
+    s.push_str("                        long ad = long.MaxValue;\n");
+    s.push_str("                        for (int attempt = 0; attempt < 5 && ad != 0; attempt++) {\n");
     let _ = writeln!(
         s,
-        "                        Core.{class} sQ = c2.{base_pascal}Open({}{opts_tail});",
+        "                            Core.{class} sQ = c2.{base_pascal}Open({}{opts_tail});",
         pfx_ins("pa")
     );
-    let _ = writeln!(s, "                        {sink_ty} sink = {sink_zero};");
-    s.push_str("                        long a0 = GC.GetAllocatedBytesForCurrentThread();\n");
-    s.push_str("                        for (int t = pa; t < svN; t++) {\n");
-    let _ = writeln!(s, "                            {up_ty} uq = sQ.Update({bars_t});");
-    let _ = writeln!(s, "                            sink += {};", rd_out("uq", 0));
+    s.push_str("                            long a0 = GC.GetAllocatedBytesForCurrentThread();\n");
+    s.push_str("                            for (int t = pa; t < svN; t++) {\n");
+    let _ = writeln!(s, "                                {up_ty} uq = sQ.Update({bars_t});");
+    let _ = writeln!(s, "                                sink += {};", rd_out("uq", 0));
+    s.push_str("                            }\n");
+    s.push_str("                            ad = Math.Min(ad, GC.GetAllocatedBytesForCurrentThread() - a0);\n");
     s.push_str("                        }\n");
-    s.push_str("                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;\n");
     s.push_str("                        svUpdSink += sink;\n");
     s.push_str("                        if (ad > updAlloc) updAlloc = ad;\n");
     // A window-mode period bank evaluates each bar with the callee's batch, which
