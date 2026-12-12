@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=peg stream_iters=1024 trend_strength=0.500000
-#commit	c5bdd2d795b83a2f3fc5a62c500724a1b5f00b96
-#generated	2026-12-11T21:36:16Z
+#commit	ed8782ba4f0f95768c0d500e47be627937c29e28
+#generated	2026-12-12T04:13:36Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -538,6 +538,11 @@ DEMA	open	0	140057
 DEMA	openfill	0	219863
 DEMA	peek	0	39952
 DEMA	update	0	52238
+DISPARITY	batch	0	395300
+DISPARITY	open	0	520772
+DISPARITY	openfill	0	520458
+DISPARITY	peek	0	114704
+DISPARITY	update	0	168974
 DIV	batch	0	30114
 DIV	open	0	142
 DIV	openfill	0	30166
