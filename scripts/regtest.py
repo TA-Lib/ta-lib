@@ -27,7 +27,8 @@ Filters (applied to generate AND test):
 
 Regtest options:
   --codegen=rust,java        Verify only these language servers against C; generate
-                             and perftest are not filtered
+                             and perftest are not filtered. Bare --codegen adds
+                             no filter; every run already implies it
   --no-guarded               Hide the per-language timing columns of the codegen
                              results table
 
