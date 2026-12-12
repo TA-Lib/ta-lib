@@ -13,6 +13,17 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - DISPARITY: Disparity Index, the input's distance from its moving average in percent of the average (#698)
   - ZSCORE: Z-Score, how many standard deviations the value sits from its trailing mean (#685)
 
+### Numerical Changes
+Values move in the last digits, from floating-point re-ordering (#692):
+- WMA
+- HMA
+- COPPOCK
+- With an MAType set to `TA_MAType_WMA` or `TA_MAType_HMA`: MA, MAVP, MAENV, BBANDS, BBW,
+  PERCENTB, APO, PPO, PVO, MACDEXT, STOCH, STOCHF, STOCHRSI, KDJ and KSTEXT.
+
+Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
+now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
+
 ## [0.8.4] 2026-12-04
 ### Added
 - TypeScript: New `ta-lib` package on npm (`npm install ta-lib`). WebAssembly-accelerated, with automatic TypeScript fallback. (#574)
