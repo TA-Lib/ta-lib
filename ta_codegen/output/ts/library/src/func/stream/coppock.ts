@@ -12,6 +12,8 @@ import type { coppock } from '../batch/coppock.ts';
 
 /**** Streaming API *****/
 
+/* Using coppock_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live COPPOCK stream: one value per closed bar, bit-identical to
  * {@link coppock} over the same series. Open it with {@link coppockOpen} or
@@ -32,7 +34,7 @@ export class CoppockStream {
   /** @internal */
   ringSize: number = 0;
   /** @internal */
-  barsSinceReseed: number = 0;
+  barsUntilAnchor: number = 0;
   /** @internal */
   periodSum: number = 0;
   /** @internal */
@@ -136,36 +138,38 @@ export class CoppockStream {
     const sp = this;
     const inReal = real;
     let q = 0;
-    let rw = 0;
     let ringWalk = 0;
     let tempReal = 0;
     let tempReal2 = 0;
+    let rw = 0;
     let base1 = 0;
     let base2 = 0;
     let roc1 = 0;
     let roc2 = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
+    let barsUntilAnchor = sp.barsUntilAnchor;
     let cur_outReal = 0;
+    let periodSub = sp.periodSub;
     let periodSum = sp.periodSum;
     let sRing_Idx = sp.sRing_Idx;
+    let trailingValue = sp.trailingValue;
     base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
     base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
     roc1 = (base1 !== 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
     roc2 = (base2 !== 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
     tempReal = roc1 + roc2;
-    periodSum += tempReal * sp.optInWMAPeriod;
-    /* Re-anchor every 8*w bars: rebuild both totals from the window
-     * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-     * The window lives in the ring (w-1 prior S values, sRing_Idx the
-     * oldest) plus the current bar's tempReal at weight w.
+    /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+     * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+     * current bar's tempReal at weight w.
      */
-    barsSinceReseed -= 1;
-    if (barsSinceReseed <= 0) {
+    barsUntilAnchor -= 1;
+    if (barsUntilAnchor <= 0) {
+      periodSub = 0.0;
       periodSum = 0.0;
-      rw = 1;
+      rw = 1.0;
       ringWalk = sRing_Idx;
       for (q = 0; q < sp.ringSize; q += 1) {
         tempReal2 = sp.cb_sRing[ringWalk];
+        periodSub += tempReal2;
         periodSum += tempReal2 * rw;
         rw += 1;
         ringWalk += 1;
@@ -173,19 +177,17 @@ export class CoppockStream {
           ringWalk = 0;
         }
       }
+      periodSub += tempReal;
       periodSum += tempReal * sp.optInWMAPeriod;
+    } else {
+      periodSum += tempReal * sp.optInWMAPeriod - periodSub;
+      periodSub += tempReal - trailingValue;
     }
     /* Read the expiring S value BEFORE overwriting its slot with the
      * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
      * "save the trailing value before the store" rule.
      */
-    /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-     * and TA_WMA ships an exact copy fast path, but the recurrence here is
-     * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-     * read-before-write ring hands back the wrong trailing value. Deleting
-     * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-     * to -6.4591709868291103.
-     */
+    /* Keep the identity arm, as in the batch body. */
     if (sp.optInWMAPeriod === 1) {
       cur_outReal = tempReal;
     } else {
@@ -211,7 +213,7 @@ export class CoppockStream {
     c.optInROC1Period = this.optInROC1Period;
     c.optInROC2Period = this.optInROC2Period;
     c.ringSize = this.ringSize;
-    c.barsSinceReseed = this.barsSinceReseed;
+    c.barsUntilAnchor = this.barsUntilAnchor;
     c.periodSum = this.periodSum;
     c.periodSub = this.periodSub;
     c.trailingValue = this.trailingValue;
@@ -234,10 +236,10 @@ export class CoppockStream {
 
 function coppockStepImpl(sp: CoppockStream, inReal: number): void {
   let q = 0;
-  let rw = 0;
   let ringWalk = 0;
   let tempReal = 0;
   let tempReal2 = 0;
+  let rw = 0;
   let base1 = 0;
   let base2 = 0;
   let roc1 = 0;
@@ -251,20 +253,16 @@ function coppockStepImpl(sp: CoppockStream, inReal: number): void {
   roc1 = (base1 !== 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
   roc2 = (base2 !== 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
   tempReal = roc1 + roc2;
-  sp.periodSub += tempReal;
-  sp.periodSub -= sp.trailingValue;
-  sp.periodSum += tempReal * sp.optInWMAPeriod;
-  /* Re-anchor every 8*w bars: rebuild both totals from the window
-   * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-   * The window lives in the ring (w-1 prior S values, sRing_Idx the
-   * oldest) plus the current bar's tempReal at weight w.
+  /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+   * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+   * current bar's tempReal at weight w.
    */
-  sp.barsSinceReseed -= 1;
-  if (sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((8 * sp.optInWMAPeriod) | 0);
+  sp.barsUntilAnchor -= 1;
+  if (sp.barsUntilAnchor <= 0) {
+    sp.barsUntilAnchor = ((6 * sp.optInWMAPeriod) | 0);
     sp.periodSub = 0.0;
     sp.periodSum = 0.0;
-    rw = 1;
+    rw = 1.0;
     ringWalk = sp.sRing_Idx;
     for (q = 0; q < sp.ringSize; q += 1) {
       tempReal2 = sp.cb_sRing[ringWalk];
@@ -278,6 +276,9 @@ function coppockStepImpl(sp: CoppockStream, inReal: number): void {
     }
     sp.periodSub += tempReal;
     sp.periodSum += tempReal * sp.optInWMAPeriod;
+  } else {
+    sp.periodSum += tempReal * sp.optInWMAPeriod - sp.periodSub;
+    sp.periodSub += tempReal - sp.trailingValue;
   }
   /* Read the expiring S value BEFORE overwriting its slot with the
    * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
@@ -289,19 +290,12 @@ function coppockStepImpl(sp: CoppockStream, inReal: number): void {
   if (sp.sRing_Idx > sp.maxIdx_sRing) {
     sp.sRing_Idx = 0;
   }
-  /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-   * and TA_WMA ships an exact copy fast path, but the recurrence here is
-   * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-   * read-before-write ring hands back the wrong trailing value. Deleting
-   * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-   * to -6.4591709868291103.
-   */
+  /* Keep the identity arm, as in the batch body. */
   if (sp.optInWMAPeriod === 1) {
     sp.cur_outReal = tempReal;
   } else {
     sp.cur_outReal = sp.periodSum / sp.divider;
   }
-  sp.periodSum -= sp.periodSub;
   ringCapL_roc1Idx = sp.ringCap_roc1Idx;
   ringPosL_roc1Idx = sp.ringPos_roc1Idx;
   sp.ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal;
@@ -332,12 +326,10 @@ function coppockOpenImpl(
   let outIdx = 0;
   let inIdx = 0;
   let lookbackTotal = 0;
-  let i = 0;
   let q = 0;
-  let rw = 0;
   let ringWalk = 0;
   let ringSize = 0;
-  let barsSinceReseed = 0;
+  let barsUntilAnchor = 0;
   let roc1Idx = 0;
   let roc2Idx = 0;
   let periodSum = 0;
@@ -345,6 +337,7 @@ function coppockOpenImpl(
   let tempReal = 0;
   let tempReal2 = 0;
   let trailingValue = 0;
+  let rw = 0;
   let divider = 0;
   let base1 = 0;
   let base2 = 0;
@@ -378,32 +371,6 @@ function coppockOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Coppock Curve: a WMA(optInWMAPeriod) of the SUM of two rates of change,
-   * ROC(optInROC1Period) + ROC(optInROC2Period). The sum, not the mean:
-   * every published definition sums them; Tulip's beta/copp.c averages and
-   * therefore reads at exactly half this amplitude. A clean 2.000000x ratio
-   * against Tulip is Tulip's variant, not a defect here (issue #362).
-   *
-   * The smoothed series is the inline expression
-   *    S(j) = R(j,p1) + R(j,p2)
-   *    R(j,p) = (inReal[j-p] != 0.0) ? ((inReal[j]/inReal[j-p])-1.0)*100.0
-   *                                  : 0.0
-   * -- TA_ROC's own zero guard included, so a zero price yields 0.0 exactly
-   * where TA_ROC yields 0.0, never an inf that pollutes the window. Each
-   * lagged denominator goes through its own trailing cursor advanced in
-   * lock-step (TA_ROC's own shape) -- a parameter-sized lag subscript is
-   * outside the stream classifier's index grammar.
-   *
-   * The WMA stage reproduces TA_WMA's recurrence verbatim -- the triangle
-   * divider computed in double (#142), the periodSum/periodSub carry and the
-   * 8*w re-anchor (#254) -- because anything short of verbatim breaks the
-   * bit-exact composite differential against TA_ROC + TA_ROC + TA_WMA. S is
-   * a DERIVED series that is never materialised, so, exactly as in TA_HMA's
-   * outer stage, each S value is computed once and carried in a
-   * (optInWMAPeriod-1)-slot ring: the trailing subtraction reads the
-   * expiring slot and the re-anchor walks the ring, oldest first, weight
-   * counting up from 1, then adds the current bar at weight w.
-   */
   lookbackTotal = coppockLookbackPositional(optInWMAPeriod, optInROC1Period, optInROC2Period, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
@@ -435,23 +402,19 @@ function coppockOpenImpl(
   sRing = new Float64Array(ringSize);
   maxIdx_sRing = ringSize - 1;
   sRing_Idx = 0;
-  /* At w == 1 the priming loop below never runs, so the first trailing read
-   * would see an undefined slot; at w > 1 priming overwrites every slot.
+  /* At w == 1 the warm-up below never runs, so the first ring read would see
+   * an undefined slot; at w > 1 the warm-up overwrites every slot.
    */
   sRing[0] = 0.0;
   /* One trailing cursor per ROC denominator, advanced in lock-step from the
-   * priming scan onward.
+   * warm-up onward.
    */
   inIdx = startIdx - (optInWMAPeriod - 1);
   roc1Idx = inIdx - optInROC1Period;
   roc2Idx = inIdx - optInROC2Period;
-  /* Priming: the w-1 S values before the first output, oldest first with
-   * the weight counting up from 1 -- TA_WMA's own priming order, which the
-   * re-anchor below must reproduce. They also fill the ring.
+  /* Warm-up: the w-1 S values before the first output fill the ring, which
+   * the first bar's re-anchor then reads.
    */
-  periodSub = 0.0;
-  periodSum = periodSub;
-  i = 1;
   while (inIdx < startIdx) {
     base1 = inReal[roc1Idx];
     roc1Idx += 1;
@@ -460,9 +423,6 @@ function coppockOpenImpl(
     roc1 = (base1 !== 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
     roc2 = (base2 !== 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
     tempReal = roc1 + roc2;
-    periodSub += tempReal;
-    periodSum += tempReal * i;
-    i += 1;
     sRing[sRing_Idx] = tempReal;
     sRing_Idx++;
     if (sRing_Idx > maxIdx_sRing) {
@@ -470,8 +430,10 @@ function coppockOpenImpl(
     }
     inIdx += 1;
   }
-  barsSinceReseed = ((8 * optInWMAPeriod) | 0);
   trailingValue = 0.0;
+  periodSub = trailingValue;
+  periodSum = periodSub;
+  barsUntilAnchor = 1;
   /* Tight loop for the requested range. */
   while (inIdx <= endIdx) {
     base1 = inReal[roc1Idx];
@@ -481,20 +443,16 @@ function coppockOpenImpl(
     roc1 = (base1 !== 0.0) ? (inReal[inIdx] / base1 - 1.0) * 100.0 : 0.0;
     roc2 = (base2 !== 0.0) ? (inReal[inIdx] / base2 - 1.0) * 100.0 : 0.0;
     tempReal = roc1 + roc2;
-    periodSub += tempReal;
-    periodSub -= trailingValue;
-    periodSum += tempReal * optInWMAPeriod;
-    /* Re-anchor every 8*w bars: rebuild both totals from the window
-     * itself -- TA_WMA's #254 fix, same single trigger, same interval.
-     * The window lives in the ring (w-1 prior S values, sRing_Idx the
-     * oldest) plus the current bar's tempReal at weight w.
+    /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
+     * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
+     * current bar's tempReal at weight w.
      */
-    barsSinceReseed -= 1;
-    if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * optInWMAPeriod) | 0);
+    barsUntilAnchor -= 1;
+    if (barsUntilAnchor <= 0) {
+      barsUntilAnchor = ((6 * optInWMAPeriod) | 0);
       periodSub = 0.0;
       periodSum = 0.0;
-      rw = 1;
+      rw = 1.0;
       ringWalk = sRing_Idx;
       for (q = 0; q < ringSize; q += 1) {
         tempReal2 = sRing[ringWalk];
@@ -508,6 +466,9 @@ function coppockOpenImpl(
       }
       periodSub += tempReal;
       periodSum += tempReal * optInWMAPeriod;
+    } else {
+      periodSum += tempReal * optInWMAPeriod - periodSub;
+      periodSub += tempReal - trailingValue;
     }
     /* Read the expiring S value BEFORE overwriting its slot with the
      * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
@@ -519,20 +480,13 @@ function coppockOpenImpl(
     if (sRing_Idx > maxIdx_sRing) {
       sRing_Idx = 0;
     }
-    /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
-     * and TA_WMA ships an exact copy fast path, but the recurrence here is
-     * off by a whole term at w == 1 -- ringSize clamps to 1, so the
-     * read-before-write ring hands back the wrong trailing value. Deleting
-     * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
-     * to -6.4591709868291103.
-     */
+    /* Keep the identity arm, as in the batch body. */
     if (optInWMAPeriod === 1) {
       outReal[((outIdx * outStride) | 0)] = tempReal;
     } else {
       outReal[((outIdx * outStride) | 0)] = periodSum / divider;
     }
     outIdx += 1;
-    periodSum -= periodSub;
     inIdx += 1;
   }
   outBegIdx.value = startIdx;
@@ -559,7 +513,7 @@ function coppockOpenImpl(
   sp.optInROC1Period = optInROC1Period;
   sp.optInROC2Period = optInROC2Period;
   sp.ringSize = ringSize;
-  sp.barsSinceReseed = barsSinceReseed;
+  sp.barsUntilAnchor = barsUntilAnchor;
   sp.periodSum = periodSum;
   sp.periodSub = periodSub;
   sp.trailingValue = trailingValue;

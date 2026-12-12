@@ -3796,7 +3796,7 @@ static int sv_steq_TA_COPPOCK( const struct TA_COPPOCK_Stream *a, const struct T
    if( a->optInROC1Period != b->optInROC1Period ) { *w = "optInROC1Period"; return 1; }
    if( a->optInROC2Period != b->optInROC2Period ) { *w = "optInROC2Period"; return 1; }
    if( a->ringSize != b->ringSize ) { *w = "ringSize"; return 1; }
-   if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
+   if( a->barsUntilAnchor != b->barsUntilAnchor ) { *w = "barsUntilAnchor"; return 1; }
    if( sv_xtier_ne(a->periodSum, b->periodSum, z) ) { *w = "periodSum"; return 1; }
    if( sv_xtier_ne(a->periodSub, b->periodSub, z) ) { *w = "periodSub"; return 1; }
    if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
@@ -4459,7 +4459,7 @@ static int sv_steq_TA_HMA( const struct TA_HMA_Stream *a, const struct TA_HMA_St
    if( sv_xtier_ne(a->periodSumFull, b->periodSumFull, z) ) { *w = "periodSumFull"; return 1; }
    if( sv_xtier_ne(a->trailingFull, b->trailingFull, z) ) { *w = "trailingFull"; return 1; }
    if( a->lookbackFull != b->lookbackFull ) { *w = "lookbackFull"; return 1; }
-   if( a->barsSinceReseedFull != b->barsSinceReseedFull ) { *w = "barsSinceReseedFull"; return 1; }
+   if( a->barsUntilAnchorFull != b->barsUntilAnchorFull ) { *w = "barsUntilAnchorFull"; return 1; }
    if( a->halfPeriod != b->halfPeriod ) { *w = "halfPeriod"; return 1; }
    if( a->sqrtPeriod != b->sqrtPeriod ) { *w = "sqrtPeriod"; return 1; }
    if( a->ringSize != b->ringSize ) { *w = "ringSize"; return 1; }
@@ -4470,8 +4470,8 @@ static int sv_steq_TA_HMA( const struct TA_HMA_Stream *a, const struct TA_HMA_St
    if( sv_xtier_ne(a->periodSubSqrt, b->periodSubSqrt, z) ) { *w = "periodSubSqrt"; return 1; }
    if( sv_xtier_ne(a->periodSumSqrt, b->periodSumSqrt, z) ) { *w = "periodSumSqrt"; return 1; }
    if( a->lookbackHalf != b->lookbackHalf ) { *w = "lookbackHalf"; return 1; }
-   if( a->barsSinceReseedHalf != b->barsSinceReseedHalf ) { *w = "barsSinceReseedHalf"; return 1; }
-   if( a->barsSinceReseedSqrt != b->barsSinceReseedSqrt ) { *w = "barsSinceReseedSqrt"; return 1; }
+   if( a->barsUntilAnchorHalf != b->barsUntilAnchorHalf ) { *w = "barsUntilAnchorHalf"; return 1; }
+   if( a->barsUntilAnchorSqrt != b->barsUntilAnchorSqrt ) { *w = "barsUntilAnchorSqrt"; return 1; }
    if( a->dRing_Idx != b->dRing_Idx ) { *w = "dRing_Idx"; return 1; }
    if( a->maxIdx_dRing != b->maxIdx_dRing ) { *w = "maxIdx_dRing"; return 1; }
    if( a->ringCap_trailingIdxFull != b->ringCap_trailingIdxFull ) { *w = "ringCap_trailingIdxFull"; return 1; }
@@ -7740,12 +7740,12 @@ static int sv_steq_TA_WMA( const struct TA_WMA_Stream *a, const struct TA_WMA_St
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( a->lookbackWin != b->lookbackWin ) { *w = "lookbackWin"; return 1; }
-   if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
+   if( a->barsUntilAnchor != b->barsUntilAnchor ) { *w = "barsUntilAnchor"; return 1; }
+   if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
    if( sv_xtier_ne(a->periodSum, b->periodSum, z) ) { *w = "periodSum"; return 1; }
    if( sv_xtier_ne(a->periodSub, b->periodSub, z) ) { *w = "periodSub"; return 1; }
-   if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
    if( sv_xtier_ne(a->divider, b->divider, z) ) { *w = "divider"; return 1; }
+   if( a->lookbackTotal != b->lookbackTotal ) { *w = "lookbackTotal"; return 1; }
    if( a->ringCap_trailingIdx != b->ringCap_trailingIdx ) { *w = "ringCap_trailingIdx"; return 1; }
    if( (a->ring_trailingIdx_inReal == NULL) != (b->ring_trailingIdx_inReal == NULL) ) { *w = "ring_trailingIdx_inReal"; return 1; }
    if( a->ring_trailingIdx_inReal ) for( k = 0; k < a->ringCap_trailingIdx; k++ )

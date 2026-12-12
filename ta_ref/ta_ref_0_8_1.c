@@ -3,8 +3,9 @@
  * Compared from period 1 and over every MAType. The rows cover the value
  * changes made since, each sized at 3x its measured maximum; the waivers cover
  * the flat-start 0/0 (#480), TRIX at a period of 1 (#505), the index named
- * on a tie (#503), inputs near the domain bound for six of the rows, and the
- * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588). */
+ * on a tie (#503), inputs near the domain bound for six of the rows, the
+ * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), and COPPOCK
+ * on a rate of change past 1e6 percent (#692). */
 
 #include <math.h>
 #include <stddef.h>
@@ -41,25 +42,25 @@ static const TaRefTol TOL[] = {
    { "DEMA",     TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 5.19e-16 */
    { "TEMA",     TA_REF_TOL_REL_OUT_INFLOOR, 4e-15, 0.0 }, /* measured 1.13e-15 */
    { "ZLEMA",    TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 5.83e-16 */
-   { "MA",       TA_REF_TOL_REL_OUT_INFLOOR, 3e-15, 0.0 }, /* measured 9.7e-16 */
-   { "MAVP",     TA_REF_TOL_REL_OUT_INFLOOR, 4e-15, 0.0 }, /* measured 1.02e-15 */
+   { "MA",       TA_REF_TOL_REL_OUT_INFLOOR, 6e-14, 0.0 }, /* measured 1.93e-14 */
+   { "MAVP",     TA_REF_TOL_REL_OUT_INFLOOR, 6e-14, 0.0 }, /* measured 1.93e-14 */
    { "KC",       TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 4.37e-16 */
-   { "APO",      TA_REF_TOL_REL_OUT_INFLOOR, 6e-15, 0.0 }, /* measured 1.83e-15 */
+   { "APO",      TA_REF_TOL_REL_OUT_INFLOOR, 6e-14, 0.0 }, /* measured 1.89e-14 */
    { "MACD",     TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 3.93e-16 */
-   { "MACDEXT",  TA_REF_TOL_REL_OUT_INFLOOR, 4e-15, 0.0 }, /* measured 1.13e-15 */
+   { "MACDEXT",  TA_REF_TOL_REL_OUT_INFLOOR, 4e-14, 0.0 }, /* measured 1.26e-14 */
    { "MACDFIX",  TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 3.89e-16 */
    { "ERI",      TA_REF_TOL_REL_OUT_INFLOOR, 8e-16, 0.0 }, /* measured 2.6e-16 */
    { "TRIX",     TA_REF_TOL_REL_OUT_FLOOR1,  3e-13, 0.0 }, /* measured 9.17e-14 */
    { "CVI",      TA_REF_TOL_REL_OUT_FLOOR1,  2e-13, 0.0 }, /* measured 5.61e-14 */
-   { "PPO",      TA_REF_TOL_REL_OUT_FLOOR1,  2e-12, 0.0 }, /* measured 4.48e-13 */
-   { "PVO",      TA_REF_TOL_REL_OUT_FLOOR1,  5e-13, 0.0 }, /* measured 1.61e-13 */
+   { "PPO",      TA_REF_TOL_REL_OUT_FLOOR1,  1.1e-11, 0.0 }, /* measured 3.66e-12 */
+   { "PVO",      TA_REF_TOL_REL_OUT_FLOOR1,  1.1e-11, 0.0 }, /* measured 3.59e-12 */
    { "EFI",      TA_REF_TOL_REL_OUT_INFLOOR, 3e-12, 0.0 }, /* measured 9.62e-13 */
    { "TSI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 4.97e-14 */
    { "SMI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 5.68e-14 */
-   { "STOCH",    TA_REF_TOL_ABS,             6e-13, 0.0 }, /* measured 1.71e-13 */
-   { "STOCHF",   TA_REF_TOL_ABS,             3e-13, 0.0 }, /* measured 7.11e-14 */
-   { "KDJ",      TA_REF_TOL_ABS,             6e-13, 0.0 }, /* measured 1.99e-13 */
-   { "STOCHRSI", TA_REF_TOL_ABS,             3e-13, 0.0 }, /* measured 9.95e-14 */
+   { "STOCH",    TA_REF_TOL_ABS,             2.4e-12, 0.0 }, /* measured 7.67e-13 */
+   { "STOCHF",   TA_REF_TOL_ABS,             2.1e-12, 0.0 }, /* measured 6.82e-13 */
+   { "KDJ",      TA_REF_TOL_ABS,             3.2e-12, 0.0 }, /* measured 1.05e-12 */
+   { "STOCHRSI", TA_REF_TOL_ABS,             1.2e-12, 0.0 }, /* measured 3.84e-13 */
    { "MASSI",    TA_REF_TOL_ABS,             3e-13, 0.0 }, /* measured 7.11e-14 */
    /* #507 ADOSC takes the EMA coefficients of #505. Volume x a ratio: it does
     * not scale with price, so no input floor applies, and the row is sized by
@@ -68,12 +69,18 @@ static const TaRefTol TOL[] = {
    /* #560 CCI's window average as a running sum. Floored at 1: the largest move
     * is a period-2 window of two near-equal prices, all cancellation. */
    { "CCI",      TA_REF_TOL_REL_OUT_FLOOR1,  3e-10, 0.0 }, /* measured 7.34e-11 */
+   /* #692 the WMA recurrence in one step per total and bar. The rows above
+    * with an MAType are sized by its WMA and HMA cases. COPPOCK, a sum of
+    * percentages, is floored at 1. */
+   { "WMA",      TA_REF_TOL_REL_OUT_INFLOOR, 4e-14, 0.0 }, /* measured 1.1e-14 */
+   { "HMA",      TA_REF_TOL_REL_OUT_INFLOOR, 8e-14, 0.0 }, /* measured 2.42e-14 */
+   { "COPPOCK",  TA_REF_TOL_REL_OUT_FLOOR1,  4e-11, 0.0 }, /* measured 1.31e-11 */
 };
 
 /* Each ceiling sits halfway between the largest share measured on one function
  * and 1, except the #588 two: their predicate replays the exact sums, so they
  * sit at about 3x the largest share measured (0.31%). */
-enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT };
+enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK };
 static const TaRefWaiver WAIVERS[] = {
    [W_RSI] = { "rsi_flat_480",
                "RSI with no change from the first bar read to the first output, where 0.8.1 answers 0 for 0/0, and STOCHRSI once a move follows (#480)", 0.56 },
@@ -87,6 +94,8 @@ static const TaRefWaiver WAIVERS[] = {
                "VORTEX/ULTOSC where a vortex sum or an a-total first comes out negative as a bar near the domain bound retires: the current library rebuilds it from the window, 0.8.1 keeps the residue (#588)", 0.01 },
    [W_REBUILT] = { "rebuilt_588",
                "VORTEX/ULTOSC where a vortex sum or an a-total first comes out negative away from the domain bound, a few units in the last place below an exact zero: the current library rebuilds it from the window, 0.8.1 keeps the residue (#588)", 0.01 },
+   [W_COPPOCK] = { "coppock_rate_692",
+               "COPPOCK reading a rate of change past 1e6 percent: both libraries carry its rounding into the later values, which can be smaller than that rounding (#692)", 0.59 },
 };
 
 /* Keeps those rows at their ordinary-data size: a case whose inputs pass
@@ -229,6 +238,25 @@ static int ultosc_rebuilt( const TaRefCase *c )
    return -1;
 }
 
+static int coppock_rate( const TaRefCase *c )
+{
+   int lag[2], k, j, first;
+   double base;
+
+   lag[0] = (int)ta_ref_opt( c, "optInROC1Period", 0 );
+   lag[1] = (int)ta_ref_opt( c, "optInROC2Period", 0 );
+   if( lag[0] < 1 || lag[1] < 1 || c->lookback < 0 || c->endIdx >= c->n ) return 0;
+   first = (c->startIdx > c->lookback) ? c->startIdx : c->lookback;
+   first += (lag[0] > lag[1] ? lag[0] : lag[1]) - c->lookback;
+   for( k = 0; k < 2; k++ )
+      for( j = first; j <= c->endIdx; j++ )
+      {
+         base = c->close[j-lag[k]];
+         if( base != 0.0 && fabs( c->close[j]/base - 1.0 ) > 1e4 ) return 1;
+      }
+   return 0;
+}
+
 /* RSI's gain and loss sums are both zero while nothing has moved since the
  * first bar read, so the bars from that one to the first output tell whether
  * the case starts on a 0/0. */
@@ -255,6 +283,7 @@ static int waive( const TaRefCase *c )
    if( domain_edge( c ) ) return W_DOMAIN_EDGE;
    if( strcmp( c->func, "VORTEX" ) == 0 ) return vortex_rebuilt( c );
    if( strcmp( c->func, "ULTOSC" ) == 0 ) return ultosc_rebuilt( c );
+   if( strcmp( c->func, "COPPOCK" ) == 0 ) return coppock_rate( c ) ? W_COPPOCK : -1;
    if( strcmp( c->func, "TRIX" ) == 0 )
    {
       if( (int)ta_ref_opt( c, "optInTimePeriod", 0 ) != 1 || c->lookback < 0 ) return -1;

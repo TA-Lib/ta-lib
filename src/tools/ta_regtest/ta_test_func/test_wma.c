@@ -43,6 +43,7 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  082426 MF,CC Initial coding (#255).
+ *  121226 MF,CC Bounds re-measured for the #692 arithmetic; W4.
  *
  */
 
@@ -50,8 +51,8 @@
  *     Numerical-reference tests for TA_WMA.
  *
  *     TA_WMA carries periodSum and periodSub as running totals across bars, and
- *     `periodSum -= periodSub` is the same weight-shifting identity the
- *     LINEARREG family uses -- which is why WMA had the #254 defect and TA_SMA,
+ *     taking periodSub off periodSum each bar is the same weight-shifting
+ *     identity the LINEARREG family uses -- which is why WMA had the #254 defect and TA_SMA,
  *     whose output lives at its own sum's scale, does not. Before #255 the
  *     residue grew without bound in the length of the call: 1.41e-08 at 200000
  *     bars against a 1e-10 absolute tier, over the tier from ~10000 bars on
@@ -70,11 +71,8 @@
  *     shipped function against either is anchored to arithmetic that shares no
  *     code with TA-Lib and cannot be co-wrong with it.
  *
- *     MEASURED RESOLUTION: this suite detects a uniform relative perturbation
- *     of TA_WMA's output at 1e-12, and is blind at 1e-14 (mutation sweep on the
- *     generated C, mutation verified applied before each run). W1's Wilkinson
- *     leg is what fires. That is the same tier ta_regtest/CLAUDE.md records for
- *     STDDEV/VAR and BETA.
+ *     MEASURED RESOLUTION: W1's Wilkinson leg and W4 both detect a uniform
+ *     relative perturbation of TA_WMA's output at 1e-15.
  *
  *     THE WEIGHTS ARE OLDEST=1, NEWEST=period. Taken from the shipped body, not
  *     from the literature, where the reverse convention is equally common and
@@ -100,40 +98,28 @@
 #define WMA_EPS      2.2204460492503131e-16
 #define WMA_LONG_N   8000
 
-/* (W2) Worst last-quarter / first-quarter range disagreement. A bounded
- * residue gives ~1; the pre-#255 recurrence measured 20.9 / 2.6 / 117.0 / 14.1
- * at periods 2/5/14/30. Post-fix worst is 1.6, so 5.0 sits ~3x above what the
- * fix produces and ~4x below what its absence produces. */
+/* (W2) Worst last-quarter / first-quarter range disagreement: at most 1.1 over
+ * periods 2/5/14/30, and 8.1 / 9.5 / 3.4 / 10.0 without the periodic rebuild. */
 #define WMA_GROWTH_BOUND   5.0
 
 /* (W3) TA_STABLE_EPSILON is TA_REAL_EQ(a,b,1e-10) -- an ABSOLUTE band -- and
  * this leg asserts that contract directly on a corpus carrying a large print.
- * A ratio against the clean run was the first shape tried and is WRONG for the
- * shipped design: without an outlier trigger a print's residue legitimately
- * persists until the next periodic re-anchor, so the ratio is ~9 while the
- * absolute figure is 1.4e-11, i.e. 7x INSIDE the contract. The contract is the
- * claim; the ratio was measuring a property WMA does not promise. */
+ * Not a ratio against the clean run: a print's residue legitimately persists
+ * until the next rebuild. The worst figure is 4.6e-11, at period 2. */
 #define WMA_CONTAM_TIER    1.0e-10
 
 /* (W1) The shipped function against the baked exact-rational goldens, as a
- * multiple of eps scaled by the window's own magnitude.
- *
- * Measured worst is 20.1, bisected: the leg fails at 20.0 and passes at 21.0,
- * bound by the LADDER at period 14, window 24 -- 1e7-scale values, where the
- * recurrence's residue plus the reseed lands ~20 eps of the window magnitude
- * away from the exact rational answer. 60 is ~3x that, the convention
- * ta_test_legacy.c and test_linearreg.c both use.
- *
- * The first draft of this comment said "measured worst 4.8" and set 30. Both
- * numbers were written rather than measured: the real worst is 4x higher, and
- * 30 was 1.5x margin rather than the 6x claimed. 1.5x is not enough for a bound
- * read on MSVC and AArch64 as well as here -- the same shape of portability hole
- * #251 closed when it replaced `long double` in the oracles. */
-#define WMA_GOLDEN_C       60.0
+ * multiple of eps scaled by the window's own magnitude. Each bound is ~3x its
+ * own worst: 0.57 on Wilkinson, and 14.3 / 215 / 11.7 / 2.2 on the ladder. One
+ * shared bound would hide a missing rebuild, which reads 796 at period 2. */
+#define WMA_GOLDEN_WILK_C  1.7
+static const double WMA_GOLDEN_LADDER_C[TA_TEST_REF_GOLDEN_LADDER_PERIODS_N] =
+   { 45.0, 650.0, 36.0, 7.0 };   /* periods 2, 5, 14, 30 */
 
 static ErrorNumber test_wma_goldens( void );
 static ErrorNumber test_wma_growth( void );
 static ErrorNumber test_wma_contamination( void );
+static ErrorNumber test_wma_flat( void );
 static int wma_range_worst( const double *y, int n, int period, int fromBar,
                             double *outFirst, double *outLast );
 
@@ -154,6 +140,8 @@ ErrorNumber test_func_wma( TA_History *history )
    if( retValue != TA_TEST_PASS ) { printf( "%s Failed WMA drift growth (#255) (Code=%d)\n", __FILE__, retValue ); return retValue; }
    retValue = test_wma_contamination();
    if( retValue != TA_TEST_PASS ) { printf( "%s Failed WMA print contamination (#255) (Code=%d)\n", __FILE__, retValue ); return retValue; }
+   retValue = test_wma_flat();
+   if( retValue != TA_TEST_PASS ) { printf( "%s Failed WMA flat series (#692) (Code=%d)\n", __FILE__, retValue ); return retValue; }
 
    return TA_TEST_PASS;
 }
@@ -222,7 +210,7 @@ static ErrorNumber test_wma_goldens( void )
             return TA_SV_ROUTED_VACUOUS;
          }
       }
-      tol = WMA_GOLDEN_C * WMA_EPS * wma_scale( y, 0, 9 );
+      tol = WMA_GOLDEN_WILK_C * WMA_EPS * wma_scale( y, 0, 9 );
       if( fabs( wma_out[0] - gWilk[i][0] ) > tol )
       {
          printf( "WMA #255 [wilkinson %s]: got %.17g want %.17g (|diff| %.3g > %.3g)\n",
@@ -265,7 +253,7 @@ static ErrorNumber test_wma_goldens( void )
       }
       for( k = 0; k < (int)nb; k++ )
       {
-         double tol = WMA_GOLDEN_C * WMA_EPS
+         double tol = WMA_GOLDEN_LADDER_C[t] * WMA_EPS
                     * wma_scale( ta_test_ref_ladder, k, period );
          if( fabs( wma_out[k] - gLadder[t][k] ) > tol )
          {
@@ -342,7 +330,7 @@ static int wma_range_worst( const double *y, int n, int period, int fromBar,
  * the call a bar sits". Ratios, not magnitudes, so nothing platform-dependent
  * is pinned and no oracle is needed.
  *
- * SABOTAGE-PROVEN: removing the re-anchor fails this at 117.0 (period 14). */
+ * SABOTAGE-PROVEN: removing the rebuild fails this at 8.1 (period 2). */
 static ErrorNumber test_wma_growth( void )
 {
    static const int periods[4] = { 2, 5, 14, 30 };
@@ -376,17 +364,7 @@ static ErrorNumber test_wma_growth( void )
  * one print inflated every later bar permanently. Bars whose window is entirely
  * past the print have no legitimate reason to know it happened.
  *
- * WHY THIS ASSERTS THE TIER AND NOT A RATIO, unlike test_linearreg.c's L11:
- * WMA carries no outlier trigger, so a print's residue legitimately survives
- * until the next periodic re-anchor and the spiked/clean RATIO stays around 9.
- * The absolute figure is 1.4e-11 -- 7x inside the band -- because WMA's weights
- * are bounded by `period` and its divider is period*(period+1)/2, which dilutes
- * the residue far more than a slope's small divisor does. Adding the trigger
- * bought 1.4e-11 -> ~7e-12 and cost 1.17x on TA_WMA and 1.65x on TA_HMA, whose
- * three fused stages each pay it. Not worth it here; the LINEARREG family keeps
- * its trigger because interval-only FAILS its tier outright, at 2.38e-10.
- *
- * SABOTAGE-PROVEN: removing the re-anchor fails this at 24.1 (period 5). */
+ * SABOTAGE-PROVEN: removing the rebuild fails this at 4.8e-09 (period 2). */
 static ErrorNumber test_wma_contamination( void )
 {
    static const int periods[4] = { 2, 5, 14, 30 };
@@ -413,6 +391,43 @@ static ErrorNumber test_wma_contamination( void )
                  periods[p], (int)SPIKE_BAR, spiked, WMA_CONTAM_TIER, clean );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
+   }
+   return TA_TEST_PASS;
+}
+
+/* (W4) #692 -- a flat whole-number series comes back exactly, bar for bar.
+ *
+ * No tolerance on purpose: one unit in the last place puts a close below its
+ * own average, or a smoothed %K above 100, and every other leg here allows it. */
+static ErrorNumber test_wma_flat( void )
+{
+   static const double level[4] = { 1.0, 3.0, 100.0, 12345.0 };
+   int f, v, period, i;
+
+   for( v = 0; v < 4; v++ )
+   {
+      for( i = 0; i < 1600; i++ ) wma_long[i] = level[v];
+      for( period = 2; period <= 200; period++ )
+         for( f = 0; f < 2; f++ )
+         {
+            TA_Integer b, nb;
+            TA_RetCode rc = f ? TA_HMA( 0, 1599, wma_long, period, &b, &nb, wma_out )
+                              : TA_WMA( 0, 1599, wma_long, period, &b, &nb, wma_out );
+            if( rc != TA_SUCCESS || nb <= 6 * period )
+            {
+               printf( "%s #692 [flat]: period=%d rc=%d nb=%d\n",
+                       f ? "HMA" : "WMA", period, (int)rc, (int)nb );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+            for( i = 0; i < (int)nb; i++ )
+               if( wma_out[i] != level[v] )
+               {
+                  printf( "%s #692 [flat]: period=%d output %d is %.17g on a "
+                          "series of %.17g\n", f ? "HMA" : "WMA", period, i,
+                          wma_out[i], level[v] );
+                  return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+               }
+         }
    }
    return TA_TEST_PASS;
 }

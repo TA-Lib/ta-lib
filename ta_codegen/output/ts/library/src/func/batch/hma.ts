@@ -21,6 +21,7 @@
  *  102926 YV,CC  Weights in double (PR #565).
  *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
  *                unlikely re-anchors (PR #565).
+ *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -53,7 +54,8 @@ export function hmaImpl(
   let wmaStartIdx = 0;
   let today = 0;
   let outIdx = 0;
-  let i = 0;
+  let runEndIdx = 0;
+  let runLength = 0;
   let dividerFull = 0;
   let dividerHalf = 0;
   let dividerSqrt = 0;
@@ -78,11 +80,13 @@ export function hmaImpl(
   let ringWalk = 0;
   let lookbackFull = 0;
   let lookbackHalf = 0;
-  let barsSinceReseedFull = 0;
-  let barsSinceReseedHalf = 0;
-  let barsSinceReseedSqrt = 0;
+  let barsUntilAnchorFull = 0;
+  let barsUntilAnchorHalf = 0;
+  let barsUntilAnchorSqrt = 0;
   let tempReal2 = 0;
-  let w = 0;
+  let weightFull = 0;
+  let weightHalf = 0;
+  let weightSqrt = 0;
   let rw = 0;
   let dRing!: Float64Array;
   let dRing_Idx = 0;
@@ -98,6 +102,7 @@ export function hmaImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
+  /* The newest bar's weight in each stage: the stage's period. */
   /* Keep the weights double: they stay exact (never above the period), and
    * an integer weight slows the Rust loop.
    */
@@ -116,7 +121,7 @@ export function hmaImpl(
    * line. See hma.md and issue #139.
    *
    * Each of the three WMAs keeps TA_WMA's exact accumulation order
-   * (periodSub/periodSum, trailing subtract), so this fused pass is
+   * (one step per total and bar, same re-anchor bars), so this fused pass is
    * BIT-IDENTICAL to composing three TA_WMA calls -- the composite
    * differential in test_composite1.c holds it to that, memcmp-exact.
    */
@@ -169,24 +174,16 @@ export function hmaImpl(
    * wmaStartIdx >= optInTimePeriod-1 is implied by the clamp above.
    */
   wmaStartIdx = startIdx - lookbackSqrt;
+  weightFull = optInTimePeriod;
   dividerFull = optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-  /* Prime the full-period WMA over the optInTimePeriod-1 bars before
-   * wmaStartIdx, exactly as TA_WMA does (weights 1..period-1).
+  /* Each WMA stage counts its first bar as due for a re-anchor, as TA_WMA
+   * does: the window scan also primes the totals.
    */
   lookbackFull = optInTimePeriod - 1;
   periodSubFull = 0.0;
   periodSumFull = 0.0;
   trailingIdxFull = wmaStartIdx - lookbackFull;
-  i = trailingIdxFull;
-  w = 1.0;
-  while (i < wmaStartIdx) {
-    tempReal = inReal[i];
-    i += 1;
-    periodSubFull += tempReal;
-    periodSumFull += tempReal * w;
-    w += 1;
-  }
-  barsSinceReseedFull = ((8 * optInTimePeriod) | 0);
+  barsUntilAnchorFull = 1;
   trailingFull = 0.0;
   outIdx = 0;
   /* sqrtPeriod == 1 exactly when optInTimePeriod is 2 or 3; stated on the
@@ -203,12 +200,9 @@ export function hmaImpl(
      */
     for (today = startIdx; today <= endIdx; today += 1) {
       tempReal = inReal[today];
-      periodSubFull += tempReal;
-      periodSubFull -= trailingFull;
-      periodSumFull += tempReal * optInTimePeriod;
-      barsSinceReseedFull -= 1;
-      if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * optInTimePeriod) | 0);
+      barsUntilAnchorFull -= 1;
+      if (barsUntilAnchorFull <= 0) {
+        barsUntilAnchorFull = ((6 * optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
@@ -218,40 +212,34 @@ export function hmaImpl(
           periodSumFull += tempReal2 * rw;
           rw += 1;
         }
+      } else {
+        periodSumFull -= periodSubFull - tempReal * weightFull;
+        periodSubFull += tempReal - trailingFull;
       }
       trailingFull = inReal[trailingIdxFull];
       trailingIdxFull += 1;
       fullOut = periodSumFull / dividerFull;
-      periodSumFull -= periodSubFull;
       outReal[outIdx++] = 2.0 * tempReal - fullOut;
     }
   } else {
     /* General regime: optInTimePeriod >= 4, so halfPeriod >= 2 and
      * sqrtPeriod >= 2 -- no period-1 special cases below this point.
      */
+    weightHalf = halfPeriod;
+    weightSqrt = sqrtPeriod;
     dividerHalf = halfPeriod * (halfPeriod + 1) / 2.0;
     dividerSqrt = sqrtPeriod * (sqrtPeriod + 1) / 2.0;
-    /* Prime the half-period WMA the same way. */
     lookbackHalf = halfPeriod - 1;
     periodSubHalf = 0.0;
     periodSumHalf = 0.0;
     trailingIdxHalf = wmaStartIdx - lookbackHalf;
-    i = trailingIdxHalf;
-    w = 1.0;
-    while (i < wmaStartIdx) {
-      tempReal = inReal[i];
-      i += 1;
-      periodSubHalf += tempReal;
-      periodSumHalf += tempReal * w;
-      w += 1;
-    }
-    barsSinceReseedHalf = ((8 * halfPeriod) | 0);
+    barsUntilAnchorHalf = 1;
     trailingHalf = 0.0;
     /* The de-lagged value computed at bar t leaves the outer WMA's window
      * sqrtPeriod bars later, so a single-cursor ring of sqrtPeriod slots
      * still holds it when it leaves: subtract the slot, overwrite it with
-     * the current value, advance. The slot the warm-up does not fill is the
-     * first bar's departing value, which is zero.
+     * the current value, advance. The warm-up leaves the last slot unfilled;
+     * the first bar re-anchors and never subtracts it.
      */
     ringSize = sqrtPeriod;
     if (ringSize < 1) {
@@ -270,19 +258,13 @@ export function hmaImpl(
     dRing_Idx = 0;
     dRing[ringSize - 1] = 0.0;
     /* Warm-up: the sqrtPeriod-1 de-lagged values before the first output
-     * prime the outer WMA (weights 1..sqrtPeriod-1) and fill the ring.
+     * fill the ring, which the outer WMA's first re-anchor then reads.
      */
-    periodSubSqrt = 0.0;
-    periodSumSqrt = 0.0;
-    w = 1.0;
     for (today = wmaStartIdx; today < startIdx; today += 1) {
       tempReal = inReal[today];
-      periodSubFull += tempReal;
-      periodSubFull -= trailingFull;
-      periodSumFull += tempReal * optInTimePeriod;
-      barsSinceReseedFull -= 1;
-      if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * optInTimePeriod) | 0);
+      barsUntilAnchorFull -= 1;
+      if (barsUntilAnchorFull <= 0) {
+        barsUntilAnchorFull = ((6 * optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
@@ -292,17 +274,16 @@ export function hmaImpl(
           periodSumFull += tempReal2 * rw;
           rw += 1;
         }
+      } else {
+        periodSumFull -= periodSubFull - tempReal * weightFull;
+        periodSubFull += tempReal - trailingFull;
       }
       trailingFull = inReal[trailingIdxFull];
       trailingIdxFull += 1;
       fullOut = periodSumFull / dividerFull;
-      periodSumFull -= periodSubFull;
-      periodSubHalf += tempReal;
-      periodSubHalf -= trailingHalf;
-      periodSumHalf += tempReal * halfPeriod;
-      barsSinceReseedHalf -= 1;
-      if (barsSinceReseedHalf <= 0) {
-        barsSinceReseedHalf = ((8 * halfPeriod) | 0);
+      barsUntilAnchorHalf -= 1;
+      if (barsUntilAnchorHalf <= 0) {
+        barsUntilAnchorHalf = ((6 * halfPeriod) | 0);
         periodSubHalf = 0.0;
         periodSumHalf = 0.0;
         rw = 1.0;
@@ -312,22 +293,23 @@ export function hmaImpl(
           periodSumHalf += tempReal2 * rw;
           rw += 1;
         }
+      } else {
+        periodSumHalf -= periodSubHalf - tempReal * weightHalf;
+        periodSubHalf += tempReal - trailingHalf;
       }
       trailingHalf = inReal[trailingIdxHalf];
       trailingIdxHalf += 1;
       halfOut = periodSumHalf / dividerHalf;
-      periodSumHalf -= periodSubHalf;
       diffReal = 2.0 * halfOut - fullOut;
-      periodSubSqrt += diffReal;
-      periodSumSqrt += diffReal * w;
-      w += 1;
       dRing[dRing_Idx] = diffReal;
       dRing_Idx++;
       if (dRing_Idx > maxIdx_dRing) {
         dRing_Idx = 0;
       }
     }
-    barsSinceReseedSqrt = ((8 * sqrtPeriod) | 0);
+    periodSubSqrt = 0.0;
+    periodSumSqrt = 0.0;
+    barsUntilAnchorSqrt = 1;
     /* Read each departing bar when it is subtracted: a value carried across
      * bars costs a register, and Java at 16 XMM registers then spills a
      * running sum every bar. Keep the steady loop's half-period sum apart
@@ -340,17 +322,18 @@ export function hmaImpl(
     /* Steady state: one pass, three rolling WMAs. Each bar's trailing read
      * sits sqrtPeriod-2 or more slots ahead of its store, zero at periods
      * 4..8, so keep that read before the store for outReal == inReal.
+     *
+     * One bar that may re-anchor any stage, then a run up to the next
+     * re-anchor with no counter in it.
      */
-    for (today = startIdx; today <= endIdx; today += 1) {
+    today = startIdx;
+    while (today <= endIdx) {
       tempReal = inReal[today];
       tempReal2 = inReal[trailingIdxFull];
       trailingIdxFull += 1;
-      periodSubFull += tempReal;
-      periodSubFull -= tempReal2;
-      periodSumFull += tempReal * optInTimePeriod;
-      barsSinceReseedFull -= 1;
-      if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * optInTimePeriod) | 0);
+      barsUntilAnchorFull -= 1;
+      if (barsUntilAnchorFull <= 0) {
+        barsUntilAnchorFull = ((6 * optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
@@ -360,17 +343,16 @@ export function hmaImpl(
           periodSumFull += tempReal2 * rw;
           rw += 1;
         }
+      } else {
+        periodSumFull -= periodSubFull - tempReal * weightFull;
+        periodSubFull += tempReal - tempReal2;
       }
       fullOut = periodSumFull / dividerFull;
-      periodSumFull -= periodSubFull;
       tempReal2 = inReal[trailingIdxHalf];
       trailingIdxHalf += 1;
-      subHalf += tempReal;
-      subHalf -= tempReal2;
-      periodSumHalf += tempReal * halfPeriod;
-      barsSinceReseedHalf -= 1;
-      if (barsSinceReseedHalf <= 0) {
-        barsSinceReseedHalf = ((8 * halfPeriod) | 0);
+      barsUntilAnchorHalf -= 1;
+      if (barsUntilAnchorHalf <= 0) {
+        barsUntilAnchorHalf = ((6 * halfPeriod) | 0);
         subHalf = 0.0;
         periodSumHalf = 0.0;
         rw = 1.0;
@@ -380,22 +362,21 @@ export function hmaImpl(
           periodSumHalf += tempReal2 * rw;
           rw += 1;
         }
+      } else {
+        periodSumHalf -= subHalf - tempReal * weightHalf;
+        subHalf += tempReal - tempReal2;
       }
       halfOut = periodSumHalf / dividerHalf;
-      periodSumHalf -= subHalf;
       diffReal = 2.0 * halfOut - fullOut;
-      periodSubSqrt += diffReal;
-      periodSubSqrt -= dRing[dRing_Idx];
-      periodSumSqrt += diffReal * sqrtPeriod;
       /* The outer WMA consumes a DERIVED series that is never
        * materialised, so its rescan walks the de-lag ring: the slots after
        * dRing_Idx (which holds the departing value) and diffReal are the
        * whole window. Oldest first, weight counting up from 1 -- the
        * priming order above.
        */
-      barsSinceReseedSqrt -= 1;
-      if (barsSinceReseedSqrt <= 0) {
-        barsSinceReseedSqrt = ((8 * sqrtPeriod) | 0);
+      barsUntilAnchorSqrt -= 1;
+      if (barsUntilAnchorSqrt <= 0) {
+        barsUntilAnchorSqrt = ((6 * sqrtPeriod) | 0);
         periodSubSqrt = 0.0;
         periodSumSqrt = 0.0;
         rw = 1.0;
@@ -411,7 +392,10 @@ export function hmaImpl(
           rw += 1;
         }
         periodSubSqrt += diffReal;
-        periodSumSqrt += diffReal * sqrtPeriod;
+        periodSumSqrt += diffReal * weightSqrt;
+      } else {
+        periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+        periodSubSqrt += diffReal - dRing[dRing_Idx];
       }
       dRing[dRing_Idx] = diffReal;
       dRing_Idx++;
@@ -419,7 +403,43 @@ export function hmaImpl(
         dRing_Idx = 0;
       }
       outReal[outIdx++] = periodSumSqrt / dividerSqrt;
-      periodSumSqrt -= periodSubSqrt;
+      today += 1;
+      runLength = barsUntilAnchorFull;
+      if (barsUntilAnchorHalf < runLength) {
+        runLength = barsUntilAnchorHalf;
+      }
+      if (barsUntilAnchorSqrt < runLength) {
+        runLength = barsUntilAnchorSqrt;
+      }
+      runLength -= 1;
+      if (runLength > endIdx + 1 - today) {
+        runLength = endIdx + 1 - today;
+      }
+      barsUntilAnchorFull -= runLength;
+      barsUntilAnchorHalf -= runLength;
+      barsUntilAnchorSqrt -= runLength;
+      runEndIdx = today + runLength;
+      while (today < runEndIdx) {
+        tempReal = inReal[today];
+        today += 1;
+        periodSumFull -= periodSubFull - tempReal * weightFull;
+        periodSubFull += tempReal - inReal[trailingIdxFull];
+        trailingIdxFull += 1;
+        fullOut = periodSumFull / dividerFull;
+        periodSumHalf -= subHalf - tempReal * weightHalf;
+        subHalf += tempReal - inReal[trailingIdxHalf];
+        trailingIdxHalf += 1;
+        halfOut = periodSumHalf / dividerHalf;
+        diffReal = 2.0 * halfOut - fullOut;
+        periodSumSqrt -= periodSubSqrt - diffReal * weightSqrt;
+        periodSubSqrt += diffReal - dRing[dRing_Idx];
+        dRing[dRing_Idx] = diffReal;
+        dRing_Idx++;
+        if (dRing_Idx > maxIdx_dRing) {
+          dRing_Idx = 0;
+        }
+        outReal[outIdx++] = periodSumSqrt / dividerSqrt;
+      }
     }
     if (dRing.length === 50) {
       hma_dRing_slot = dRing;

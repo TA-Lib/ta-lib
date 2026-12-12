@@ -12,6 +12,8 @@ import type { wma } from '../batch/wma.ts';
 
 /**** Streaming API *****/
 
+/* Using wma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live WMA stream: one value per closed bar, bit-identical to {@link wma} over
  * the same series. Open it with {@link wmaOpen} or {@link wmaOpenAndFill}; there
@@ -26,17 +28,17 @@ export class WmaStream {
   /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
-  lookbackWin: number = 0;
+  barsUntilAnchor: number = 0;
   /** @internal */
-  barsSinceReseed: number = 0;
+  trailingValue: number = 0;
   /** @internal */
   periodSum: number = 0;
   /** @internal */
   periodSub: number = 0;
   /** @internal */
-  trailingValue: number = 0;
-  /** @internal */
   divider: number = 0;
+  /** @internal */
+  lookbackTotal: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
@@ -124,11 +126,13 @@ export class WmaStream {
     const sp = this;
     const inReal = real;
     let j = 0;
-    let rw = 0;
     let tempReal = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
+    let weight = 0;
+    let barsUntilAnchor = sp.barsUntilAnchor;
     let cur_outReal = 0;
+    let periodSub = sp.periodSub;
     let periodSum = sp.periodSum;
+    let trailingValue = sp.trailingValue;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     let pkIdx0 = 0;
@@ -138,71 +142,24 @@ export class WmaStream {
     }
     pkSlot0 = sp.winPos_j;
     pkVal0 = inReal;
-    /* Add the current price bar to the sum
-     * who are carried through the iterations.
-     */
-    tempReal = inReal;
-    periodSum += tempReal * sp.optInTimePeriod;
-    /* Re-anchor: rebuild both totals from the window itself.
-     *
-     * periodSum and periodSub were running totals that were never
-     * recomputed, so each bar's rounding joined a residue no later bar
-     * could subtract, and its size was set by the largest value the totals
-     * had ever held rather than by the current window. That is the defect
-     * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-     * below is the same weight-shifting identity as that family's
-     * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-     * it and TA_SMA, whose output lives at its own sum's scale, does not.
-     * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-     * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-     * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-     * length.
-     *
-     * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-     * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-     * departing value outweighs the window) because for a slope the
-     * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-     * that position: its weights are bounded by `period` and its divider is
-     * period*(period+1)/2, which dilutes the residue enough that the
-     * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-     * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-     * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-     * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-     * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-     * shorter interval buys most of the accuracy for ~1.1x instead.
-     *
-     * The rebuild walks the window OLDEST FIRST with the weight counting UP
-     * from 1 -- the priming scan's own order and weighting -- so a
-     * re-anchored bar is bit-identical to the same bar computed by a call
-     * that started there. That identity is what the range-stability
-     * contract measures, and what test_wma.c W2/W3 assert.
-     *
-     * The loop start is written INLINE rather than through a `windowStart`
-     * local: only that form is recognised as a rescan window, which is what
-     * keeps this on the stream classifier's primary path. See
-     * docs/ta_codegen_input_code.md.
-     *
-     * Reading the window is safe when outReal aliases inReal: the outputs
-     * written so far occupy [0, outIdx-1], and the window starts at
-     * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-     */
-    barsSinceReseed -= 1;
-    if (barsSinceReseed <= 0) {
+    barsUntilAnchor -= 1;
+    if (barsUntilAnchor <= 0) {
+      periodSub = 0.0;
       periodSum = 0.0;
-      rw = 1;
-      for (j = sp.lookbackWin; j >= 0; j -= 1) {
+      weight = 1.0;
+      for (j = sp.lookbackTotal; j >= 0; j -= 1) {
         pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
         tempReal = (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-        periodSum += tempReal * rw;
-        rw += 1;
+        periodSub += tempReal;
+        periodSum += tempReal * weight;
+        weight += 1;
       }
+    } else {
+      tempReal = inReal;
+      periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+      periodSub += tempReal - trailingValue;
     }
-    /* Save the trailing value for being substract at
-     * the next iteration.
-     * (must be saved here just in case outReal and
-     *  inReal are the same buffer).
-     */
-    /* Calculate the WMA for this price bar. */
+    /* Read before the store below: at outReal == inReal it can be the same slot. */
     cur_outReal = periodSum / sp.divider;
     return cur_outReal;
   }
@@ -221,12 +178,12 @@ export class WmaStream {
   clone(): WmaStream {
     const c = new WmaStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
-    c.lookbackWin = this.lookbackWin;
-    c.barsSinceReseed = this.barsSinceReseed;
+    c.barsUntilAnchor = this.barsUntilAnchor;
+    c.trailingValue = this.trailingValue;
     c.periodSum = this.periodSum;
     c.periodSub = this.periodSub;
-    c.trailingValue = this.trailingValue;
     c.divider = this.divider;
+    c.lookbackTotal = this.lookbackTotal;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
@@ -242,8 +199,8 @@ export class WmaStream {
 
 function wmaStepImpl(sp: WmaStream, inReal: number): void {
   let j = 0;
-  let rw = 0;
   let tempReal = 0;
+  let weight = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
   if (sp.optInTimePeriod === 1) {
@@ -251,79 +208,26 @@ function wmaStepImpl(sp: WmaStream, inReal: number): void {
     return;
   }
   sp.win_j_inReal[sp.winPos_j] = inReal;
-  /* Add the current price bar to the sum
-   * who are carried through the iterations.
-   */
-  tempReal = inReal;
-  sp.periodSub += tempReal;
-  sp.periodSub -= sp.trailingValue;
-  sp.periodSum += tempReal * sp.optInTimePeriod;
-  /* Re-anchor: rebuild both totals from the window itself.
-   *
-   * periodSum and periodSub were running totals that were never
-   * recomputed, so each bar's rounding joined a residue no later bar
-   * could subtract, and its size was set by the largest value the totals
-   * had ever held rather than by the current window. That is the defect
-   * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-   * below is the same weight-shifting identity as that family's
-   * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-   * it and TA_SMA, whose output lives at its own sum's scale, does not.
-   * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-   * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-   * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-   * length.
-   *
-   * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-   * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-   * departing value outweighs the window) because for a slope the
-   * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-   * that position: its weights are bounded by `period` and its divider is
-   * period*(period+1)/2, which dilutes the residue enough that the
-   * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-   * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-   * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-   * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-   * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-   * shorter interval buys most of the accuracy for ~1.1x instead.
-   *
-   * The rebuild walks the window OLDEST FIRST with the weight counting UP
-   * from 1 -- the priming scan's own order and weighting -- so a
-   * re-anchored bar is bit-identical to the same bar computed by a call
-   * that started there. That identity is what the range-stability
-   * contract measures, and what test_wma.c W2/W3 assert.
-   *
-   * The loop start is written INLINE rather than through a `windowStart`
-   * local: only that form is recognised as a rescan window, which is what
-   * keeps this on the stream classifier's primary path. See
-   * docs/ta_codegen_input_code.md.
-   *
-   * Reading the window is safe when outReal aliases inReal: the outputs
-   * written so far occupy [0, outIdx-1], and the window starts at
-   * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-   */
-  sp.barsSinceReseed -= 1;
-  if (sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
+  sp.barsUntilAnchor -= 1;
+  if (sp.barsUntilAnchor <= 0) {
+    sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
     sp.periodSub = 0.0;
     sp.periodSum = 0.0;
-    rw = 1;
-    for (j = sp.lookbackWin; j >= 0; j -= 1) {
+    weight = 1.0;
+    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
       sp.periodSub += tempReal;
-      sp.periodSum += tempReal * rw;
-      rw += 1;
+      sp.periodSum += tempReal * weight;
+      weight += 1;
     }
+  } else {
+    tempReal = inReal;
+    sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+    sp.periodSub += tempReal - sp.trailingValue;
   }
-  /* Save the trailing value for being substract at
-   * the next iteration.
-   * (must be saved here just in case outReal and
-   *  inReal are the same buffer).
-   */
+  /* Read before the store below: at outReal == inReal it can be the same slot. */
   sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  /* Calculate the WMA for this price bar. */
   sp.cur_outReal = sp.periodSum / sp.divider;
-  /* Prepare the periodSum for the next iteration. */
-  sp.periodSum -= sp.periodSub;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -349,16 +253,14 @@ function wmaOpenImpl(
   const core = sp.core;
   let inIdx = 0;
   let outIdx = 0;
-  let i = 0;
   let trailingIdx = 0;
   let j = 0;
-  let rw = 0;
-  let lookbackWin = 0;
-  let barsSinceReseed = 0;
+  let barsUntilAnchor = 0;
+  let trailingValue = 0;
   let periodSum = 0;
   let periodSub = 0;
   let tempReal = 0;
-  let trailingValue = 0;
+  let weight = 0;
   let divider = 0;
   let lookbackTotal = 0;
   const historyLen = inReal.length;
@@ -385,12 +287,12 @@ function wmaOpenImpl(
       return RetCode.INSUFFICIENT_HISTORY;
     }
     sp.optInTimePeriod = optInTimePeriod;
-    sp.lookbackWin = 0;
-    sp.barsSinceReseed = 0;
+    sp.barsUntilAnchor = 0;
+    sp.trailingValue = 0;
     sp.periodSum = 0;
     sp.periodSub = 0;
-    sp.trailingValue = 0;
     sp.divider = 0;
+    sp.lookbackTotal = 0;
     sp.ringPos_trailingIdx = 0;
     sp.ringCap_trailingIdx = 0;
     sp.ring_trailingIdx_inReal = new Float64Array(1);
@@ -409,6 +311,10 @@ function wmaOpenImpl(
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;
   }
+  /* Keep periodSub and trailingValue apart in this list: it orders the C
+   * handle, and side by side gcc loads the two as one 16-byte value the last
+   * bar stored as two, which stalls every Update.
+   */
   lookbackTotal = optInTimePeriod - 1;
   /* Move up the start index if there is not
    * enough initial data.
@@ -426,126 +332,36 @@ function wmaOpenImpl(
    * int product n*(n+1) overflows int32 at n>=46341 (#142).
    */
   divider = optInTimePeriod * (optInTimePeriod + 1) / 2.0;
-  /* The algo used here use a very basic property of
-   * multiplication/addition: (x*2) = x+x
-   *
-   * As an example, a 3 period weighted can be
-   * interpreted in two way:
-   *  (x1*1)+(x2*2)+(x3*3)
-   *      OR
-   *  x1+x2+x2+x3+x3+x3 (this is the periodSum)
-   *
-   * When you move forward in the time serie
-   * you can quickly adjust the periodSum for the
-   * period by substracting:
-   *   x1+x2+x3 (This is the periodSub)
-   * Making the new periodSum equals to:
-   *   x2+x3+x3
-   *
-   * You can then add the new price bar
-   * which is x4+x4+x4 giving:
-   *   x2+x3+x3+x4+x4+x4
-   *
-   * At this point one iteration is completed and you can
-   * see that we are back to the step 1 of this example.
-   *
-   * Why making it so un-intuitive? The number of memory
-   * access and floating point operations are kept to a
-   * minimum with this algo.
-   */
   outIdx = 0;
   trailingIdx = startIdx - lookbackTotal;
-  /* Evaluate the initial periodSum/periodSub and trailingValue. */
-  lookbackWin = optInTimePeriod - 1;
-  periodSub = 0.0;
-  periodSum = periodSub;
-  inIdx = trailingIdx;
-  i = 1;
-  while (inIdx < startIdx) {
-    tempReal = inReal[inIdx];
-    inIdx += 1;
-    periodSub += tempReal;
-    periodSum += tempReal * i;
-    i += 1;
-  }
-  barsSinceReseed = ((8 * optInTimePeriod) | 0);
+  inIdx = startIdx;
   trailingValue = 0.0;
-  /* Tight loop for the requested range. */
+  periodSub = trailingValue;
+  periodSum = periodSub;
+  /* The first bar counts as due: the window scan below also primes the totals. */
+  barsUntilAnchor = 1;
   while (inIdx <= endIdx) {
-    /* Add the current price bar to the sum
-     * who are carried through the iterations.
-     */
-    tempReal = inReal[inIdx];
-    periodSub += tempReal;
-    periodSub -= trailingValue;
-    periodSum += tempReal * optInTimePeriod;
-    /* Re-anchor: rebuild both totals from the window itself.
-     *
-     * periodSum and periodSub were running totals that were never
-     * recomputed, so each bar's rounding joined a residue no later bar
-     * could subtract, and its size was set by the largest value the totals
-     * had ever held rather than by the current window. That is the defect
-     * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-     * below is the same weight-shifting identity as that family's
-     * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-     * it and TA_SMA, whose output lives at its own sum's scale, does not.
-     * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-     * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-     * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-     * length.
-     *
-     * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-     * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-     * departing value outweighs the window) because for a slope the
-     * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-     * that position: its weights are bounded by `period` and its divider is
-     * period*(period+1)/2, which dilutes the residue enough that the
-     * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-     * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-     * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-     * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-     * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-     * shorter interval buys most of the accuracy for ~1.1x instead.
-     *
-     * The rebuild walks the window OLDEST FIRST with the weight counting UP
-     * from 1 -- the priming scan's own order and weighting -- so a
-     * re-anchored bar is bit-identical to the same bar computed by a call
-     * that started there. That identity is what the range-stability
-     * contract measures, and what test_wma.c W2/W3 assert.
-     *
-     * The loop start is written INLINE rather than through a `windowStart`
-     * local: only that form is recognised as a rescan window, which is what
-     * keeps this on the stream classifier's primary path. See
-     * docs/ta_codegen_input_code.md.
-     *
-     * Reading the window is safe when outReal aliases inReal: the outputs
-     * written so far occupy [0, outIdx-1], and the window starts at
-     * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-     */
-    barsSinceReseed -= 1;
-    if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * optInTimePeriod) | 0);
+    barsUntilAnchor -= 1;
+    if (barsUntilAnchor <= 0) {
+      barsUntilAnchor = ((6 * optInTimePeriod) | 0);
       periodSub = 0.0;
       periodSum = 0.0;
-      rw = 1;
-      for (j = inIdx - lookbackWin; j <= inIdx; j += 1) {
+      weight = 1.0;
+      for (j = inIdx - lookbackTotal; j <= inIdx; j += 1) {
         tempReal = inReal[j];
         periodSub += tempReal;
-        periodSum += tempReal * rw;
-        rw += 1;
+        periodSum += tempReal * weight;
+        weight += 1;
       }
+    } else {
+      tempReal = inReal[inIdx];
+      periodSum -= periodSub - tempReal * optInTimePeriod;
+      periodSub += tempReal - trailingValue;
     }
-    /* Save the trailing value for being substract at
-     * the next iteration.
-     * (must be saved here just in case outReal and
-     *  inReal are the same buffer).
-     */
+    /* Read before the store below: at outReal == inReal it can be the same slot. */
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
-    /* Calculate the WMA for this price bar. */
     outReal[((outIdx++ * outStride) | 0)] = periodSum / divider;
-    /* Prepare the periodSum for the next iteration. */
-    periodSum -= periodSub;
     inIdx += 1;
   }
   /* Set output limits. */
@@ -558,18 +374,18 @@ function wmaOpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  const cap_j = lookbackWin + 1;
+  const cap_j = lookbackTotal + 1;
   if (cap_j < 1 || cap_j > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
   const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
   sp.optInTimePeriod = optInTimePeriod;
-  sp.lookbackWin = lookbackWin;
-  sp.barsSinceReseed = barsSinceReseed;
+  sp.barsUntilAnchor = barsUntilAnchor;
+  sp.trailingValue = trailingValue;
   sp.periodSum = periodSum;
   sp.periodSub = periodSub;
-  sp.trailingValue = trailingValue;
   sp.divider = divider;
+  sp.lookbackTotal = lookbackTotal;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -745,81 +561,28 @@ export function wmaOpenAndFill(real: ArrayLike<number>, options?: WmaOptions): W
 /** @internal */
 export function wmaStepTape(sp: WmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
   let j = 0;
-  let rw = 0;
   let tempReal = 0;
-  /* Add the current price bar to the sum
-   * who are carried through the iterations.
-   */
-  tempReal = inReal;
-  sp.periodSub += tempReal;
-  sp.periodSub -= sp.trailingValue;
-  sp.periodSum += tempReal * sp.optInTimePeriod;
-  /* Re-anchor: rebuild both totals from the window itself.
-   *
-   * periodSum and periodSub were running totals that were never
-   * recomputed, so each bar's rounding joined a residue no later bar
-   * could subtract, and its size was set by the largest value the totals
-   * had ever held rather than by the current window. That is the defect
-   * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-   * below is the same weight-shifting identity as that family's
-   * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-   * it and TA_SMA, whose output lives at its own sum's scale, does not.
-   * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-   * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-   * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-   * length.
-   *
-   * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-   * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-   * departing value outweighs the window) because for a slope the
-   * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-   * that position: its weights are bounded by `period` and its divider is
-   * period*(period+1)/2, which dilutes the residue enough that the
-   * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-   * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-   * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-   * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-   * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-   * shorter interval buys most of the accuracy for ~1.1x instead.
-   *
-   * The rebuild walks the window OLDEST FIRST with the weight counting UP
-   * from 1 -- the priming scan's own order and weighting -- so a
-   * re-anchored bar is bit-identical to the same bar computed by a call
-   * that started there. That identity is what the range-stability
-   * contract measures, and what test_wma.c W2/W3 assert.
-   *
-   * The loop start is written INLINE rather than through a `windowStart`
-   * local: only that form is recognised as a rescan window, which is what
-   * keeps this on the stream classifier's primary path. See
-   * docs/ta_codegen_input_code.md.
-   *
-   * Reading the window is safe when outReal aliases inReal: the outputs
-   * written so far occupy [0, outIdx-1], and the window starts at
-   * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-   */
-  sp.barsSinceReseed -= 1;
-  if (sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
+  let weight = 0;
+  sp.barsUntilAnchor -= 1;
+  if (sp.barsUntilAnchor <= 0) {
+    sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
     sp.periodSub = 0.0;
     sp.periodSum = 0.0;
-    rw = 1;
-    for (j = sp.lookbackWin; j >= 0; j -= 1) {
+    weight = 1.0;
+    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = tape[(tapeBase - j) & tapeMask];
       sp.periodSub += tempReal;
-      sp.periodSum += tempReal * rw;
-      rw += 1;
+      sp.periodSum += tempReal * weight;
+      weight += 1;
     }
+  } else {
+    tempReal = inReal;
+    sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+    sp.periodSub += tempReal - sp.trailingValue;
   }
-  /* Save the trailing value for being substract at
-   * the next iteration.
-   * (must be saved here just in case outReal and
-   *  inReal are the same buffer).
-   */
+  /* Read before the store below: at outReal == inReal it can be the same slot. */
   sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-  /* Calculate the WMA for this price bar. */
   sp.cur_outReal = sp.periodSum / sp.divider;
-  /* Prepare the periodSum for the next iteration. */
-  sp.periodSum -= sp.periodSub;
   sp.outRangeCount++;
   return sp.cur_outReal;
 }
@@ -827,79 +590,34 @@ export function wmaStepTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
 /** @internal */
 export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
   let j = 0;
-  let rw = 0;
   let tempReal = 0;
-  let barsSinceReseed = sp.barsSinceReseed;
+  let weight = 0;
+  let barsUntilAnchor = sp.barsUntilAnchor;
   let cur_outReal = 0;
+  let periodSub = sp.periodSub;
   let periodSum = sp.periodSum;
+  let trailingValue = sp.trailingValue;
   let pkSlot0 = -1;
   let pkVal0 = 0;
   pkSlot0 = tapeBase & tapeMask;
   pkVal0 = inReal;
-  /* Add the current price bar to the sum
-   * who are carried through the iterations.
-   */
-  tempReal = inReal;
-  periodSum += tempReal * sp.optInTimePeriod;
-  /* Re-anchor: rebuild both totals from the window itself.
-   *
-   * periodSum and periodSub were running totals that were never
-   * recomputed, so each bar's rounding joined a residue no later bar
-   * could subtract, and its size was set by the largest value the totals
-   * had ever held rather than by the current window. That is the defect
-   * #254 fixed in the LINEARREG family, and `periodSum -= periodSub`
-   * below is the same weight-shifting identity as that family's
-   * `SumXY = SumXY + SumY - period*trailingValue` -- which is why WMA has
-   * it and TA_SMA, whose output lives at its own sum's scale, does not.
-   * Measured before the fix: worst range disagreement 1.41e-08 at 200000
-   * bars against a 1e-10 tier, over the tier from ~10000 bars on ordinary
-   * closes or ~1000 with one large print. After: 1.79e-12, flat in call
-   * length.
-   *
-   * ONE TRIGGER, NOT TWO, AND THE INTERVAL IS 8*period NOT 32. The
-   * LINEARREG family also carries an OUTLIER trigger (rebuild when the
-   * departing value outweighs the window) because for a slope the
-   * interval alone FAILS the tier outright, at 2.38e-10. WMA is not in
-   * that position: its weights are bounded by `period` and its divider is
-   * period*(period+1)/2, which dilutes the residue enough that the
-   * interval alone holds. Swept over periods 2, 3, 4, 14, 50, 200, 1000,
-   * 5000 and 20000 on 60000 bars, clean and with a 1000x print, the worst
-   * is 2.2e-11 -- 4.6x inside the band, and the margin does not thin at
-   * either end of the period range. Measured, the trigger bought 1.4e-11 -> 7e-12 and cost 1.17x
-   * here and 1.65x in TA_HMA, whose three fused stages each pay it. The
-   * shorter interval buys most of the accuracy for ~1.1x instead.
-   *
-   * The rebuild walks the window OLDEST FIRST with the weight counting UP
-   * from 1 -- the priming scan's own order and weighting -- so a
-   * re-anchored bar is bit-identical to the same bar computed by a call
-   * that started there. That identity is what the range-stability
-   * contract measures, and what test_wma.c W2/W3 assert.
-   *
-   * The loop start is written INLINE rather than through a `windowStart`
-   * local: only that form is recognised as a rescan window, which is what
-   * keeps this on the stream classifier's primary path. See
-   * docs/ta_codegen_input_code.md.
-   *
-   * Reading the window is safe when outReal aliases inReal: the outputs
-   * written so far occupy [0, outIdx-1], and the window starts at
-   * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-   */
-  barsSinceReseed -= 1;
-  if (barsSinceReseed <= 0) {
+  barsUntilAnchor -= 1;
+  if (barsUntilAnchor <= 0) {
+    periodSub = 0.0;
     periodSum = 0.0;
-    rw = 1;
-    for (j = sp.lookbackWin; j >= 0; j -= 1) {
+    weight = 1.0;
+    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = (((tapeBase - j) & tapeMask) !== pkSlot0) ? tape[(tapeBase - j) & tapeMask] : pkVal0;
-      periodSum += tempReal * rw;
-      rw += 1;
+      periodSub += tempReal;
+      periodSum += tempReal * weight;
+      weight += 1;
     }
+  } else {
+    tempReal = inReal;
+    periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+    periodSub += tempReal - trailingValue;
   }
-  /* Save the trailing value for being substract at
-   * the next iteration.
-   * (must be saved here just in case outReal and
-   *  inReal are the same buffer).
-   */
-  /* Calculate the WMA for this price bar. */
+  /* Read before the store below: at outReal == inReal it can be the same slot. */
   cur_outReal = periodSum / sp.divider;
   return cur_outReal;
 }
