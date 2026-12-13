@@ -691,6 +691,7 @@ TA_RetCode TA_S_PLUS_DI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_PLUS_DI_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_PLUS_DI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -699,7 +700,6 @@ struct TA_PLUS_DI_Stream {
    int optInTimePeriod;
    double prevHigh;
    double prevLow;
-   double prevClose;
    double pad_0;
    double invPeriod;
    double pad_1;

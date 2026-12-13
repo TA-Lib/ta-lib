@@ -338,16 +338,6 @@ TA_RetCode TA_S_CDLRISEFALL3METHODS( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLRISEFALL3METHODS_Stream {
-   /* The bars this handle has an output for (see TA_CDLRISEFALL3METHODS_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLRISEFALL3METHODS_Value). */
-   int cur_outInteger;
-   double BodyPeriodTotal[5];
-   double BodyPeriodTotalRange2;
-   double BodyPeriodTotalTrailRange2;
-   double BodyPeriodTotalRange3;
-   double BodyPeriodTotalTrailRange3;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag3_inOpen;
@@ -364,6 +354,16 @@ struct TA_CDLRISEFALL3METHODS_Stream {
    double lag2_inClose;
    double lag3_inClose;
    double lag4_inClose;
+   /* The bars this handle has an output for (see TA_CDLRISEFALL3METHODS_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLRISEFALL3METHODS_Value). */
+   int cur_outInteger;
+   double BodyPeriodTotal[5];
+   double BodyPeriodTotalRange2;
+   double BodyPeriodTotalTrailRange2;
+   double BodyPeriodTotalRange3;
+   double BodyPeriodTotalTrailRange3;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    int ringLag_BodyLongTrailingIdx;

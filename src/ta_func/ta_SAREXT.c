@@ -780,6 +780,9 @@ TA_RetCode TA_S_SAREXT( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SAREXT_Stream {
+   double newHigh;
+   double newLow;
+   double ep;
    /* The bars this handle has an output for (see TA_SAREXT_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -795,11 +798,8 @@ struct TA_SAREXT_Stream {
    double optInAccelerationShort;
    double optInAccelerationMaxShort;
    int isLong;
-   double newHigh;
-   double newLow;
    double afLong;
    double afShort;
-   double ep;
    double sar;
 };
 

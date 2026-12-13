@@ -406,6 +406,10 @@ TA_RetCode TA_S_CDLCOUNTERATTACK( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLCOUNTERATTACK_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLCOUNTERATTACK_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -415,10 +419,6 @@ struct TA_CDLCOUNTERATTACK_Stream {
    double BodyLongPeriodTotal[2];
    double BodyLongPeriodTotalRange1;
    double BodyLongPeriodTotalTrailRange1;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    double *ring_BodyLongTrailingIdx_derived;

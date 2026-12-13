@@ -487,6 +487,23 @@ pub struct CciStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CciStreamState {
+    prevValue: f64,
+    cb_circBuffer: Vec<f64>,
+    periodTotal: f64,
+    periodPeak: f64,
+    sumDirty: usize,
+    flatRun: usize,
+    circBuffer_Idx: usize,
+    maxIdx_circBuffer: usize,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CciStreamState {
     optInTimePeriod: i32,

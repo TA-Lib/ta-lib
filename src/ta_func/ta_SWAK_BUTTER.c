@@ -301,6 +301,8 @@ TA_RetCode TA_S_SWAK_BUTTER( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SWAK_BUTTER_Stream {
+   double x1;
+   double x2;
    /* The bars this handle has an output for (see TA_SWAK_BUTTER_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -311,8 +313,6 @@ struct TA_SWAK_BUTTER_Stream {
    double a1;
    double a2;
    double pad_0;
-   double x1;
-   double x2;
    double y1;
    double y2;
 };

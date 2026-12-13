@@ -543,18 +543,18 @@ TA_RetCode TA_S_CDLTASUKIGAP( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLTASUKIGAP_Stream {
-   /* The bars this handle has an output for (see TA_CDLTASUKIGAP_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLTASUKIGAP_Value). */
-   int cur_outInteger;
-   double NearPeriodTotal;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag1_inHigh;
    double lag1_inLow;
    double lag1_inClose;
    double lag2_inClose;
+   /* The bars this handle has an output for (see TA_CDLTASUKIGAP_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLTASUKIGAP_Value). */
+   int cur_outInteger;
+   double NearPeriodTotal;
    int ringPos_NearTrailingIdx;
    int ringCap_NearTrailingIdx;
    int ringLag_NearTrailingIdx;

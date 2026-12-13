@@ -540,6 +540,7 @@ TA_RetCode TA_S_KAMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_KAMA_Stream {
+   double lag1_inReal;
    /* The bars this handle has an output for (see TA_KAMA_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -553,7 +554,6 @@ struct TA_KAMA_Stream {
    double prevKAMA;
    int nullRun;
    double trailingValue;
-   double lag1_inReal;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;

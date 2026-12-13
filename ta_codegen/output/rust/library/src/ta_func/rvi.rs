@@ -615,6 +615,33 @@ pub struct RviStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct RviStreamState {
+    lag1_inReal: f64,
+    x_inReal: Vec<f64>,
+    shift: f64,
+    periodTotal1: f64,
+    periodTotal2: f64,
+    peakTotal2: f64,
+    invPeriod: f64,
+    prevUp: f64,
+    prevDn: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    barsSinceReseed: usize,
+    nbInitialElementNeeded: usize,
+    cur_outReal: f64,
+    optInStdDevPeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    windowStart: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct RviStreamState {
     optInStdDevPeriod: i32,

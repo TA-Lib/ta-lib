@@ -1003,6 +1003,29 @@ pub struct CdlcounterattackStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlcounterattackStreamState {
+    lag1_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Vec<f64>,
+    EqualPeriodTotal: f64,
+    BodyLongPeriodTotal: [f64; 2 as usize],
+    BodyLongPeriodTotalRange1: f64,
+    BodyLongPeriodTotalTrailRange1: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringPos_EqualTrailingIdx: usize,
+    ringCap_EqualTrailingIdx: usize,
+    ringLag_EqualTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlcounterattackStreamState {
     EqualPeriodTotal: f64,

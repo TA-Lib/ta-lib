@@ -647,6 +647,28 @@ pub struct CdlinvertedhammerStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlinvertedhammerStreamState {
+    lag1_inOpen: f64,
+    lag1_inClose: f64,
+    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    BodyPeriodTotal: f64,
+    ShadowLongPeriodTotal: f64,
+    ShadowVeryShortPeriodTotal: f64,
+    ringPos_BodyTrailingIdx: usize,
+    ringCap_BodyTrailingIdx: usize,
+    ringPos_ShadowLongTrailingIdx: usize,
+    ringCap_ShadowLongTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlinvertedhammerStreamState {
     BodyPeriodTotal: f64,

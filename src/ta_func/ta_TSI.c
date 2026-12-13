@@ -534,6 +534,7 @@ TA_RetCode TA_S_TSI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_TSI_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_TSI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -550,7 +551,6 @@ struct TA_TSI_Stream {
    double emaFirstDen;
    double emaSecondNum;
    double emaSecondDen;
-   double prevClose;
 };
 
 /* Private function, not in public API. */

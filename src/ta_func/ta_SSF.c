@@ -320,6 +320,7 @@ TA_RetCode TA_S_SSF( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SSF_Stream {
+   double x1;
    /* The bars this handle has an output for (see TA_SSF_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -330,7 +331,6 @@ struct TA_SSF_Stream {
    double c2;
    double c3;
    double pad_0;
-   double x1;
    double y1;
    double y2;
 };

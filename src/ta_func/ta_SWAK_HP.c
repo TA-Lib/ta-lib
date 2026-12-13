@@ -285,6 +285,7 @@ TA_RetCode TA_S_SWAK_HP( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SWAK_HP_Stream {
+   double x1;
    /* The bars this handle has an output for (see TA_SWAK_HP_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -294,7 +295,6 @@ struct TA_SWAK_HP_Stream {
    double c0;
    double a1;
    double pad_0;
-   double x1;
    double y1;
 };
 

@@ -511,6 +511,32 @@ pub struct VortexStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct VortexStreamState {
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_trailingIdx_inHigh: Vec<f64>,
+    ring_trailingIdx_inLow: Vec<f64>,
+    ring_trailingIdx_inClose: Vec<f64>,
+    nullRun: usize,
+    prevHigh: f64,
+    prevLow: f64,
+    prevClose: f64,
+    sTR: f64,
+    sVMM: f64,
+    sVMP: f64,
+    ringPos_trailingIdx: usize,
+    ringCap_trailingIdx: usize,
+    ringLag_trailingIdx: usize,
+    cur_outPlusVI: f64,
+    cur_outMinusVI: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct VortexStreamState {
     optInTimePeriod: i32,

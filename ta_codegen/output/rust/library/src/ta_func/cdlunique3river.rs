@@ -600,6 +600,30 @@ pub struct Cdlunique3riverStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct Cdlunique3riverStreamState {
+    lag1_inOpen: f64,
+    lag2_inOpen: f64,
+    lag1_inHigh: f64,
+    lag2_inHigh: f64,
+    lag1_inLow: f64,
+    lag2_inLow: f64,
+    lag1_inClose: f64,
+    lag2_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyShortTrailingIdx_derived: Vec<f64>,
+    BodyShortPeriodTotal: f64,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringPos_BodyShortTrailingIdx: usize,
+    ringCap_BodyShortTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct Cdlunique3riverStreamState {
     BodyShortPeriodTotal: f64,

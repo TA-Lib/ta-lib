@@ -539,6 +539,23 @@ pub struct SarStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SarStreamState {
+    newHigh: f64,
+    newLow: f64,
+    ep: f64,
+    _pad: u64,
+    optInAcceleration: f64,
+    optInMaximum: f64,
+    isLong: usize,
+    af: f64,
+    sar: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SarStreamState {
     optInAcceleration: f64,
@@ -935,6 +952,8 @@ impl Core {
             ep,
             sar,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(SarStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

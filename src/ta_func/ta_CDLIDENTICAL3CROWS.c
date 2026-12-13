@@ -523,6 +523,14 @@ TA_RetCode TA_S_CDLIDENTICAL3CROWS( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLIDENTICAL3CROWS_Stream {
+   double lag1_inOpen;
+   double lag2_inOpen;
+   double lag1_inHigh;
+   double lag2_inHigh;
+   double lag1_inLow;
+   double lag2_inLow;
+   double lag1_inClose;
+   double lag2_inClose;
    /* The bars this handle has an output for (see TA_CDLIDENTICAL3CROWS_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -536,14 +544,6 @@ struct TA_CDLIDENTICAL3CROWS_Stream {
    double ShadowVeryShortPeriodTotalTrailRange2;
    double EqualPeriodTotalRange2;
    double EqualPeriodTotalTrailRange2;
-   double lag1_inOpen;
-   double lag2_inOpen;
-   double lag1_inHigh;
-   double lag2_inHigh;
-   double lag1_inLow;
-   double lag2_inLow;
-   double lag1_inClose;
-   double lag2_inClose;
    int ringPos_EqualTrailingIdx;
    int ringCap_EqualTrailingIdx;
    int ringLag_EqualTrailingIdx;

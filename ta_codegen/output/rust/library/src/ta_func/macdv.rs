@@ -756,6 +756,32 @@ pub struct MacdvStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MacdvStreamState {
+    lag1_inClose: f64,
+    _pad: u64,
+    prevFast: f64,
+    prevSlow: f64,
+    prevATR: f64,
+    prevSignal: f64,
+    slowK: f64,
+    fastK: f64,
+    signalK: f64,
+    slowBeta: f64,
+    fastBeta: f64,
+    signalBeta: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    periodScale: f64,
+    cur_outMACDV: f64,
+    cur_outMACDVSignal: f64,
+    cur_outMACDVHist: f64,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MacdvStreamState {
     optInSignalPeriod: i32,
@@ -1233,6 +1259,8 @@ impl Core {
             cur_outMACDVSignal: outMACDVSignal[(*outNBElement - 1) * outStride],
             cur_outMACDVHist: outMACDVHist[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(MacdvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

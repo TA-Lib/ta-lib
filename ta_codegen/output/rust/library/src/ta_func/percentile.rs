@@ -1429,6 +1429,38 @@ struct PercentileStreamState {
     cb_sorted: Vec<f64>,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PercentileStreamScalars {
+    last: f64,
+    _pad: u64,
+    loV: f64,
+    hiV: f64,
+    pendNew: f64,
+    pendOld: f64,
+    lookbackTotal: usize,
+    hiRank: usize,
+    loRank: usize,
+    tail: usize,
+    lim: usize,
+    dPrev: usize,
+    trend: usize,
+    layout: usize,
+    head: usize,
+    pendPos: usize,
+    pendDel: usize,
+    runLen: usize,
+    saving: usize,
+    ring_Idx: usize,
+    maxIdx_ring: usize,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    rank: i32,
+    run: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PercentileStreamScalars {
     optInTimePeriod: i32,
@@ -2658,6 +2690,8 @@ impl Core {
                 ring_Idx,
                 maxIdx_ring,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad: 0,
             },
             cb_ring: ring,
             cb_sorted: sorted,

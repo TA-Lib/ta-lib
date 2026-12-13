@@ -909,6 +909,7 @@ TA_RetCode TA_S_MACDV( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_MACDV_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_MACDV_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -933,8 +934,6 @@ struct TA_MACDV_Stream {
    double wAlpha;
    double wBeta;
    double periodScale;
-   double pad_1;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

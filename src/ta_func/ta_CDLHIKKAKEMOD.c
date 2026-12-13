@@ -886,14 +886,6 @@ TA_RetCode TA_S_CDLHIKKAKEMOD( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLHIKKAKEMOD_Stream {
-   /* The bars this handle has an output for (see TA_CDLHIKKAKEMOD_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLHIKKAKEMOD_Value). */
-   int cur_outInteger;
-   double NearPeriodTotal;
-   int patternResult;
-   int patternCount;
    double patternHigh;
    double patternLow;
    double lag1_inOpen;
@@ -906,6 +898,14 @@ struct TA_CDLHIKKAKEMOD_Stream {
    double lag3_inLow;
    double lag1_inClose;
    double lag2_inClose;
+   /* The bars this handle has an output for (see TA_CDLHIKKAKEMOD_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLHIKKAKEMOD_Value). */
+   int cur_outInteger;
+   double NearPeriodTotal;
+   int patternResult;
+   int patternCount;
    int ringPos_NearTrailingIdx;
    int ringCap_NearTrailingIdx;
    int ringLag_NearTrailingIdx;

@@ -555,12 +555,6 @@ TA_RetCode TA_S_CDLTRISTAR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLTRISTAR_Stream {
-   /* The bars this handle has an output for (see TA_CDLTRISTAR_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLTRISTAR_Value). */
-   int cur_outInteger;
-   double BodyPeriodTotal;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag1_inHigh;
@@ -569,6 +563,12 @@ struct TA_CDLTRISTAR_Stream {
    double lag2_inLow;
    double lag1_inClose;
    double lag2_inClose;
+   /* The bars this handle has an output for (see TA_CDLTRISTAR_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLTRISTAR_Value). */
+   int cur_outInteger;
+   double BodyPeriodTotal;
    int ringPos_BodyTrailingIdx;
    int ringCap_BodyTrailingIdx;
    double *ring_BodyTrailingIdx_derived;

@@ -231,12 +231,12 @@ TA_RetCode TA_S_TRANGE( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_TRANGE_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_TRANGE_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_TRANGE_Value). */
    double cur_outReal;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

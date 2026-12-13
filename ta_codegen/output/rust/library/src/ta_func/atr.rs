@@ -486,6 +486,19 @@ pub struct AtrStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AtrStreamState {
+    lag1_inClose: f64,
+    _pad: u64,
+    prevATR: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AtrStreamState {
     prevATR: f64,
@@ -695,6 +708,8 @@ impl Core {
             wBeta,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(AtrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

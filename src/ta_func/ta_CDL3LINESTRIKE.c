@@ -596,14 +596,6 @@ TA_RetCode TA_S_CDL3LINESTRIKE( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDL3LINESTRIKE_Stream {
-   /* The bars this handle has an output for (see TA_CDL3LINESTRIKE_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDL3LINESTRIKE_Value). */
-   int cur_outInteger;
-   double NearPeriodTotal[4];
-   double NearPeriodTotalRange3;
-   double NearPeriodTotalTrailRange3;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag3_inOpen;
@@ -616,6 +608,14 @@ struct TA_CDL3LINESTRIKE_Stream {
    double lag1_inClose;
    double lag2_inClose;
    double lag3_inClose;
+   /* The bars this handle has an output for (see TA_CDL3LINESTRIKE_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDL3LINESTRIKE_Value). */
+   int cur_outInteger;
+   double NearPeriodTotal[4];
+   double NearPeriodTotalRange3;
+   double NearPeriodTotalTrailRange3;
    int ringPos_NearTrailingIdx;
    int ringCap_NearTrailingIdx;
    int ringLag_NearTrailingIdx;

@@ -426,6 +426,14 @@ TA_RetCode TA_S_CDLEVENINGSTAR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLEVENINGSTAR_Stream {
+   double lag1_inOpen;
+   double lag2_inOpen;
+   double lag1_inHigh;
+   double lag2_inHigh;
+   double lag1_inLow;
+   double lag2_inLow;
+   double lag1_inClose;
+   double lag2_inClose;
    /* The bars this handle has an output for (see TA_CDLEVENINGSTAR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -436,14 +444,6 @@ struct TA_CDLEVENINGSTAR_Stream {
    double BodyShortPeriodTotal;
    double BodyLongPeriodTotal;
    double BodyShortPeriodTotal2;
-   double lag1_inOpen;
-   double lag2_inOpen;
-   double lag1_inHigh;
-   double lag2_inHigh;
-   double lag1_inLow;
-   double lag2_inLow;
-   double lag1_inClose;
-   double lag2_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    double *ring_BodyLongTrailingIdx_derived;

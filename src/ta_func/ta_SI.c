@@ -280,6 +280,8 @@ TA_RetCode TA_S_SI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SI_Stream {
+   double prevClose;
+   double prevBody;
    /* The bars this handle has an output for (see TA_SI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -287,9 +289,6 @@ struct TA_SI_Stream {
    double cur_outReal;
    double pad_0;
    double optInLimitMove;
-   double pad_1;
-   double prevClose;
-   double prevBody;
 };
 
 /* Private function, not in public API. */

@@ -465,6 +465,14 @@ TA_RetCode TA_S_CDLMORNINGDOJISTAR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLMORNINGDOJISTAR_Stream {
+   double lag1_inOpen;
+   double lag2_inOpen;
+   double lag1_inHigh;
+   double lag2_inHigh;
+   double lag1_inLow;
+   double lag2_inLow;
+   double lag1_inClose;
+   double lag2_inClose;
    /* The bars this handle has an output for (see TA_CDLMORNINGDOJISTAR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -475,14 +483,6 @@ struct TA_CDLMORNINGDOJISTAR_Stream {
    double BodyDojiPeriodTotal;
    double BodyLongPeriodTotal;
    double BodyShortPeriodTotal;
-   double lag1_inOpen;
-   double lag2_inOpen;
-   double lag1_inHigh;
-   double lag2_inHigh;
-   double lag1_inLow;
-   double lag2_inLow;
-   double lag1_inClose;
-   double lag2_inClose;
    int ringPos_BodyDojiTrailingIdx;
    int ringCap_BodyDojiTrailingIdx;
    double *ring_BodyDojiTrailingIdx_derived;

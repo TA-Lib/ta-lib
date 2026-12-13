@@ -494,6 +494,7 @@ TA_RetCode TA_S_CCI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CCI_Stream {
+   double prevValue;
    /* The bars this handle has an output for (see TA_CCI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -502,7 +503,6 @@ struct TA_CCI_Stream {
    int optInTimePeriod;
    double periodTotal;
    double periodPeak;
-   double prevValue;
    int sumDirty;
    int flatRun;
    int circBuffer_Idx;

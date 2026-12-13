@@ -435,6 +435,8 @@ TA_RetCode TA_S_CDLINVERTEDHAMMER( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLINVERTEDHAMMER_Stream {
+   double lag1_inOpen;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLINVERTEDHAMMER_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -443,8 +445,6 @@ struct TA_CDLINVERTEDHAMMER_Stream {
    double BodyPeriodTotal;
    double ShadowLongPeriodTotal;
    double ShadowVeryShortPeriodTotal;
-   double lag1_inOpen;
-   double lag1_inClose;
    int ringPos_BodyTrailingIdx;
    int ringCap_BodyTrailingIdx;
    double *ring_BodyTrailingIdx_derived;

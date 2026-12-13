@@ -510,6 +510,20 @@ pub struct NatrStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct NatrStreamState {
+    lag1_inClose: f64,
+    _pad: u64,
+    prevATR: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct NatrStreamState {
     optInTimePeriod: i32,
@@ -772,6 +786,8 @@ impl Core {
             wBeta,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(NatrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

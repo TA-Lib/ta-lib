@@ -216,6 +216,9 @@ TA_RetCode TA_S_CPR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CPR_Stream {
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CPR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -223,9 +226,6 @@ struct TA_CPR_Stream {
    double cur_outRealUpperBand;
    double cur_outRealMiddleBand;
    double cur_outRealLowerBand;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

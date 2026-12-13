@@ -570,6 +570,8 @@ TA_RetCode TA_S_KVO( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_KVO_Stream {
+   double prevHlc;
+   double prevDm;
    /* The bars this handle has an output for (see TA_KVO_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -586,8 +588,6 @@ struct TA_KVO_Stream {
    double betaSlow;
    double betaSignal;
    double pad_0;
-   double prevHlc;
-   double prevDm;
    double emaFast;
    double emaSlow;
    double cm;

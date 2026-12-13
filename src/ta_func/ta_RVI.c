@@ -763,6 +763,7 @@ TA_RetCode TA_S_RVI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_RVI_Stream {
+   double lag1_inReal;
    /* The bars this handle has an output for (see TA_RVI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -788,7 +789,6 @@ struct TA_RVI_Stream {
    int j;
    int windowStart;
    int today;
-   double lag1_inReal;
    int xCap;
    int xPhys;
    int xMask;

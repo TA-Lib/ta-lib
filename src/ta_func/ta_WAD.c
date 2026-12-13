@@ -242,13 +242,13 @@ TA_RetCode TA_S_WAD( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_WAD_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_WAD_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_WAD_Value). */
    double cur_outReal;
    double sum;
-   double prevClose;
 };
 
 /* Private function, not in public API. */

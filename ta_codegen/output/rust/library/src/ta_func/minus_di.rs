@@ -624,6 +624,22 @@ pub struct MinusDiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MinusDiStreamState {
+    prevClose: f64,
+    _pad: u64,
+    prevHigh: f64,
+    prevLow: f64,
+    invPeriod: f64,
+    prevMinusDM: f64,
+    prevTR: f64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MinusDiStreamState {
     optInTimePeriod: i32,
@@ -916,6 +932,8 @@ impl Core {
                 prevMinusDM,
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1183,6 +1201,8 @@ impl Core {
                 prevMinusDM,
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

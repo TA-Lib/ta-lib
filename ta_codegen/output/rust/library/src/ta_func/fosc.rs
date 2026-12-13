@@ -411,6 +411,29 @@ pub struct FoscStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct FoscStreamState {
+    lag1_inReal: f64,
+    x_inReal: Vec<f64>,
+    lookbackTotal: usize,
+    SumX: f64,
+    SumXY: f64,
+    SumY: f64,
+    Divisor: f64,
+    barsSinceReseed: usize,
+    trailingValue: f64,
+    sumAbs: f64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct FoscStreamState {
     optInTimePeriod: i32,

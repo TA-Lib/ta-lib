@@ -674,6 +674,29 @@ pub struct WavetrendStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct WavetrendStreamState {
+    prevAp: f64,
+    cb_wtBuffer: Vec<f64>,
+    k1: f64,
+    beta1: f64,
+    k2: f64,
+    beta2: f64,
+    esa: f64,
+    d: f64,
+    wt1: f64,
+    prevEsa: f64,
+    sumSignal: f64,
+    wtBuffer_Idx: usize,
+    maxIdx_wtBuffer: usize,
+    cur_outWT1: f64,
+    cur_outWT2: f64,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct WavetrendStreamState {
     optInSignalPeriod: i32,

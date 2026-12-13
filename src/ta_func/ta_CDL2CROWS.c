@@ -495,12 +495,6 @@ TA_RetCode TA_S_CDL2CROWS( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDL2CROWS_Stream {
-   /* The bars this handle has an output for (see TA_CDL2CROWS_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDL2CROWS_Value). */
-   int cur_outInteger;
-   double BodyLongPeriodTotal;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag1_inHigh;
@@ -509,6 +503,12 @@ struct TA_CDL2CROWS_Stream {
    double lag2_inLow;
    double lag1_inClose;
    double lag2_inClose;
+   /* The bars this handle has an output for (see TA_CDL2CROWS_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDL2CROWS_Value). */
+   int cur_outInteger;
+   double BodyLongPeriodTotal;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    double *ring_BodyLongTrailingIdx_derived;

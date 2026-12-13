@@ -283,6 +283,18 @@ pub struct PviStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PviStreamState {
+    prevClose: f64,
+    prevVolume: f64,
+    _pad: u64,
+    prevPVI: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PviStreamState {
     prevPVI: f64,
@@ -391,6 +403,8 @@ impl Core {
             prevClose,
             prevVolume,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(PviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

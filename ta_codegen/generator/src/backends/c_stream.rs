@@ -20,7 +20,7 @@
 //! in the same order.
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 use crate::helper_registry::HelperRegistry;
@@ -33,6 +33,7 @@ use super::c::{
     render_statement, render_statement_stream,
 };
 use super::fma;
+use super::handle_layout;
 
 /// C name mapping for the transition rewrite: state fields through the
 /// handle pointer, current bars as same-named scalar params, outputs as
@@ -1460,7 +1461,7 @@ pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -
         StreamPlan::Composed(cp) => {
             let extra = composed_extra_fields(cp);
             match &cp.producer {
-                Some(model) => emit_state_struct_ex(&mut o, func, model, extra),
+                Some(model) => emit_state_struct_ex(&mut o, func, model, extra, &BTreeSet::new()),
                 None => emit_composed_struct_noproducer(&mut o, func, extra),
             }
         }
@@ -1744,7 +1745,7 @@ fn emit_composed(
     let extra = composed_extra_fields(cp);
     match &cp.producer {
         Some(model) => {
-            emit_state_struct_ex(o, func, model, extra);
+            emit_state_struct_ex(o, func, model, extra, &BTreeSet::new());
             emit_release(o, func, model);
         }
         None => emit_composed_struct_noproducer(o, func, extra),
@@ -1825,7 +1826,7 @@ fn emit_composed_struct_noproducer(o: &mut String, func: &FuncDef, extra: Vec<St
     let mut lines = handle_head_lines(func);
     lines.extend(private_extra_lines(func));
     lines.extend(extra);
-    render_state_struct(o, func, lines);
+    render_state_struct(o, func, lines, &BTreeSet::new());
 }
 
 /// Open one sub-stream on its source series at the anchor
@@ -2927,7 +2928,7 @@ fn emit_dispatch_struct(o: &mut String, func: &FuncDef, dp: &DispatchPlan) {
         dp.param
     )));
     lines.push(StructLine::other("void *", "sub"));
-    render_state_struct(o, func, lines);
+    render_state_struct(o, func, lines, &BTreeSet::new());
 }
 
 /// Per-arm dispatch bodies for Update/Peek/Close, plus the shared open
@@ -3280,7 +3281,7 @@ fn emit_dual_state_struct(o: &mut String, func: &FuncDef, ma: &StreamModel, mb: 
     for (name, ty) in nonscalar {
         lines.push(StructLine::typed(&ty, &name, true));
     }
-    render_state_struct(o, func, lines);
+    render_state_struct(o, func, lines, &handle_layout::lead_fields(func, &[ma, mb]));
 }
 
 /// Union of both modes' circs (mode-A order first, dedup by id). A shared id
@@ -3702,12 +3703,18 @@ pub const STATE_PAD_PREFIX: &str = "pad_";
 /// double and a stepped one that would otherwise touch. gcc can load a double
 /// as 16 bytes together with either neighbour; over a stepped neighbour that
 /// load overlaps a separate 8-byte store and cannot be forwarded.
-fn render_state_struct(o: &mut String, func: &FuncDef, lines: Vec<StructLine>) {
+///
+/// `lead` ([`handle_layout::lead_fields`]) goes first, so the range head's two
+/// ints keep it from every other double.
+fn render_state_struct(o: &mut String, func: &FuncDef, lines: Vec<StructLine>, lead: &BTreeSet<String>) {
     let n = uname(func);
     let _ = writeln!(o, "struct TA_{n}_Stream {{");
+    let (first, rest): (Vec<StructLine>, Vec<StructLine>) =
+        lines.into_iter().partition(|l| matches!(l, StructLine::Field { name, .. } if lead.contains(name)));
+    assert_eq!(first.len(), lead.len(), "{}: a lead field the handle does not declare: {lead:?}", func.name);
     let mut prev = FieldClass::Other;
     let mut pads = 0usize;
-    for line in lines {
+    for line in first.into_iter().chain(rest) {
         match line {
             StructLine::Comment(c) => {
                 let _ = writeln!(o, "   {c}");
@@ -3789,7 +3796,7 @@ fn emit_cur_capture(o: &mut String, indent: &str, func: &FuncDef, strided: bool)
 }
 
 fn emit_state_struct(o: &mut String, func: &FuncDef, model: &StreamModel) {
-    emit_state_struct_ex(o, func, model, Vec::new());
+    emit_state_struct_ex(o, func, model, Vec::new(), &handle_layout::lead_fields(func, &[model]));
 }
 
 /// The struct's non-`model.state` fields, in declaration order, with the type
@@ -3855,7 +3862,7 @@ fn nonscalar_struct_fields(func: &FuncDef, model: &StreamModel) -> Vec<(String, 
 
 /// State struct with extra trailing fields (composed tier: typed sub handles
 /// appended after the producer's own fields).
-fn emit_state_struct_ex(o: &mut String, func: &FuncDef, model: &StreamModel, extra: Vec<StructLine>) {
+fn emit_state_struct_ex(o: &mut String, func: &FuncDef, model: &StreamModel, extra: Vec<StructLine>, lead: &BTreeSet<String>) {
     let stepped = streaming::assigned_per_bar(model);
     let mut lines = handle_head_lines(func);
     lines.extend(private_extra_lines(func));
@@ -3866,7 +3873,7 @@ fn emit_state_struct_ex(o: &mut String, func: &FuncDef, model: &StreamModel, ext
         lines.push(StructLine::typed(&ty, &name, true));
     }
     lines.extend(extra);
-    render_state_struct(o, func, lines);
+    render_state_struct(o, func, lines, lead);
 }
 
 /// Free-line list for one model's heap buffers (the `ReleaseImpl` body,
@@ -5008,7 +5015,7 @@ fn emit_period_bank_struct(o: &mut String, func: &FuncDef, plan: &streaming::Per
     lines.push(StructLine::typed(&VarType::Integer, "tapeMask", false));
     lines.push(StructLine::typed(&VarType::Integer, "tapePos", true));
     lines.push(StructLine::typed(&VarType::RealPointer, "tape", false));
-    render_state_struct(o, func, lines);
+    render_state_struct(o, func, lines, &BTreeSet::new());
 }
 
 /// Emit the period-bank stream section (MAVP): a moving average whose period

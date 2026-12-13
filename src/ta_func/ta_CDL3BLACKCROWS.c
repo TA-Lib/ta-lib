@@ -660,16 +660,6 @@ TA_RetCode TA_S_CDL3BLACKCROWS( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDL3BLACKCROWS_Stream {
-   /* The bars this handle has an output for (see TA_CDL3BLACKCROWS_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDL3BLACKCROWS_Value). */
-   int cur_outInteger;
-   double ShadowVeryShortPeriodTotal[3];
-   double range1;
-   double range2;
-   double trailRange1;
-   double trailRange2;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag3_inOpen;
@@ -681,6 +671,16 @@ struct TA_CDL3BLACKCROWS_Stream {
    double lag1_inClose;
    double lag2_inClose;
    double lag3_inClose;
+   /* The bars this handle has an output for (see TA_CDL3BLACKCROWS_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDL3BLACKCROWS_Value). */
+   int cur_outInteger;
+   double ShadowVeryShortPeriodTotal[3];
+   double range1;
+   double range2;
+   double trailRange1;
+   double trailRange2;
    int ringPos_ShadowVeryShortTrailingIdx;
    int ringCap_ShadowVeryShortTrailingIdx;
    double *ring_ShadowVeryShortTrailingIdx_derived;

@@ -2645,6 +2645,55 @@ pub struct CdladvanceblockStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdladvanceblockStreamState {
+    lag1_inOpen: f64,
+    lag2_inOpen: f64,
+    lag1_inHigh: f64,
+    lag2_inHigh: f64,
+    lag1_inLow: f64,
+    lag2_inLow: f64,
+    lag1_inClose: f64,
+    lag2_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_FarTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    ring_ShadowShortTrailingIdx_derived: Vec<f64>,
+    ShadowShortPeriodTotal: [f64; 3 as usize],
+    ShadowLongPeriodTotal: [f64; 2 as usize],
+    NearPeriodTotal: [f64; 3 as usize],
+    FarPeriodTotal: [f64; 3 as usize],
+    ShadowShortPeriodTotalRange1: f64,
+    ShadowShortPeriodTotalTrailRange1: f64,
+    ShadowShortPeriodTotalRange2: f64,
+    ShadowShortPeriodTotalTrailRange2: f64,
+    ShadowLongPeriodTotalRange1: f64,
+    ShadowLongPeriodTotalTrailRange1: f64,
+    FarPeriodTotalRange2: f64,
+    FarPeriodTotalTrailRange2: f64,
+    NearPeriodTotalRange2: f64,
+    NearPeriodTotalTrailRange2: f64,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringLag_BodyLongTrailingIdx: usize,
+    ringPos_FarTrailingIdx: usize,
+    ringCap_FarTrailingIdx: usize,
+    ringLag_FarTrailingIdx: usize,
+    ringPos_NearTrailingIdx: usize,
+    ringCap_NearTrailingIdx: usize,
+    ringLag_NearTrailingIdx: usize,
+    ringPos_ShadowLongTrailingIdx: usize,
+    ringCap_ShadowLongTrailingIdx: usize,
+    ringPos_ShadowShortTrailingIdx: usize,
+    ringCap_ShadowShortTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdladvanceblockStreamState {
     ShadowShortPeriodTotal: [f64; 3 as usize],

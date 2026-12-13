@@ -363,6 +363,7 @@ TA_RetCode TA_S_ER( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ER_Stream {
+   double lag1_inReal;
    /* The bars this handle has an output for (see TA_ER_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -372,7 +373,6 @@ struct TA_ER_Stream {
    int nullRun;
    double sumROC1;
    double trailingValue;
-   double lag1_inReal;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;

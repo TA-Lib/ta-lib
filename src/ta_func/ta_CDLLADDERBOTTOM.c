@@ -491,12 +491,6 @@ TA_RetCode TA_S_CDLLADDERBOTTOM( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLLADDERBOTTOM_Stream {
-   /* The bars this handle has an output for (see TA_CDLLADDERBOTTOM_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLLADDERBOTTOM_Value). */
-   int cur_outInteger;
-   double ShadowVeryShortPeriodTotal;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag3_inOpen;
@@ -507,6 +501,12 @@ struct TA_CDLLADDERBOTTOM_Stream {
    double lag2_inClose;
    double lag3_inClose;
    double lag4_inClose;
+   /* The bars this handle has an output for (see TA_CDLLADDERBOTTOM_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLLADDERBOTTOM_Value). */
+   int cur_outInteger;
+   double ShadowVeryShortPeriodTotal;
    int ringPos_ShadowVeryShortTrailingIdx;
    int ringCap_ShadowVeryShortTrailingIdx;
    int ringLag_ShadowVeryShortTrailingIdx;

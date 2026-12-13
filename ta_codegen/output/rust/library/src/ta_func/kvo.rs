@@ -584,6 +584,29 @@ pub struct KvoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KvoStreamState {
+    prevHlc: f64,
+    prevDm: f64,
+    _pad: u64,
+    kFast: f64,
+    kSlow: f64,
+    kSignal: f64,
+    betaFast: f64,
+    betaSlow: f64,
+    betaSignal: f64,
+    emaFast: f64,
+    emaSlow: f64,
+    cm: f64,
+    prevTrend: f64,
+    signalValue: f64,
+    cur_outKVO: f64,
+    cur_outKVOSignal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KvoStreamState {
     kFast: f64,
@@ -887,6 +910,8 @@ impl Core {
             signalValue,
             cur_outKVO: outKVO[(*outNBElement - 1) * outStride],
             cur_outKVOSignal: outKVOSignal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(KvoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

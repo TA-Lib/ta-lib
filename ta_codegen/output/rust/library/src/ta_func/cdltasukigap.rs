@@ -975,6 +975,25 @@ pub struct CdltasukigapStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdltasukigapStreamState {
+    lag1_inOpen: f64,
+    lag2_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    lag2_inClose: f64,
+    ring_NearTrailingIdx_derived: Vec<f64>,
+    NearPeriodTotal: f64,
+    ringPos_NearTrailingIdx: usize,
+    ringCap_NearTrailingIdx: usize,
+    ringLag_NearTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdltasukigapStreamState {
     NearPeriodTotal: f64,

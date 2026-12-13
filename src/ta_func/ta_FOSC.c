@@ -355,6 +355,7 @@ TA_RetCode TA_S_FOSC( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_FOSC_Stream {
+   double lag1_inReal;
    /* The bars this handle has an output for (see TA_FOSC_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -374,7 +375,6 @@ struct TA_FOSC_Stream {
    double sumAbs;
    int j;
    int today;
-   double lag1_inReal;
    int xCap;
    int xPhys;
    int xMask;

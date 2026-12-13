@@ -409,6 +409,7 @@ TA_RetCode TA_S_ATR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ATR_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_ATR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -419,8 +420,6 @@ struct TA_ATR_Stream {
    double pad_0;
    double wAlpha;
    double wBeta;
-   double pad_1;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

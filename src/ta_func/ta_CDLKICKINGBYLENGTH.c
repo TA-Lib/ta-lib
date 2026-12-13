@@ -477,6 +477,10 @@ TA_RetCode TA_S_CDLKICKINGBYLENGTH( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLKICKINGBYLENGTH_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLKICKINGBYLENGTH_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -488,10 +492,6 @@ struct TA_CDLKICKINGBYLENGTH_Stream {
    double BodyLongPeriodTotalTrailRange1;
    double ShadowVeryShortPeriodTotalRange1;
    double ShadowVeryShortPeriodTotalTrailRange1;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    double *ring_BodyLongTrailingIdx_derived;

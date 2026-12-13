@@ -600,6 +600,26 @@ struct CeStreamState {
     cb_llBuf: Vec<f64>,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CeStreamScalars {
+    lag1_inClose: f64,
+    _pad: u64,
+    optInMultiplier: f64,
+    lastP: usize,
+    prevATR: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    hhPre: f64,
+    llPre: f64,
+    hhBuf_Idx: usize,
+    maxIdx_hhBuf: usize,
+    cur_outRealLong: f64,
+    cur_outRealShort: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CeStreamScalars {
     optInMultiplier: f64,
@@ -956,6 +976,8 @@ impl Core {
                 cur_outRealLong: outRealLong[(*outNBElement - 1) * outStride],
                 cur_outRealShort: outRealShort[(*outNBElement - 1) * outStride],
                 lag1_inClose: inClose[historyLen - 1],
+                #[cfg(target_arch = "aarch64")]
+                _pad: 0,
             },
             cb_hhBuf: hhBuf,
             cb_llBuf: llBuf,

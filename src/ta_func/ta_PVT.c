@@ -168,13 +168,13 @@ TA_RetCode TA_S_PVT( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_PVT_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_PVT_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_PVT_Value). */
    double cur_outReal;
    double prevPVT;
-   double prevClose;
 };
 
 /* Private function, not in public API. */

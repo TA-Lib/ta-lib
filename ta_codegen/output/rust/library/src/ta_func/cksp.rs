@@ -789,6 +789,31 @@ struct CkspStreamState {
     cb_lsBuf: Vec<f64>,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CkspStreamScalars {
+    lag1_inClose: f64,
+    _pad: u64,
+    optInMultiplier: f64,
+    lastP: usize,
+    lastQ: usize,
+    prevATR: f64,
+    wAlpha: f64,
+    wBeta: f64,
+    hhPre: f64,
+    llPre: f64,
+    hsPre: f64,
+    lsPre: f64,
+    hhBuf_Idx: usize,
+    hsBuf_Idx: usize,
+    maxIdx_hhBuf: usize,
+    maxIdx_hsBuf: usize,
+    cur_outHighStop: f64,
+    cur_outLowStop: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CkspStreamScalars {
     optInMultiplier: f64,
@@ -1339,6 +1364,8 @@ impl Core {
                 cur_outHighStop: outHighStop[(*outNBElement - 1) * outStride],
                 cur_outLowStop: outLowStop[(*outNBElement - 1) * outStride],
                 lag1_inClose: inClose[historyLen - 1],
+                #[cfg(target_arch = "aarch64")]
+                _pad: 0,
             },
             cb_hhBuf: hhBuf,
             cb_llBuf: llBuf,

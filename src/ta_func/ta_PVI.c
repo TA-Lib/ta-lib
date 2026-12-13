@@ -205,14 +205,14 @@ TA_RetCode TA_S_PVI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_PVI_Stream {
+   double prevClose;
+   double prevVolume;
    /* The bars this handle has an output for (see TA_PVI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_PVI_Value). */
    double cur_outReal;
    double prevPVI;
-   double prevClose;
-   double prevVolume;
 };
 
 /* Private function, not in public API. */

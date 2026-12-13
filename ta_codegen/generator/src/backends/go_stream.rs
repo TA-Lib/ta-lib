@@ -20,9 +20,8 @@ use super::ctype::CType;
 use super::fma::{self, FmaVarSets};
 use super::go::{self, go_ident, Ctx, Ret, Scope, Services};
 use super::go_doc::{self, StreamMethod};
-use super::builtins::MathFn;
 use super::go_fmt::{GExpr, GOp};
-use super::select_rule;
+use super::handle_layout;
 use super::java_stream::{
     build_composed_open_bodies, build_open_body_java, dual_scalar_union, has_return, localize_state_writes,
     managed_lag_cap, managed_lag_open_locals,
@@ -674,8 +673,7 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
     let fields = state_fields(em.func, model, &step_settings);
     let frame = peek_frame(em, model, &GoNames, &fields, &step_settings, &BTreeSet::new()).map(PeekFrame::falls_through);
     let step = with_core(step_body(em, model, &fields, &step_settings, None));
-    let transition = streaming::build_transition(model, &GoNames).unwrap_or_else(|e| panic!("streaming transition: {e}"));
-    let lead = entry_stored(em.func, &fields, &[&transition]);
+    let lead = handle_layout::lead_fields(em.func, &[model]);
     emit_handle(o, em, &fields, &lead, &Members::default(), frame.as_ref(), Step::Inline(&step));
     if step_called_by_tape(em, &[model]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));
@@ -735,81 +733,13 @@ enum Step<'a> {
     Fallible,
 }
 
-/// The real fields every store of which takes a value computed from the bar
-/// alone, or the previous value of another such field. Arithmetic on a
-/// field's previous value does not count, however short: its store is one
-/// link of a chain from bar to bar. The condition a store sits under is not
-/// read.
-fn entry_stored(func: &FuncDef, fields: &[Field], transitions: &[&[Statement]]) -> BTreeSet<String> {
-    fn defs<'s>(block: &'s [Statement], out: &mut HashMap<&'s str, Vec<Option<&'s Expr>>>) {
-        for st in block {
-            match st {
-                Statement::Assign { target: Expr::Var(v), value, compound } => out.entry(v).or_default().push((!compound).then_some(value)),
-                Statement::VarDecl { name, init: Some(e), .. } => out.entry(name).or_default().push(Some(e)),
-                _ => {}
-            }
-            for b in select_rule::nested(st).into_iter().chain(select_rule::loop_body(st)) {
-                defs(b, out);
-            }
-        }
-    }
-    fn of_bar(e: &Expr, known: &dyn Fn(&str) -> bool) -> bool {
-        match e {
-            Expr::Literal(_) | Expr::IntLiteral(_) => true,
-            Expr::Var(n) => known(n),
-            Expr::Cast(_, x) | Expr::Neg(x) => of_bar(x, known),
-            Expr::BinOp(l, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div, r) => of_bar(l, known) && of_bar(r, known),
-            Expr::FuncCall(n, args) => MathFn::from_name(n).is_some() && args.iter().all(|a| of_bar(a, known)),
-            _ => false,
-        }
-    }
-    let mut all = HashMap::new();
-    for t in transitions {
-        defs(t, &mut all);
-    }
-    let bars: BTreeSet<String> = bars(func).into_iter().collect();
-    // `bar`: locals computed from the bar alone. `held`: those, and every name
-    // that only copies a held one.
-    let (mut bar, mut held): (BTreeSet<&str>, BTreeSet<&str>) = (BTreeSet::new(), BTreeSet::new());
-    loop {
-        let fixed = |n: &str| n.starts_with("sp.") && !all.contains_key(n);
-        let computed = |e: &Expr| of_bar(e, &|n| bars.contains(n) || bar.contains(n) || fixed(n));
-        let copy = |e: &Expr| matches!(select_rule::bare(e), Expr::Var(n) if held.contains(n.as_str()));
-        let more: Vec<(&str, bool)> = all
-            .iter()
-            .filter(|(name, _)| !held.contains(*name))
-            .filter_map(|(name, values)| {
-                let from_bar = values.iter().all(|v| v.is_some_and(computed));
-                (from_bar || values.iter().all(|v| v.is_some_and(|e| computed(e) || copy(e)))).then_some((*name, from_bar))
-            })
-            .collect();
-        if more.is_empty() {
-            break;
-        }
-        for (name, from_bar) in more {
-            held.insert(name);
-            if from_bar && !name.starts_with("sp.") {
-                bar.insert(name);
-            }
-        }
-    }
-    let (lead, rest): (Vec<&Field>, Vec<&Field>) =
-        fields.iter().filter(|f| f.ty == CType::Real).partition(|f| held.contains(format!("sp.{}", f.name).as_str()));
-    if !rest.iter().any(|f| all.contains_key(format!("sp.{}", f.name).as_str())) {
-        return BTreeSet::new();
-    }
-    lead.iter().map(|f| f.name.clone()).collect()
-}
-
-/// `lead` are the fields of [`entry_stored`], declared right after `core` with
-/// the two range counts behind them, which keeps them from sitting next to a
-/// real field `Update` computes: arm64 stores two adjacent reals as one pair,
-/// and a pair waits for its later half, so the next bar's read of an input
-/// copy would wait for this bar's whole chain.
+/// `lead` ([`handle_layout::lead_fields`]) is declared right after `core`,
+/// with the two range counts between it and the other fields.
 fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String>, members: &Members, frame: Option<&PeekFrame>, step: Step) {
     let func = em.func;
     let st = &em.names.stream;
     let (first, rest): (Vec<&Field>, Vec<&Field>) = fields.iter().partition(|f| lead.contains(&f.name));
+    assert_eq!(first.len(), lead.len(), "{}: a lead field the handle does not declare: {lead:?}", func.name);
     let range = [("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
     let mut decl: Vec<(String, String)> = vec![("core".to_string(), "*Core".to_string())];
     decl.extend(first.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
@@ -2303,8 +2233,7 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     b.extend(step_body(em, mb, &fields, &step_settings, None));
     b.close("}");
     let step = with_core(b.lines);
-    let transitions = [ma, mb].map(|m| streaming::build_transition(m, &GoNames).unwrap_or_else(|e| panic!("streaming transition: {e}")));
-    let lead = entry_stored(func, &fields, &[&transitions[0], &transitions[1]]);
+    let lead = handle_layout::lead_fields(func, &[ma, mb]);
     emit_handle(o, em, &fields, &lead, &Members::default(), dual_frame.as_ref(), Step::Inline(&step));
     if step_called_by_tape(em, &[ma, mb]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));

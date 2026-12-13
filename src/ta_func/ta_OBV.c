@@ -161,12 +161,12 @@ TA_RetCode TA_S_OBV( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_OBV_Stream {
+   double prevReal;
    /* The bars this handle has an output for (see TA_OBV_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_OBV_Value). */
    double cur_outReal;
-   double prevReal;
    double prevOBV;
 };
 

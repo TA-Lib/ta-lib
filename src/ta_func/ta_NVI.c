@@ -205,14 +205,14 @@ TA_RetCode TA_S_NVI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_NVI_Stream {
+   double prevClose;
+   double prevVolume;
    /* The bars this handle has an output for (see TA_NVI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_NVI_Value). */
    double cur_outReal;
    double prevNVI;
-   double prevClose;
-   double prevVolume;
 };
 
 /* Private function, not in public API. */

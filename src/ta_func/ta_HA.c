@@ -373,6 +373,8 @@ TA_RetCode TA_S_HA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_HA_Stream {
+   double cur_outHAClose;
+   double haClose;
    /* The bars this handle has an output for (see TA_HA_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -380,9 +382,7 @@ struct TA_HA_Stream {
    double cur_outHAOpen;
    double cur_outHAHigh;
    double cur_outHALow;
-   double cur_outHAClose;
    double haOpen;
-   double haClose;
 };
 
 /* Private function, not in public API. */

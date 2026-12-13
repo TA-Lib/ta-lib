@@ -689,6 +689,28 @@ pub struct CdlinneckStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlinneckStreamState {
+    lag1_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Vec<f64>,
+    EqualPeriodTotal: f64,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringLag_BodyLongTrailingIdx: usize,
+    ringPos_EqualTrailingIdx: usize,
+    ringCap_EqualTrailingIdx: usize,
+    ringLag_EqualTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlinneckStreamState {
     EqualPeriodTotal: f64,

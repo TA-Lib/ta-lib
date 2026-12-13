@@ -776,6 +776,14 @@ TA_RetCode TA_S_CDLADVANCEBLOCK( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLADVANCEBLOCK_Stream {
+   double lag1_inOpen;
+   double lag2_inOpen;
+   double lag1_inHigh;
+   double lag2_inHigh;
+   double lag1_inLow;
+   double lag2_inLow;
+   double lag1_inClose;
+   double lag2_inClose;
    /* The bars this handle has an output for (see TA_CDLADVANCEBLOCK_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -796,14 +804,6 @@ struct TA_CDLADVANCEBLOCK_Stream {
    double NearPeriodTotalRange2;
    double NearPeriodTotalTrailRange2;
    double BodyLongPeriodTotal;
-   double lag1_inOpen;
-   double lag2_inOpen;
-   double lag1_inHigh;
-   double lag2_inHigh;
-   double lag1_inLow;
-   double lag2_inLow;
-   double lag1_inClose;
-   double lag2_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    int ringLag_BodyLongTrailingIdx;

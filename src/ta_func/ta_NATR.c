@@ -493,6 +493,7 @@ TA_RetCode TA_S_NATR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_NATR_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_NATR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -503,8 +504,6 @@ struct TA_NATR_Stream {
    double pad_0;
    double wAlpha;
    double wBeta;
-   double pad_1;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

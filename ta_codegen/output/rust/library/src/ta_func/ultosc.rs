@@ -660,6 +660,32 @@ pub struct UltoscStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct UltoscStreamState {
+    lag1_inClose: f64,
+    cb_term_closeMinusTrueLow: Vec<f64>,
+    cb_term_trueRange: Vec<f64>,
+    a1Total: f64,
+    b1Total: f64,
+    a2Total: f64,
+    b2Total: f64,
+    a3Total: f64,
+    b3Total: f64,
+    negSlot: usize,
+    trailingPos1: usize,
+    trailingPos2: usize,
+    trailingPos3: usize,
+    nullRun: usize,
+    term_Idx: usize,
+    cur_outReal: f64,
+    optInTimePeriod1: i32,
+    optInTimePeriod2: i32,
+    optInTimePeriod3: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct UltoscStreamState {
     optInTimePeriod1: i32,

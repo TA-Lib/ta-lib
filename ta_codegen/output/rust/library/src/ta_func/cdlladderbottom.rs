@@ -858,6 +858,29 @@ pub struct CdlladderbottomStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlladderbottomStreamState {
+    lag1_inOpen: f64,
+    lag2_inOpen: f64,
+    lag3_inOpen: f64,
+    lag4_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    lag2_inClose: f64,
+    lag3_inClose: f64,
+    lag4_inClose: f64,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ShadowVeryShortPeriodTotal: f64,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ringLag_ShadowVeryShortTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlladderbottomStreamState {
     ShadowVeryShortPeriodTotal: f64,

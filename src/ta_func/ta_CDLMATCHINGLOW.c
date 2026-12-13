@@ -430,16 +430,16 @@ TA_RetCode TA_S_CDLMATCHINGLOW( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLMATCHINGLOW_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLMATCHINGLOW_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_CDLMATCHINGLOW_Value). */
    int cur_outInteger;
    double EqualPeriodTotal;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_EqualTrailingIdx;
    int ringCap_EqualTrailingIdx;
    int ringLag_EqualTrailingIdx;

@@ -270,6 +270,17 @@ pub struct PvtStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PvtStreamState {
+    prevClose: f64,
+    _pad: u64,
+    prevPVT: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PvtStreamState {
     prevPVT: f64,
@@ -340,6 +351,8 @@ impl Core {
             prevPVT,
             prevClose,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(PvtStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

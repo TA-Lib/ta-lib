@@ -358,6 +358,18 @@ pub struct SiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SiStreamState {
+    prevClose: f64,
+    prevBody: f64,
+    _pad: u64,
+    optInLimitMove: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SiStreamState {
     optInLimitMove: f64,
@@ -501,6 +513,8 @@ impl Core {
             prevClose,
             prevBody,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(SiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

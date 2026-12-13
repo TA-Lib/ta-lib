@@ -648,16 +648,6 @@ TA_RetCode TA_S_CDLCONCEALBABYSWALL( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLCONCEALBABYSWALL_Stream {
-   /* The bars this handle has an output for (see TA_CDLCONCEALBABYSWALL_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLCONCEALBABYSWALL_Value). */
-   int cur_outInteger;
-   double ShadowVeryShortPeriodTotal[4];
-   double ShadowVeryShortPeriodTotalRange2;
-   double ShadowVeryShortPeriodTotalTrailRange2;
-   double ShadowVeryShortPeriodTotalRange3;
-   double ShadowVeryShortPeriodTotalTrailRange3;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag3_inOpen;
@@ -670,6 +660,16 @@ struct TA_CDLCONCEALBABYSWALL_Stream {
    double lag1_inClose;
    double lag2_inClose;
    double lag3_inClose;
+   /* The bars this handle has an output for (see TA_CDLCONCEALBABYSWALL_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLCONCEALBABYSWALL_Value). */
+   int cur_outInteger;
+   double ShadowVeryShortPeriodTotal[4];
+   double ShadowVeryShortPeriodTotalRange2;
+   double ShadowVeryShortPeriodTotalTrailRange2;
+   double ShadowVeryShortPeriodTotalRange3;
+   double ShadowVeryShortPeriodTotalTrailRange3;
    int ringPos_ShadowVeryShortTrailingIdx;
    int ringCap_ShadowVeryShortTrailingIdx;
    int ringLag_ShadowVeryShortTrailingIdx;

@@ -939,6 +939,35 @@ pub struct CdlbreakawayStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlbreakawayStreamState {
+    lag1_inOpen: f64,
+    lag2_inOpen: f64,
+    lag3_inOpen: f64,
+    lag4_inOpen: f64,
+    lag1_inHigh: f64,
+    lag2_inHigh: f64,
+    lag3_inHigh: f64,
+    lag4_inHigh: f64,
+    lag1_inLow: f64,
+    lag2_inLow: f64,
+    lag3_inLow: f64,
+    lag4_inLow: f64,
+    lag1_inClose: f64,
+    lag2_inClose: f64,
+    lag3_inClose: f64,
+    lag4_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringLag_BodyLongTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlbreakawayStreamState {
     BodyLongPeriodTotal: f64,

@@ -424,6 +424,22 @@ pub struct SwakBpStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SwakBpStreamState {
+    x1: f64,
+    x2: f64,
+    _pad: u64,
+    c0: f64,
+    a1: f64,
+    a2: f64,
+    y1: f64,
+    y2: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SwakBpStreamState {
     c0: f64,
@@ -594,6 +610,8 @@ impl Core {
             y1,
             y2,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(SwakBpStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

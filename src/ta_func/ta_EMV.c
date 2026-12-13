@@ -356,6 +356,7 @@ TA_RetCode TA_S_EMV( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_EMV_Stream {
+   double prevMid;
    /* The bars this handle has an output for (see TA_EMV_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -365,7 +366,6 @@ struct TA_EMV_Stream {
    double optInVolumeDivisor;
    double pad_0;
    double periodTotal;
-   double prevMid;
    int rawBuffer_Idx;
    int maxIdx_rawBuffer;
    int cbSize_rawBuffer;

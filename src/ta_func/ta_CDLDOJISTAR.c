@@ -355,6 +355,10 @@ TA_RetCode TA_S_CDLDOJISTAR( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLDOJISTAR_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLDOJISTAR_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -362,10 +366,6 @@ struct TA_CDLDOJISTAR_Stream {
    int cur_outInteger;
    double BodyDojiPeriodTotal;
    double BodyLongPeriodTotal;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_BodyDojiTrailingIdx;
    int ringCap_BodyDojiTrailingIdx;
    double *ring_BodyDojiTrailingIdx_derived;

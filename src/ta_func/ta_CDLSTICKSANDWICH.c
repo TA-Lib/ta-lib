@@ -487,12 +487,6 @@ TA_RetCode TA_S_CDLSTICKSANDWICH( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLSTICKSANDWICH_Stream {
-   /* The bars this handle has an output for (see TA_CDLSTICKSANDWICH_OutRange). */
-   int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_CDLSTICKSANDWICH_Value). */
-   int cur_outInteger;
-   double EqualPeriodTotal;
    double lag1_inOpen;
    double lag2_inOpen;
    double lag1_inHigh;
@@ -501,6 +495,12 @@ struct TA_CDLSTICKSANDWICH_Stream {
    double lag2_inLow;
    double lag1_inClose;
    double lag2_inClose;
+   /* The bars this handle has an output for (see TA_CDLSTICKSANDWICH_OutRange). */
+   int outRangeBegIdx;
+   int outRangeCount;
+   /* The value(s) at the last bar the stream counted (see TA_CDLSTICKSANDWICH_Value). */
+   int cur_outInteger;
+   double EqualPeriodTotal;
    int ringPos_EqualTrailingIdx;
    int ringCap_EqualTrailingIdx;
    int ringLag_EqualTrailingIdx;

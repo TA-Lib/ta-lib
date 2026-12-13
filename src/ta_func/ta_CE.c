@@ -675,6 +675,7 @@ TA_RetCode TA_S_CE( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CE_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CE_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -695,7 +696,6 @@ struct TA_CE_Stream {
    int maxIdx_hhBuf;
    int llBuf_Idx;
    int maxIdx_llBuf;
-   double lag1_inClose;
    int cbSize_hhBuf;
    double *cb_hhBuf;
    int cbSize_llBuf;

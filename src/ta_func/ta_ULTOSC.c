@@ -850,6 +850,7 @@ TA_RetCode TA_S_ULTOSC( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ULTOSC_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_ULTOSC_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -871,7 +872,6 @@ struct TA_ULTOSC_Stream {
    int nullRun;
    int term_Idx;
    int maxIdx_term;
-   double lag1_inClose;
    int cbSize_term;
    double *cb_term_closeMinusTrueLow;
    double *cb_term_trueRange;

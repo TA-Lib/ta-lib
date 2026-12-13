@@ -701,6 +701,29 @@ pub struct SarextStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SarextStreamState {
+    newHigh: f64,
+    newLow: f64,
+    ep: f64,
+    _pad: u64,
+    optInOffsetOnReverse: f64,
+    optInAccelerationInitLong: f64,
+    optInAccelerationLong: f64,
+    optInAccelerationMaxLong: f64,
+    optInAccelerationInitShort: f64,
+    optInAccelerationShort: f64,
+    optInAccelerationMaxShort: f64,
+    isLong: usize,
+    afLong: f64,
+    afShort: f64,
+    sar: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SarextStreamState {
     optInOffsetOnReverse: f64,
@@ -1198,6 +1221,8 @@ impl Core {
             ep,
             sar,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(SarextStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

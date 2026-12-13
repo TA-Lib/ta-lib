@@ -1154,6 +1154,7 @@ TA_RetCode TA_S_CKSP( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CKSP_Stream {
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CKSP_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -1182,7 +1183,6 @@ struct TA_CKSP_Stream {
    int maxIdx_hsBuf;
    int lsBuf_Idx;
    int maxIdx_lsBuf;
-   double lag1_inClose;
    int cbSize_hhBuf;
    double *cb_hhBuf;
    int cbSize_llBuf;

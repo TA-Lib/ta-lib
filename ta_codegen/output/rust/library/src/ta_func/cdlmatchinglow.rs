@@ -755,6 +755,23 @@ pub struct CdlmatchinglowStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlmatchinglowStreamState {
+    lag1_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_EqualTrailingIdx_derived: Vec<f64>,
+    EqualPeriodTotal: f64,
+    ringPos_EqualTrailingIdx: usize,
+    ringCap_EqualTrailingIdx: usize,
+    ringLag_EqualTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlmatchinglowStreamState {
     EqualPeriodTotal: f64,

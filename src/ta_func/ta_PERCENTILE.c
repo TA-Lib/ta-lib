@@ -1724,6 +1724,7 @@ TA_RetCode TA_S_PERCENTILE( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_PERCENTILE_Stream {
+   double last;
    /* The bars this handle has an output for (see TA_PERCENTILE_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -1734,7 +1735,6 @@ struct TA_PERCENTILE_Stream {
    double pad_0;
    double loV;
    double hiV;
-   double last;
    double pendNew;
    double pendOld;
    int lookbackTotal;

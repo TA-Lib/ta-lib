@@ -873,6 +873,24 @@ pub struct CdldarkcloudcoverStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdldarkcloudcoverStreamState {
+    lag1_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    optInPenetration: f64,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ringCap_BodyLongTrailingIdx: usize,
+    ringLag_BodyLongTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdldarkcloudcoverStreamState {
     optInPenetration: f64,

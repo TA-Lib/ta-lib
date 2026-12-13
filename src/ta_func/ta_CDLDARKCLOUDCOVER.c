@@ -507,6 +507,10 @@ TA_RetCode TA_S_CDLDARKCLOUDCOVER( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLDARKCLOUDCOVER_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLDARKCLOUDCOVER_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -515,10 +519,6 @@ struct TA_CDLDARKCLOUDCOVER_Stream {
    double optInPenetration;
    double pad_0;
    double BodyLongPeriodTotal;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    int ringLag_BodyLongTrailingIdx;

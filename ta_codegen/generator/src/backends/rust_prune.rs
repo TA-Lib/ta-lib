@@ -10,6 +10,8 @@
 //! values without a compile error when misjudged, so each fires only on a form
 //! it recognises and keeps anything else.
 
+use super::rust_stream::{is_real, STATE_PAD};
+
 const ASSIGN_OPS: &[&str] = &["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
 
 /// Marks a line [`tidy_params`] removed, for its caller to drop.
@@ -666,28 +668,47 @@ fn entry_value<'a>(entry: &'a str, field: &str) -> Option<&'a str> {
 /// Drops one field of a private struct that nothing reads, with the entry
 /// every literal of the struct gives it; `false` when there is none left.
 fn drop_unread_field(lines: &mut Vec<String>) -> bool {
+    // The pad is judged last: what follows it is settled only once no other member can go.
+    drop_member(lines, false) || drop_member(lines, true)
+}
+
+fn drop_member(lines: &mut Vec<String>, pad: bool) -> bool {
     for k in 0..lines.len() {
         let Some(sname) = lines[k].strip_prefix("struct ").and_then(|r| r.strip_suffix(" {")) else { continue };
         let close = (k + 1..lines.len()).find(|&j| lines[j] == "}").unwrap_or(lines.len());
-        for f in k + 1..close {
-            let Some((field, _)) = lines[f].trim().strip_suffix(',').and_then(|d| d.split_once(": ")) else { continue };
-            if field.is_empty() || !field.chars().all(is_ident_char) {
-                continue;
-            }
+        let member = |line: &str| line.trim().strip_suffix(',').and_then(|d| d.split_once(": ")).map(|(n, t)| (n.to_string(), t.to_string()));
+        let read = |field: &str| {
             let dotted = format!(".{field}");
-            let read = lines.iter().any(|l| {
+            lines.iter().any(|l| {
                 code_of(l).match_indices(&dotted).any(|(at, _)| l.as_bytes().get(at + dotted.len()).is_none_or(|c| !is_ident_char(*c as char)))
-            });
-            if read {
+            })
+        };
+        for f in k + 1..close {
+            let Some((field, ty)) = member(&lines[f]) else { continue };
+            let is_pad = (field.as_str(), ty.as_str()) == STATE_PAD;
+            if is_pad != pad {
                 continue;
             }
+            let keep = if is_pad {
+                (f + 1..close).find_map(|j| member(&lines[j])).is_some_and(|(_, t)| is_real(&t))
+            } else {
+                // A leading `_` declares a member nothing is meant to read.
+                field.is_empty() || field.starts_with('_') || !field.chars().all(is_ident_char) || read(&field)
+            };
+            if keep {
+                continue;
+            }
+            let field = field.as_str();
             // Every literal's entry for the field, as (line, Some(index of entry) when one-line).
+            // Declarations go in too: a cfg-selected pair shares one set of literals.
             let open = format!("{sname} {{");
             let mut edits: Vec<(usize, Option<usize>)> = Vec::new();
             let mut ok = true;
             for (j, l) in lines.iter().enumerate() {
                 let Some(at) = l.find(&open) else { continue };
-                if j == k {
+                if *l == lines[k] {
+                    let end = (j + 1..lines.len()).find(|&e| lines[e] == "}").unwrap_or(lines.len());
+                    edits.extend((j + 1..end).find(|&e| member(&lines[e]).is_some_and(|(n, _)| n == field)).map(|e| (e, None)));
                     continue;
                 }
                 let after = &l[at + open.len()..];
@@ -716,6 +737,9 @@ fn drop_unread_field(lines: &mut Vec<String>) -> bool {
                 match n {
                     None => {
                         lines.remove(j);
+                        if trim_lead(&lines[j - 1]).starts_with("#[") {
+                            lines.remove(j - 1);
+                        }
                     }
                     Some(n) => {
                         let at = lines[j].find(&open).unwrap_or(0) + open.len();
@@ -730,7 +754,6 @@ fn drop_unread_field(lines: &mut Vec<String>) -> bool {
                     }
                 }
             }
-            lines.remove(f);
             return true;
         }
     }
@@ -1412,6 +1435,19 @@ mod tests {
     fn a_field_nothing_reads_goes_with_its_entries() {
         let src = "struct S {\n    a: i32,\n    b: f64,\n}\n\nfn f(a: i32, b: f64) -> f64 {\n    let s = S {\n        a,\n        b: b * 2.0,\n    };\n    let t = S { a: 1, b };\n    return s.b + t.b;\n}\n";
         assert_eq!(tidy(src), "struct S {\n    b: f64,\n}\n\nfn f(_a: i32, b: f64) -> f64 {\n    let s = S {\n        b: b * 2.0,\n    };\n    let t = S { b, };\n    return s.b + t.b;\n}\n");
+    }
+
+    #[test]
+    fn the_state_pad_stays_only_where_a_real_follows_it_once_unread_fields_are_gone() {
+        let src = "#[cfg(target_arch = \"aarch64\")]\nstruct S {\n    a: f64,\n    _pad: u64,\n    n: usize,\n    b: f64,\n}\n\n\
+                   #[cfg(not(target_arch = \"aarch64\"))]\nstruct S {\n    a: f64,\n    b: f64,\n    n: usize,\n}\n\n\
+                   fn f() -> f64 {\n    let s = S {\n        a: 1.0,\n        #[cfg(target_arch = \"aarch64\")]\n        _pad: 0,\n        n: 0,\n        b: 2.0,\n    };\n    return s.a + s.b;\n}\n";
+        assert_eq!(tidy(src), src.replace("    n: usize,\n", "").replace("        n: 0,\n", ""));
+        let src = src.replace("s.a + s.b", "s.a + s.b + s.n as f64");
+        assert_eq!(
+            tidy(&src),
+            src.replace("    _pad: u64,\n", "").replace("        #[cfg(target_arch = \"aarch64\")]\n        _pad: 0,\n", "")
+        );
     }
 
     #[test]

@@ -662,6 +662,46 @@ pub struct CgStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CgStreamState {
+    width: f64,
+    ylim: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    win_j_inReal: Vec<f64>,
+    lookbackTotal: usize,
+    limbs: usize,
+    stickyBars: usize,
+    num: f64,
+    den: f64,
+    periodDouble: f64,
+    flatValue: f64,
+    width2: f64,
+    width3: f64,
+    ylim2: f64,
+    ylim3: f64,
+    head2: f64,
+    head3: f64,
+    scale: f64,
+    invWidth: f64,
+    widthSq: f64,
+    invWidthSq: f64,
+    half: f64,
+    denA: f64,
+    denB: f64,
+    denC: f64,
+    numA: f64,
+    numB: f64,
+    numC: f64,
+    ringPos_trailingIdx: usize,
+    ringCap_trailingIdx: usize,
+    winPos_j: usize,
+    winCap_j: usize,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CgStreamState {
     lookbackTotal: usize,

@@ -505,6 +505,8 @@ TA_RetCode TA_S_SUPERTREND( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_SUPERTREND_Stream {
+   double prevClose;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_SUPERTREND_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -521,8 +523,6 @@ struct TA_SUPERTREND_Stream {
    double pad_1;
    double finalUpper;
    double finalLower;
-   double prevClose;
-   double lag1_inClose;
 };
 
 /* Private function, not in public API. */

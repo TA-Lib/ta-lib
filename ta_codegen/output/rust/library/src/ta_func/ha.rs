@@ -420,6 +420,20 @@ pub struct HaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HaStreamState {
+    haClose: f64,
+    cur_outHAClose: f64,
+    _pad: u64,
+    haOpen: f64,
+    cur_outHAOpen: f64,
+    cur_outHAHigh: f64,
+    cur_outHALow: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HaStreamState {
     haOpen: f64,
@@ -578,6 +592,8 @@ impl Core {
             cur_outHAHigh: outHAHigh[(*outNBElement - 1) * outStride],
             cur_outHALow: outHALow[(*outNBElement - 1) * outStride],
             cur_outHAClose: outHAClose[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(HaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

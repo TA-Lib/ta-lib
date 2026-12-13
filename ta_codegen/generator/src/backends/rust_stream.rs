@@ -35,6 +35,7 @@ use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common;
 use super::fma;
+use super::handle_layout;
 use super::rust_doc::{fmt_real_literal, series_def};
 use super::rust_lang::{
     build_matype_map, collect_for_loop_vars, collect_sentinel_vars, collect_signed_int_vars,
@@ -777,7 +778,7 @@ fn emit_loop(
     let mut typing = build_typing(func, model, enums);
     typing.ctx.one_path_open = one_path_open;
     let fields = state_fields(func, model, &typing);
-    let split = StateSplit::of(func, &fields, &[model]);
+    let split = StateSplit::of(func, &fields, &[model]).with_lead(handle_layout::lead_fields(func, &[model]));
     emit_handle_struct(o, func);
     emit_state_struct_from(o, func, &fields, &split);
 
@@ -1221,15 +1222,25 @@ fn emit_state_struct_decl(
         let _ = writeln!(o, "    {name}: {rty},");
     };
     let head = "#[derive(Debug, Clone)]\nstruct";
-    let _ = writeln!(o, "{head} {state} {{");
+    let mut sp_ty = state;
     if split.is_split() {
+        let _ = writeln!(o, "{head} {state} {{");
         let _ = writeln!(o, "    scalars: {},", split.sp_ty);
         for (name, rty, _) in fields.iter().filter(|f| split.is_buffer(&f.0)) {
             decl(o, name, rty);
         }
         let _ = writeln!(o, "}}\n");
-        let _ = writeln!(o, "{head} {} {{", split.sp_ty);
+        sp_ty = &split.sp_ty;
     }
+    if !split.lead.is_empty() {
+        let _ = writeln!(o, "#[cfg({AARCH64})]\n#[repr(C)]\n{head} {sp_ty} {{");
+        for (name, rty) in split.aarch64_order(func, fields) {
+            decl(o, name, rty);
+        }
+        let _ = writeln!(o, "}}\n");
+        let _ = writeln!(o, "#[cfg(not({AARCH64}))]");
+    }
+    let _ = writeln!(o, "{head} {sp_ty} {{");
     for (name, rty, _) in fields.iter().filter(|f| !split.is_buffer(&f.0)) {
         decl(o, name, rty);
     }
@@ -1251,6 +1262,33 @@ fn emit_state_struct_decl(
 struct StateSplit {
     sp_ty: String,
     bufs: Vec<(String, String)>,
+    /// The members the aarch64 declaration puts first, apart from the other reals.
+    lead: BTreeSet<String>,
+}
+
+/// The only target the lead layout pays on: on x86-64 it slows Updates.
+const AARCH64: &str = "target_arch = \"aarch64\"";
+
+/// Keeps the lead reals from sitting next to another real; dropped later
+/// where no real follows.
+pub(super) const STATE_PAD: (&str, &str) = ("_pad", "u64");
+
+pub(super) fn is_real(rty: &str) -> bool {
+    rty == "f64" || rty.starts_with("[f64;")
+}
+
+/// Sorting by this reproduces, on a 64-bit target, the order rustc gives a
+/// struct without `repr`, and only over the member types
+/// [`StateSplit::aarch64_order`] admits: rustc places any other type by rules
+/// this does not model.
+fn rustc_group(rty: &str) -> u8 {
+    if rty.starts_with("Vec<") {
+        0
+    } else if rty == "i32" {
+        2
+    } else {
+        1
+    }
 }
 
 impl StateSplit {
@@ -1271,7 +1309,29 @@ impl StateSplit {
         } else {
             format!("{}StreamScalars", common::pascal_words(&func.name))
         };
-        StateSplit { sp_ty, bufs }
+        StateSplit { sp_ty, bufs, lead: BTreeSet::new() }
+    }
+
+    fn with_lead(self, lead: BTreeSet<String>) -> Self {
+        StateSplit { lead, ..self }
+    }
+
+    /// The members of the aarch64 declaration of the struct `sp` names, in
+    /// declaration order.
+    fn aarch64_order<'f>(&self, func: &FuncDef, fields: &'f [(String, String, String)]) -> Vec<(&'f str, &'f str)> {
+        let (lead, mut rest): (Vec<_>, Vec<_>) = fields
+            .iter()
+            .filter(|f| !self.is_buffer(&f.0))
+            .map(|(n, t, _)| (n.as_str(), t.as_str()))
+            .partition(|(n, _)| self.lead.contains(*n));
+        assert_eq!(lead.len(), self.lead.len(), "{}: a lead field the state does not declare: {:?}", func.name, self.lead);
+        let has_vec = rest.iter().any(|(_, t)| t.starts_with("Vec<"));
+        for (n, t) in &rest {
+            let known = matches!(*t, "f64" | "usize" | "i32") || t.starts_with("Vec<") || (has_vec && t.starts_with("[f64;"));
+            assert!(known, "{}: no rustc placement known for state member {n}: {t}", func.name);
+        }
+        rest.sort_by_key(|(_, t)| rustc_group(t));
+        lead.into_iter().chain([STATE_PAD]).chain(rest).collect()
     }
 
     fn is_split(&self) -> bool {
@@ -1356,6 +1416,9 @@ impl StateSplit {
         };
         for init in inits.iter().filter(|i| !self.is_buffer(&field(i))) {
             let _ = writeln!(s, "{inner}{init},");
+        }
+        if !self.lead.is_empty() {
+            let _ = writeln!(s, "{inner}#[cfg({AARCH64})]\n{inner}{}: 0,", STATE_PAD.0);
         }
         if self.is_split() {
             let _ = writeln!(s, "{pad}    }},");
@@ -3962,7 +4025,7 @@ fn emit_dual_mode(
     let fields_a = state_fields_from(func, ma, &typing, &union_scalars);
     let fields_b = state_fields_from(func, mb, &typing, &union_scalars);
     let union_fields = dual_union_fields(func, &fields_a, &fields_b);
-    let split = StateSplit::of(func, &union_fields, &[ma, mb]);
+    let split = StateSplit::of(func, &union_fields, &[ma, mb]).with_lead(handle_layout::lead_fields(func, &[ma, mb]));
 
     emit_handle_struct(o, func);
     emit_state_struct_from(o, func, &union_fields, &split);

@@ -549,6 +549,14 @@ TA_RetCode TA_S_CDL3STARSINSOUTH( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDL3STARSINSOUTH_Stream {
+   double lag1_inOpen;
+   double lag2_inOpen;
+   double lag1_inHigh;
+   double lag2_inHigh;
+   double lag1_inLow;
+   double lag2_inLow;
+   double lag1_inClose;
+   double lag2_inClose;
    /* The bars this handle has an output for (see TA_CDL3STARSINSOUTH_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -560,14 +568,6 @@ struct TA_CDL3STARSINSOUTH_Stream {
    double ShadowVeryShortPeriodTotal[2];
    double ShadowVeryShortPeriodTotalRange1;
    double ShadowVeryShortPeriodTotalTrailRange1;
-   double lag1_inOpen;
-   double lag2_inOpen;
-   double lag1_inHigh;
-   double lag2_inHigh;
-   double lag1_inLow;
-   double lag2_inLow;
-   double lag1_inClose;
-   double lag2_inClose;
    int ringPos_BodyLongTrailingIdx;
    int ringCap_BodyLongTrailingIdx;
    int ringLag_BodyLongTrailingIdx;

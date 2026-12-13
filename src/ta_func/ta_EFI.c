@@ -359,17 +359,16 @@ TA_RetCode TA_S_EFI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_EFI_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_EFI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_EFI_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double prevClose;
-   double pad_0;
    double emaBeta;
    double optInK_1;
-   double pad_1;
+   double pad_0;
    double prevMA;
 };
 

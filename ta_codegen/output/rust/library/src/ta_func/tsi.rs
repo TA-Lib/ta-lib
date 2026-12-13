@@ -533,6 +533,24 @@ pub struct TsiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct TsiStreamState {
+    prevClose: f64,
+    _pad: u64,
+    kFirst: f64,
+    kSecond: f64,
+    betaFirst: f64,
+    betaSecond: f64,
+    emaFirstNum: f64,
+    emaFirstDen: f64,
+    emaSecondNum: f64,
+    emaSecondDen: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TsiStreamState {
     kFirst: f64,
@@ -830,6 +848,8 @@ impl Core {
             emaSecondDen,
             prevClose,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(TsiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

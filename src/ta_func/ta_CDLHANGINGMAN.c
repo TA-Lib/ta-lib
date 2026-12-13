@@ -465,6 +465,10 @@ TA_RetCode TA_S_CDLHANGINGMAN( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CDLHANGINGMAN_Stream {
+   double lag1_inOpen;
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_CDLHANGINGMAN_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -474,10 +478,6 @@ struct TA_CDLHANGINGMAN_Stream {
    double ShadowLongPeriodTotal;
    double ShadowVeryShortPeriodTotal;
    double NearPeriodTotal;
-   double lag1_inOpen;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_BodyTrailingIdx;
    int ringCap_BodyTrailingIdx;
    double *ring_BodyTrailingIdx_derived;

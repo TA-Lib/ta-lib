@@ -687,6 +687,34 @@ pub struct CdlhangingmanStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlhangingmanStreamState {
+    lag1_inOpen: f64,
+    lag1_inHigh: f64,
+    lag1_inLow: f64,
+    lag1_inClose: f64,
+    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    BodyPeriodTotal: f64,
+    ShadowLongPeriodTotal: f64,
+    ShadowVeryShortPeriodTotal: f64,
+    NearPeriodTotal: f64,
+    ringPos_BodyTrailingIdx: usize,
+    ringCap_BodyTrailingIdx: usize,
+    ringPos_NearTrailingIdx: usize,
+    ringCap_NearTrailingIdx: usize,
+    ringPos_ShadowLongTrailingIdx: usize,
+    ringCap_ShadowLongTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlhangingmanStreamState {
     BodyPeriodTotal: f64,

@@ -555,6 +555,9 @@ TA_RetCode TA_S_VORTEX( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_VORTEX_Stream {
+   double lag1_inHigh;
+   double lag1_inLow;
+   double lag1_inClose;
    /* The bars this handle has an output for (see TA_VORTEX_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -569,9 +572,6 @@ struct TA_VORTEX_Stream {
    double sTR;
    double sVMM;
    double sVMP;
-   double lag1_inHigh;
-   double lag1_inLow;
-   double lag1_inClose;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    int ringLag_trailingIdx;

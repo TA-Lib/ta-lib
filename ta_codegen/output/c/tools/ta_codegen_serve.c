@@ -998,6 +998,7 @@ static int sv_steq_TA_ADX( const struct TA_ADX_Stream *a, const struct TA_ADX_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -1005,7 +1006,6 @@ static int sv_steq_TA_ADX( const struct TA_ADX_Stream *a, const struct TA_ADX_St
    if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
    if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
@@ -1207,12 +1207,12 @@ static int sv_steq_TA_ASI( const struct TA_ASI_Stream *a, const struct TA_ASI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevBody, b->prevBody, z) ) { *w = "prevBody"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->optInLimitMove, b->optInLimitMove, z) ) { *w = "optInLimitMove"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
-   if( sv_xtier_ne(a->prevBody, b->prevBody, z) ) { *w = "prevBody"; return 1; }
    if( sv_xtier_ne(a->sum, b->sum, z) ) { *w = "sum"; return 1; }
    return 0;
 }
@@ -1241,6 +1241,7 @@ static int sv_steq_TA_ATR( const struct TA_ATR_Stream *a, const struct TA_ATR_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -1248,7 +1249,6 @@ static int sv_steq_TA_ATR( const struct TA_ATR_Stream *a, const struct TA_ATR_St
    if( sv_xtier_ne(a->prevATR, b->prevATR, z) ) { *w = "prevATR"; return 1; }
    if( sv_xtier_ne(a->wAlpha, b->wAlpha, z) ) { *w = "wAlpha"; return 1; }
    if( sv_xtier_ne(a->wBeta, b->wBeta, z) ) { *w = "wBeta"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -1377,13 +1377,13 @@ static int sv_steq_TA_CCI( const struct TA_CCI_Stream *a, const struct TA_CCI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->periodTotal, b->periodTotal, z) ) { *w = "periodTotal"; return 1; }
    if( sv_xtier_ne(a->periodPeak, b->periodPeak, z) ) { *w = "periodPeak"; return 1; }
-   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
    if( a->sumDirty != b->sumDirty ) { *w = "sumDirty"; return 1; }
    if( a->flatRun != b->flatRun ) { *w = "flatRun"; return 1; }
    if( a->circBuffer_Idx != b->circBuffer_Idx ) { *w = "circBuffer_Idx"; return 1; }
@@ -1398,10 +1398,6 @@ static int sv_steq_TA_CDL2CROWS( const struct TA_CDL2CROWS_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -1410,6 +1406,10 @@ static int sv_steq_TA_CDL2CROWS( const struct TA_CDL2CROWS_Stream *a, const stru
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -1425,14 +1425,6 @@ static int sv_steq_TA_CDL3BLACKCROWS( const struct TA_CDL3BLACKCROWS_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   for( k = 0; k < 3; k++ ) if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal[k], b->ShadowVeryShortPeriodTotal[k], z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->range1, b->range1, z) ) { *w = "range1"; return 1; }
-   if( sv_xtier_ne(a->range2, b->range2, z) ) { *w = "range2"; return 1; }
-   if( sv_xtier_ne(a->trailRange1, b->trailRange1, z) ) { *w = "trailRange1"; return 1; }
-   if( sv_xtier_ne(a->trailRange2, b->trailRange2, z) ) { *w = "trailRange2"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -1444,6 +1436,14 @@ static int sv_steq_TA_CDL3BLACKCROWS( const struct TA_CDL3BLACKCROWS_Stream *a, 
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   for( k = 0; k < 3; k++ ) if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal[k], b->ShadowVeryShortPeriodTotal[k], z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->range1, b->range1, z) ) { *w = "range1"; return 1; }
+   if( sv_xtier_ne(a->range2, b->range2, z) ) { *w = "range2"; return 1; }
+   if( sv_xtier_ne(a->trailRange1, b->trailRange1, z) ) { *w = "trailRange1"; return 1; }
+   if( sv_xtier_ne(a->trailRange2, b->trailRange2, z) ) { *w = "trailRange2"; return 1; }
    if( a->ringCap_ShadowVeryShortTrailingIdx != b->ringCap_ShadowVeryShortTrailingIdx ) { *w = "ringCap_ShadowVeryShortTrailingIdx"; return 1; }
    if( (a->ring_ShadowVeryShortTrailingIdx_derived == NULL) != (b->ring_ShadowVeryShortTrailingIdx_derived == NULL) ) { *w = "ring_ShadowVeryShortTrailingIdx_derived"; return 1; }
    if( a->ring_ShadowVeryShortTrailingIdx_derived ) for( k = 0; k < a->ringCap_ShadowVeryShortTrailingIdx; k++ )
@@ -1459,11 +1459,6 @@ static int sv_steq_TA_CDL3INSIDE( const struct TA_CDL3INSIDE_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -1472,6 +1467,11 @@ static int sv_steq_TA_CDL3INSIDE( const struct TA_CDL3INSIDE_Stream *a, const st
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -1495,12 +1495,6 @@ static int sv_steq_TA_CDL3LINESTRIKE( const struct TA_CDL3LINESTRIKE_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   for( k = 0; k < 4; k++ ) if( sv_xtier_ne(a->NearPeriodTotal[k], b->NearPeriodTotal[k], z) ) { *w = "NearPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->NearPeriodTotalRange3, b->NearPeriodTotalRange3, z) ) { *w = "NearPeriodTotalRange3"; return 1; }
-   if( sv_xtier_ne(a->NearPeriodTotalTrailRange3, b->NearPeriodTotalTrailRange3, z) ) { *w = "NearPeriodTotalTrailRange3"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -1513,6 +1507,12 @@ static int sv_steq_TA_CDL3LINESTRIKE( const struct TA_CDL3LINESTRIKE_Stream *a, 
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   for( k = 0; k < 4; k++ ) if( sv_xtier_ne(a->NearPeriodTotal[k], b->NearPeriodTotal[k], z) ) { *w = "NearPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->NearPeriodTotalRange3, b->NearPeriodTotalRange3, z) ) { *w = "NearPeriodTotalRange3"; return 1; }
+   if( sv_xtier_ne(a->NearPeriodTotalTrailRange3, b->NearPeriodTotalTrailRange3, z) ) { *w = "NearPeriodTotalTrailRange3"; return 1; }
    if( a->ringCap_NearTrailingIdx != b->ringCap_NearTrailingIdx ) { *w = "ringCap_NearTrailingIdx"; return 1; }
    if( a->ringLag_NearTrailingIdx != b->ringLag_NearTrailingIdx ) { *w = "ringLag_NearTrailingIdx"; return 1; }
    if( (a->ring_NearTrailingIdx_derived == NULL) != (b->ring_NearTrailingIdx_derived == NULL) ) { *w = "ring_NearTrailingIdx_derived"; return 1; }
@@ -1543,6 +1543,14 @@ static int sv_steq_TA_CDL3STARSINSOUTH( const struct TA_CDL3STARSINSOUTH_Stream 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -1552,14 +1560,6 @@ static int sv_steq_TA_CDL3STARSINSOUTH( const struct TA_CDL3STARSINSOUTH_Stream 
    for( k = 0; k < 2; k++ ) if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal[k], b->ShadowVeryShortPeriodTotal[k], z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange1, b->ShadowVeryShortPeriodTotalRange1, z) ) { *w = "ShadowVeryShortPeriodTotalRange1"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange1, b->ShadowVeryShortPeriodTotalTrailRange1, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange1"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
-   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -1601,6 +1601,14 @@ static int sv_steq_TA_CDL3WHITESOLDIERS( const struct TA_CDL3WHITESOLDIERS_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -1616,14 +1624,6 @@ static int sv_steq_TA_CDL3WHITESOLDIERS( const struct TA_CDL3WHITESOLDIERS_Strea
    if( sv_xtier_ne(a->NearPeriodTotalRange2, b->NearPeriodTotalRange2, z) ) { *w = "NearPeriodTotalRange2"; return 1; }
    if( sv_xtier_ne(a->NearPeriodTotalTrailRange2, b->NearPeriodTotalTrailRange2, z) ) { *w = "NearPeriodTotalTrailRange2"; return 1; }
    if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
-   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->ringCap_BodyShortTrailingIdx != b->ringCap_BodyShortTrailingIdx ) { *w = "ringCap_BodyShortTrailingIdx"; return 1; }
    if( (a->ring_BodyShortTrailingIdx_derived == NULL) != (b->ring_BodyShortTrailingIdx_derived == NULL) ) { *w = "ring_BodyShortTrailingIdx_derived"; return 1; }
    if( a->ring_BodyShortTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyShortTrailingIdx; k++ )
@@ -1665,13 +1665,6 @@ static int sv_steq_TA_CDLABANDONEDBABY( const struct TA_CDLABANDONEDBABY_Stream 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -1680,6 +1673,13 @@ static int sv_steq_TA_CDLABANDONEDBABY( const struct TA_CDLABANDONEDBABY_Stream 
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( a->ringCap_BodyDojiTrailingIdx != b->ringCap_BodyDojiTrailingIdx ) { *w = "ringCap_BodyDojiTrailingIdx"; return 1; }
    if( (a->ring_BodyDojiTrailingIdx_derived == NULL) != (b->ring_BodyDojiTrailingIdx_derived == NULL) ) { *w = "ring_BodyDojiTrailingIdx_derived"; return 1; }
    if( a->ring_BodyDojiTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyDojiTrailingIdx; k++ )
@@ -1711,6 +1711,14 @@ static int sv_steq_TA_CDLADVANCEBLOCK( const struct TA_CDLADVANCEBLOCK_Stream *a
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -1729,14 +1737,6 @@ static int sv_steq_TA_CDLADVANCEBLOCK( const struct TA_CDLADVANCEBLOCK_Stream *a
    if( sv_xtier_ne(a->NearPeriodTotalRange2, b->NearPeriodTotalRange2, z) ) { *w = "NearPeriodTotalRange2"; return 1; }
    if( sv_xtier_ne(a->NearPeriodTotalTrailRange2, b->NearPeriodTotalTrailRange2, z) ) { *w = "NearPeriodTotalTrailRange2"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
-   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -1815,10 +1815,6 @@ static int sv_steq_TA_CDLBREAKAWAY( const struct TA_CDLBREAKAWAY_Stream *a, cons
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -1835,6 +1831,10 @@ static int sv_steq_TA_CDLBREAKAWAY( const struct TA_CDLBREAKAWAY_Stream *a, cons
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
    if( sv_xtier_ne(a->lag4_inClose, b->lag4_inClose, z) ) { *w = "lag4_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -1879,14 +1879,6 @@ static int sv_steq_TA_CDLCONCEALBABYSWALL( const struct TA_CDLCONCEALBABYSWALL_S
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   for( k = 0; k < 4; k++ ) if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal[k], b->ShadowVeryShortPeriodTotal[k], z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange2, b->ShadowVeryShortPeriodTotalRange2, z) ) { *w = "ShadowVeryShortPeriodTotalRange2"; return 1; }
-   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange2, b->ShadowVeryShortPeriodTotalTrailRange2, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange2"; return 1; }
-   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange3, b->ShadowVeryShortPeriodTotalRange3, z) ) { *w = "ShadowVeryShortPeriodTotalRange3"; return 1; }
-   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange3, b->ShadowVeryShortPeriodTotalTrailRange3, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange3"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -1899,6 +1891,14 @@ static int sv_steq_TA_CDLCONCEALBABYSWALL( const struct TA_CDLCONCEALBABYSWALL_S
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   for( k = 0; k < 4; k++ ) if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal[k], b->ShadowVeryShortPeriodTotal[k], z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange2, b->ShadowVeryShortPeriodTotalRange2, z) ) { *w = "ShadowVeryShortPeriodTotalRange2"; return 1; }
+   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange2, b->ShadowVeryShortPeriodTotalTrailRange2, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange2"; return 1; }
+   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange3, b->ShadowVeryShortPeriodTotalRange3, z) ) { *w = "ShadowVeryShortPeriodTotalRange3"; return 1; }
+   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange3, b->ShadowVeryShortPeriodTotalTrailRange3, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange3"; return 1; }
    if( a->ringCap_ShadowVeryShortTrailingIdx != b->ringCap_ShadowVeryShortTrailingIdx ) { *w = "ringCap_ShadowVeryShortTrailingIdx"; return 1; }
    if( a->ringLag_ShadowVeryShortTrailingIdx != b->ringLag_ShadowVeryShortTrailingIdx ) { *w = "ringLag_ShadowVeryShortTrailingIdx"; return 1; }
    if( (a->ring_ShadowVeryShortTrailingIdx_derived == NULL) != (b->ring_ShadowVeryShortTrailingIdx_derived == NULL) ) { *w = "ring_ShadowVeryShortTrailingIdx_derived"; return 1; }
@@ -1915,6 +1915,10 @@ static int sv_steq_TA_CDLCOUNTERATTACK( const struct TA_CDLCOUNTERATTACK_Stream 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -1922,10 +1926,6 @@ static int sv_steq_TA_CDLCOUNTERATTACK( const struct TA_CDLCOUNTERATTACK_Stream 
    for( k = 0; k < 2; k++ ) if( sv_xtier_ne(a->BodyLongPeriodTotal[k], b->BodyLongPeriodTotal[k], z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotalRange1, b->BodyLongPeriodTotalRange1, z) ) { *w = "BodyLongPeriodTotalRange1"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotalTrailRange1, b->BodyLongPeriodTotalTrailRange1, z) ) { *w = "BodyLongPeriodTotalTrailRange1"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -1950,15 +1950,15 @@ static int sv_steq_TA_CDLDARKCLOUDCOVER( const struct TA_CDLDARKCLOUDCOVER_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -1994,15 +1994,15 @@ static int sv_steq_TA_CDLDOJISTAR( const struct TA_CDLDOJISTAR_Stream *a, const 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyDojiTrailingIdx != b->ringCap_BodyDojiTrailingIdx ) { *w = "ringCap_BodyDojiTrailingIdx"; return 1; }
    if( (a->ring_BodyDojiTrailingIdx_derived == NULL) != (b->ring_BodyDojiTrailingIdx_derived == NULL) ) { *w = "ring_BodyDojiTrailingIdx_derived"; return 1; }
    if( a->ring_BodyDojiTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyDojiTrailingIdx; k++ )
@@ -2066,13 +2066,6 @@ static int sv_steq_TA_CDLEVENINGDOJISTAR( const struct TA_CDLEVENINGDOJISTAR_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -2081,6 +2074,13 @@ static int sv_steq_TA_CDLEVENINGDOJISTAR( const struct TA_CDLEVENINGDOJISTAR_Str
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( a->ringCap_BodyDojiTrailingIdx != b->ringCap_BodyDojiTrailingIdx ) { *w = "ringCap_BodyDojiTrailingIdx"; return 1; }
    if( (a->ring_BodyDojiTrailingIdx_derived == NULL) != (b->ring_BodyDojiTrailingIdx_derived == NULL) ) { *w = "ring_BodyDojiTrailingIdx_derived"; return 1; }
    if( a->ring_BodyDojiTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyDojiTrailingIdx; k++ )
@@ -2112,13 +2112,6 @@ static int sv_steq_TA_CDLEVENINGSTAR( const struct TA_CDLEVENINGSTAR_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal2, b->BodyShortPeriodTotal2, z) ) { *w = "BodyShortPeriodTotal2"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -2127,6 +2120,13 @@ static int sv_steq_TA_CDLEVENINGSTAR( const struct TA_CDLEVENINGSTAR_Stream *a, 
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal2, b->BodyShortPeriodTotal2, z) ) { *w = "BodyShortPeriodTotal2"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -2151,17 +2151,17 @@ static int sv_steq_TA_CDLGAPSIDESIDEWHITE( const struct TA_CDLGAPSIDESIDEWHITE_S
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
    if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( a->ringCap_EqualTrailingIdx != b->ringCap_EqualTrailingIdx ) { *w = "ringCap_EqualTrailingIdx"; return 1; }
    if( a->ringLag_EqualTrailingIdx != b->ringLag_EqualTrailingIdx ) { *w = "ringLag_EqualTrailingIdx"; return 1; }
    if( (a->ring_EqualTrailingIdx_derived == NULL) != (b->ring_EqualTrailingIdx_derived == NULL) ) { *w = "ring_EqualTrailingIdx_derived"; return 1; }
@@ -2215,6 +2215,10 @@ static int sv_steq_TA_CDLHAMMER( const struct TA_CDLHAMMER_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -2222,10 +2226,6 @@ static int sv_steq_TA_CDLHAMMER( const struct TA_CDLHAMMER_Stream *a, const stru
    if( sv_xtier_ne(a->ShadowLongPeriodTotal, b->ShadowLongPeriodTotal, z) ) { *w = "ShadowLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyTrailingIdx != b->ringCap_BodyTrailingIdx ) { *w = "ringCap_BodyTrailingIdx"; return 1; }
    if( (a->ring_BodyTrailingIdx_derived == NULL) != (b->ring_BodyTrailingIdx_derived == NULL) ) { *w = "ring_BodyTrailingIdx_derived"; return 1; }
    if( a->ring_BodyTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyTrailingIdx; k++ )
@@ -2265,6 +2265,10 @@ static int sv_steq_TA_CDLHANGINGMAN( const struct TA_CDLHANGINGMAN_Stream *a, co
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -2272,10 +2276,6 @@ static int sv_steq_TA_CDLHANGINGMAN( const struct TA_CDLHANGINGMAN_Stream *a, co
    if( sv_xtier_ne(a->ShadowLongPeriodTotal, b->ShadowLongPeriodTotal, z) ) { *w = "ShadowLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyTrailingIdx != b->ringCap_BodyTrailingIdx ) { *w = "ringCap_BodyTrailingIdx"; return 1; }
    if( (a->ring_BodyTrailingIdx_derived == NULL) != (b->ring_BodyTrailingIdx_derived == NULL) ) { *w = "ring_BodyTrailingIdx_derived"; return 1; }
    if( a->ring_BodyTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyTrailingIdx; k++ )
@@ -2315,15 +2315,15 @@ static int sv_steq_TA_CDLHARAMI( const struct TA_CDLHARAMI_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -2347,15 +2347,15 @@ static int sv_steq_TA_CDLHARAMICROSS( const struct TA_CDLHARAMICROSS_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyDojiTrailingIdx != b->ringCap_BodyDojiTrailingIdx ) { *w = "ringCap_BodyDojiTrailingIdx"; return 1; }
    if( (a->ring_BodyDojiTrailingIdx_derived == NULL) != (b->ring_BodyDojiTrailingIdx_derived == NULL) ) { *w = "ring_BodyDojiTrailingIdx_derived"; return 1; }
    if( a->ring_BodyDojiTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyDojiTrailingIdx; k++ )
@@ -2425,12 +2425,6 @@ static int sv_steq_TA_CDLHIKKAKEMOD( const struct TA_CDLHIKKAKEMOD_Stream *a, co
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
-   if( a->patternResult != b->patternResult ) { *w = "patternResult"; return 1; }
-   if( a->patternCount != b->patternCount ) { *w = "patternCount"; return 1; }
    if( sv_xtier_ne(a->patternHigh, b->patternHigh, z) ) { *w = "patternHigh"; return 1; }
    if( sv_xtier_ne(a->patternLow, b->patternLow, z) ) { *w = "patternLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
@@ -2443,6 +2437,12 @@ static int sv_steq_TA_CDLHIKKAKEMOD( const struct TA_CDLHIKKAKEMOD_Stream *a, co
    if( sv_xtier_ne(a->lag3_inLow, b->lag3_inLow, z) ) { *w = "lag3_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
+   if( a->patternResult != b->patternResult ) { *w = "patternResult"; return 1; }
+   if( a->patternCount != b->patternCount ) { *w = "patternCount"; return 1; }
    if( a->ringCap_NearTrailingIdx != b->ringCap_NearTrailingIdx ) { *w = "ringCap_NearTrailingIdx"; return 1; }
    if( a->ringLag_NearTrailingIdx != b->ringLag_NearTrailingIdx ) { *w = "ringLag_NearTrailingIdx"; return 1; }
    if( (a->ring_NearTrailingIdx_derived == NULL) != (b->ring_NearTrailingIdx_derived == NULL) ) { *w = "ring_NearTrailingIdx_derived"; return 1; }
@@ -2459,15 +2459,15 @@ static int sv_steq_TA_CDLHOMINGPIGEON( const struct TA_CDLHOMINGPIGEON_Stream *a
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -2492,6 +2492,14 @@ static int sv_steq_TA_CDLIDENTICAL3CROWS( const struct TA_CDLIDENTICAL3CROWS_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -2503,14 +2511,6 @@ static int sv_steq_TA_CDLIDENTICAL3CROWS( const struct TA_CDLIDENTICAL3CROWS_Str
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange2, b->ShadowVeryShortPeriodTotalTrailRange2, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange2"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotalRange2, b->EqualPeriodTotalRange2, z) ) { *w = "EqualPeriodTotalRange2"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotalTrailRange2, b->EqualPeriodTotalTrailRange2, z) ) { *w = "EqualPeriodTotalTrailRange2"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
-   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->ringCap_EqualTrailingIdx != b->ringCap_EqualTrailingIdx ) { *w = "ringCap_EqualTrailingIdx"; return 1; }
    if( a->ringLag_EqualTrailingIdx != b->ringLag_EqualTrailingIdx ) { *w = "ringLag_EqualTrailingIdx"; return 1; }
    if( (a->ring_EqualTrailingIdx_derived == NULL) != (b->ring_EqualTrailingIdx_derived == NULL) ) { *w = "ring_EqualTrailingIdx_derived"; return 1; }
@@ -2535,15 +2535,15 @@ static int sv_steq_TA_CDLINNECK( const struct TA_CDLINNECK_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -2569,14 +2569,14 @@ static int sv_steq_TA_CDLINVERTEDHAMMER( const struct TA_CDLINVERTEDHAMMER_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyPeriodTotal, b->BodyPeriodTotal, z) ) { *w = "BodyPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowLongPeriodTotal, b->ShadowLongPeriodTotal, z) ) { *w = "ShadowLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyTrailingIdx != b->ringCap_BodyTrailingIdx ) { *w = "ringCap_BodyTrailingIdx"; return 1; }
    if( (a->ring_BodyTrailingIdx_derived == NULL) != (b->ring_BodyTrailingIdx_derived == NULL) ) { *w = "ring_BodyTrailingIdx_derived"; return 1; }
    if( a->ring_BodyTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyTrailingIdx; k++ )
@@ -2608,6 +2608,10 @@ static int sv_steq_TA_CDLKICKING( const struct TA_CDLKICKING_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -2617,10 +2621,6 @@ static int sv_steq_TA_CDLKICKING( const struct TA_CDLKICKING_Stream *a, const st
    if( sv_xtier_ne(a->BodyLongPeriodTotalTrailRange1, b->BodyLongPeriodTotalTrailRange1, z) ) { *w = "BodyLongPeriodTotalTrailRange1"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange1, b->ShadowVeryShortPeriodTotalRange1, z) ) { *w = "ShadowVeryShortPeriodTotalRange1"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange1, b->ShadowVeryShortPeriodTotalTrailRange1, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange1"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -2644,6 +2644,10 @@ static int sv_steq_TA_CDLKICKINGBYLENGTH( const struct TA_CDLKICKINGBYLENGTH_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -2653,10 +2657,6 @@ static int sv_steq_TA_CDLKICKINGBYLENGTH( const struct TA_CDLKICKINGBYLENGTH_Str
    if( sv_xtier_ne(a->BodyLongPeriodTotalTrailRange1, b->BodyLongPeriodTotalTrailRange1, z) ) { *w = "BodyLongPeriodTotalTrailRange1"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalRange1, b->ShadowVeryShortPeriodTotalRange1, z) ) { *w = "ShadowVeryShortPeriodTotalRange1"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotalTrailRange1, b->ShadowVeryShortPeriodTotalTrailRange1, z) ) { *w = "ShadowVeryShortPeriodTotalTrailRange1"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -2680,10 +2680,6 @@ static int sv_steq_TA_CDLLADDERBOTTOM( const struct TA_CDLLADDERBOTTOM_Stream *a
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -2694,6 +2690,10 @@ static int sv_steq_TA_CDLLADDERBOTTOM( const struct TA_CDLLADDERBOTTOM_Stream *a
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
    if( sv_xtier_ne(a->lag4_inClose, b->lag4_inClose, z) ) { *w = "lag4_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( a->ringCap_ShadowVeryShortTrailingIdx != b->ringCap_ShadowVeryShortTrailingIdx ) { *w = "ringCap_ShadowVeryShortTrailingIdx"; return 1; }
    if( a->ringLag_ShadowVeryShortTrailingIdx != b->ringLag_ShadowVeryShortTrailingIdx ) { *w = "ringLag_ShadowVeryShortTrailingIdx"; return 1; }
    if( (a->ring_ShadowVeryShortTrailingIdx_derived == NULL) != (b->ring_ShadowVeryShortTrailingIdx_derived == NULL) ) { *w = "ring_ShadowVeryShortTrailingIdx_derived"; return 1; }
@@ -2794,14 +2794,14 @@ static int sv_steq_TA_CDLMATCHINGLOW( const struct TA_CDLMATCHINGLOW_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
    if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( a->ringCap_EqualTrailingIdx != b->ringCap_EqualTrailingIdx ) { *w = "ringCap_EqualTrailingIdx"; return 1; }
    if( a->ringLag_EqualTrailingIdx != b->ringLag_EqualTrailingIdx ) { *w = "ringLag_EqualTrailingIdx"; return 1; }
    if( (a->ring_EqualTrailingIdx_derived == NULL) != (b->ring_EqualTrailingIdx_derived == NULL) ) { *w = "ring_EqualTrailingIdx_derived"; return 1; }
@@ -2818,15 +2818,6 @@ static int sv_steq_TA_CDLMATHOLD( const struct TA_CDLMATHOLD_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   for( k = 0; k < 5; k++ ) if( sv_xtier_ne(a->BodyPeriodTotal[k], b->BodyPeriodTotal[k], z) ) { *w = "BodyPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalRange2, b->BodyPeriodTotalRange2, z) ) { *w = "BodyPeriodTotalRange2"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange2, b->BodyPeriodTotalTrailRange2, z) ) { *w = "BodyPeriodTotalTrailRange2"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalRange3, b->BodyPeriodTotalRange3, z) ) { *w = "BodyPeriodTotalRange3"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange3, b->BodyPeriodTotalTrailRange3, z) ) { *w = "BodyPeriodTotalTrailRange3"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -2843,6 +2834,15 @@ static int sv_steq_TA_CDLMATHOLD( const struct TA_CDLMATHOLD_Stream *a, const st
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
    if( sv_xtier_ne(a->lag4_inClose, b->lag4_inClose, z) ) { *w = "lag4_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   for( k = 0; k < 5; k++ ) if( sv_xtier_ne(a->BodyPeriodTotal[k], b->BodyPeriodTotal[k], z) ) { *w = "BodyPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalRange2, b->BodyPeriodTotalRange2, z) ) { *w = "BodyPeriodTotalRange2"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange2, b->BodyPeriodTotalTrailRange2, z) ) { *w = "BodyPeriodTotalTrailRange2"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalRange3, b->BodyPeriodTotalRange3, z) ) { *w = "BodyPeriodTotalRange3"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange3, b->BodyPeriodTotalTrailRange3, z) ) { *w = "BodyPeriodTotalTrailRange3"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -2868,13 +2868,6 @@ static int sv_steq_TA_CDLMORNINGDOJISTAR( const struct TA_CDLMORNINGDOJISTAR_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -2883,6 +2876,13 @@ static int sv_steq_TA_CDLMORNINGDOJISTAR( const struct TA_CDLMORNINGDOJISTAR_Str
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   if( sv_xtier_ne(a->BodyDojiPeriodTotal, b->BodyDojiPeriodTotal, z) ) { *w = "BodyDojiPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( a->ringCap_BodyDojiTrailingIdx != b->ringCap_BodyDojiTrailingIdx ) { *w = "ringCap_BodyDojiTrailingIdx"; return 1; }
    if( (a->ring_BodyDojiTrailingIdx_derived == NULL) != (b->ring_BodyDojiTrailingIdx_derived == NULL) ) { *w = "ring_BodyDojiTrailingIdx_derived"; return 1; }
    if( a->ring_BodyDojiTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyDojiTrailingIdx; k++ )
@@ -2914,13 +2914,6 @@ static int sv_steq_TA_CDLMORNINGSTAR( const struct TA_CDLMORNINGSTAR_Stream *a, 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal2, b->BodyShortPeriodTotal2, z) ) { *w = "BodyShortPeriodTotal2"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -2929,6 +2922,13 @@ static int sv_steq_TA_CDLMORNINGSTAR( const struct TA_CDLMORNINGSTAR_Stream *a, 
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->optInPenetration, b->optInPenetration, z) ) { *w = "optInPenetration"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal2, b->BodyShortPeriodTotal2, z) ) { *w = "BodyShortPeriodTotal2"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -2953,15 +2953,15 @@ static int sv_steq_TA_CDLONNECK( const struct TA_CDLONNECK_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -3048,14 +3048,6 @@ static int sv_steq_TA_CDLRISEFALL3METHODS( const struct TA_CDLRISEFALL3METHODS_S
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   for( k = 0; k < 5; k++ ) if( sv_xtier_ne(a->BodyPeriodTotal[k], b->BodyPeriodTotal[k], z) ) { *w = "BodyPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalRange2, b->BodyPeriodTotalRange2, z) ) { *w = "BodyPeriodTotalRange2"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange2, b->BodyPeriodTotalTrailRange2, z) ) { *w = "BodyPeriodTotalTrailRange2"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalRange3, b->BodyPeriodTotalRange3, z) ) { *w = "BodyPeriodTotalRange3"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange3, b->BodyPeriodTotalTrailRange3, z) ) { *w = "BodyPeriodTotalTrailRange3"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag3_inOpen, b->lag3_inOpen, z) ) { *w = "lag3_inOpen"; return 1; }
@@ -3072,6 +3064,14 @@ static int sv_steq_TA_CDLRISEFALL3METHODS( const struct TA_CDLRISEFALL3METHODS_S
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( sv_xtier_ne(a->lag3_inClose, b->lag3_inClose, z) ) { *w = "lag3_inClose"; return 1; }
    if( sv_xtier_ne(a->lag4_inClose, b->lag4_inClose, z) ) { *w = "lag4_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   for( k = 0; k < 5; k++ ) if( sv_xtier_ne(a->BodyPeriodTotal[k], b->BodyPeriodTotal[k], z) ) { *w = "BodyPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalRange2, b->BodyPeriodTotalRange2, z) ) { *w = "BodyPeriodTotalRange2"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange2, b->BodyPeriodTotalTrailRange2, z) ) { *w = "BodyPeriodTotalTrailRange2"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalRange3, b->BodyPeriodTotalRange3, z) ) { *w = "BodyPeriodTotalRange3"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotalTrailRange3, b->BodyPeriodTotalTrailRange3, z) ) { *w = "BodyPeriodTotalTrailRange3"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -3097,16 +3097,16 @@ static int sv_steq_TA_CDLSEPARATINGLINES( const struct TA_CDLSEPARATINGLINES_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -3139,14 +3139,14 @@ static int sv_steq_TA_CDLSHOOTINGSTAR( const struct TA_CDLSHOOTINGSTAR_Stream *a
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->BodyPeriodTotal, b->BodyPeriodTotal, z) ) { *w = "BodyPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowLongPeriodTotal, b->ShadowLongPeriodTotal, z) ) { *w = "ShadowLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyTrailingIdx != b->ringCap_BodyTrailingIdx ) { *w = "ringCap_BodyTrailingIdx"; return 1; }
    if( (a->ring_BodyTrailingIdx_derived == NULL) != (b->ring_BodyTrailingIdx_derived == NULL) ) { *w = "ring_BodyTrailingIdx_derived"; return 1; }
    if( a->ring_BodyTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyTrailingIdx; k++ )
@@ -3225,6 +3225,14 @@ static int sv_steq_TA_CDLSTALLEDPATTERN( const struct TA_CDLSTALLEDPATTERN_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
+   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
@@ -3236,14 +3244,6 @@ static int sv_steq_TA_CDLSTALLEDPATTERN( const struct TA_CDLSTALLEDPATTERN_Strea
    if( sv_xtier_ne(a->NearPeriodTotalTrailRange2, b->NearPeriodTotalTrailRange2, z) ) { *w = "NearPeriodTotalTrailRange2"; return 1; }
    if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->ShadowVeryShortPeriodTotal, b->ShadowVeryShortPeriodTotal, z) ) { *w = "ShadowVeryShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag2_inHigh, b->lag2_inHigh, z) ) { *w = "lag2_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
-   if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -3286,10 +3286,6 @@ static int sv_steq_TA_CDLSTICKSANDWICH( const struct TA_CDLSTICKSANDWICH_Stream 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -3298,6 +3294,10 @@ static int sv_steq_TA_CDLSTICKSANDWICH( const struct TA_CDLSTICKSANDWICH_Stream 
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( a->ringCap_EqualTrailingIdx != b->ringCap_EqualTrailingIdx ) { *w = "ringCap_EqualTrailingIdx"; return 1; }
    if( a->ringLag_EqualTrailingIdx != b->ringLag_EqualTrailingIdx ) { *w = "ringLag_EqualTrailingIdx"; return 1; }
    if( (a->ring_EqualTrailingIdx_derived == NULL) != (b->ring_EqualTrailingIdx_derived == NULL) ) { *w = "ring_EqualTrailingIdx_derived"; return 1; }
@@ -3351,16 +3351,16 @@ static int sv_steq_TA_CDLTASUKIGAP( const struct TA_CDLTASUKIGAP_Stream *a, cons
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
    if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->NearPeriodTotal, b->NearPeriodTotal, z) ) { *w = "NearPeriodTotal"; return 1; }
    if( a->ringCap_NearTrailingIdx != b->ringCap_NearTrailingIdx ) { *w = "ringCap_NearTrailingIdx"; return 1; }
    if( a->ringLag_NearTrailingIdx != b->ringLag_NearTrailingIdx ) { *w = "ringLag_NearTrailingIdx"; return 1; }
    if( (a->ring_NearTrailingIdx_derived == NULL) != (b->ring_NearTrailingIdx_derived == NULL) ) { *w = "ring_NearTrailingIdx_derived"; return 1; }
@@ -3377,15 +3377,15 @@ static int sv_steq_TA_CDLTHRUSTING( const struct TA_CDLTHRUSTING_Stream *a, cons
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
    if( sv_xtier_ne(a->EqualPeriodTotal, b->EqualPeriodTotal, z) ) { *w = "EqualPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( a->ringLag_BodyLongTrailingIdx != b->ringLag_BodyLongTrailingIdx ) { *w = "ringLag_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
@@ -3411,10 +3411,6 @@ static int sv_steq_TA_CDLTRISTAR( const struct TA_CDLTRISTAR_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyPeriodTotal, b->BodyPeriodTotal, z) ) { *w = "BodyPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -3423,6 +3419,10 @@ static int sv_steq_TA_CDLTRISTAR( const struct TA_CDLTRISTAR_Stream *a, const st
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyPeriodTotal, b->BodyPeriodTotal, z) ) { *w = "BodyPeriodTotal"; return 1; }
    if( a->ringCap_BodyTrailingIdx != b->ringCap_BodyTrailingIdx ) { *w = "ringCap_BodyTrailingIdx"; return 1; }
    if( (a->ring_BodyTrailingIdx_derived == NULL) != (b->ring_BodyTrailingIdx_derived == NULL) ) { *w = "ring_BodyTrailingIdx_derived"; return 1; }
    if( a->ring_BodyTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyTrailingIdx; k++ )
@@ -3438,11 +3438,6 @@ static int sv_steq_TA_CDLUNIQUE3RIVER( const struct TA_CDLUNIQUE3RIVER_Stream *a
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -3451,6 +3446,11 @@ static int sv_steq_TA_CDLUNIQUE3RIVER( const struct TA_CDLUNIQUE3RIVER_Stream *a
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -3474,11 +3474,6 @@ static int sv_steq_TA_CDLUPSIDEGAP2CROWS( const struct TA_CDLUPSIDEGAP2CROWS_Str
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
-   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
-   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
-   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
-   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( sv_xtier_ne(a->lag1_inOpen, b->lag1_inOpen, z) ) { *w = "lag1_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag2_inOpen, b->lag2_inOpen, z) ) { *w = "lag2_inOpen"; return 1; }
    if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
@@ -3487,6 +3482,11 @@ static int sv_steq_TA_CDLUPSIDEGAP2CROWS( const struct TA_CDLUPSIDEGAP2CROWS_Str
    if( sv_xtier_ne(a->lag2_inLow, b->lag2_inLow, z) ) { *w = "lag2_inLow"; return 1; }
    if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( sv_xtier_ne(a->lag2_inClose, b->lag2_inClose, z) ) { *w = "lag2_inClose"; return 1; }
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( a->cur_outInteger != b->cur_outInteger ) { *w = "cur_outInteger"; return 1; }
+   if( sv_xtier_ne(a->BodyShortPeriodTotal, b->BodyShortPeriodTotal, z) ) { *w = "BodyShortPeriodTotal"; return 1; }
+   if( sv_xtier_ne(a->BodyLongPeriodTotal, b->BodyLongPeriodTotal, z) ) { *w = "BodyLongPeriodTotal"; return 1; }
    if( a->ringCap_BodyLongTrailingIdx != b->ringCap_BodyLongTrailingIdx ) { *w = "ringCap_BodyLongTrailingIdx"; return 1; }
    if( (a->ring_BodyLongTrailingIdx_derived == NULL) != (b->ring_BodyLongTrailingIdx_derived == NULL) ) { *w = "ring_BodyLongTrailingIdx_derived"; return 1; }
    if( a->ring_BodyLongTrailingIdx_derived ) for( k = 0; k < a->ringCap_BodyLongTrailingIdx; k++ )
@@ -3524,6 +3524,7 @@ static int sv_steq_TA_CE( const struct TA_CE_Stream *a, const struct TA_CE_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outRealLong, b->cur_outRealLong, z) ) { *w = "cur_outRealLong"; return 1; }
@@ -3540,7 +3541,6 @@ static int sv_steq_TA_CE( const struct TA_CE_Stream *a, const struct TA_CE_Strea
    if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
    if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
    if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
    if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
    if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
@@ -3564,6 +3564,8 @@ static int sv_steq_TA_CG( const struct TA_CG_Stream *a, const struct TA_CG_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->width, b->width, z) ) { *w = "width"; return 1; }
+   if( sv_xtier_ne(a->ylim, b->ylim, z) ) { *w = "ylim"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -3582,11 +3584,9 @@ static int sv_steq_TA_CG( const struct TA_CG_Stream *a, const struct TA_CG_Strea
    if( sv_xtier_ne(a->head2, b->head2, z) ) { *w = "head2"; return 1; }
    if( sv_xtier_ne(a->head3, b->head3, z) ) { *w = "head3"; return 1; }
    if( sv_xtier_ne(a->scale, b->scale, z) ) { *w = "scale"; return 1; }
-   if( sv_xtier_ne(a->width, b->width, z) ) { *w = "width"; return 1; }
    if( sv_xtier_ne(a->invWidth, b->invWidth, z) ) { *w = "invWidth"; return 1; }
    if( sv_xtier_ne(a->widthSq, b->widthSq, z) ) { *w = "widthSq"; return 1; }
    if( sv_xtier_ne(a->invWidthSq, b->invWidthSq, z) ) { *w = "invWidthSq"; return 1; }
-   if( sv_xtier_ne(a->ylim, b->ylim, z) ) { *w = "ylim"; return 1; }
    if( sv_xtier_ne(a->half, b->half, z) ) { *w = "half"; return 1; }
    if( sv_xtier_ne(a->denA, b->denA, z) ) { *w = "denA"; return 1; }
    if( sv_xtier_ne(a->denB, b->denB, z) ) { *w = "denB"; return 1; }
@@ -3685,6 +3685,7 @@ static int sv_steq_TA_CKSP( const struct TA_CKSP_Stream *a, const struct TA_CKSP
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outHighStop, b->cur_outHighStop, z) ) { *w = "cur_outHighStop"; return 1; }
@@ -3709,7 +3710,6 @@ static int sv_steq_TA_CKSP( const struct TA_CKSP_Stream *a, const struct TA_CKSP
    if( a->maxIdx_hsBuf != b->maxIdx_hsBuf ) { *w = "maxIdx_hsBuf"; return 1; }
    if( a->lsBuf_Idx != b->lsBuf_Idx ) { *w = "lsBuf_Idx"; return 1; }
    if( a->maxIdx_lsBuf != b->maxIdx_lsBuf ) { *w = "maxIdx_lsBuf"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
    if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
    if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
@@ -3890,14 +3890,14 @@ static int sv_steq_TA_CPR( const struct TA_CPR_Stream *a, const struct TA_CPR_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outRealUpperBand, b->cur_outRealUpperBand, z) ) { *w = "cur_outRealUpperBand"; return 1; }
    if( sv_xtier_ne(a->cur_outRealMiddleBand, b->cur_outRealMiddleBand, z) ) { *w = "cur_outRealMiddleBand"; return 1; }
    if( sv_xtier_ne(a->cur_outRealLowerBand, b->cur_outRealLowerBand, z) ) { *w = "cur_outRealLowerBand"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -4128,6 +4128,7 @@ static int sv_steq_TA_DX( const struct TA_DX_Stream *a, const struct TA_DX_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -4135,7 +4136,6 @@ static int sv_steq_TA_DX( const struct TA_DX_Stream *a, const struct TA_DX_Strea
    if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
    if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
@@ -4147,11 +4147,11 @@ static int sv_steq_TA_EFI( const struct TA_EFI_Stream *a, const struct TA_EFI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( sv_xtier_ne(a->emaBeta, b->emaBeta, z) ) { *w = "emaBeta"; return 1; }
    if( sv_xtier_ne(a->optInK_1, b->optInK_1, z) ) { *w = "optInK_1"; return 1; }
    if( sv_xtier_ne(a->prevMA, b->prevMA, z) ) { *w = "prevMA"; return 1; }
@@ -4176,13 +4176,13 @@ static int sv_steq_TA_EMV( const struct TA_EMV_Stream *a, const struct TA_EMV_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevMid, b->prevMid, z) ) { *w = "prevMid"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->optInVolumeDivisor, b->optInVolumeDivisor, z) ) { *w = "optInVolumeDivisor"; return 1; }
    if( sv_xtier_ne(a->periodTotal, b->periodTotal, z) ) { *w = "periodTotal"; return 1; }
-   if( sv_xtier_ne(a->prevMid, b->prevMid, z) ) { *w = "prevMid"; return 1; }
    if( a->rawBuffer_Idx != b->rawBuffer_Idx ) { *w = "rawBuffer_Idx"; return 1; }
    if( a->maxIdx_rawBuffer != b->maxIdx_rawBuffer ) { *w = "maxIdx_rawBuffer"; return 1; }
    if( a->cbSize_rawBuffer != b->cbSize_rawBuffer ) { *w = "cbSize_rawBuffer"; return 1; }
@@ -4195,6 +4195,7 @@ static int sv_steq_TA_ER( const struct TA_ER_Stream *a, const struct TA_ER_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -4202,7 +4203,6 @@ static int sv_steq_TA_ER( const struct TA_ER_Stream *a, const struct TA_ER_Strea
    if( a->nullRun != b->nullRun ) { *w = "nullRun"; return 1; }
    if( sv_xtier_ne(a->sumROC1, b->sumROC1, z) ) { *w = "sumROC1"; return 1; }
    if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->ringCap_trailingIdx != b->ringCap_trailingIdx ) { *w = "ringCap_trailingIdx"; return 1; }
    if( (a->ring_trailingIdx_inReal == NULL) != (b->ring_trailingIdx_inReal == NULL) ) { *w = "ring_trailingIdx_inReal"; return 1; }
    if( a->ring_trailingIdx_inReal ) for( k = 0; k < a->ringCap_trailingIdx; k++ )
@@ -4289,6 +4289,7 @@ static int sv_steq_TA_FOSC( const struct TA_FOSC_Stream *a, const struct TA_FOSC
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -4304,7 +4305,6 @@ static int sv_steq_TA_FOSC( const struct TA_FOSC_Stream *a, const struct TA_FOSC
    if( sv_xtier_ne(a->sumAbs, b->sumAbs, z) ) { *w = "sumAbs"; return 1; }
    if( a->j != b->j ) { *w = "j"; return 1; }
    if( a->today != b->today ) { *w = "today"; return 1; }
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
    if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
    if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
@@ -4349,13 +4349,13 @@ static int sv_steq_TA_FRAMA( const struct TA_FRAMA_Stream *a, const struct TA_FR
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->preHigh, b->preHigh, z) ) { *w = "preHigh"; return 1; }
+   if( sv_xtier_ne(a->preLow, b->preLow, z) ) { *w = "preLow"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->expScale, b->expScale, z) ) { *w = "expScale"; return 1; }
-   if( sv_xtier_ne(a->preHigh, b->preHigh, z) ) { *w = "preHigh"; return 1; }
-   if( sv_xtier_ne(a->preLow, b->preLow, z) ) { *w = "preLow"; return 1; }
    if( sv_xtier_ne(a->prevFRAMA, b->prevFRAMA, z) ) { *w = "prevFRAMA"; return 1; }
    if( a->lastSlot != b->lastSlot ) { *w = "lastSlot"; return 1; }
    if( a->slot_Idx != b->slot_Idx ) { *w = "slot_Idx"; return 1; }
@@ -4435,14 +4435,14 @@ static int sv_steq_TA_HA( const struct TA_HA_Stream *a, const struct TA_HA_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->cur_outHAClose, b->cur_outHAClose, z) ) { *w = "cur_outHAClose"; return 1; }
+   if( sv_xtier_ne(a->haClose, b->haClose, z) ) { *w = "haClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outHAOpen, b->cur_outHAOpen, z) ) { *w = "cur_outHAOpen"; return 1; }
    if( sv_xtier_ne(a->cur_outHAHigh, b->cur_outHAHigh, z) ) { *w = "cur_outHAHigh"; return 1; }
    if( sv_xtier_ne(a->cur_outHALow, b->cur_outHALow, z) ) { *w = "cur_outHALow"; return 1; }
-   if( sv_xtier_ne(a->cur_outHAClose, b->cur_outHAClose, z) ) { *w = "cur_outHAClose"; return 1; }
    if( sv_xtier_ne(a->haOpen, b->haOpen, z) ) { *w = "haOpen"; return 1; }
-   if( sv_xtier_ne(a->haClose, b->haClose, z) ) { *w = "haClose"; return 1; }
    return 0;
 }
 
@@ -5019,6 +5019,7 @@ static int sv_steq_TA_KAMA( const struct TA_KAMA_Stream *a, const struct TA_KAMA
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -5029,7 +5030,6 @@ static int sv_steq_TA_KAMA( const struct TA_KAMA_Stream *a, const struct TA_KAMA
    if( sv_xtier_ne(a->prevKAMA, b->prevKAMA, z) ) { *w = "prevKAMA"; return 1; }
    if( a->nullRun != b->nullRun ) { *w = "nullRun"; return 1; }
    if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->ringCap_trailingIdx != b->ringCap_trailingIdx ) { *w = "ringCap_trailingIdx"; return 1; }
    if( (a->ring_trailingIdx_inReal == NULL) != (b->ring_trailingIdx_inReal == NULL) ) { *w = "ring_trailingIdx_inReal"; return 1; }
    if( a->ring_trailingIdx_inReal ) for( k = 0; k < a->ringCap_trailingIdx; k++ )
@@ -5244,6 +5244,8 @@ static int sv_steq_TA_KVO( const struct TA_KVO_Stream *a, const struct TA_KVO_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevHlc, b->prevHlc, z) ) { *w = "prevHlc"; return 1; }
+   if( sv_xtier_ne(a->prevDm, b->prevDm, z) ) { *w = "prevDm"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outKVO, b->cur_outKVO, z) ) { *w = "cur_outKVO"; return 1; }
@@ -5257,8 +5259,6 @@ static int sv_steq_TA_KVO( const struct TA_KVO_Stream *a, const struct TA_KVO_St
    if( sv_xtier_ne(a->betaFast, b->betaFast, z) ) { *w = "betaFast"; return 1; }
    if( sv_xtier_ne(a->betaSlow, b->betaSlow, z) ) { *w = "betaSlow"; return 1; }
    if( sv_xtier_ne(a->betaSignal, b->betaSignal, z) ) { *w = "betaSignal"; return 1; }
-   if( sv_xtier_ne(a->prevHlc, b->prevHlc, z) ) { *w = "prevHlc"; return 1; }
-   if( sv_xtier_ne(a->prevDm, b->prevDm, z) ) { *w = "prevDm"; return 1; }
    if( sv_xtier_ne(a->emaFast, b->emaFast, z) ) { *w = "emaFast"; return 1; }
    if( sv_xtier_ne(a->emaSlow, b->emaSlow, z) ) { *w = "emaSlow"; return 1; }
    if( sv_xtier_ne(a->cm, b->cm, z) ) { *w = "cm"; return 1; }
@@ -5549,6 +5549,7 @@ static int sv_steq_TA_MACDV( const struct TA_MACDV_Stream *a, const struct TA_MA
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outMACDV, b->cur_outMACDV, z) ) { *w = "cur_outMACDV"; return 1; }
@@ -5570,7 +5571,6 @@ static int sv_steq_TA_MACDV( const struct TA_MACDV_Stream *a, const struct TA_MA
    if( sv_xtier_ne(a->wAlpha, b->wAlpha, z) ) { *w = "wAlpha"; return 1; }
    if( sv_xtier_ne(a->wBeta, b->wBeta, z) ) { *w = "wBeta"; return 1; }
    if( sv_xtier_ne(a->periodScale, b->periodScale, z) ) { *w = "periodScale"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -6025,13 +6025,13 @@ static int sv_steq_TA_MINUS_DI( const struct TA_MINUS_DI_Stream *a, const struct
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
    if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
@@ -6086,6 +6086,7 @@ static int sv_steq_TA_NATR( const struct TA_NATR_Stream *a, const struct TA_NATR
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6093,7 +6094,6 @@ static int sv_steq_TA_NATR( const struct TA_NATR_Stream *a, const struct TA_NATR
    if( sv_xtier_ne(a->prevATR, b->prevATR, z) ) { *w = "prevATR"; return 1; }
    if( sv_xtier_ne(a->wAlpha, b->wAlpha, z) ) { *w = "wAlpha"; return 1; }
    if( sv_xtier_ne(a->wBeta, b->wBeta, z) ) { *w = "wBeta"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -6101,12 +6101,12 @@ static int sv_steq_TA_NVI( const struct TA_NVI_Stream *a, const struct TA_NVI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevVolume, b->prevVolume, z) ) { *w = "prevVolume"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->prevNVI, b->prevNVI, z) ) { *w = "prevNVI"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
-   if( sv_xtier_ne(a->prevVolume, b->prevVolume, z) ) { *w = "prevVolume"; return 1; }
    return 0;
 }
 
@@ -6114,10 +6114,10 @@ static int sv_steq_TA_OBV( const struct TA_OBV_Stream *a, const struct TA_OBV_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevReal, b->prevReal, z) ) { *w = "prevReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
-   if( sv_xtier_ne(a->prevReal, b->prevReal, z) ) { *w = "prevReal"; return 1; }
    if( sv_xtier_ne(a->prevOBV, b->prevOBV, z) ) { *w = "prevOBV"; return 1; }
    return 0;
 }
@@ -6144,6 +6144,7 @@ static int sv_steq_TA_PERCENTILE( const struct TA_PERCENTILE_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->last, b->last, z) ) { *w = "last"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6151,7 +6152,6 @@ static int sv_steq_TA_PERCENTILE( const struct TA_PERCENTILE_Stream *a, const st
    if( sv_xtier_ne(a->optInPercentile, b->optInPercentile, z) ) { *w = "optInPercentile"; return 1; }
    if( sv_xtier_ne(a->loV, b->loV, z) ) { *w = "loV"; return 1; }
    if( sv_xtier_ne(a->hiV, b->hiV, z) ) { *w = "hiV"; return 1; }
-   if( sv_xtier_ne(a->last, b->last, z) ) { *w = "last"; return 1; }
    if( sv_xtier_ne(a->pendNew, b->pendNew, z) ) { *w = "pendNew"; return 1; }
    if( sv_xtier_ne(a->pendOld, b->pendOld, z) ) { *w = "pendOld"; return 1; }
    if( a->lookbackTotal != b->lookbackTotal ) { *w = "lookbackTotal"; return 1; }
@@ -6205,13 +6205,13 @@ static int sv_steq_TA_PLUS_DI( const struct TA_PLUS_DI_Stream *a, const struct T
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
    if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
@@ -6324,12 +6324,12 @@ static int sv_steq_TA_PVI( const struct TA_PVI_Stream *a, const struct TA_PVI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevVolume, b->prevVolume, z) ) { *w = "prevVolume"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->prevPVI, b->prevPVI, z) ) { *w = "prevPVI"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
-   if( sv_xtier_ne(a->prevVolume, b->prevVolume, z) ) { *w = "prevVolume"; return 1; }
    return 0;
 }
 
@@ -6357,11 +6357,11 @@ static int sv_steq_TA_PVT( const struct TA_PVT_Stream *a, const struct TA_PVT_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->prevPVT, b->prevPVT, z) ) { *w = "prevPVT"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    return 0;
 }
 
@@ -6515,6 +6515,7 @@ static int sv_steq_TA_RVI( const struct TA_RVI_Stream *a, const struct TA_RVI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6535,7 +6536,6 @@ static int sv_steq_TA_RVI( const struct TA_RVI_Stream *a, const struct TA_RVI_St
    if( a->j != b->j ) { *w = "j"; return 1; }
    if( a->windowStart != b->windowStart ) { *w = "windowStart"; return 1; }
    if( a->today != b->today ) { *w = "today"; return 1; }
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
    if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
    if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
@@ -6589,16 +6589,16 @@ static int sv_steq_TA_SAR( const struct TA_SAR_Stream *a, const struct TA_SAR_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->newHigh, b->newHigh, z) ) { *w = "newHigh"; return 1; }
+   if( sv_xtier_ne(a->newLow, b->newLow, z) ) { *w = "newLow"; return 1; }
+   if( sv_xtier_ne(a->ep, b->ep, z) ) { *w = "ep"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->optInAcceleration, b->optInAcceleration, z) ) { *w = "optInAcceleration"; return 1; }
    if( sv_xtier_ne(a->optInMaximum, b->optInMaximum, z) ) { *w = "optInMaximum"; return 1; }
    if( a->isLong != b->isLong ) { *w = "isLong"; return 1; }
-   if( sv_xtier_ne(a->newHigh, b->newHigh, z) ) { *w = "newHigh"; return 1; }
-   if( sv_xtier_ne(a->newLow, b->newLow, z) ) { *w = "newLow"; return 1; }
    if( sv_xtier_ne(a->af, b->af, z) ) { *w = "af"; return 1; }
-   if( sv_xtier_ne(a->ep, b->ep, z) ) { *w = "ep"; return 1; }
    if( sv_xtier_ne(a->sar, b->sar, z) ) { *w = "sar"; return 1; }
    return 0;
 }
@@ -6607,6 +6607,9 @@ static int sv_steq_TA_SAREXT( const struct TA_SAREXT_Stream *a, const struct TA_
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->newHigh, b->newHigh, z) ) { *w = "newHigh"; return 1; }
+   if( sv_xtier_ne(a->newLow, b->newLow, z) ) { *w = "newLow"; return 1; }
+   if( sv_xtier_ne(a->ep, b->ep, z) ) { *w = "ep"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6619,11 +6622,8 @@ static int sv_steq_TA_SAREXT( const struct TA_SAREXT_Stream *a, const struct TA_
    if( sv_xtier_ne(a->optInAccelerationShort, b->optInAccelerationShort, z) ) { *w = "optInAccelerationShort"; return 1; }
    if( sv_xtier_ne(a->optInAccelerationMaxShort, b->optInAccelerationMaxShort, z) ) { *w = "optInAccelerationMaxShort"; return 1; }
    if( a->isLong != b->isLong ) { *w = "isLong"; return 1; }
-   if( sv_xtier_ne(a->newHigh, b->newHigh, z) ) { *w = "newHigh"; return 1; }
-   if( sv_xtier_ne(a->newLow, b->newLow, z) ) { *w = "newLow"; return 1; }
    if( sv_xtier_ne(a->afLong, b->afLong, z) ) { *w = "afLong"; return 1; }
    if( sv_xtier_ne(a->afShort, b->afShort, z) ) { *w = "afShort"; return 1; }
-   if( sv_xtier_ne(a->ep, b->ep, z) ) { *w = "ep"; return 1; }
    if( sv_xtier_ne(a->sar, b->sar, z) ) { *w = "sar"; return 1; }
    return 0;
 }
@@ -6667,12 +6667,12 @@ static int sv_steq_TA_SI( const struct TA_SI_Stream *a, const struct TA_SI_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevBody, b->prevBody, z) ) { *w = "prevBody"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->optInLimitMove, b->optInLimitMove, z) ) { *w = "optInLimitMove"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
-   if( sv_xtier_ne(a->prevBody, b->prevBody, z) ) { *w = "prevBody"; return 1; }
    return 0;
 }
 
@@ -6886,6 +6886,7 @@ static int sv_steq_TA_SSF( const struct TA_SSF_Stream *a, const struct TA_SSF_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6893,7 +6894,6 @@ static int sv_steq_TA_SSF( const struct TA_SSF_Stream *a, const struct TA_SSF_St
    if( sv_xtier_ne(a->c1h, b->c1h, z) ) { *w = "c1h"; return 1; }
    if( sv_xtier_ne(a->c2, b->c2, z) ) { *w = "c2"; return 1; }
    if( sv_xtier_ne(a->c3, b->c3, z) ) { *w = "c3"; return 1; }
-   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
    if( sv_xtier_ne(a->y1, b->y1, z) ) { *w = "y1"; return 1; }
    if( sv_xtier_ne(a->y2, b->y2, z) ) { *w = "y2"; return 1; }
    return 0;
@@ -7116,6 +7116,8 @@ static int sv_steq_TA_SUPERTREND( const struct TA_SUPERTREND_Stream *a, const st
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outSupertrend, b->cur_outSupertrend, z) ) { *w = "cur_outSupertrend"; return 1; }
@@ -7128,8 +7130,6 @@ static int sv_steq_TA_SUPERTREND( const struct TA_SUPERTREND_Stream *a, const st
    if( sv_xtier_ne(a->wBeta, b->wBeta, z) ) { *w = "wBeta"; return 1; }
    if( sv_xtier_ne(a->finalUpper, b->finalUpper, z) ) { *w = "finalUpper"; return 1; }
    if( sv_xtier_ne(a->finalLower, b->finalLower, z) ) { *w = "finalLower"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -7137,6 +7137,8 @@ static int sv_steq_TA_SWAK_2PHP( const struct TA_SWAK_2PHP_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
+   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -7144,8 +7146,6 @@ static int sv_steq_TA_SWAK_2PHP( const struct TA_SWAK_2PHP_Stream *a, const stru
    if( sv_xtier_ne(a->c0, b->c0, z) ) { *w = "c0"; return 1; }
    if( sv_xtier_ne(a->a1, b->a1, z) ) { *w = "a1"; return 1; }
    if( sv_xtier_ne(a->a2, b->a2, z) ) { *w = "a2"; return 1; }
-   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
-   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( sv_xtier_ne(a->y1, b->y1, z) ) { *w = "y1"; return 1; }
    if( sv_xtier_ne(a->y2, b->y2, z) ) { *w = "y2"; return 1; }
    return 0;
@@ -7155,6 +7155,8 @@ static int sv_steq_TA_SWAK_BP( const struct TA_SWAK_BP_Stream *a, const struct T
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
+   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -7163,8 +7165,6 @@ static int sv_steq_TA_SWAK_BP( const struct TA_SWAK_BP_Stream *a, const struct T
    if( sv_xtier_ne(a->c0, b->c0, z) ) { *w = "c0"; return 1; }
    if( sv_xtier_ne(a->a1, b->a1, z) ) { *w = "a1"; return 1; }
    if( sv_xtier_ne(a->a2, b->a2, z) ) { *w = "a2"; return 1; }
-   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
-   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( sv_xtier_ne(a->y1, b->y1, z) ) { *w = "y1"; return 1; }
    if( sv_xtier_ne(a->y2, b->y2, z) ) { *w = "y2"; return 1; }
    return 0;
@@ -7174,6 +7174,8 @@ static int sv_steq_TA_SWAK_BUTTER( const struct TA_SWAK_BUTTER_Stream *a, const 
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
+   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -7181,8 +7183,6 @@ static int sv_steq_TA_SWAK_BUTTER( const struct TA_SWAK_BUTTER_Stream *a, const 
    if( sv_xtier_ne(a->c0, b->c0, z) ) { *w = "c0"; return 1; }
    if( sv_xtier_ne(a->a1, b->a1, z) ) { *w = "a1"; return 1; }
    if( sv_xtier_ne(a->a2, b->a2, z) ) { *w = "a2"; return 1; }
-   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
-   if( sv_xtier_ne(a->x2, b->x2, z) ) { *w = "x2"; return 1; }
    if( sv_xtier_ne(a->y1, b->y1, z) ) { *w = "y1"; return 1; }
    if( sv_xtier_ne(a->y2, b->y2, z) ) { *w = "y2"; return 1; }
    return 0;
@@ -7208,13 +7208,13 @@ static int sv_steq_TA_SWAK_HP( const struct TA_SWAK_HP_Stream *a, const struct T
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->c0, b->c0, z) ) { *w = "c0"; return 1; }
    if( sv_xtier_ne(a->a1, b->a1, z) ) { *w = "a1"; return 1; }
-   if( sv_xtier_ne(a->x1, b->x1, z) ) { *w = "x1"; return 1; }
    if( sv_xtier_ne(a->y1, b->y1, z) ) { *w = "y1"; return 1; }
    return 0;
 }
@@ -7283,10 +7283,10 @@ static int sv_steq_TA_TRANGE( const struct TA_TRANGE_Stream *a, const struct TA_
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -7373,6 +7373,7 @@ static int sv_steq_TA_TSI( const struct TA_TSI_Stream *a, const struct TA_TSI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -7386,7 +7387,6 @@ static int sv_steq_TA_TSI( const struct TA_TSI_Stream *a, const struct TA_TSI_St
    if( sv_xtier_ne(a->emaFirstDen, b->emaFirstDen, z) ) { *w = "emaFirstDen"; return 1; }
    if( sv_xtier_ne(a->emaSecondNum, b->emaSecondNum, z) ) { *w = "emaSecondNum"; return 1; }
    if( sv_xtier_ne(a->emaSecondDen, b->emaSecondDen, z) ) { *w = "emaSecondDen"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    return 0;
 }
 
@@ -7449,6 +7449,7 @@ static int sv_steq_TA_ULTOSC( const struct TA_ULTOSC_Stream *a, const struct TA_
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -7468,7 +7469,6 @@ static int sv_steq_TA_ULTOSC( const struct TA_ULTOSC_Stream *a, const struct TA_
    if( a->nullRun != b->nullRun ) { *w = "nullRun"; return 1; }
    if( a->term_Idx != b->term_Idx ) { *w = "term_Idx"; return 1; }
    if( a->maxIdx_term != b->maxIdx_term ) { *w = "maxIdx_term"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->cbSize_term != b->cbSize_term ) { *w = "cbSize_term"; return 1; }
    if( (a->cb_term_closeMinusTrueLow == NULL) != (b->cb_term_closeMinusTrueLow == NULL) ) { *w = "cb_term_closeMinusTrueLow"; return 1; }
    if( a->cb_term_closeMinusTrueLow ) for( k = 0; k < a->cbSize_term; k++ ) if( sv_xtier_ne(a->cb_term_closeMinusTrueLow[k], b->cb_term_closeMinusTrueLow[k], z) ) { *w = "cb_term_closeMinusTrueLow"; return 1; }
@@ -7559,6 +7559,9 @@ static int sv_steq_TA_VORTEX( const struct TA_VORTEX_Stream *a, const struct TA_
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outPlusVI, b->cur_outPlusVI, z) ) { *w = "cur_outPlusVI"; return 1; }
@@ -7571,9 +7574,6 @@ static int sv_steq_TA_VORTEX( const struct TA_VORTEX_Stream *a, const struct TA_
    if( sv_xtier_ne(a->sTR, b->sTR, z) ) { *w = "sTR"; return 1; }
    if( sv_xtier_ne(a->sVMM, b->sVMM, z) ) { *w = "sVMM"; return 1; }
    if( sv_xtier_ne(a->sVMP, b->sVMP, z) ) { *w = "sVMP"; return 1; }
-   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
-   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
-   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    if( a->ringCap_trailingIdx != b->ringCap_trailingIdx ) { *w = "ringCap_trailingIdx"; return 1; }
    if( a->ringLag_trailingIdx != b->ringLag_trailingIdx ) { *w = "ringLag_trailingIdx"; return 1; }
    if( (a->ring_trailingIdx_inHigh == NULL) != (b->ring_trailingIdx_inHigh == NULL) ) { *w = "ring_trailingIdx_inHigh"; return 1; }
@@ -7646,11 +7646,11 @@ static int sv_steq_TA_WAD( const struct TA_WAD_Stream *a, const struct TA_WAD_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( sv_xtier_ne(a->sum, b->sum, z) ) { *w = "sum"; return 1; }
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    return 0;
 }
 
@@ -7658,6 +7658,7 @@ static int sv_steq_TA_WAVETREND( const struct TA_WAVETREND_Stream *a, const stru
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevAp, b->prevAp, z) ) { *w = "prevAp"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outWT1, b->cur_outWT1, z) ) { *w = "cur_outWT1"; return 1; }
@@ -7672,7 +7673,6 @@ static int sv_steq_TA_WAVETREND( const struct TA_WAVETREND_Stream *a, const stru
    if( sv_xtier_ne(a->esa, b->esa, z) ) { *w = "esa"; return 1; }
    if( sv_xtier_ne(a->d, b->d, z) ) { *w = "d"; return 1; }
    if( sv_xtier_ne(a->wt1, b->wt1, z) ) { *w = "wt1"; return 1; }
-   if( sv_xtier_ne(a->prevAp, b->prevAp, z) ) { *w = "prevAp"; return 1; }
    if( sv_xtier_ne(a->prevEsa, b->prevEsa, z) ) { *w = "prevEsa"; return 1; }
    if( sv_xtier_ne(a->sumSignal, b->sumSignal, z) ) { *w = "sumSignal"; return 1; }
    if( a->wtBuffer_Idx != b->wtBuffer_Idx ) { *w = "wtBuffer_Idx"; return 1; }

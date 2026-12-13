@@ -25,6 +25,7 @@ mod fma_suite;
 mod forwarded_range_suite;
 mod go_doc_suite;
 mod go_render_suite;
+mod handle_layout_suite;
 mod indicator_variants_suite;
 mod input_domain_suite;
 mod integration_test;

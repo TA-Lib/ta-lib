@@ -1000,6 +1000,8 @@ TA_RetCode TA_S_CG( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_CG_Stream {
+   double width;
+   double ylim;
    /* The bars this handle has an output for (see TA_CG_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -1022,11 +1024,9 @@ struct TA_CG_Stream {
    double head3;
    double pad_1;
    double scale;
-   double width;
    double invWidth;
    double widthSq;
    double invWidthSq;
-   double ylim;
    double half;
    double denA;
    double denB;

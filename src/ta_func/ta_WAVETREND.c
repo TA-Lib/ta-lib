@@ -774,6 +774,7 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_WAVETREND_Stream {
+   double prevAp;
    /* The bars this handle has an output for (see TA_WAVETREND_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -791,7 +792,6 @@ struct TA_WAVETREND_Stream {
    double esa;
    double d;
    double wt1;
-   double prevAp;
    double prevEsa;
    double sumSignal;
    int wtBuffer_Idx;

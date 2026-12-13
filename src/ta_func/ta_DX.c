@@ -652,6 +652,7 @@ TA_RetCode TA_S_DX( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_DX_Stream {
+   double prevClose;
    /* The bars this handle has an output for (see TA_DX_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -663,7 +664,6 @@ struct TA_DX_Stream {
    double pad_0;
    double invPeriod;
    double pad_1;
-   double prevClose;
    double prevMinusDM;
    double prevPlusDM;
    double prevTR;

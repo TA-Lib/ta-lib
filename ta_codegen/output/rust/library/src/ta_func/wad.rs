@@ -335,6 +335,17 @@ pub struct WadStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct WadStreamState {
+    prevClose: f64,
+    _pad: u64,
+    sum: f64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct WadStreamState {
     sum: f64,
@@ -446,6 +457,8 @@ impl Core {
             sum,
             prevClose,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad: 0,
         };
         Ok(WadStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

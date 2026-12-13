@@ -518,6 +518,25 @@ pub struct KamaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KamaStreamState {
+    lag1_inReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    constMax: f64,
+    constDiff: f64,
+    sumROC1: f64,
+    prevKAMA: f64,
+    nullRun: usize,
+    trailingValue: f64,
+    ringPos_trailingIdx: usize,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KamaStreamState {
     optInTimePeriod: i32,

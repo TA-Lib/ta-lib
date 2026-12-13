@@ -669,6 +669,8 @@ TA_RetCode TA_S_FRAMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_FRAMA_Stream {
+   double preHigh;
+   double preLow;
    /* The bars this handle has an output for (see TA_FRAMA_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -677,8 +679,6 @@ struct TA_FRAMA_Stream {
    int optInTimePeriod;
    double expScale;
    double pad_0;
-   double preHigh;
-   double preLow;
    double prevFRAMA;
    int lastSlot;
    int slot_Idx;
