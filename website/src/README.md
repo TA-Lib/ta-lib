@@ -6,7 +6,8 @@ toc: false
 
 <div align="center" class="home-hero">
 
-<img src="/assets/images/home.png" alt="TA-Lib">
+<img class="home-light" src="/assets/images/home.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
+<img class="home-dark" src="/assets/images/home-dark.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
 
 ### Technical analysis, battle-tested since 2001
 

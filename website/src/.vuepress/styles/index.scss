@@ -8,7 +8,13 @@
   img {
     max-width: 560px;
     width: 100%;
+    height: auto;
   }
+}
+
+html:not([data-theme="dark"]) .home-hero .home-dark,
+html[data-theme="dark"] .home-hero .home-light {
+  display: none;
 }
 
 .home-cards {
