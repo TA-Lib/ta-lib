@@ -10,7 +10,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 
 ### Built for integration
 
-- **Six native libraries, one definition.** C is the reference. Rust, Java, C#, TypeScript and Go are ports, not bindings, and do not need TA-Lib's C library (no FFI, JNI, P/Invoke or native addon). The TypeScript package is WebAssembly-accelerated, with automatic TypeScript fallback: its engine is built from the Rust port and gives the same results, loads by itself in Node.js and after `await ready()` in a browser, serves the batch calls of `ta-lib` and `ta-lib/abstract`, and is never loaded by `ta-lib/js` or `ta-lib/js/abstract` ([TypeScript](https://ta-lib.org/api/typescript/index.md#wasm)). All six are generated from [one definition per function](https://ta-lib.org/contribute/index.md), so names convert by a [fixed rule](https://ta-lib.org/spec/index.md#names) and a batch call takes its arguments in [the same order](https://ta-lib.org/spec/inputs-outputs/index.md#rp5) in every language, except that TypeScript takes the inputs, then one options object ([rJ2](https://ta-lib.org/spec/index.md#rj2)). Open source under the BSD license, in use since 2001. Each API page, [Rust](https://ta-lib.org/api/rust/index.md), [Java](https://ta-lib.org/api/java/index.md), [C#](https://ta-lib.org/api/csharp/index.md), [TypeScript](https://ta-lib.org/api/typescript/index.md) and [Go](https://ta-lib.org/api/go/index.md), says whether its package is published and how to add it; for C, the [C install page](https://ta-lib.org/install/c/index.md).
+- **Six native libraries, one definition.** C is the reference. Rust, Java, C#, TypeScript and Go are ports, not bindings, and do not need TA-Lib's C library (no FFI, JNI, P/Invoke or native addon to reach it). The TypeScript package is WebAssembly-accelerated, with automatic TypeScript fallback: its engine is built from the Rust port and gives the same results, loads by itself in Node.js and after `await ready()` in a browser, serves the batch calls of `ta-lib` and `ta-lib/abstract`, and is never loaded by `ta-lib/js` or `ta-lib/js/abstract` ([TypeScript](https://ta-lib.org/api/typescript/index.md#wasm)). All six are generated from [one definition per function](https://ta-lib.org/contribute/index.md), so names convert by a [fixed rule](https://ta-lib.org/spec/index.md#names) and a batch call takes its arguments in [the same order](https://ta-lib.org/spec/inputs-outputs/index.md#rp5) in every language, except that TypeScript takes the inputs, then one options object ([rJ2](https://ta-lib.org/spec/index.md#rj2)). Open source under the BSD license, in use since 2001. Each API page, [Rust](https://ta-lib.org/api/rust/index.md), [Java](https://ta-lib.org/api/java/index.md), [C#](https://ta-lib.org/api/csharp/index.md), [TypeScript](https://ta-lib.org/api/typescript/index.md) and [Go](https://ta-lib.org/api/go/index.md), says whether its package is published and how to add it; for C, the [C install page](https://ta-lib.org/install/c/index.md).
 - **Official packages.** Built from [TA-Lib/ta-lib](https://github.com/TA-Lib/ta-lib): `ta-lib` on npm (TypeScript and JavaScript, `npm install ta-lib`), `ta-lib` on crates.io (Rust), `TA-Lib` on NuGet (C#), `io.github.ta-lib:ta-lib` on Maven Central (Java) and the Go module `ta-lib.github.io/go`. The Python wrapper is `TA-Lib` on PyPI, from [ta-lib-python](https://github.com/TA-Lib/ta-lib-python).
 - **The same values in every language.** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go, except where it evaluates a transcendental function such as `exp` or `log`: there TA-Lib targets a difference below 1e-9 ([determinism](https://ta-lib.org/spec/versions/index.md#determinism)). Across machines, [compare with a tolerance](https://ta-lib.org/spec/versions/index.md#tolerance).
 - **A page per function.** `https://ta-lib.org/functions/<name>.md`, with the name in lowercase (e.g. [RSI](https://ta-lib.org/functions/rsi.md)), gives its inputs, outputs, parameters (type, default, accepted values), numerical stability and flags; the [function index](https://ta-lib.org/functions/index.md) groups them.
@@ -4330,7 +4330,7 @@ A common key is answered in every language, and the answer can differ with the l
 
 | Key | Meaning |
 |---|---|
-| `vmath.transcendental` | The vectorized math library behind the batch call of functions such as `SIN`, `EXP` and `LN`: 0 none, 1 Apple's vForce. |
+| `vmath.transcendental` | The vectorized math library behind the batch call of functions such as `SIN`, `EXP` and `LN`: 0 none, 1 Apple's vForce. C loads it in `TA_Initialize`; Rust loads it at the first call that uses it, or when asked for this key. Java, C#, TypeScript and Go have none. |
 | `count.initialize` | How many times `TA_Initialize` was called in this process. 0 in Rust, Java, C#, TypeScript and Go. |
 | `count.shutdown` | How many times `TA_Shutdown` was called in this process. 0 in Rust, Java, C#, TypeScript and Go. |
 | `wasm.engine` | TypeScript only, answered per entry. 1 when the WebAssembly engine that `ta-lib/abstract` and `ta-lib` route calls to is loaded, else 0; `ta-lib/js/abstract` and an entry with no engine always answer 0. A loaded engine still runs only the calls its routing sends it. Asking loads nothing. |
@@ -4955,15 +4955,14 @@ description: >-
 
 <div align="center" class="home-hero">
 
-<img src="/assets/images/home.png" alt="TA-Lib">
+<img class="home-light" src="/assets/images/home.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
+<img class="home-dark" src="/assets/images/home-dark.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
 
 ### Technical analysis, battle-tested since 2001
 
 </div>
 
 TA-Lib implements the standard technical analysis algorithms used across the industry, and is often the reference other libraries test their results against.
-
-Official packages of this project: `npm install ta-lib` (TypeScript and JavaScript), `cargo add ta-lib` (Rust), `dotnet add package TA-Lib` (C#), `io.github.ta-lib:ta-lib` on Maven Central (Java), `go get ta-lib.github.io/go` (Go), and `pip install TA-Lib` for the Python wrapper. For C/C++, see [Install](/install/c/).
 
 <div class="home-cards">
 <div class="home-card">
@@ -4983,6 +4982,8 @@ Official packages of this project: `npm install ta-lib` (TypeScript and JavaScri
 <p>Glue-code friendly. Function metadata drives your UI, parameter range, automation and generated bindings. <a href="/api/abstract/">Abstract API</a>.</p>
 </div>
 </div>
+
+**Install the official packages:** [C/C++](/install/c/) · [Java](/api/java/#build) · [C#](/api/csharp/#build) · [Rust](/api/rust/#build) · [TypeScript](/api/typescript/#build) · [Go](/api/go/#build) · [Python](https://pypi.org/project/TA-Lib/), and many [community wrappers](/install/#wrappers).
 
 A 30-bar simple moving average, over an array and then on a live feed:
 

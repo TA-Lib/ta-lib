@@ -9,15 +9,14 @@ description: >-
 
 <div align="center" class="home-hero">
 
-<img src="/assets/images/home.png" alt="TA-Lib">
+<img class="home-light" src="/assets/images/home.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
+<img class="home-dark" src="/assets/images/home-dark.svg" alt="TA-Lib" width="733" height="230" fetchpriority="high">
 
 ### Technical analysis, battle-tested since 2001
 
 </div>
 
 TA-Lib implements the standard technical analysis algorithms used across the industry, and is often the reference other libraries test their results against.
-
-Official packages of this project: `npm install ta-lib` (TypeScript and JavaScript), `cargo add ta-lib` (Rust), `dotnet add package TA-Lib` (C#), `io.github.ta-lib:ta-lib` on Maven Central (Java), `go get ta-lib.github.io/go` (Go), and `pip install TA-Lib` for the Python wrapper. For C/C++, see [Install](/install/c/).
 
 <div class="home-cards">
 <div class="home-card">
@@ -37,6 +36,8 @@ Official packages of this project: `npm install ta-lib` (TypeScript and JavaScri
 <p>Glue-code friendly. Function metadata drives your UI, parameter range, automation and generated bindings. <a href="/api/abstract/">Abstract API</a>.</p>
 </div>
 </div>
+
+**Install the official packages:** [C/C++](/install/c/) · [Java](/api/java/#build) · [C#](/api/csharp/#build) · [Rust](/api/rust/#build) · [TypeScript](/api/typescript/#build) · [Go](/api/go/#build) · [Python](https://pypi.org/project/TA-Lib/), and many [community wrappers](/install/#wrappers).
 
 A 30-bar simple moving average, over an array and then on a live feed:
 

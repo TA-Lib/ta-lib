@@ -101,7 +101,7 @@ A common key is answered in every language, and the answer can differ with the l
 
 | Key | Meaning |
 |---|---|
-| `vmath.transcendental` | The vectorized math library behind the batch call of functions such as `SIN`, `EXP` and `LN`: 0 none, 1 Apple's vForce. |
+| `vmath.transcendental` | The vectorized math library behind the batch call of functions such as `SIN`, `EXP` and `LN`: 0 none, 1 Apple's vForce. C loads it in `TA_Initialize`; Rust loads it at the first call that uses it, or when asked for this key. Java, C#, TypeScript and Go have none. |
 | `count.initialize` | How many times `TA_Initialize` was called in this process. 0 in Rust, Java, C#, TypeScript and Go. |
 | `count.shutdown` | How many times `TA_Shutdown` was called in this process. 0 in Rust, Java, C#, TypeScript and Go. |
 | `wasm.engine` | TypeScript only, answered per entry. 1 when the WebAssembly engine that `ta-lib/abstract` and `ta-lib` route calls to is loaded, else 0; `ta-lib/js/abstract` and an entry with no engine always answer 0. A loaded engine still runs only the calls its routing sends it. Asking loads nothing. |
