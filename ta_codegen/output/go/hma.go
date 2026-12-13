@@ -657,20 +657,18 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var ringPosL_trailingIdxFull int32
 		var ringPosL_trailingIdxHalf int32
 		var ringCapL_trailingIdxFull int32
 		var ringCapL_trailingIdxHalf int32
 		var lookbackFull int32
-		var periodSubFull float64
-		var periodSumFull float64
 		var winCap_jFull int32
 		var winPos_jFull int32
 		var win_jFull_inReal []float64
 		var lookbackHalf int32
-		var periodSumHalf float64
-		var subHalf float64
 		var winCap_jHalf int32
 		var winPos_jHalf int32
 		var win_jHalf_inReal []float64
@@ -685,12 +683,10 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		sp.barsUntilAnchorFull -= 1
 		if sp.barsUntilAnchorFull <= 0 {
 			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
-			sp.periodSubFull = 0.0
-			sp.periodSumFull = 0.0
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
-			periodSubFull = sp.periodSubFull
-			periodSumFull = sp.periodSumFull
 			winCap_jFull = sp.winCap_jFull
 			winPos_jFull = sp.winPos_jFull
 			win_jFull_inReal = sp.win_jFull_inReal
@@ -702,12 +698,12 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 					_T10 = winPos_jFull + winCap_jFull - jFull
 				}
 				tempReal2 = win_jFull_inReal[_T10]
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSubFull = periodSubFull
-			sp.periodSumFull = periodSumFull
+			sp.periodSubFull = windowSub
+			sp.periodSumFull = windowSum
 		} else {
 			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
 			sp.periodSubFull += tempReal - tempReal2
@@ -717,12 +713,10 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		sp.barsUntilAnchorHalf -= 1
 		if sp.barsUntilAnchorHalf <= 0 {
 			sp.barsUntilAnchorHalf = 6 * sp.halfPeriod
-			sp.subHalf = 0.0
-			sp.periodSumHalf = 0.0
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
-			periodSumHalf = sp.periodSumHalf
-			subHalf = sp.subHalf
 			winCap_jHalf = sp.winCap_jHalf
 			winPos_jHalf = sp.winPos_jHalf
 			win_jHalf_inReal = sp.win_jHalf_inReal
@@ -734,12 +728,12 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 					_T11 = winPos_jHalf + winCap_jHalf - jHalf
 				}
 				tempReal2 = win_jHalf_inReal[_T11]
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSumHalf = periodSumHalf
-			sp.subHalf = subHalf
+			sp.subHalf = windowSub
+			sp.periodSumHalf = windowSum
 		} else {
 			sp.periodSumHalf -= sp.subHalf - float64(tempReal*float64(sp.halfPeriod))
 			sp.subHalf += tempReal - tempReal2
@@ -888,6 +882,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
 		var winCap_jFull int32
@@ -921,8 +916,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull]
 		barsUntilAnchorFull -= 1
 		if barsUntilAnchorFull <= 0 {
-			periodSubFull = 0.0
-			periodSumFull = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			winCap_jFull = sp.winCap_jFull
@@ -948,10 +942,10 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 					_T5 = pkVal0
 				}
 				tempReal2 = _T5
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumFull = windowSum
 		} else {
 			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
 			periodSubFull += tempReal - tempReal2
@@ -960,8 +954,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf]
 		barsUntilAnchorHalf -= 1
 		if barsUntilAnchorHalf <= 0 {
-			subHalf = 0.0
-			periodSumHalf = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
 			winCap_jHalf = sp.winCap_jHalf
@@ -987,10 +980,10 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 					_T8 = pkVal1
 				}
 				tempReal2 = _T8
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumHalf = windowSum
 		} else {
 			periodSumHalf -= subHalf - float64(tempReal*float64(sp.halfPeriod))
 			subHalf += tempReal - tempReal2
@@ -1268,6 +1261,8 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var barsUntilAnchorHalf int32
 		var barsUntilAnchorSqrt int32
 		var tempReal2 float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var dRing []float64
 		var dRing_Idx int32
@@ -1369,15 +1364,17 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 			barsUntilAnchorFull -= 1
 			if barsUntilAnchorFull <= 0 {
 				barsUntilAnchorFull = 6 * optInTimePeriod
-				periodSubFull = 0.0
-				periodSumFull = 0.0
+				windowSub = 0.0
+				windowSum = 0.0
 				rw = 1.0
 				for jFull = today - lookbackFull; jFull <= today; jFull += 1 {
 					tempReal2 = inReal[jFull]
-					periodSubFull += tempReal2
-					periodSumFull += float64(tempReal2 * rw)
+					windowSub += tempReal2
+					windowSum += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+				periodSubFull = windowSub
+				periodSumFull = windowSum
 			} else {
 				periodSumFull -= periodSubFull - float64(tempReal*float64(optInTimePeriod))
 				periodSubFull += tempReal - tempReal2
@@ -1388,15 +1385,17 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 			barsUntilAnchorHalf -= 1
 			if barsUntilAnchorHalf <= 0 {
 				barsUntilAnchorHalf = 6 * halfPeriod
-				subHalf = 0.0
-				periodSumHalf = 0.0
+				windowSub = 0.0
+				windowSum = 0.0
 				rw = 1.0
 				for jHalf = today - lookbackHalf; jHalf <= today; jHalf += 1 {
 					tempReal2 = inReal[jHalf]
-					subHalf += tempReal2
-					periodSumHalf += float64(tempReal2 * rw)
+					windowSub += tempReal2
+					windowSum += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+				subHalf = windowSub
+				periodSumHalf = windowSum
 			} else {
 				periodSumHalf -= subHalf - float64(tempReal*float64(halfPeriod))
 				subHalf += tempReal - tempReal2
@@ -1629,13 +1628,11 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
-		var periodSubFull float64
-		var periodSumFull float64
 		var lookbackHalf int32
-		var periodSumHalf float64
-		var subHalf float64
 		var cb_dRing []float64
 		var periodSubSqrt float64
 		var periodSumSqrt float64
@@ -1645,20 +1642,18 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		sp.barsUntilAnchorFull -= 1
 		if sp.barsUntilAnchorFull <= 0 {
 			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
-			sp.periodSubFull = 0.0
-			sp.periodSumFull = 0.0
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
-			periodSubFull = sp.periodSubFull
-			periodSumFull = sp.periodSumFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
 				tempReal2 = tape[(tapeBase-jFull)&tapeMask]
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSubFull = periodSubFull
-			sp.periodSumFull = periodSumFull
+			sp.periodSubFull = windowSub
+			sp.periodSumFull = windowSum
 		} else {
 			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
 			sp.periodSubFull += tempReal - tempReal2
@@ -1668,20 +1663,18 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		sp.barsUntilAnchorHalf -= 1
 		if sp.barsUntilAnchorHalf <= 0 {
 			sp.barsUntilAnchorHalf = 6 * sp.halfPeriod
-			sp.subHalf = 0.0
-			sp.periodSumHalf = 0.0
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
-			periodSumHalf = sp.periodSumHalf
-			subHalf = sp.subHalf
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
 				tempReal2 = tape[(tapeBase-jHalf)&tapeMask]
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSumHalf = periodSumHalf
-			sp.subHalf = subHalf
+			sp.subHalf = windowSub
+			sp.periodSumHalf = windowSum
 		} else {
 			sp.periodSumHalf -= sp.subHalf - float64(tempReal*float64(sp.halfPeriod))
 			sp.subHalf += tempReal - tempReal2
@@ -1780,6 +1773,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
 		var lookbackHalf int32
@@ -1803,8 +1797,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxFull)&tapeMask]
 		barsUntilAnchorFull -= 1
 		if barsUntilAnchorFull <= 0 {
-			periodSubFull = 0.0
-			periodSumFull = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
@@ -1815,10 +1808,10 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 					_T13 = pkVal0
 				}
 				tempReal2 = _T13
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumFull = windowSum
 		} else {
 			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
 			periodSubFull += tempReal - tempReal2
@@ -1827,8 +1820,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxHalf)&tapeMask]
 		barsUntilAnchorHalf -= 1
 		if barsUntilAnchorHalf <= 0 {
-			subHalf = 0.0
-			periodSumHalf = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
@@ -1839,10 +1831,10 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 					_T14 = pkVal0
 				}
 				tempReal2 = _T14
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumHalf = windowSum
 		} else {
 			periodSumHalf -= subHalf - float64(tempReal*float64(sp.halfPeriod))
 			subHalf += tempReal - tempReal2

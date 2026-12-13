@@ -14,6 +14,7 @@
  *  082426 MF,CC Fix #255. Re-anchor the running sums: every 32*period bars,
  *               and on the bar a large value leaves the window.
  *  121226 MF,CC Fix #692. Faster: each total changes in one step per bar.
+ *  121226 MF,CC Streaming: rebuild the totals in locals (MSVC miscompile).
  *
  */
 
@@ -152,6 +153,7 @@ TA_RetCode wma_ALT1(int startIdx, int endIdx,
     * bar stored as two, which stalls every Update.
     */
    double trailingValue, periodSum, periodSub, tempReal, weight, divider;
+   double windowSub, windowSum;
    int lookbackTotal;
 
    lookbackTotal = optInTimePeriod-1;
@@ -211,16 +213,21 @@ TA_RetCode wma_ALT1(int startIdx, int endIdx,
       if( TA_UNLIKELY(barsUntilAnchor <= 0) )
       {
          barsUntilAnchor = 6 * optInTimePeriod;
-         periodSub = 0.0;
-         periodSum = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          weight = 1.0;
          for( j = inIdx - lookbackTotal; j <= inIdx; j++ )
          {
             tempReal = inReal[j];
-            periodSub += tempReal;
-            periodSum += tempReal*weight;
+            windowSub += tempReal;
+            windowSum += tempReal*weight;
             weight++;
          }
+         periodSub = windowSub;
+         periodSum = windowSum;
       }
       else
       {

@@ -19,6 +19,7 @@
  *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
  *                unlikely re-anchors (PR #565).
  *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
+ *  121226 MF,CC  Streaming: rebuild the totals in locals (MSVC miscompile).
  *
  */
 
@@ -432,7 +433,7 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
    double tempReal, fullOut, halfOut, diffReal;
    int jFull, jHalf, q, ringWalk, lookbackFull, lookbackHalf;
    int barsUntilAnchorFull, barsUntilAnchorHalf, barsUntilAnchorSqrt;
-   double tempReal2;
+   double tempReal2, windowSub, windowSum;
    /* Double: an integer weight slows the Rust loop. */
    double rw;
 
@@ -638,16 +639,21 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
          if( TA_UNLIKELY(barsUntilAnchorFull <= 0) )
          {
             barsUntilAnchorFull = 6 * optInTimePeriod;
-            periodSubFull = 0.0;
-            periodSumFull = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jFull = today - lookbackFull; jFull <= today; jFull++ )
             {
                tempReal2 = inReal[jFull];
-               periodSubFull += tempReal2;
-               periodSumFull += tempReal2*rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2*rw;
                rw++;
             }
+            periodSubFull = windowSub;
+            periodSumFull = windowSum;
          }
          else
          {
@@ -662,16 +668,18 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
          if( TA_UNLIKELY(barsUntilAnchorHalf <= 0) )
          {
             barsUntilAnchorHalf = 6 * halfPeriod;
-            subHalf = 0.0;
-            periodSumHalf = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jHalf = today - lookbackHalf; jHalf <= today; jHalf++ )
             {
                tempReal2 = inReal[jHalf];
-               subHalf += tempReal2;
-               periodSumHalf += tempReal2*rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2*rw;
                rw++;
             }
+            subHalf = windowSub;
+            periodSumHalf = windowSum;
          }
          else
          {

@@ -316,11 +316,11 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 	var j int32
 	var tempReal float64
 	var weight float64
+	var windowSub float64
+	var windowSum float64
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
 	var lookbackTotal int32
-	var periodSub float64
-	var periodSum float64
 	var winCap_j int32
 	var winPos_j int32
 	var win_j_inReal []float64
@@ -332,12 +332,10 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 	sp.barsUntilAnchor -= 1
 	if sp.barsUntilAnchor <= 0 {
 		sp.barsUntilAnchor = 6 * sp.optInTimePeriod
-		sp.periodSub = 0.0
-		sp.periodSum = 0.0
+		windowSub = 0.0
+		windowSum = 0.0
 		weight = 1.0
 		lookbackTotal = sp.lookbackTotal
-		periodSub = sp.periodSub
-		periodSum = sp.periodSum
 		winCap_j = sp.winCap_j
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
@@ -349,12 +347,12 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 				_T3 = winPos_j + winCap_j - j
 			}
 			tempReal = win_j_inReal[_T3]
-			periodSub += tempReal
-			periodSum += float64(tempReal * weight)
+			windowSub += tempReal
+			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
-		sp.periodSub = periodSub
-		sp.periodSum = periodSum
+		sp.periodSub = windowSub
+		sp.periodSum = windowSum
 	} else {
 		tempReal = inReal
 		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
@@ -386,6 +384,7 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	var j int32
 	var tempReal float64
 	var weight float64
+	var windowSum float64
 	var lookbackTotal int32
 	var winCap_j int32
 	var winPos_j int32
@@ -405,8 +404,7 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	pkVal0 = inReal
 	barsUntilAnchor -= 1
 	if barsUntilAnchor <= 0 {
-		periodSub = 0.0
-		periodSum = 0.0
+		windowSum = 0.0
 		weight = 1.0
 		lookbackTotal = sp.lookbackTotal
 		winCap_j = sp.winCap_j
@@ -432,10 +430,10 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 				_T2 = pkVal0
 			}
 			tempReal = _T2
-			periodSub += tempReal
-			periodSum += float64(tempReal * weight)
+			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
+		periodSum = windowSum
 	} else {
 		tempReal = inReal
 		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))
@@ -471,6 +469,8 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 	var tempReal float64
 	var weight float64
 	var divider float64
+	var windowSub float64
+	var windowSum float64
 	var lookbackTotal int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -541,15 +541,17 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 		barsUntilAnchor -= 1
 		if barsUntilAnchor <= 0 {
 			barsUntilAnchor = 6 * optInTimePeriod
-			periodSub = 0.0
-			periodSum = 0.0
+			windowSub = 0.0
+			windowSum = 0.0
 			weight = 1.0
 			for j = inIdx - lookbackTotal; j <= inIdx; j += 1 {
 				tempReal = inReal[j]
-				periodSub += tempReal
-				periodSum += float64(tempReal * weight)
+				windowSub += tempReal
+				windowSum += float64(tempReal * weight)
 				weight += 1.0
 			}
+			periodSub = windowSub
+			periodSum = windowSum
 		} else {
 			tempReal = inReal[inIdx]
 			periodSum -= periodSub - float64(tempReal*float64(optInTimePeriod))
@@ -677,26 +679,24 @@ func wmaStepTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	var j int32
 	var tempReal float64
 	var weight float64
+	var windowSub float64
+	var windowSum float64
 	var lookbackTotal int32
-	var periodSub float64
-	var periodSum float64
 	sp.barsUntilAnchor -= 1
 	if sp.barsUntilAnchor <= 0 {
 		sp.barsUntilAnchor = 6 * sp.optInTimePeriod
-		sp.periodSub = 0.0
-		sp.periodSum = 0.0
+		windowSub = 0.0
+		windowSum = 0.0
 		weight = 1.0
 		lookbackTotal = sp.lookbackTotal
-		periodSub = sp.periodSub
-		periodSum = sp.periodSum
 		for j = lookbackTotal; j >= 0; j -= 1 {
 			tempReal = tape[(tapeBase-j)&tapeMask]
-			periodSub += tempReal
-			periodSum += float64(tempReal * weight)
+			windowSub += tempReal
+			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
-		sp.periodSub = periodSub
-		sp.periodSum = periodSum
+		sp.periodSub = windowSub
+		sp.periodSum = windowSum
 	} else {
 		tempReal = inReal
 		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
@@ -712,6 +712,7 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	var j int32
 	var tempReal float64
 	var weight float64
+	var windowSum float64
 	var lookbackTotal int32
 	barsUntilAnchor := sp.barsUntilAnchor
 	var cur_outReal float64
@@ -724,8 +725,7 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	pkVal0 = inReal
 	barsUntilAnchor -= 1
 	if barsUntilAnchor <= 0 {
-		periodSub = 0.0
-		periodSum = 0.0
+		windowSum = 0.0
 		weight = 1.0
 		lookbackTotal = sp.lookbackTotal
 		for j = lookbackTotal; j >= 0; j -= 1 {
@@ -736,10 +736,10 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 				_T4 = pkVal0
 			}
 			tempReal = _T4
-			periodSub += tempReal
-			periodSum += float64(tempReal * weight)
+			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
+		periodSum = windowSum
 	} else {
 		tempReal = inReal
 		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))

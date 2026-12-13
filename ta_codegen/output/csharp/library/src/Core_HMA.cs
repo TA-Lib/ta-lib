@@ -61,6 +61,7 @@ public partial class Core
     *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
     *                unlikely re-anchors (PR #565).
     *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
+    *  121226 MF,CC  Streaming: rebuild the totals in locals (MSVC miscompile).
     */
    /// <summary>
    /// Number of leading input bars <c>Hma</c> consumes before it can produce its
@@ -1257,6 +1258,8 @@ public partial class Core
             int q;
             int ringWalk;
             double tempReal2;
+            double windowSub;
+            double windowSum;
             double rw;
             int barsUntilAnchorFull = sp.barsUntilAnchorFull;
             int barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -1282,16 +1285,20 @@ public partial class Core
             tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
             barsUntilAnchorFull -= 1;
             if( barsUntilAnchorFull <= 0 ) {
-               periodSubFull = 0.0;
-               periodSumFull = 0.0;
+               /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                */
+               windowSub = 0.0;
+               windowSum = 0.0;
                rw = 1.0;
                for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
                   pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
                   tempReal2 = (pkIdx0 != pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
-                  periodSubFull += tempReal2;
-                  periodSumFull += tempReal2 * rw;
+                  windowSub += tempReal2;
+                  windowSum += tempReal2 * rw;
                   rw += 1;
                }
+               periodSumFull = windowSum;
             } else {
                periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
                periodSubFull += tempReal - tempReal2;
@@ -1300,16 +1307,17 @@ public partial class Core
             tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
             barsUntilAnchorHalf -= 1;
             if( barsUntilAnchorHalf <= 0 ) {
-               subHalf = 0.0;
-               periodSumHalf = 0.0;
+               windowSub = 0.0;
+               windowSum = 0.0;
                rw = 1.0;
                for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 ) {
                   pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
                   tempReal2 = (pkIdx1 != pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
-                  subHalf += tempReal2;
-                  periodSumHalf += tempReal2 * rw;
+                  windowSub += tempReal2;
+                  windowSum += tempReal2 * rw;
                   rw += 1;
                }
+               periodSumHalf = windowSum;
             } else {
                periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
                subHalf += tempReal - tempReal2;
@@ -1423,6 +1431,8 @@ public partial class Core
          int q;
          int ringWalk;
          double tempReal2;
+         double windowSub;
+         double windowSum;
          double rw;
          int ringPosL_trailingIdxFull;
          int ringPosL_trailingIdxHalf;
@@ -1435,15 +1445,20 @@ public partial class Core
          sp.barsUntilAnchorFull -= 1;
          if( sp.barsUntilAnchorFull <= 0 ) {
             sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
-            sp.periodSubFull = 0.0;
-            sp.periodSumFull = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
                tempReal2 = sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull];
-               sp.periodSubFull += tempReal2;
-               sp.periodSumFull += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            sp.periodSubFull = windowSub;
+            sp.periodSumFull = windowSum;
          } else {
             sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
             sp.periodSubFull += tempReal - tempReal2;
@@ -1453,15 +1468,17 @@ public partial class Core
          sp.barsUntilAnchorHalf -= 1;
          if( sp.barsUntilAnchorHalf <= 0 ) {
             sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
-            sp.subHalf = 0.0;
-            sp.periodSumHalf = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 ) {
                tempReal2 = sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf];
-               sp.subHalf += tempReal2;
-               sp.periodSumHalf += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            sp.subHalf = windowSub;
+            sp.periodSumHalf = windowSum;
          } else {
             sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
             sp.subHalf += tempReal - tempReal2;
@@ -1780,6 +1797,8 @@ public partial class Core
          int barsUntilAnchorHalf;
          int barsUntilAnchorSqrt;
          double tempReal2 = 0;
+         double windowSub = 0;
+         double windowSum = 0;
          double rw = 0;
          double[] dRing = [];
          int dRing_Idx = 0;
@@ -1914,15 +1933,20 @@ public partial class Core
             barsUntilAnchorFull -= 1;
             if( barsUntilAnchorFull <= 0 ) {
                barsUntilAnchorFull = 6 * optInTimePeriod;
-               periodSubFull = 0.0;
-               periodSumFull = 0.0;
+               /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                */
+               windowSub = 0.0;
+               windowSum = 0.0;
                rw = 1.0;
                for( jFull = today - lookbackFull; jFull <= today; jFull += 1 ) {
                   tempReal2 = inReal[jFull];
-                  periodSubFull += tempReal2;
-                  periodSumFull += tempReal2 * rw;
+                  windowSub += tempReal2;
+                  windowSum += tempReal2 * rw;
                   rw += 1;
                }
+               periodSubFull = windowSub;
+               periodSumFull = windowSum;
             } else {
                periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
                periodSubFull += tempReal - tempReal2;
@@ -1933,15 +1957,17 @@ public partial class Core
             barsUntilAnchorHalf -= 1;
             if( barsUntilAnchorHalf <= 0 ) {
                barsUntilAnchorHalf = 6 * halfPeriod;
-               subHalf = 0.0;
-               periodSumHalf = 0.0;
+               windowSub = 0.0;
+               windowSum = 0.0;
                rw = 1.0;
                for( jHalf = today - lookbackHalf; jHalf <= today; jHalf += 1 ) {
                   tempReal2 = inReal[jHalf];
-                  subHalf += tempReal2;
-                  periodSumHalf += tempReal2 * rw;
+                  windowSub += tempReal2;
+                  windowSum += tempReal2 * rw;
                   rw += 1;
                }
+               subHalf = windowSub;
+               periodSumHalf = windowSum;
             } else {
                periodSumHalf -= subHalf - tempReal * halfPeriod;
                subHalf += tempReal - tempReal2;
@@ -2193,21 +2219,28 @@ public partial class Core
          int q;
          int ringWalk;
          double tempReal2;
+         double windowSub;
+         double windowSum;
          double rw;
          tempReal = inReal;
          tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
          sp.barsUntilAnchorFull -= 1;
          if( sp.barsUntilAnchorFull <= 0 ) {
             sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod;
-            sp.periodSubFull = 0.0;
-            sp.periodSumFull = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
                tempReal2 = tape[(tapeBase - jFull) & tapeMask];
-               sp.periodSubFull += tempReal2;
-               sp.periodSumFull += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            sp.periodSubFull = windowSub;
+            sp.periodSumFull = windowSum;
          } else {
             sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
             sp.periodSubFull += tempReal - tempReal2;
@@ -2217,15 +2250,17 @@ public partial class Core
          sp.barsUntilAnchorHalf -= 1;
          if( sp.barsUntilAnchorHalf <= 0 ) {
             sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
-            sp.subHalf = 0.0;
-            sp.periodSumHalf = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 ) {
                tempReal2 = tape[(tapeBase - jHalf) & tapeMask];
-               sp.subHalf += tempReal2;
-               sp.periodSumHalf += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            sp.subHalf = windowSub;
+            sp.periodSumHalf = windowSum;
          } else {
             sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
             sp.subHalf += tempReal - tempReal2;
@@ -2317,6 +2352,8 @@ public partial class Core
          int q;
          int ringWalk;
          double tempReal2;
+         double windowSub;
+         double windowSum;
          double rw;
          int barsUntilAnchorFull = sp.barsUntilAnchorFull;
          int barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -2336,15 +2373,19 @@ public partial class Core
          tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
          barsUntilAnchorFull -= 1;
          if( barsUntilAnchorFull <= 0 ) {
-            periodSubFull = 0.0;
-            periodSumFull = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
                tempReal2 = (((tapeBase - jFull) & tapeMask) != pkSlot0) ? tape[(tapeBase - jFull) & tapeMask] : pkVal0;
-               periodSubFull += tempReal2;
-               periodSumFull += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            periodSumFull = windowSum;
          } else {
             periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
             periodSubFull += tempReal - tempReal2;
@@ -2353,15 +2394,16 @@ public partial class Core
          tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
          barsUntilAnchorHalf -= 1;
          if( barsUntilAnchorHalf <= 0 ) {
-            subHalf = 0.0;
-            periodSumHalf = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 ) {
                tempReal2 = (((tapeBase - jHalf) & tapeMask) != pkSlot0) ? tape[(tapeBase - jHalf) & tapeMask] : pkVal0;
-               subHalf += tempReal2;
-               periodSumHalf += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            periodSumHalf = windowSum;
          } else {
             periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
             subHalf += tempReal - tempReal2;

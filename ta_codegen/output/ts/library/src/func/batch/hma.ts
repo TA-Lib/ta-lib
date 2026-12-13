@@ -22,6 +22,7 @@
  *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
  *                unlikely re-anchors (PR #565).
  *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
+ *  121226 MF,CC  Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';

@@ -14,6 +14,7 @@
  *  082426 MF,CC Fix #255. Re-anchor the running sums: every 32*period bars,
  *               and on the bar a large value leaves the window.
  *  121226 MF,CC Fix #692. Faster: each total changes in one step per bar.
+ *  121226 MF,CC Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
    /**
@@ -532,6 +533,8 @@
          int j;
          double tempReal;
          double weight;
+         double windowSub;
+         double windowSum;
          int barsUntilAnchor = sp.barsUntilAnchor;
          double cur_outReal;
          double periodSub = sp.periodSub;
@@ -548,16 +551,20 @@
          pkVal0 = inReal;
          barsUntilAnchor -= 1;
          if( barsUntilAnchor <= 0 ) {
-            periodSub = 0.0;
-            periodSum = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             weight = 1.0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
                pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
                tempReal = (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-               periodSub += tempReal;
-               periodSum += tempReal * weight;
+               windowSub += tempReal;
+               windowSum += tempReal * weight;
                weight += 1;
             }
+            periodSum = windowSum;
          } else {
             tempReal = inReal;
             periodSum -= periodSub - tempReal * sp.optInTimePeriod;
@@ -599,6 +606,8 @@
       int j;
       double tempReal;
       double weight;
+      double windowSub;
+      double windowSum;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
@@ -609,15 +618,20 @@
       sp.barsUntilAnchor -= 1;
       if( sp.barsUntilAnchor <= 0 ) {
          sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
-         sp.periodSub = 0.0;
-         sp.periodSum = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          weight = 1.0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
             tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-            sp.periodSub += tempReal;
-            sp.periodSum += tempReal * weight;
+            windowSub += tempReal;
+            windowSum += tempReal * weight;
             weight += 1;
          }
+         sp.periodSub = windowSub;
+         sp.periodSum = windowSum;
       } else {
          tempReal = inReal;
          sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
@@ -651,6 +665,8 @@
       double tempReal = 0;
       double weight = 0;
       double divider;
+      double windowSub = 0;
+      double windowSum = 0;
       int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
@@ -731,15 +747,20 @@
          barsUntilAnchor -= 1;
          if( barsUntilAnchor <= 0 ) {
             barsUntilAnchor = 6 * optInTimePeriod;
-            periodSub = 0.0;
-            periodSum = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             weight = 1.0;
             for( j = inIdx - lookbackTotal; j <= inIdx; j += 1 ) {
                tempReal = inReal[j];
-               periodSub += tempReal;
-               periodSum += tempReal * weight;
+               windowSub += tempReal;
+               windowSum += tempReal * weight;
                weight += 1;
             }
+            periodSub = windowSub;
+            periodSum = windowSum;
          } else {
             tempReal = inReal[inIdx];
             periodSum -= periodSub - tempReal * optInTimePeriod;
@@ -863,18 +884,25 @@
       int j;
       double tempReal;
       double weight;
+      double windowSub;
+      double windowSum;
       sp.barsUntilAnchor -= 1;
       if( sp.barsUntilAnchor <= 0 ) {
          sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
-         sp.periodSub = 0.0;
-         sp.periodSum = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          weight = 1.0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
             tempReal = tape[(tapeBase - j) & tapeMask];
-            sp.periodSub += tempReal;
-            sp.periodSum += tempReal * weight;
+            windowSub += tempReal;
+            windowSum += tempReal * weight;
             weight += 1;
          }
+         sp.periodSub = windowSub;
+         sp.periodSum = windowSum;
       } else {
          tempReal = inReal;
          sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
@@ -891,6 +919,8 @@
       int j;
       double tempReal;
       double weight;
+      double windowSub;
+      double windowSum;
       int barsUntilAnchor = sp.barsUntilAnchor;
       double cur_outReal;
       double periodSub = sp.periodSub;
@@ -902,15 +932,19 @@
       pkVal0 = inReal;
       barsUntilAnchor -= 1;
       if( barsUntilAnchor <= 0 ) {
-         periodSub = 0.0;
-         periodSum = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          weight = 1.0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
             tempReal = (((tapeBase - j) & tapeMask) != pkSlot0) ? tape[(tapeBase - j) & tapeMask] : pkVal0;
-            periodSub += tempReal;
-            periodSum += tempReal * weight;
+            windowSub += tempReal;
+            windowSum += tempReal * weight;
             weight += 1;
          }
+         periodSum = windowSum;
       } else {
          tempReal = inReal;
          periodSum -= periodSub - tempReal * sp.optInTimePeriod;

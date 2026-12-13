@@ -17,6 +17,7 @@
  *  082426 MF,CC Fix #255. Re-anchor the running sums: every 32*period bars,
  *               and on the bar a large value leaves the window.
  *  121226 MF,CC Fix #692. Faster: each total changes in one step per bar.
+ *  121226 MF,CC Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';

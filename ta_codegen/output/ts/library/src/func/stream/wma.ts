@@ -128,6 +128,7 @@ export class WmaStream {
     let j = 0;
     let tempReal = 0;
     let weight = 0;
+    let windowSum = 0;
     let barsUntilAnchor = sp.barsUntilAnchor;
     let cur_outReal = 0;
     let periodSub = sp.periodSub;
@@ -144,16 +145,18 @@ export class WmaStream {
     pkVal0 = inReal;
     barsUntilAnchor -= 1;
     if (barsUntilAnchor <= 0) {
-      periodSub = 0.0;
-      periodSum = 0.0;
+      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+       */
+      windowSum = 0.0;
       weight = 1.0;
       for (j = sp.lookbackTotal; j >= 0; j -= 1) {
         pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
         tempReal = (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-        periodSub += tempReal;
-        periodSum += tempReal * weight;
+        windowSum += tempReal * weight;
         weight += 1;
       }
+      periodSum = windowSum;
     } else {
       tempReal = inReal;
       periodSum -= periodSub - tempReal * sp.optInTimePeriod;
@@ -201,6 +204,8 @@ function wmaStepImpl(sp: WmaStream, inReal: number): void {
   let j = 0;
   let tempReal = 0;
   let weight = 0;
+  let windowSub = 0;
+  let windowSum = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
   if (sp.optInTimePeriod === 1) {
@@ -211,15 +216,20 @@ function wmaStepImpl(sp: WmaStream, inReal: number): void {
   sp.barsUntilAnchor -= 1;
   if (sp.barsUntilAnchor <= 0) {
     sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
-    sp.periodSub = 0.0;
-    sp.periodSum = 0.0;
+    /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+     * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+     */
+    windowSub = 0.0;
+    windowSum = 0.0;
     weight = 1.0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-      sp.periodSub += tempReal;
-      sp.periodSum += tempReal * weight;
+      windowSub += tempReal;
+      windowSum += tempReal * weight;
       weight += 1;
     }
+    sp.periodSub = windowSub;
+    sp.periodSum = windowSum;
   } else {
     tempReal = inReal;
     sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
@@ -262,6 +272,8 @@ function wmaOpenImpl(
   let tempReal = 0;
   let weight = 0;
   let divider = 0;
+  let windowSub = 0;
+  let windowSum = 0;
   let lookbackTotal = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -344,15 +356,20 @@ function wmaOpenImpl(
     barsUntilAnchor -= 1;
     if (barsUntilAnchor <= 0) {
       barsUntilAnchor = ((6 * optInTimePeriod) | 0);
-      periodSub = 0.0;
-      periodSum = 0.0;
+      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+       */
+      windowSub = 0.0;
+      windowSum = 0.0;
       weight = 1.0;
       for (j = inIdx - lookbackTotal; j <= inIdx; j += 1) {
         tempReal = inReal[j];
-        periodSub += tempReal;
-        periodSum += tempReal * weight;
+        windowSub += tempReal;
+        windowSum += tempReal * weight;
         weight += 1;
       }
+      periodSub = windowSub;
+      periodSum = windowSum;
     } else {
       tempReal = inReal[inIdx];
       periodSum -= periodSub - tempReal * optInTimePeriod;
@@ -563,18 +580,25 @@ export function wmaStepTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
   let j = 0;
   let tempReal = 0;
   let weight = 0;
+  let windowSub = 0;
+  let windowSum = 0;
   sp.barsUntilAnchor -= 1;
   if (sp.barsUntilAnchor <= 0) {
     sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
-    sp.periodSub = 0.0;
-    sp.periodSum = 0.0;
+    /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+     * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+     */
+    windowSub = 0.0;
+    windowSum = 0.0;
     weight = 1.0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = tape[(tapeBase - j) & tapeMask];
-      sp.periodSub += tempReal;
-      sp.periodSum += tempReal * weight;
+      windowSub += tempReal;
+      windowSum += tempReal * weight;
       weight += 1;
     }
+    sp.periodSub = windowSub;
+    sp.periodSum = windowSum;
   } else {
     tempReal = inReal;
     sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
@@ -592,6 +616,7 @@ export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
   let j = 0;
   let tempReal = 0;
   let weight = 0;
+  let windowSum = 0;
   let barsUntilAnchor = sp.barsUntilAnchor;
   let cur_outReal = 0;
   let periodSub = sp.periodSub;
@@ -603,15 +628,17 @@ export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
   pkVal0 = inReal;
   barsUntilAnchor -= 1;
   if (barsUntilAnchor <= 0) {
-    periodSub = 0.0;
-    periodSum = 0.0;
+    /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+     * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+     */
+    windowSum = 0.0;
     weight = 1.0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
       tempReal = (((tapeBase - j) & tapeMask) !== pkSlot0) ? tape[(tapeBase - j) & tapeMask] : pkVal0;
-      periodSub += tempReal;
-      periodSum += tempReal * weight;
+      windowSum += tempReal * weight;
       weight += 1;
     }
+    periodSum = windowSum;
   } else {
     tempReal = inReal;
     periodSum -= periodSub - tempReal * sp.optInTimePeriod;

@@ -217,6 +217,7 @@ export class HmaStream {
       let q = 0;
       let ringWalk = 0;
       let tempReal2 = 0;
+      let windowSum = 0;
       let rw = 0;
       let barsUntilAnchorFull = sp.barsUntilAnchorFull;
       let barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -242,16 +243,18 @@ export class HmaStream {
       tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
       barsUntilAnchorFull -= 1;
       if (barsUntilAnchorFull <= 0) {
-        periodSubFull = 0.0;
-        periodSumFull = 0.0;
+        /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+         * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+         */
+        windowSum = 0.0;
         rw = 1.0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
           pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
           tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
-          periodSubFull += tempReal2;
-          periodSumFull += tempReal2 * rw;
+          windowSum += tempReal2 * rw;
           rw += 1;
         }
+        periodSumFull = windowSum;
       } else {
         periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
         periodSubFull += tempReal - tempReal2;
@@ -260,16 +263,15 @@ export class HmaStream {
       tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
       barsUntilAnchorHalf -= 1;
       if (barsUntilAnchorHalf <= 0) {
-        subHalf = 0.0;
-        periodSumHalf = 0.0;
+        windowSum = 0.0;
         rw = 1.0;
         for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
           pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
           tempReal2 = (pkIdx1 !== pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
-          subHalf += tempReal2;
-          periodSumHalf += tempReal2 * rw;
+          windowSum += tempReal2 * rw;
           rw += 1;
         }
+        periodSumHalf = windowSum;
       } else {
         periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
         subHalf += tempReal - tempReal2;
@@ -417,6 +419,8 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
     let q = 0;
     let ringWalk = 0;
     let tempReal2 = 0;
+    let windowSub = 0;
+    let windowSum = 0;
     let rw = 0;
     let ringPosL_trailingIdxFull = 0;
     let ringPosL_trailingIdxHalf = 0;
@@ -429,15 +433,20 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
     sp.barsUntilAnchorFull -= 1;
     if (sp.barsUntilAnchorFull <= 0) {
       sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
-      sp.periodSubFull = 0.0;
-      sp.periodSumFull = 0.0;
+      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+       */
+      windowSub = 0.0;
+      windowSum = 0.0;
       rw = 1.0;
       for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
         tempReal2 = sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull];
-        sp.periodSubFull += tempReal2;
-        sp.periodSumFull += tempReal2 * rw;
+        windowSub += tempReal2;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      sp.periodSubFull = windowSub;
+      sp.periodSumFull = windowSum;
     } else {
       sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
       sp.periodSubFull += tempReal - tempReal2;
@@ -447,15 +456,17 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
     sp.barsUntilAnchorHalf -= 1;
     if (sp.barsUntilAnchorHalf <= 0) {
       sp.barsUntilAnchorHalf = ((6 * sp.halfPeriod) | 0);
-      sp.subHalf = 0.0;
-      sp.periodSumHalf = 0.0;
+      windowSub = 0.0;
+      windowSum = 0.0;
       rw = 1.0;
       for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
         tempReal2 = sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf];
-        sp.subHalf += tempReal2;
-        sp.periodSumHalf += tempReal2 * rw;
+        windowSub += tempReal2;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      sp.subHalf = windowSub;
+      sp.periodSumHalf = windowSum;
     } else {
       sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
       sp.subHalf += tempReal - tempReal2;
@@ -777,6 +788,8 @@ function hmaOpenImpl(
     let barsUntilAnchorHalf = 0;
     let barsUntilAnchorSqrt = 0;
     let tempReal2 = 0;
+    let windowSub = 0;
+    let windowSum = 0;
     let rw = 0;
     let dRing!: Float64Array;
     let dRing_Idx = 0;
@@ -915,15 +928,20 @@ function hmaOpenImpl(
       barsUntilAnchorFull -= 1;
       if (barsUntilAnchorFull <= 0) {
         barsUntilAnchorFull = ((6 * optInTimePeriod) | 0);
-        periodSubFull = 0.0;
-        periodSumFull = 0.0;
+        /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+         * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+         */
+        windowSub = 0.0;
+        windowSum = 0.0;
         rw = 1.0;
         for (jFull = today - lookbackFull; jFull <= today; jFull += 1) {
           tempReal2 = inReal[jFull];
-          periodSubFull += tempReal2;
-          periodSumFull += tempReal2 * rw;
+          windowSub += tempReal2;
+          windowSum += tempReal2 * rw;
           rw += 1;
         }
+        periodSubFull = windowSub;
+        periodSumFull = windowSum;
       } else {
         periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
         periodSubFull += tempReal - tempReal2;
@@ -934,15 +952,17 @@ function hmaOpenImpl(
       barsUntilAnchorHalf -= 1;
       if (barsUntilAnchorHalf <= 0) {
         barsUntilAnchorHalf = ((6 * halfPeriod) | 0);
-        subHalf = 0.0;
-        periodSumHalf = 0.0;
+        windowSub = 0.0;
+        windowSum = 0.0;
         rw = 1.0;
         for (jHalf = today - lookbackHalf; jHalf <= today; jHalf += 1) {
           tempReal2 = inReal[jHalf];
-          subHalf += tempReal2;
-          periodSumHalf += tempReal2 * rw;
+          windowSub += tempReal2;
+          windowSum += tempReal2 * rw;
           rw += 1;
         }
+        subHalf = windowSub;
+        periodSumHalf = windowSum;
       } else {
         periodSumHalf -= subHalf - tempReal * halfPeriod;
         subHalf += tempReal - tempReal2;
@@ -1254,21 +1274,28 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     let q = 0;
     let ringWalk = 0;
     let tempReal2 = 0;
+    let windowSub = 0;
+    let windowSum = 0;
     let rw = 0;
     tempReal = inReal;
     tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
     sp.barsUntilAnchorFull -= 1;
     if (sp.barsUntilAnchorFull <= 0) {
       sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
-      sp.periodSubFull = 0.0;
-      sp.periodSumFull = 0.0;
+      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+       */
+      windowSub = 0.0;
+      windowSum = 0.0;
       rw = 1.0;
       for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
         tempReal2 = tape[(tapeBase - jFull) & tapeMask];
-        sp.periodSubFull += tempReal2;
-        sp.periodSumFull += tempReal2 * rw;
+        windowSub += tempReal2;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      sp.periodSubFull = windowSub;
+      sp.periodSumFull = windowSum;
     } else {
       sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
       sp.periodSubFull += tempReal - tempReal2;
@@ -1278,15 +1305,17 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     sp.barsUntilAnchorHalf -= 1;
     if (sp.barsUntilAnchorHalf <= 0) {
       sp.barsUntilAnchorHalf = ((6 * sp.halfPeriod) | 0);
-      sp.subHalf = 0.0;
-      sp.periodSumHalf = 0.0;
+      windowSub = 0.0;
+      windowSum = 0.0;
       rw = 1.0;
       for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
         tempReal2 = tape[(tapeBase - jHalf) & tapeMask];
-        sp.subHalf += tempReal2;
-        sp.periodSumHalf += tempReal2 * rw;
+        windowSub += tempReal2;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      sp.subHalf = windowSub;
+      sp.periodSumHalf = windowSum;
     } else {
       sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
       sp.subHalf += tempReal - tempReal2;
@@ -1378,6 +1407,7 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     let q = 0;
     let ringWalk = 0;
     let tempReal2 = 0;
+    let windowSum = 0;
     let rw = 0;
     let barsUntilAnchorFull = sp.barsUntilAnchorFull;
     let barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -1397,15 +1427,17 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
     barsUntilAnchorFull -= 1;
     if (barsUntilAnchorFull <= 0) {
-      periodSubFull = 0.0;
-      periodSumFull = 0.0;
+      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+       */
+      windowSum = 0.0;
       rw = 1.0;
       for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
         tempReal2 = (((tapeBase - jFull) & tapeMask) !== pkSlot0) ? tape[(tapeBase - jFull) & tapeMask] : pkVal0;
-        periodSubFull += tempReal2;
-        periodSumFull += tempReal2 * rw;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      periodSumFull = windowSum;
     } else {
       periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
       periodSubFull += tempReal - tempReal2;
@@ -1414,15 +1446,14 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
     barsUntilAnchorHalf -= 1;
     if (barsUntilAnchorHalf <= 0) {
-      subHalf = 0.0;
-      periodSumHalf = 0.0;
+      windowSum = 0.0;
       rw = 1.0;
       for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
         tempReal2 = (((tapeBase - jHalf) & tapeMask) !== pkSlot0) ? tape[(tapeBase - jHalf) & tapeMask] : pkVal0;
-        subHalf += tempReal2;
-        periodSumHalf += tempReal2 * rw;
+        windowSum += tempReal2 * rw;
         rw += 1;
       }
+      periodSumHalf = windowSum;
     } else {
       periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
       subHalf += tempReal - tempReal2;

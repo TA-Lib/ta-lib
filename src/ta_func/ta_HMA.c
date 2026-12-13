@@ -63,6 +63,7 @@
  *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
  *                unlikely re-anchors (PR #565).
  *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
+ *  121226 MF,CC  Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
 TA_LIB_API int TA_HMA_Lookback( int optInTimePeriod )
@@ -997,6 +998,8 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       int q;
       int ringWalk;
       double tempReal2;
+      double windowSub;
+      double windowSum;
       double rw;
       int ringPosL_trailingIdxFull;
       int ringPosL_trailingIdxHalf;
@@ -1013,16 +1016,21 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       if( TA_UNLIKELY(sp->barsUntilAnchorFull <= 0) )
       {
          sp->barsUntilAnchorFull = 6 * sp->optInTimePeriod;
-         sp->periodSubFull = 0.0;
-         sp->periodSumFull = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
             tempReal2 = sp->win_jFull_inReal[(sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull];
-            sp->periodSubFull += tempReal2;
-            sp->periodSumFull += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         sp->periodSubFull = windowSub;
+         sp->periodSumFull = windowSum;
       } else 
       {
          sp->periodSumFull -= sp->periodSubFull - tempReal * sp->optInTimePeriod;
@@ -1034,16 +1042,18 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       if( TA_UNLIKELY(sp->barsUntilAnchorHalf <= 0) )
       {
          sp->barsUntilAnchorHalf = 6 * sp->halfPeriod;
-         sp->subHalf = 0.0;
-         sp->periodSumHalf = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jHalf = sp->lookbackHalf; jHalf >= 0; jHalf -= 1 )
          {
             tempReal2 = sp->win_jHalf_inReal[(sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf];
-            sp->subHalf += tempReal2;
-            sp->periodSumHalf += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         sp->subHalf = windowSub;
+         sp->periodSumHalf = windowSum;
       } else 
       {
          sp->periodSumHalf -= sp->subHalf - tempReal * sp->halfPeriod;
@@ -1354,6 +1364,8 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
       int barsUntilAnchorHalf = 0;
       int barsUntilAnchorSqrt = 0;
       double tempReal2;
+      double windowSub;
+      double windowSum;
       /* Double: an integer weight slows the Rust loop. */
       double rw;
       halfPeriod = optInTimePeriod / 2;
@@ -1507,16 +1519,21 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
          if( TA_UNLIKELY(barsUntilAnchorFull <= 0) )
          {
             barsUntilAnchorFull = 6 * optInTimePeriod;
-            periodSubFull = 0.0;
-            periodSumFull = 0.0;
+            /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+             * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+             */
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jFull = today - lookbackFull; jFull <= today; jFull += 1 )
             {
                tempReal2 = inReal[jFull];
-               periodSubFull += tempReal2;
-               periodSumFull += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            periodSubFull = windowSub;
+            periodSumFull = windowSum;
          } else 
          {
             periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
@@ -1529,16 +1546,18 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
          if( TA_UNLIKELY(barsUntilAnchorHalf <= 0) )
          {
             barsUntilAnchorHalf = 6 * halfPeriod;
-            subHalf = 0.0;
-            periodSumHalf = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             for( jHalf = today - lookbackHalf; jHalf <= today; jHalf += 1 )
             {
                tempReal2 = inReal[jHalf];
-               subHalf += tempReal2;
-               periodSumHalf += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
+            subHalf = windowSub;
+            periodSumHalf = windowSum;
          } else 
          {
             periodSumHalf -= subHalf - tempReal * halfPeriod;
@@ -1814,6 +1833,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       int q;
       int ringWalk;
       double tempReal2;
+      double windowSub;
+      double windowSum;
       double rw;
       int barsUntilAnchorFull;
       int barsUntilAnchorHalf;
@@ -1860,16 +1881,21 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       if( barsUntilAnchorFull <= 0 )
       {
          barsUntilAnchorFull = 6 * sp->optInTimePeriod;
-         periodSubFull = 0.0;
-         periodSumFull = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
             tempReal2 = (((sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull) != pkSlot0) ? win_jFull_inReal[(sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull] : pkVal0;
-            periodSubFull += tempReal2;
-            periodSumFull += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         periodSubFull = windowSub;
+         periodSumFull = windowSum;
       } else 
       {
          periodSumFull -= periodSubFull - tempReal * sp->optInTimePeriod;
@@ -1881,16 +1907,18 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       if( barsUntilAnchorHalf <= 0 )
       {
          barsUntilAnchorHalf = 6 * sp->halfPeriod;
-         subHalf = 0.0;
-         periodSumHalf = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jHalf = sp->lookbackHalf; jHalf >= 0; jHalf -= 1 )
          {
             tempReal2 = (((sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf) != pkSlot1) ? win_jHalf_inReal[(sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf] : pkVal1;
-            subHalf += tempReal2;
-            periodSumHalf += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         subHalf = windowSub;
+         periodSumHalf = windowSum;
       } else 
       {
          periodSumHalf -= subHalf - tempReal * sp->halfPeriod;
@@ -1994,6 +2022,8 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       int q;
       int ringWalk;
       double tempReal2;
+      double windowSub;
+      double windowSum;
       double rw;
       double periodSumSqrt;
 
@@ -2004,16 +2034,21 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       if( TA_UNLIKELY(sp->barsUntilAnchorFull <= 0) )
       {
          sp->barsUntilAnchorFull = 6 * sp->optInTimePeriod;
-         sp->periodSubFull = 0.0;
-         sp->periodSumFull = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
             tempReal2 = tape[(tapeBase - jFull) & tapeMask];
-            sp->periodSubFull += tempReal2;
-            sp->periodSumFull += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         sp->periodSubFull = windowSub;
+         sp->periodSumFull = windowSum;
       } else 
       {
          sp->periodSumFull -= sp->periodSubFull - tempReal * sp->optInTimePeriod;
@@ -2025,16 +2060,18 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       if( TA_UNLIKELY(sp->barsUntilAnchorHalf <= 0) )
       {
          sp->barsUntilAnchorHalf = 6 * sp->halfPeriod;
-         sp->subHalf = 0.0;
-         sp->periodSumHalf = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jHalf = sp->lookbackHalf; jHalf >= 0; jHalf -= 1 )
          {
             tempReal2 = tape[(tapeBase - jHalf) & tapeMask];
-            sp->subHalf += tempReal2;
-            sp->periodSumHalf += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         sp->subHalf = windowSub;
+         sp->periodSumHalf = windowSum;
       } else 
       {
          sp->periodSumHalf -= sp->subHalf - tempReal * sp->halfPeriod;
@@ -2146,6 +2183,8 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       int q;
       int ringWalk;
       double tempReal2;
+      double windowSub;
+      double windowSum;
       double rw;
       int barsUntilAnchorFull;
       int barsUntilAnchorHalf;
@@ -2180,16 +2219,21 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       if( barsUntilAnchorFull <= 0 )
       {
          barsUntilAnchorFull = 6 * sp->optInTimePeriod;
-         periodSubFull = 0.0;
-         periodSumFull = 0.0;
+         /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+          * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+          */
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
             tempReal2 = (((tapeBase - jFull) & tapeMask) != pkSlot0) ? tape[(tapeBase - jFull) & tapeMask] : pkVal0;
-            periodSubFull += tempReal2;
-            periodSumFull += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         periodSubFull = windowSub;
+         periodSumFull = windowSum;
       } else 
       {
          periodSumFull -= periodSubFull - tempReal * sp->optInTimePeriod;
@@ -2201,16 +2245,18 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       if( barsUntilAnchorHalf <= 0 )
       {
          barsUntilAnchorHalf = 6 * sp->halfPeriod;
-         subHalf = 0.0;
-         periodSumHalf = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          for( jHalf = sp->lookbackHalf; jHalf >= 0; jHalf -= 1 )
          {
             tempReal2 = (((tapeBase - jHalf) & tapeMask) != pkSlot0) ? tape[(tapeBase - jHalf) & tapeMask] : pkVal0;
-            subHalf += tempReal2;
-            periodSumHalf += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
+         subHalf = windowSub;
+         periodSumHalf = windowSum;
       } else 
       {
          periodSumHalf -= subHalf - tempReal * sp->halfPeriod;

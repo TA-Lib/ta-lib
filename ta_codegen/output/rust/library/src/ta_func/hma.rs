@@ -61,6 +61,7 @@
  *  102926 MF,CC  Steady loop: fewer live values, sqrt(n)-slot ring,
  *                unlikely re-anchors (PR #565).
  *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
+ *  121226 MF,CC  Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
 // Import types from parent module
@@ -763,6 +764,8 @@ impl Core {
             let mut q: usize = 0_usize;
             let mut ringWalk: usize = 0_usize;
             let mut tempReal2: f64 = 0.0_f64;
+            let mut windowSub: f64 = 0.0_f64;
+            let mut windowSum: f64 = 0.0_f64;
             let mut rw: f64 = 0.0_f64;
             let mut ringPosL_trailingIdxFull: usize = 0_usize;
             let mut ringPosL_trailingIdxHalf: usize = 0_usize;
@@ -776,19 +779,23 @@ impl Core {
             if sp.barsUntilAnchorFull <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
-                sp.periodSubFull = 0.0;
-                sp.periodSumFull = 0.0;
+                // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                 jFull = sp.lookbackFull;
                 loop {
                     tempReal2 = sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize];
-                    sp.periodSubFull += tempReal2;
-                    sp.periodSumFull += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     if jFull == 0 { break; }
                     jFull -= 1;
                 }
+                sp.periodSubFull = windowSub;
+                sp.periodSumFull = windowSum;
             } else {
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 sp.periodSubFull += tempReal - tempReal2;
@@ -799,19 +806,21 @@ impl Core {
             if sp.barsUntilAnchorHalf <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
-                sp.subHalf = 0.0;
-                sp.periodSumHalf = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
                 jHalf = sp.lookbackHalf;
                 loop {
                     tempReal2 = sp.win_jHalf_inReal[(if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize];
-                    sp.subHalf += tempReal2;
-                    sp.periodSumHalf += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     if jHalf == 0 { break; }
                     jHalf -= 1;
                 }
+                sp.subHalf = windowSub;
+                sp.periodSumHalf = windowSum;
             } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
                 sp.subHalf += tempReal - tempReal2;
@@ -926,6 +935,8 @@ impl Core {
             let mut q: usize = 0_usize;
             let mut ringWalk: usize = 0_usize;
             let mut tempReal2: f64 = 0.0_f64;
+            let mut windowSub: f64 = 0.0_f64;
+            let mut windowSum: f64 = 0.0_f64;
             let mut rw: f64 = 0.0_f64;
             tempReal = inReal;
             tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull & tapeMask) as usize];
@@ -933,19 +944,23 @@ impl Core {
             if sp.barsUntilAnchorFull <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
-                sp.periodSubFull = 0.0;
-                sp.periodSumFull = 0.0;
+                // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                 jFull = sp.lookbackFull;
                 loop {
                     tempReal2 = tape[(tapeBase - jFull & tapeMask) as usize];
-                    sp.periodSubFull += tempReal2;
-                    sp.periodSumFull += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     if jFull == 0 { break; }
                     jFull -= 1;
                 }
+                sp.periodSubFull = windowSub;
+                sp.periodSumFull = windowSum;
             } else {
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 sp.periodSubFull += tempReal - tempReal2;
@@ -956,19 +971,21 @@ impl Core {
             if sp.barsUntilAnchorHalf <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
-                sp.subHalf = 0.0;
-                sp.periodSumHalf = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
                 jHalf = sp.lookbackHalf;
                 loop {
                     tempReal2 = tape[(tapeBase - jHalf & tapeMask) as usize];
-                    sp.subHalf += tempReal2;
-                    sp.periodSumHalf += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     if jHalf == 0 { break; }
                     jHalf -= 1;
                 }
+                sp.subHalf = windowSub;
+                sp.periodSumHalf = windowSum;
             } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
                 sp.subHalf += tempReal - tempReal2;
@@ -1279,6 +1296,8 @@ impl Core {
             let mut barsUntilAnchorHalf: usize = 0_usize;
             let mut barsUntilAnchorSqrt: usize = 0_usize;
             let mut tempReal2: f64 = 0.0_f64;
+            let mut windowSub: f64 = 0.0_f64;
+            let mut windowSum: f64 = 0.0_f64;
             let mut rw: f64 = 0.0_f64;
             let mut dRing: Vec<f64> = Vec::new();
             let mut dRing_Idx: usize = 0;
@@ -1408,15 +1427,19 @@ impl Core {
                 if barsUntilAnchorFull <= 0 {
                     unlikely_arm();
                     barsUntilAnchorFull = (6 * optInTimePeriod) as usize;
-                    periodSubFull = 0.0;
-                    periodSumFull = 0.0;
+                    // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                    // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                    windowSub = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     for jFull in today - lookbackFull..today + 1 {
                         tempReal2 = inReal[jFull];
-                        periodSubFull += tempReal2;
-                        periodSumFull += tempReal2 * rw;
+                        windowSub += tempReal2;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                     }
+                    periodSubFull = windowSub;
+                    periodSumFull = windowSum;
                 } else {
                     periodSumFull -= periodSubFull - tempReal * (optInTimePeriod as f64);
                     periodSubFull += tempReal - tempReal2;
@@ -1428,15 +1451,17 @@ impl Core {
                 if barsUntilAnchorHalf <= 0 {
                     unlikely_arm();
                     barsUntilAnchorHalf = 6 * halfPeriod;
-                    subHalf = 0.0;
-                    periodSumHalf = 0.0;
+                    windowSub = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     for jHalf in today - lookbackHalf..today + 1 {
                         tempReal2 = inReal[jHalf];
-                        subHalf += tempReal2;
-                        periodSumHalf += tempReal2 * rw;
+                        windowSub += tempReal2;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                     }
+                    subHalf = windowSub;
+                    periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (halfPeriod as f64);
                     subHalf += tempReal - tempReal2;
@@ -1760,6 +1785,7 @@ impl HmaStream {
                 let mut q: usize = 0_usize;
                 let mut ringWalk: usize = 0_usize;
                 let mut tempReal2: f64 = 0.0_f64;
+                let mut windowSum: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
                 let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
                 let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -1783,17 +1809,20 @@ impl HmaStream {
                 tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
                 barsUntilAnchorFull -= 1;
                 if barsUntilAnchorFull <= 0 {
-                    periodSumFull = 0.0;
+                    // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                    // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                    windowSum = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                     jFull = sp.lookbackFull;
                     loop {
                         tempReal2 = if ((if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize] } else { pkVal0 };
-                        periodSumFull += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
                         jFull -= 1;
                     }
+                    periodSumFull = windowSum;
                 } else {
                     periodSumFull -= periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 }
@@ -1801,17 +1830,18 @@ impl HmaStream {
                 tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
-                    periodSumHalf = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
                     jHalf = sp.lookbackHalf;
                     loop {
                         tempReal2 = if ((if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize) != pkSlot1 { sp.win_jHalf_inReal[(if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize] } else { pkVal1 };
-                        periodSumHalf += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jHalf == 0 { break; }
                         jHalf -= 1;
                     }
+                    periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
                 }
@@ -1957,6 +1987,7 @@ impl HmaStream {
                 let mut q: usize = 0_usize;
                 let mut ringWalk: usize = 0_usize;
                 let mut tempReal2: f64 = 0.0_f64;
+                let mut windowSum: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
                 let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
                 let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
@@ -1976,17 +2007,20 @@ impl HmaStream {
                 tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull & tapeMask) as usize];
                 barsUntilAnchorFull -= 1;
                 if barsUntilAnchorFull <= 0 {
-                    periodSumFull = 0.0;
+                    // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                    // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                    windowSum = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                     jFull = sp.lookbackFull;
                     loop {
                         tempReal2 = if ((tapeBase - jFull & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - jFull & tapeMask) as usize] } else { pkVal0 };
-                        periodSumFull += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
                         jFull -= 1;
                     }
+                    periodSumFull = windowSum;
                 } else {
                     periodSumFull -= periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 }
@@ -1994,17 +2028,18 @@ impl HmaStream {
                 tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf & tapeMask) as usize];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
-                    periodSumHalf = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
                     jHalf = sp.lookbackHalf;
                     loop {
                         tempReal2 = if ((tapeBase - jHalf & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - jHalf & tapeMask) as usize] } else { pkVal0 };
-                        periodSumHalf += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jHalf == 0 { break; }
                         jHalf -= 1;
                     }
+                    periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
                 }

@@ -56,6 +56,7 @@
  *  082426 MF,CC Fix #255. Re-anchor the running sums: every 32*period bars,
  *               and on the bar a large value leaves the window.
  *  121226 MF,CC Fix #692. Faster: each total changes in one step per bar.
+ *  121226 MF,CC Streaming: rebuild the totals in locals (MSVC miscompile).
  */
 
 // Import types from parent module
@@ -394,6 +395,8 @@ impl Core {
         let mut j: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut weight: f64 = 0.0_f64;
+        let mut windowSub: f64 = 0.0_f64;
+        let mut windowSum: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
         if sp.optInTimePeriod == 1 {
@@ -406,19 +409,23 @@ impl Core {
         if sp.barsUntilAnchor <= 0 {
             unlikely_arm();
             sp.barsUntilAnchor = (6 * sp.optInTimePeriod) as usize;
-            sp.periodSub = 0.0;
-            sp.periodSum = 0.0;
+            // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+            // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+            windowSub = 0.0;
+            windowSum = 0.0;
             weight = 1.0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
             j = sp.lookbackTotal;
             loop {
                 tempReal = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
-                sp.periodSub += tempReal;
-                sp.periodSum += tempReal * weight;
+                windowSub += tempReal;
+                windowSum += tempReal * weight;
                 weight += 1 as f64;
                 if j == 0 { break; }
                 j -= 1;
             }
+            sp.periodSub = windowSub;
+            sp.periodSum = windowSum;
         } else {
             tempReal = inReal;
             sp.periodSum -= sp.periodSub - tempReal * (sp.optInTimePeriod as f64);
@@ -446,23 +453,29 @@ impl Core {
         let mut j: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut weight: f64 = 0.0_f64;
+        let mut windowSub: f64 = 0.0_f64;
+        let mut windowSum: f64 = 0.0_f64;
         sp.barsUntilAnchor -= 1;
         if sp.barsUntilAnchor <= 0 {
             unlikely_arm();
             sp.barsUntilAnchor = (6 * sp.optInTimePeriod) as usize;
-            sp.periodSub = 0.0;
-            sp.periodSum = 0.0;
+            // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+            // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+            windowSub = 0.0;
+            windowSum = 0.0;
             weight = 1.0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
             j = sp.lookbackTotal;
             loop {
                 tempReal = tape[(tapeBase - j & tapeMask) as usize];
-                sp.periodSub += tempReal;
-                sp.periodSum += tempReal * weight;
+                windowSub += tempReal;
+                windowSum += tempReal * weight;
                 weight += 1 as f64;
                 if j == 0 { break; }
                 j -= 1;
             }
+            sp.periodSub = windowSub;
+            sp.periodSum = windowSum;
         } else {
             tempReal = inReal;
             sp.periodSum -= sp.periodSub - tempReal * (sp.optInTimePeriod as f64);
@@ -540,6 +553,8 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut weight: f64 = 0.0_f64;
         let mut divider: f64 = 0.0_f64;
+        let mut windowSub: f64 = 0.0_f64;
+        let mut windowSum: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         // Keep periodSub and trailingValue apart in this list: it orders the C
         // handle, and side by side gcc loads the two as one 16-byte value the last
@@ -572,15 +587,19 @@ impl Core {
             if barsUntilAnchor <= 0 {
                 unlikely_arm();
                 barsUntilAnchor = (6 * optInTimePeriod) as usize;
-                periodSub = 0.0;
-                periodSum = 0.0;
+                // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                windowSub = 0.0;
+                windowSum = 0.0;
                 weight = 1.0;
                 for j in inIdx - lookbackTotal..inIdx + 1 {
                     tempReal = inReal[j];
-                    periodSub += tempReal;
-                    periodSum += tempReal * weight;
+                    windowSub += tempReal;
+                    windowSum += tempReal * weight;
                     weight += 1 as f64;
                 }
+                periodSub = windowSub;
+                periodSum = windowSum;
             } else {
                 tempReal = inReal[inIdx];
                 periodSum -= periodSub - tempReal * (optInTimePeriod as f64);
@@ -789,6 +808,7 @@ impl WmaStream {
             let mut j: usize = 0_usize;
             let mut tempReal: f64 = 0.0_f64;
             let mut weight: f64 = 0.0_f64;
+            let mut windowSum: f64 = 0.0_f64;
             let mut barsUntilAnchor = sp.barsUntilAnchor;
             let periodSub = sp.periodSub;
             let mut periodSum = sp.periodSum;
@@ -802,17 +822,20 @@ impl WmaStream {
             pkVal0 = inReal;
             barsUntilAnchor -= 1;
             if barsUntilAnchor <= 0 {
-                periodSum = 0.0;
+                // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                windowSum = 0.0;
                 weight = 1.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                 j = sp.lookbackTotal;
                 loop {
                     tempReal = if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
-                    periodSum += tempReal * weight;
+                    windowSum += tempReal * weight;
                     weight += 1 as f64;
                     if j == 0 { break; }
                     j -= 1;
                 }
+                periodSum = windowSum;
             } else {
                 tempReal = inReal;
                 periodSum -= periodSub - tempReal * (sp.optInTimePeriod as f64);
@@ -892,6 +915,7 @@ impl WmaStream {
             let mut j: usize = 0_usize;
             let mut tempReal: f64 = 0.0_f64;
             let mut weight: f64 = 0.0_f64;
+            let mut windowSum: f64 = 0.0_f64;
             let mut barsUntilAnchor = sp.barsUntilAnchor;
             let periodSub = sp.periodSub;
             let mut periodSum = sp.periodSum;
@@ -901,17 +925,20 @@ impl WmaStream {
             pkVal0 = inReal;
             barsUntilAnchor -= 1;
             if barsUntilAnchor <= 0 {
-                periodSum = 0.0;
+                // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
+                // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
+                windowSum = 0.0;
                 weight = 1.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                 j = sp.lookbackTotal;
                 loop {
                     tempReal = if ((tapeBase - j & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - j & tapeMask) as usize] } else { pkVal0 };
-                    periodSum += tempReal * weight;
+                    windowSum += tempReal * weight;
                     weight += 1 as f64;
                     if j == 0 { break; }
                     j -= 1;
                 }
+                periodSum = windowSum;
             } else {
                 tempReal = inReal;
                 periodSum -= periodSub - tempReal * (sp.optInTimePeriod as f64);
