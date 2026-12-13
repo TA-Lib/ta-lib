@@ -760,6 +760,16 @@ func (c *Core) CDLADVANCEBLOCK(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 // A stream belongs to one goroutine; [CDLADVANCEBLOCKStream.Clone] forks it.
 type CDLADVANCEBLOCKStream struct {
 	core                                *Core
+	lag1_inOpen                         float64
+	lag2_inOpen                         float64
+	lag1_inHigh                         float64
+	lag2_inHigh                         float64
+	lag1_inLow                          float64
+	lag2_inLow                          float64
+	lag1_inClose                        float64
+	lag2_inClose                        float64
+	outRangeBegIdx                      int
+	outRangeCount                       int
 	ShadowShortPeriodTotal              [3]float64
 	ShadowLongPeriodTotal               [2]float64
 	NearPeriodTotal                     [3]float64
@@ -775,14 +785,6 @@ type CDLADVANCEBLOCKStream struct {
 	NearPeriodTotalRange2               float64
 	NearPeriodTotalTrailRange2          float64
 	BodyLongPeriodTotal                 float64
-	lag1_inOpen                         float64
-	lag2_inOpen                         float64
-	lag1_inHigh                         float64
-	lag2_inHigh                         float64
-	lag1_inLow                          float64
-	lag2_inLow                          float64
-	lag1_inClose                        float64
-	lag2_inClose                        float64
 	ringPos_BodyLongTrailingIdx         int32
 	ringCap_BodyLongTrailingIdx         int32
 	ringLag_BodyLongTrailingIdx         int32
@@ -817,8 +819,6 @@ type CDLADVANCEBLOCKStream struct {
 	cs_ShadowShort_avgPeriod            int32
 	cs_ShadowShort_factor               float64
 	cur_outInteger                      int32
-	outRangeBegIdx                      int
-	outRangeCount                       int
 }
 
 // OutRange returns the bars the stream has a value for, as

@@ -111,7 +111,7 @@ pub(super) struct Around {
     /// Names a later statement divides by or takes a root or log of, and the
     /// names defining those one step back.
     later: BTreeSet<String>,
-    /// `(value, literal)` compared by an enclosing condition.
+    /// `(value, literal)` and `(value, value)` an enclosing condition orders.
     tested: Vec<(Expr, Expr)>,
     /// Names the other statements of the pick's own list define.
     siblings: BTreeSet<String>,
@@ -145,12 +145,13 @@ impl Around {
             || target.is_some_and(|v| self.later.contains(v) && picked.iter().any(|p| ops.contains(*p)))
     }
 
-    /// The condition compares a value with the literal an enclosing condition
-    /// compared it with: on this path it decides only the tie.
-    pub(super) fn retest(&self, cond: &Expr) -> bool {
+    /// The condition orders the two operands an enclosing condition ordered:
+    /// on this path it decides only the tie. Two computed operands count only
+    /// when `computed`; a value against a literal always does.
+    pub(super) fn retest(&self, cond: &Expr, computed: bool) -> bool {
         let mut mine = Vec::new();
-        against_literal(cond, &mut mine);
-        mine.iter().any(|m| self.tested.contains(m))
+        ordered(cond, &mut mine);
+        mine.iter().any(|(l, r)| (computed || is_literal(l) || is_literal(r)) && self.tested.iter().any(|(a, b)| (a == l && b == r) || (a == r && b == l)))
     }
 
     /// Whether the accumulation `arms` on `acc` may compute its arms on every
@@ -178,7 +179,7 @@ impl Around {
                     && self.addend(v)
                     && ops.is_disjoint(&domain)
                     && !self.guard(c, v, &Expr::Literal(0.0), Some(acc))
-                    && !self.retest(c)
+                    && !self.retest(c, false)
             })
     }
 
@@ -493,24 +494,22 @@ fn around(path: &[(&[Statement], usize)], tests: &[&Expr]) -> Around {
         a.siblings = blk.iter().enumerate().filter(|(j, _)| j != idx).filter_map(|(_, st)| definition(st)).map(|(v, _)| v.to_string()).collect();
     }
     for c in tests {
-        against_literal(c, &mut a.tested);
+        ordered(c, &mut a.tested);
     }
     a
 }
 
-/// The `(value, literal)` pairs `c`'s relational conjuncts compare.
-fn against_literal(c: &Expr, out: &mut Vec<(Expr, Expr)>) {
+/// The operand pairs `c` orders, two literals apart.
+fn ordered(c: &Expr, out: &mut Vec<(Expr, Expr)>) {
     match bare(strip_unlikely(c).0) {
         Expr::BinOp(l, BinOp::And | BinOp::Or, r) => {
-            against_literal(l, out);
-            against_literal(r, out);
+            ordered(l, out);
+            ordered(r, out);
         }
         Expr::BinOp(l, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, r) => {
             let (l, r) = (bare(l), bare(r));
-            match (is_literal(l), is_literal(r)) {
-                (false, true) => out.push((l.clone(), r.clone())),
-                (true, false) => out.push((r.clone(), l.clone())),
-                _ => {}
+            if !(is_literal(l) && is_literal(r)) {
+                out.push((l.clone(), r.clone()));
             }
         }
         _ => {}

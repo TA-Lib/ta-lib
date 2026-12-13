@@ -405,6 +405,9 @@ func (c *Core) CE(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 // A stream belongs to one goroutine; [CEStream.Clone] forks it.
 type CEStream struct {
 	core             *Core
+	lag1_inClose     float64
+	outRangeBegIdx   int
+	outRangeCount    int
 	optInTimePeriod  int32
 	optInMultiplier  float64
 	lastP            int32
@@ -417,13 +420,10 @@ type CEStream struct {
 	maxIdx_hhBuf     int32
 	llBuf_Idx        int32
 	maxIdx_llBuf     int32
-	lag1_inClose     float64
 	cb_hhBuf         []float64
 	cb_llBuf         []float64
 	cur_outRealLong  float64
 	cur_outRealShort float64
-	outRangeBegIdx   int
-	outRangeCount    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CE] reports

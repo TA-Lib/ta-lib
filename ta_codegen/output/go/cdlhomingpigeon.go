@@ -334,12 +334,14 @@ func (c *Core) CDLHOMINGPIGEON(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 // A stream belongs to one goroutine; [CDLHOMINGPIGEONStream.Clone] forks it.
 type CDLHOMINGPIGEONStream struct {
 	core                              *Core
-	BodyShortPeriodTotal              float64
-	BodyLongPeriodTotal               float64
 	lag1_inOpen                       float64
 	lag1_inHigh                       float64
 	lag1_inLow                        float64
 	lag1_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	BodyShortPeriodTotal              float64
+	BodyLongPeriodTotal               float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ringLag_BodyLongTrailingIdx       int32
@@ -354,8 +356,6 @@ type CDLHOMINGPIGEONStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as

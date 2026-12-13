@@ -256,17 +256,17 @@ func (c *Core) ER(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 // A stream belongs to one goroutine; [ERStream.Clone] forks it.
 type ERStream struct {
 	core                    *Core
+	lag1_inReal             float64
+	outRangeBegIdx          int
+	outRangeCount           int
 	optInTimePeriod         int32
 	nullRun                 int32
 	sumROC1                 float64
 	trailingValue           float64
-	lag1_inReal             float64
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
 	cur_outReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ER] reports

@@ -790,9 +790,6 @@ func (c *Core) CDL3LINESTRIKE(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 // A stream belongs to one goroutine; [CDL3LINESTRIKEStream.Clone] forks it.
 type CDL3LINESTRIKEStream struct {
 	core                         *Core
-	NearPeriodTotal              [4]float64
-	NearPeriodTotalRange3        float64
-	NearPeriodTotalTrailRange3   float64
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag3_inOpen                  float64
@@ -805,6 +802,11 @@ type CDL3LINESTRIKEStream struct {
 	lag1_inClose                 float64
 	lag2_inClose                 float64
 	lag3_inClose                 float64
+	outRangeBegIdx               int
+	outRangeCount                int
+	NearPeriodTotal              [4]float64
+	NearPeriodTotalRange3        float64
+	NearPeriodTotalTrailRange3   float64
 	ringPos_NearTrailingIdx      int32
 	ringCap_NearTrailingIdx      int32
 	ringLag_NearTrailingIdx      int32
@@ -813,8 +815,6 @@ type CDL3LINESTRIKEStream struct {
 	cs_Near_avgPeriod            int32
 	cs_Near_factor               float64
 	cur_outInteger               int32
-	outRangeBegIdx               int
-	outRangeCount                int
 }
 
 // OutRange returns the bars the stream has a value for, as

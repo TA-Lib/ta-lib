@@ -246,12 +246,12 @@ func (c *Core) SI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []float64
 // A stream belongs to one goroutine; [SIStream.Clone] forks it.
 type SIStream struct {
 	core           *Core
-	optInLimitMove float64
 	prevClose      float64
 	prevBody       float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	optInLimitMove float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SI] reports

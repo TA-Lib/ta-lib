@@ -532,12 +532,6 @@ func (c *Core) CDL3STARSINSOUTH(startIdx, endIdx int, inOpen, inHigh, inLow, inC
 // A stream belongs to one goroutine; [CDL3STARSINSOUTHStream.Clone] forks it.
 type CDL3STARSINSOUTHStream struct {
 	core                                    *Core
-	BodyLongPeriodTotal                     float64
-	BodyShortPeriodTotal                    float64
-	ShadowLongPeriodTotal                   float64
-	ShadowVeryShortPeriodTotal              [2]float64
-	ShadowVeryShortPeriodTotalRange1        float64
-	ShadowVeryShortPeriodTotalTrailRange1   float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -546,6 +540,14 @@ type CDL3STARSINSOUTHStream struct {
 	lag2_inLow                              float64
 	lag1_inClose                            float64
 	lag2_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	BodyLongPeriodTotal                     float64
+	BodyShortPeriodTotal                    float64
+	ShadowLongPeriodTotal                   float64
+	ShadowVeryShortPeriodTotal              [2]float64
+	ShadowVeryShortPeriodTotalRange1        float64
+	ShadowVeryShortPeriodTotalTrailRange1   float64
 	ringPos_BodyLongTrailingIdx             int32
 	ringCap_BodyLongTrailingIdx             int32
 	ringLag_BodyLongTrailingIdx             int32
@@ -573,8 +575,6 @@ type CDL3STARSINSOUTHStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

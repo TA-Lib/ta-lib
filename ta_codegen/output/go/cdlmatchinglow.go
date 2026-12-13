@@ -439,11 +439,13 @@ func (c *Core) CDLMATCHINGLOW(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 // A stream belongs to one goroutine; [CDLMATCHINGLOWStream.Clone] forks it.
 type CDLMATCHINGLOWStream struct {
 	core                          *Core
-	EqualPeriodTotal              float64
 	lag1_inOpen                   float64
 	lag1_inHigh                   float64
 	lag1_inLow                    float64
 	lag1_inClose                  float64
+	outRangeBegIdx                int
+	outRangeCount                 int
+	EqualPeriodTotal              float64
 	ringPos_EqualTrailingIdx      int32
 	ringCap_EqualTrailingIdx      int32
 	ringLag_EqualTrailingIdx      int32
@@ -452,8 +454,6 @@ type CDLMATCHINGLOWStream struct {
 	cs_Equal_avgPeriod            int32
 	cs_Equal_factor               float64
 	cur_outInteger                int32
-	outRangeBegIdx                int
-	outRangeCount                 int
 }
 
 // OutRange returns the bars the stream has a value for, as

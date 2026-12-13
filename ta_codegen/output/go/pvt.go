@@ -171,11 +171,11 @@ func (c *Core) PVT(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 // A stream belongs to one goroutine; [PVTStream.Clone] forks it.
 type PVTStream struct {
 	core           *Core
-	prevPVT        float64
 	prevClose      float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	prevPVT        float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PVT] reports

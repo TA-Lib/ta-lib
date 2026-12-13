@@ -347,12 +347,14 @@ func (c *Core) CDLDOJISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 // A stream belongs to one goroutine; [CDLDOJISTARStream.Clone] forks it.
 type CDLDOJISTARStream struct {
 	core                             *Core
-	BodyDojiPeriodTotal              float64
-	BodyLongPeriodTotal              float64
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
+	outRangeBegIdx                   int
+	outRangeCount                    int
+	BodyDojiPeriodTotal              float64
+	BodyLongPeriodTotal              float64
 	ringPos_BodyDojiTrailingIdx      int32
 	ringCap_BodyDojiTrailingIdx      int32
 	ring_BodyDojiTrailingIdx_derived []float64
@@ -366,8 +368,6 @@ type CDLDOJISTARStream struct {
 	cs_BodyLong_avgPeriod            int32
 	cs_BodyLong_factor               float64
 	cur_outInteger                   int32
-	outRangeBegIdx                   int
-	outRangeCount                    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLDOJISTAR]

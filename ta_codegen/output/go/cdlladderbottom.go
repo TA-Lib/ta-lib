@@ -513,7 +513,6 @@ func (c *Core) CDLLADDERBOTTOM(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 // A stream belongs to one goroutine; [CDLLADDERBOTTOMStream.Clone] forks it.
 type CDLLADDERBOTTOMStream struct {
 	core                                    *Core
-	ShadowVeryShortPeriodTotal              float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -524,6 +523,9 @@ type CDLLADDERBOTTOMStream struct {
 	lag2_inClose                            float64
 	lag3_inClose                            float64
 	lag4_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	ShadowVeryShortPeriodTotal              float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
 	ringLag_ShadowVeryShortTrailingIdx      int32
@@ -532,8 +534,6 @@ type CDLLADDERBOTTOMStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

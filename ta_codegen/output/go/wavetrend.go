@@ -458,6 +458,9 @@ func (c *Core) WAVETREND(startIdx, endIdx int, inHigh, inLow, inClose []float64,
 // A stream belongs to one goroutine; [WAVETRENDStream.Clone] forks it.
 type WAVETRENDStream struct {
 	core               *Core
+	prevAp             float64
+	outRangeBegIdx     int
+	outRangeCount      int
 	optInChannelPeriod int32
 	optInAveragePeriod int32
 	optInSignalPeriod  int32
@@ -468,7 +471,6 @@ type WAVETRENDStream struct {
 	esa                float64
 	d                  float64
 	wt1                float64
-	prevAp             float64
 	prevEsa            float64
 	sumSignal          float64
 	wtBuffer_Idx       int32
@@ -476,8 +478,6 @@ type WAVETRENDStream struct {
 	cb_wtBuffer        []float64
 	cur_outWT1         float64
 	cur_outWT2         float64
-	outRangeBegIdx     int
-	outRangeCount      int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WAVETREND]

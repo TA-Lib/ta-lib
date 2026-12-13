@@ -476,6 +476,9 @@ func (c *Core) ULTOSC(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 // A stream belongs to one goroutine; [ULTOSCStream.Clone] forks it.
 type ULTOSCStream struct {
 	core                      *Core
+	lag1_inClose              float64
+	outRangeBegIdx            int
+	outRangeCount             int
 	optInTimePeriod1          int32
 	optInTimePeriod2          int32
 	optInTimePeriod3          int32
@@ -492,12 +495,9 @@ type ULTOSCStream struct {
 	nullRun                   int32
 	term_Idx                  int32
 	maxIdx_term               int32
-	lag1_inClose              float64
 	cb_term_closeMinusTrueLow []float64
 	cb_term_trueRange         []float64
 	cur_outReal               float64
-	outRangeBegIdx            int
-	outRangeCount             int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ULTOSC]

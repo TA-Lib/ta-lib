@@ -516,6 +516,9 @@ func (c *Core) RVI(startIdx, endIdx int, inReal []float64, optInTimePeriod, optI
 // A stream belongs to one goroutine; [RVIStream.Clone] forks it.
 type RVIStream struct {
 	core                   *Core
+	lag1_inReal            float64
+	outRangeBegIdx         int
+	outRangeCount          int
 	optInTimePeriod        int32
 	optInStdDevPeriod      int32
 	shift                  float64
@@ -533,12 +536,9 @@ type RVIStream struct {
 	j                      int32
 	windowStart            int32
 	today                  int32
-	lag1_inReal            float64
 	xMask                  int32
 	x_inReal               []float64
 	cur_outReal            float64
-	outRangeBegIdx         int
-	outRangeCount          int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RVI] reports

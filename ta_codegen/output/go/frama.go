@@ -399,10 +399,12 @@ func (c *Core) FRAMA(startIdx, endIdx int, inHigh, inLow []float64, optInTimePer
 // A stream belongs to one goroutine; [FRAMAStream.Clone] forks it.
 type FRAMAStream struct {
 	core            *Core
-	optInTimePeriod int32
-	expScale        float64
 	preHigh         float64
 	preLow          float64
+	outRangeBegIdx  int
+	outRangeCount   int
+	optInTimePeriod int32
+	expScale        float64
 	prevFRAMA       float64
 	lastSlot        int32
 	slot_Idx        int32
@@ -412,8 +414,6 @@ type FRAMAStream struct {
 	cb_slot_oldHigh []float64
 	cb_slot_oldLow  []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.FRAMA] reports

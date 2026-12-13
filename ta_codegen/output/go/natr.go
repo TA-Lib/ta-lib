@@ -317,14 +317,14 @@ func (c *Core) NATR(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 // A stream belongs to one goroutine; [NATRStream.Clone] forks it.
 type NATRStream struct {
 	core            *Core
+	lag1_inClose    float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevATR         float64
 	wAlpha          float64
 	wBeta           float64
-	lag1_inClose    float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.NATR] reports

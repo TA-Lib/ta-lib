@@ -356,6 +356,9 @@ func (c *Core) KAMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 // A stream belongs to one goroutine; [KAMAStream.Clone] forks it.
 type KAMAStream struct {
 	core                    *Core
+	lag1_inReal             float64
+	outRangeBegIdx          int
+	outRangeCount           int
 	optInTimePeriod         int32
 	constMax                float64
 	constDiff               float64
@@ -363,13 +366,10 @@ type KAMAStream struct {
 	prevKAMA                float64
 	nullRun                 int32
 	trailingValue           float64
-	lag1_inReal             float64
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
 	cur_outReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KAMA] reports

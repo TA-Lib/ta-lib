@@ -604,6 +604,9 @@ func (c *Core) CKSP(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 // A stream belongs to one goroutine; [CKSPStream.Clone] forks it.
 type CKSPStream struct {
 	core            *Core
+	lag1_inClose    float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	optInMultiplier float64
 	optInStopPeriod int32
@@ -624,15 +627,12 @@ type CKSPStream struct {
 	maxIdx_hsBuf    int32
 	lsBuf_Idx       int32
 	maxIdx_lsBuf    int32
-	lag1_inClose    float64
 	cb_hhBuf        []float64
 	cb_llBuf        []float64
 	cb_hsBuf        []float64
 	cb_lsBuf        []float64
 	cur_outHighStop float64
 	cur_outLowStop  float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CKSP] reports

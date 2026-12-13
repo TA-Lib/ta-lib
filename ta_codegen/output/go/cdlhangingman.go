@@ -396,14 +396,16 @@ func (c *Core) CDLHANGINGMAN(startIdx, endIdx int, inOpen, inHigh, inLow, inClos
 // A stream belongs to one goroutine; [CDLHANGINGMANStream.Clone] forks it.
 type CDLHANGINGMANStream struct {
 	core                                    *Core
-	BodyPeriodTotal                         float64
-	ShadowLongPeriodTotal                   float64
-	ShadowVeryShortPeriodTotal              float64
-	NearPeriodTotal                         float64
 	lag1_inOpen                             float64
 	lag1_inHigh                             float64
 	lag1_inLow                              float64
 	lag1_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	BodyPeriodTotal                         float64
+	ShadowLongPeriodTotal                   float64
+	ShadowVeryShortPeriodTotal              float64
+	NearPeriodTotal                         float64
 	ringPos_BodyTrailingIdx                 int32
 	ringCap_BodyTrailingIdx                 int32
 	ring_BodyTrailingIdx_derived            []float64
@@ -429,8 +431,6 @@ type CDLHANGINGMANStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLHANGINGMAN]

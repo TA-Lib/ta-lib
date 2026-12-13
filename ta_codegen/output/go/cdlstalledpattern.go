@@ -556,14 +556,6 @@ func (c *Core) CDLSTALLEDPATTERN(startIdx, endIdx int, inOpen, inHigh, inLow, in
 // A stream belongs to one goroutine; [CDLSTALLEDPATTERNStream.Clone] forks it.
 type CDLSTALLEDPATTERNStream struct {
 	core                                    *Core
-	BodyLongPeriodTotal                     [3]float64
-	NearPeriodTotal                         [3]float64
-	BodyLongPeriodTotalRange2               float64
-	BodyLongPeriodTotalTrailRange2          float64
-	NearPeriodTotalRange2                   float64
-	NearPeriodTotalTrailRange2              float64
-	BodyShortPeriodTotal                    float64
-	ShadowVeryShortPeriodTotal              float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -572,6 +564,16 @@ type CDLSTALLEDPATTERNStream struct {
 	lag2_inLow                              float64
 	lag1_inClose                            float64
 	lag2_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	BodyLongPeriodTotal                     [3]float64
+	NearPeriodTotal                         [3]float64
+	BodyLongPeriodTotalRange2               float64
+	BodyLongPeriodTotalTrailRange2          float64
+	NearPeriodTotalRange2                   float64
+	NearPeriodTotalTrailRange2              float64
+	BodyShortPeriodTotal                    float64
+	ShadowVeryShortPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx             int32
 	ringCap_BodyLongTrailingIdx             int32
 	ringLag_BodyLongTrailingIdx             int32
@@ -600,8 +602,6 @@ type CDLSTALLEDPATTERNStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

@@ -426,7 +426,6 @@ func (c *Core) CDLTRISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 // A stream belongs to one goroutine; [CDLTRISTARStream.Clone] forks it.
 type CDLTRISTARStream struct {
 	core                         *Core
-	BodyPeriodTotal              float64
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag1_inHigh                  float64
@@ -435,6 +434,9 @@ type CDLTRISTARStream struct {
 	lag2_inLow                   float64
 	lag1_inClose                 float64
 	lag2_inClose                 float64
+	outRangeBegIdx               int
+	outRangeCount                int
+	BodyPeriodTotal              float64
 	ringPos_BodyTrailingIdx      int32
 	ringCap_BodyTrailingIdx      int32
 	ring_BodyTrailingIdx_derived []float64
@@ -442,8 +444,6 @@ type CDLTRISTARStream struct {
 	cs_BodyDoji_avgPeriod        int32
 	cs_BodyDoji_factor           float64
 	cur_outInteger               int32
-	outRangeBegIdx               int
-	outRangeCount                int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLTRISTAR]

@@ -415,16 +415,16 @@ func (c *Core) MINUS_DI(startIdx, endIdx int, inHigh, inLow, inClose []float64, 
 // A stream belongs to one goroutine; [MINUS_DIStream.Clone] forks it.
 type MINUS_DIStream struct {
 	core            *Core
+	prevClose       float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
-	prevClose       float64
 	invPeriod       float64
 	prevMinusDM     float64
 	prevTR          float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MINUS_DI]

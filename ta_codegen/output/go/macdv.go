@@ -561,6 +561,9 @@ func (c *Core) MACDV(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 // A stream belongs to one goroutine; [MACDVStream.Clone] forks it.
 type MACDVStream struct {
 	core               *Core
+	lag1_inClose       float64
+	outRangeBegIdx     int
+	outRangeCount      int
 	optInFastPeriod    int32
 	optInSlowPeriod    int32
 	optInSignalPeriod  int32
@@ -577,12 +580,9 @@ type MACDVStream struct {
 	wAlpha             float64
 	wBeta              float64
 	periodScale        float64
-	lag1_inClose       float64
 	cur_outMACDV       float64
 	cur_outMACDVSignal float64
 	cur_outMACDVHist   float64
-	outRangeBegIdx     int
-	outRangeCount      int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MACDV] reports

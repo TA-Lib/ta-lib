@@ -413,18 +413,18 @@ func (c *Core) ADX(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 // A stream belongs to one goroutine; [ADXStream.Clone] forks it.
 type ADXStream struct {
 	core            *Core
+	prevClose       float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
 	invPeriod       float64
-	prevClose       float64
 	prevMinusDM     float64
 	prevPlusDM      float64
 	prevTR          float64
 	prevADX         float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ADX] reports

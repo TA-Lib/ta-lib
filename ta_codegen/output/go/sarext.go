@@ -422,6 +422,11 @@ func (c *Core) SAREXT(startIdx, endIdx int, inHigh, inLow []float64, optInStartV
 // A stream belongs to one goroutine; [SAREXTStream.Clone] forks it.
 type SAREXTStream struct {
 	core                       *Core
+	newHigh                    float64
+	newLow                     float64
+	ep                         float64
+	outRangeBegIdx             int
+	outRangeCount              int
 	optInStartValue            float64
 	optInOffsetOnReverse       float64
 	optInAccelerationInitLong  float64
@@ -431,15 +436,10 @@ type SAREXTStream struct {
 	optInAccelerationShort     float64
 	optInAccelerationMaxShort  float64
 	isLong                     int32
-	newHigh                    float64
-	newLow                     float64
 	afLong                     float64
 	afShort                    float64
-	ep                         float64
 	sar                        float64
 	cur_outReal                float64
-	outRangeBegIdx             int
-	outRangeCount              int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SAREXT]

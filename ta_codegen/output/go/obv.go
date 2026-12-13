@@ -63,7 +63,7 @@ func (c *Core) obvImpl(startIdx, endIdx int32, inReal, inVolume []float64, outBe
 		_r4 := outReal[outIdx:][:_n0]
 		for _k1 := range _r2 {
 			tempReal = _r2[_k1]
-			prevOBV = prevOBV + selF(tempReal > prevReal, _r3[_k1], selF(tempReal < prevReal, -_r3[_k1], math.Float64frombits(1<<63)))
+			prevOBV = prevOBV + selF2(tempReal > prevReal, _r3[_k1], tempReal < prevReal, -_r3[_k1], math.Float64frombits(1<<63))
 			_r4[_k1] = prevOBV
 			prevReal = tempReal
 		}
@@ -166,10 +166,10 @@ func (c *Core) OBV(startIdx, endIdx int, inReal, inVolume, outReal []float64) (O
 type OBVStream struct {
 	core           *Core
 	prevReal       float64
-	prevOBV        float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	prevOBV        float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.OBV] reports
@@ -203,7 +203,7 @@ func (sp *OBVStream) Update(inReal, inVolume float64) (float64, error) {
 	sp.outRangeCount++
 	var tempReal float64
 	tempReal = inReal
-	sp.prevOBV = sp.prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))
+	sp.prevOBV = sp.prevOBV + selF2(tempReal > sp.prevReal, inVolume, tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63))
 	sp.cur_outReal = sp.prevOBV
 	sp.prevReal = tempReal
 	return sp.cur_outReal, nil
@@ -219,7 +219,7 @@ func (sp *OBVStream) Peek(inReal, inVolume float64) (float64, error) {
 	var cur_outReal float64
 	prevOBV := sp.prevOBV
 	tempReal = inReal
-	prevOBV = prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))
+	prevOBV = prevOBV + selF2(tempReal > sp.prevReal, inVolume, tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63))
 	cur_outReal = prevOBV
 	return cur_outReal, nil
 }
@@ -260,7 +260,7 @@ func (c *Core) obvOpenImpl(sp *OBVStream, inReal, inVolume []float64, startIdx i
 	outIdx = 0
 	for i = startIdx; i <= endIdx; i += 1 {
 		tempReal = inReal[i]
-		prevOBV = prevOBV + selF(tempReal > prevReal, inVolume[i], selF(tempReal < prevReal, -inVolume[i], math.Float64frombits(1<<63)))
+		prevOBV = prevOBV + selF2(tempReal > prevReal, inVolume[i], tempReal < prevReal, -inVolume[i], math.Float64frombits(1<<63))
 		outReal[outIdx*outStride] = prevOBV
 		outIdx++
 		prevReal = tempReal

@@ -181,12 +181,12 @@ func (c *Core) PVI(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 // A stream belongs to one goroutine; [PVIStream.Clone] forks it.
 type PVIStream struct {
 	core           *Core
-	prevPVI        float64
 	prevClose      float64
 	prevVolume     float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	prevPVI        float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PVI] reports

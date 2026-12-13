@@ -295,14 +295,14 @@ func (c *Core) ATR(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 // A stream belongs to one goroutine; [ATRStream.Clone] forks it.
 type ATRStream struct {
 	core            *Core
+	lag1_inClose    float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevATR         float64
 	wAlpha          float64
 	wBeta           float64
-	lag1_inClose    float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ATR] reports

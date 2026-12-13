@@ -272,16 +272,16 @@ func (c *Core) SSF(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 // A stream belongs to one goroutine; [SSFStream.Clone] forks it.
 type SSFStream struct {
 	core            *Core
+	x1              float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	c1h             float64
 	c2              float64
 	c3              float64
-	x1              float64
 	y1              float64
 	y2              float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SSF] reports

@@ -1212,11 +1212,13 @@ func (c *Core) PERCENTILE(startIdx, endIdx int, inReal []float64, optInTimePerio
 // A stream belongs to one goroutine; [PERCENTILEStream.Clone] forks it.
 type PERCENTILEStream struct {
 	core            *Core
+	last            float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	optInPercentile float64
 	loV             float64
 	hiV             float64
-	last            float64
 	pendNew         float64
 	pendOld         float64
 	lookbackTotal   int32
@@ -1241,8 +1243,6 @@ type PERCENTILEStream struct {
 	cb_ring         []float64
 	cb_sorted       []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PERCENTILE]

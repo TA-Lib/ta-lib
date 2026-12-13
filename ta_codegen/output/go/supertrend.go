@@ -341,6 +341,10 @@ func (c *Core) SUPERTREND(startIdx, endIdx int, inHigh, inLow, inClose []float64
 // A stream belongs to one goroutine; [SUPERTRENDStream.Clone] forks it.
 type SUPERTRENDStream struct {
 	core              *Core
+	prevClose         float64
+	lag1_inClose      float64
+	outRangeBegIdx    int
+	outRangeCount     int
 	optInTimePeriod   int32
 	optInMultiplier   float64
 	isUptrend         int32
@@ -349,12 +353,8 @@ type SUPERTRENDStream struct {
 	wBeta             float64
 	finalUpper        float64
 	finalLower        float64
-	prevClose         float64
-	lag1_inClose      float64
 	cur_outSupertrend float64
 	cur_outTrend      int32
-	outRangeBegIdx    int
-	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SUPERTREND]

@@ -450,11 +450,6 @@ func (c *Core) CDLRISEFALL3METHODS(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // it.
 type CDLRISEFALL3METHODSStream struct {
 	core                              *Core
-	BodyPeriodTotal                   [5]float64
-	BodyPeriodTotalRange2             float64
-	BodyPeriodTotalTrailRange2        float64
-	BodyPeriodTotalRange3             float64
-	BodyPeriodTotalTrailRange3        float64
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag3_inOpen                       float64
@@ -471,6 +466,13 @@ type CDLRISEFALL3METHODSStream struct {
 	lag2_inClose                      float64
 	lag3_inClose                      float64
 	lag4_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	BodyPeriodTotal                   [5]float64
+	BodyPeriodTotalRange2             float64
+	BodyPeriodTotalTrailRange2        float64
+	BodyPeriodTotalRange3             float64
+	BodyPeriodTotalTrailRange3        float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ringLag_BodyLongTrailingIdx       int32
@@ -486,8 +488,6 @@ type CDLRISEFALL3METHODSStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as

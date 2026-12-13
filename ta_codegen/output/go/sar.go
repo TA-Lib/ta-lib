@@ -311,17 +311,17 @@ func (c *Core) SAR(startIdx, endIdx int, inHigh, inLow []float64, optInAccelerat
 // A stream belongs to one goroutine; [SARStream.Clone] forks it.
 type SARStream struct {
 	core              *Core
+	newHigh           float64
+	newLow            float64
+	ep                float64
+	outRangeBegIdx    int
+	outRangeCount     int
 	optInAcceleration float64
 	optInMaximum      float64
 	isLong            int32
-	newHigh           float64
-	newLow            float64
 	af                float64
-	ep                float64
 	sar               float64
 	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SAR] reports

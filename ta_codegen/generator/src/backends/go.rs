@@ -44,7 +44,7 @@ const SHADOWED: &[&str] = &[
     "iota", "len", "make", "max", "min", "new", "nil", "panic", "print", "println", "real", "recover", "rune",
     "string", "true", "uint", "uint16", "uint32", "uint64", "uint8", "uintptr", "c", "math", "unsafe", "b2i", "f2i",
     "maxF", "minF", "maxI", "minI", "isZero", "isZeroScaled", "isZeroOrNeg", "isFinite", "candleRange",
-    "candles", "selF", "sameStart", "overlaps", "overlapsPartly", "fitsInt32", "requiredOut", "Core", "OutRange",
+    "candles", "selF", "selF2", "sameStart", "overlaps", "overlapsPartly", "fitsInt32", "requiredOut", "Core", "OutRange",
     "RetCode", "MAType", "FuncUnstId", "IndexMax", "IntegerDefault", "RealDefault", "RealMin", "RealMax",
 ];
 
@@ -1382,7 +1382,7 @@ impl<'a> Ctx<'a> {
         let scan = self.scan.borrow();
         let around = scan.around.get(&self.cur_stmt.get());
         if around.is_some_and(|a| {
-            a.guard(cond, t, f, target) || a.retest(cond) || (bar_loop && scan.true_extreme(a, cond, t, f, target)) || ((bar_loop || (frame && self.update_frame.get())) && a.true_range(cond, t, f, target))
+            a.guard(cond, t, f, target) || a.retest(cond, frame) || (bar_loop && scan.true_extreme(a, cond, t, f, target)) || ((bar_loop || (frame && self.update_frame.get())) && a.true_range(cond, t, f, target))
         }) {
             return false;
         }
@@ -2270,7 +2270,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// `if c1 { acc += a } [else if c2 { acc -= b }]` over a real `acc` as
-    /// `acc = acc + selF(c1, a, selF(c2, -b, -0.0))`, by the rule in
+    /// `acc = acc + selF2(c1, a, c2, -b, -0.0)`, by the rule in
     /// [`super::go_select`].
     fn if_as_accrual(&self, condition: &Expr, then_body: &[Statement], else_body: &[Statement], out: &mut Vec<String>) -> bool {
         let frame = self.float_selects.get() && self.loop_depth.get() == 0;
@@ -2296,10 +2296,11 @@ impl<'a> Ctx<'a> {
         let mut sc = Scope::default();
         let (t, _) = self.target(&Expr::Var(acc.to_string()), &mut sc);
         // A Go constant `-0.0` is +0.0: the negative zero is spelled by its bits.
-        let mut pick = GExpr::call("math.Float64frombits", vec![GExpr::bin(GExpr::name("1"), GOp::Shl, GExpr::name("63"))]);
+        let neg_zero = GExpr::call("math.Float64frombits", vec![GExpr::bin(GExpr::name("1"), GOp::Shl, GExpr::name("63"))]);
         // The arms are exclusive, so one add of the taken arm's signed value
         // keeps a single add on the loop-carried chain: `acc - v` is `acc + -v`.
-        for (c, op, v) in arms.iter().rev() {
+        let mut picks = Vec::new();
+        for (c, op, v) in &arms {
             let (c, hoisted) = self.hoist(c);
             if !hoisted.is_empty() {
                 self.counter().set(saved);
@@ -2309,8 +2310,10 @@ impl<'a> Ctx<'a> {
             let signed = if *op == BinOp::Sub { Expr::Neg(Box::new((*v).clone())) } else { (*v).clone() };
             let (v, vt) = self.lower(&signed, &mut sc);
             let v = self.conv(v, vt, CType::Real);
-            pick = GExpr::call("selF", vec![strip_paren(c), v, pick]);
+            picks.extend([strip_paren(c), v]);
         }
+        picks.push(neg_zero);
+        let pick = GExpr::call(if arms.len() == 2 { "selF2" } else { "selF" }, picks);
         let sum = GExpr::bin(t.clone(), GOp::Add, pick);
         if !sc.is_empty() {
             self.counter().set(saved);

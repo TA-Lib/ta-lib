@@ -549,14 +549,6 @@ func (c *Core) CDLIDENTICAL3CROWS(startIdx, endIdx int, inOpen, inHigh, inLow, i
 // A stream belongs to one goroutine; [CDLIDENTICAL3CROWSStream.Clone] forks it.
 type CDLIDENTICAL3CROWSStream struct {
 	core                                    *Core
-	ShadowVeryShortPeriodTotal              [3]float64
-	EqualPeriodTotal                        [3]float64
-	ShadowVeryShortPeriodTotalRange1        float64
-	ShadowVeryShortPeriodTotalTrailRange1   float64
-	ShadowVeryShortPeriodTotalRange2        float64
-	ShadowVeryShortPeriodTotalTrailRange2   float64
-	EqualPeriodTotalRange2                  float64
-	EqualPeriodTotalTrailRange2             float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -565,6 +557,16 @@ type CDLIDENTICAL3CROWSStream struct {
 	lag2_inLow                              float64
 	lag1_inClose                            float64
 	lag2_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	ShadowVeryShortPeriodTotal              [3]float64
+	EqualPeriodTotal                        [3]float64
+	ShadowVeryShortPeriodTotalRange1        float64
+	ShadowVeryShortPeriodTotalTrailRange1   float64
+	ShadowVeryShortPeriodTotalRange2        float64
+	ShadowVeryShortPeriodTotalTrailRange2   float64
+	EqualPeriodTotalRange2                  float64
+	EqualPeriodTotalTrailRange2             float64
 	ringPos_EqualTrailingIdx                int32
 	ringCap_EqualTrailingIdx                int32
 	ringLag_EqualTrailingIdx                int32
@@ -579,8 +581,6 @@ type CDLIDENTICAL3CROWSStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

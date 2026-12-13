@@ -729,11 +729,6 @@ func (c *Core) CDLCONCEALBABYSWALL(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // it.
 type CDLCONCEALBABYSWALLStream struct {
 	core                                    *Core
-	ShadowVeryShortPeriodTotal              [4]float64
-	ShadowVeryShortPeriodTotalRange2        float64
-	ShadowVeryShortPeriodTotalTrailRange2   float64
-	ShadowVeryShortPeriodTotalRange3        float64
-	ShadowVeryShortPeriodTotalTrailRange3   float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -746,6 +741,13 @@ type CDLCONCEALBABYSWALLStream struct {
 	lag1_inClose                            float64
 	lag2_inClose                            float64
 	lag3_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	ShadowVeryShortPeriodTotal              [4]float64
+	ShadowVeryShortPeriodTotalRange2        float64
+	ShadowVeryShortPeriodTotalTrailRange2   float64
+	ShadowVeryShortPeriodTotalRange3        float64
+	ShadowVeryShortPeriodTotalTrailRange3   float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
 	ringLag_ShadowVeryShortTrailingIdx      int32
@@ -754,8 +756,6 @@ type CDLCONCEALBABYSWALLStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

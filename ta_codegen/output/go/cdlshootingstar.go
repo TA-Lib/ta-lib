@@ -352,11 +352,13 @@ func (c *Core) CDLSHOOTINGSTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 // A stream belongs to one goroutine; [CDLSHOOTINGSTARStream.Clone] forks it.
 type CDLSHOOTINGSTARStream struct {
 	core                                    *Core
+	lag1_inOpen                             float64
+	lag1_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
 	BodyPeriodTotal                         float64
 	ShadowLongPeriodTotal                   float64
 	ShadowVeryShortPeriodTotal              float64
-	lag1_inOpen                             float64
-	lag1_inClose                            float64
 	ringPos_BodyTrailingIdx                 int32
 	ringCap_BodyTrailingIdx                 int32
 	ring_BodyTrailingIdx_derived            []float64
@@ -376,8 +378,6 @@ type CDLSHOOTINGSTARStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

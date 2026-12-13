@@ -273,8 +273,6 @@ func (c *Core) CDLUPSIDEGAP2CROWS(startIdx, endIdx int, inOpen, inHigh, inLow, i
 // A stream belongs to one goroutine; [CDLUPSIDEGAP2CROWSStream.Clone] forks it.
 type CDLUPSIDEGAP2CROWSStream struct {
 	core                              *Core
-	BodyShortPeriodTotal              float64
-	BodyLongPeriodTotal               float64
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -283,6 +281,10 @@ type CDLUPSIDEGAP2CROWSStream struct {
 	lag2_inLow                        float64
 	lag1_inClose                      float64
 	lag2_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	BodyShortPeriodTotal              float64
+	BodyLongPeriodTotal               float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ring_BodyLongTrailingIdx_derived  []float64
@@ -296,8 +298,6 @@ type CDLUPSIDEGAP2CROWSStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as

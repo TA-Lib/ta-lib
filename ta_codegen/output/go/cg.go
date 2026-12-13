@@ -532,6 +532,10 @@ func (c *Core) CG(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 // A stream belongs to one goroutine; [CGStream.Clone] forks it.
 type CGStream struct {
 	core                    *Core
+	width                   float64
+	ylim                    float64
+	outRangeBegIdx          int
+	outRangeCount           int
 	optInTimePeriod         int32
 	lookbackTotal           int32
 	limbs                   int32
@@ -547,11 +551,9 @@ type CGStream struct {
 	head2                   float64
 	head3                   float64
 	scale                   float64
-	width                   float64
 	invWidth                float64
 	widthSq                 float64
 	invWidthSq              float64
-	ylim                    float64
 	half                    float64
 	denA                    float64
 	denB                    float64
@@ -566,8 +568,6 @@ type CGStream struct {
 	winCap_j                int32
 	win_j_inReal            []float64
 	cur_outReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CG] reports

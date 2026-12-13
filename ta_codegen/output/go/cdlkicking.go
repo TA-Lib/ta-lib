@@ -525,16 +525,18 @@ func (c *Core) CDLKICKING(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 // A stream belongs to one goroutine; [CDLKICKINGStream.Clone] forks it.
 type CDLKICKINGStream struct {
 	core                                    *Core
+	lag1_inOpen                             float64
+	lag1_inHigh                             float64
+	lag1_inLow                              float64
+	lag1_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
 	ShadowVeryShortPeriodTotal              [2]float64
 	BodyLongPeriodTotal                     [2]float64
 	BodyLongPeriodTotalRange1               float64
 	BodyLongPeriodTotalTrailRange1          float64
 	ShadowVeryShortPeriodTotalRange1        float64
 	ShadowVeryShortPeriodTotalTrailRange1   float64
-	lag1_inOpen                             float64
-	lag1_inHigh                             float64
-	lag1_inLow                              float64
-	lag1_inClose                            float64
 	ringPos_BodyLongTrailingIdx             int32
 	ringCap_BodyLongTrailingIdx             int32
 	ring_BodyLongTrailingIdx_derived        []float64
@@ -548,8 +550,6 @@ type CDLKICKINGStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLKICKING]

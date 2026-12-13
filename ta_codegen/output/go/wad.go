@@ -186,11 +186,11 @@ func (c *Core) WAD(startIdx, endIdx int, inHigh, inLow, inClose, outReal []float
 // A stream belongs to one goroutine; [WADStream.Clone] forks it.
 type WADStream struct {
 	core           *Core
-	sum            float64
 	prevClose      float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	sum            float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WAD] reports

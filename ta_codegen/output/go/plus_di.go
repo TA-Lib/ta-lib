@@ -414,16 +414,16 @@ func (c *Core) PLUS_DI(startIdx, endIdx int, inHigh, inLow, inClose []float64, o
 // A stream belongs to one goroutine; [PLUS_DIStream.Clone] forks it.
 type PLUS_DIStream struct {
 	core            *Core
+	prevClose       float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
-	prevClose       float64
 	invPeriod       float64
 	prevPlusDM      float64
 	prevTR          float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PLUS_DI]

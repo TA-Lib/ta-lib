@@ -763,9 +763,6 @@ func (c *Core) CDLHIKKAKEMOD(startIdx, endIdx int, inOpen, inHigh, inLow, inClos
 // A stream belongs to one goroutine; [CDLHIKKAKEMODStream.Clone] forks it.
 type CDLHIKKAKEMODStream struct {
 	core                         *Core
-	NearPeriodTotal              float64
-	patternResult                int32
-	patternCount                 int32
 	patternHigh                  float64
 	patternLow                   float64
 	lag1_inOpen                  float64
@@ -778,6 +775,11 @@ type CDLHIKKAKEMODStream struct {
 	lag3_inLow                   float64
 	lag1_inClose                 float64
 	lag2_inClose                 float64
+	outRangeBegIdx               int
+	outRangeCount                int
+	NearPeriodTotal              float64
+	patternResult                int32
+	patternCount                 int32
 	ringPos_NearTrailingIdx      int32
 	ringCap_NearTrailingIdx      int32
 	ringLag_NearTrailingIdx      int32
@@ -786,8 +788,6 @@ type CDLHIKKAKEMODStream struct {
 	cs_Near_avgPeriod            int32
 	cs_Near_factor               float64
 	cur_outInteger               int32
-	outRangeBegIdx               int
-	outRangeCount                int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLHIKKAKEMOD]

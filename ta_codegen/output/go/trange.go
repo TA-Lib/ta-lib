@@ -253,9 +253,9 @@ func (c *Core) TRANGE(startIdx, endIdx int, inHigh, inLow, inClose, outReal []fl
 type TRANGEStream struct {
 	core           *Core
 	lag1_inClose   float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TRANGE]

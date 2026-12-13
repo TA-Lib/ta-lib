@@ -245,17 +245,17 @@ func (c *Core) SWAK_BUTTER(startIdx, endIdx int, inReal []float64, optInTimePeri
 // A stream belongs to one goroutine; [SWAK_BUTTERStream.Clone] forks it.
 type SWAK_BUTTERStream struct {
 	core            *Core
+	x1              float64
+	x2              float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	c0              float64
 	a1              float64
 	a2              float64
-	x1              float64
-	x2              float64
 	y1              float64
 	y2              float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SWAK_BUTTER]

@@ -413,6 +413,10 @@ func (c *Core) KVO(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 // A stream belongs to one goroutine; [KVOStream.Clone] forks it.
 type KVOStream struct {
 	core              *Core
+	prevHlc           float64
+	prevDm            float64
+	outRangeBegIdx    int
+	outRangeCount     int
 	optInFastPeriod   int32
 	optInSlowPeriod   int32
 	optInSignalPeriod int32
@@ -422,8 +426,6 @@ type KVOStream struct {
 	betaFast          float64
 	betaSlow          float64
 	betaSignal        float64
-	prevHlc           float64
-	prevDm            float64
 	emaFast           float64
 	emaSlow           float64
 	cm                float64
@@ -431,8 +433,6 @@ type KVOStream struct {
 	signalValue       float64
 	cur_outKVO        float64
 	cur_outKVOSignal  float64
-	outRangeBegIdx    int
-	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KVO] reports
@@ -473,8 +473,10 @@ func (sp *KVOStream) Update(inHigh, inLow, inClose, inVolume float64) (float64, 
 	dmToday = inHigh - inLow
 	if hlc > sp.prevHlc {
 		trend = 1.0
+	} else if hlc < sp.prevHlc {
+		trend = -1.0
 	} else {
-		trend = selF(hlc < sp.prevHlc, -1.0, sp.prevTrend)
+		trend = sp.prevTrend
 	}
 	if trend != sp.prevTrend {
 		sp.cm = sp.prevDm + dmToday
@@ -520,8 +522,10 @@ func (sp *KVOStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, fl
 	dmToday = inHigh - inLow
 	if hlc > sp.prevHlc {
 		trend = 1.0
+	} else if hlc < sp.prevHlc {
+		trend = -1.0
 	} else {
-		trend = selF(hlc < sp.prevHlc, -1.0, sp.prevTrend)
+		trend = sp.prevTrend
 	}
 	if trend != sp.prevTrend {
 		cm = sp.prevDm + dmToday

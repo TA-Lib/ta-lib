@@ -379,18 +379,18 @@ func (c *Core) DX(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 // A stream belongs to one goroutine; [DXStream.Clone] forks it.
 type DXStream struct {
 	core            *Core
+	prevClose       float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
 	invPeriod       float64
-	prevClose       float64
 	prevMinusDM     float64
 	prevPlusDM      float64
 	prevTR          float64
 	lastOut_outReal float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DX] reports

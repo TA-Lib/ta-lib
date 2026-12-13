@@ -416,12 +416,14 @@ func (c *Core) CDLDARKCLOUDCOVER(startIdx, endIdx int, inOpen, inHigh, inLow, in
 // A stream belongs to one goroutine; [CDLDARKCLOUDCOVERStream.Clone] forks it.
 type CDLDARKCLOUDCOVERStream struct {
 	core                             *Core
-	optInPenetration                 float64
-	BodyLongPeriodTotal              float64
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
+	outRangeBegIdx                   int
+	outRangeCount                    int
+	optInPenetration                 float64
+	BodyLongPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx      int32
 	ringCap_BodyLongTrailingIdx      int32
 	ringLag_BodyLongTrailingIdx      int32
@@ -430,8 +432,6 @@ type CDLDARKCLOUDCOVERStream struct {
 	cs_BodyLong_avgPeriod            int32
 	cs_BodyLong_factor               float64
 	cur_outInteger                   int32
-	outRangeBegIdx                   int
-	outRangeCount                    int
 }
 
 // OutRange returns the bars the stream has a value for, as

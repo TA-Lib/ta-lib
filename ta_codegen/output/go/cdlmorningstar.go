@@ -390,10 +390,6 @@ func (c *Core) CDLMORNINGSTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 // A stream belongs to one goroutine; [CDLMORNINGSTARStream.Clone] forks it.
 type CDLMORNINGSTARStream struct {
 	core                              *Core
-	optInPenetration                  float64
-	BodyShortPeriodTotal              float64
-	BodyLongPeriodTotal               float64
-	BodyShortPeriodTotal2             float64
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -402,6 +398,12 @@ type CDLMORNINGSTARStream struct {
 	lag2_inLow                        float64
 	lag1_inClose                      float64
 	lag2_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	optInPenetration                  float64
+	BodyShortPeriodTotal              float64
+	BodyLongPeriodTotal               float64
+	BodyShortPeriodTotal2             float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ring_BodyLongTrailingIdx_derived  []float64
@@ -416,8 +418,6 @@ type CDLMORNINGSTARStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as

@@ -255,11 +255,11 @@ type CPRStream struct {
 	lag1_inHigh           float64
 	lag1_inLow            float64
 	lag1_inClose          float64
+	outRangeBegIdx        int
+	outRangeCount         int
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
 	cur_outRealLowerBand  float64
-	outRangeBegIdx        int
-	outRangeCount         int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CPR] reports

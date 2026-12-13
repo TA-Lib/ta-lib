@@ -341,6 +341,11 @@ func (c *Core) VORTEX(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 // A stream belongs to one goroutine; [VORTEXStream.Clone] forks it.
 type VORTEXStream struct {
 	core                     *Core
+	lag1_inHigh              float64
+	lag1_inLow               float64
+	lag1_inClose             float64
+	outRangeBegIdx           int
+	outRangeCount            int
 	optInTimePeriod          int32
 	nullRun                  int32
 	prevHigh                 float64
@@ -349,9 +354,6 @@ type VORTEXStream struct {
 	sTR                      float64
 	sVMM                     float64
 	sVMP                     float64
-	lag1_inHigh              float64
-	lag1_inLow               float64
-	lag1_inClose             float64
 	ringPos_trailingIdx      int32
 	ringCap_trailingIdx      int32
 	ringLag_trailingIdx      int32
@@ -360,8 +362,6 @@ type VORTEXStream struct {
 	ring_trailingIdx_inClose []float64
 	cur_outPlusVI            float64
 	cur_outMinusVI           float64
-	outRangeBegIdx           int
-	outRangeCount            int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.VORTEX]

@@ -341,6 +341,9 @@ func (c *Core) TSI(startIdx, endIdx int, inReal []float64, optInFirstPeriod, opt
 // A stream belongs to one goroutine; [TSIStream.Clone] forks it.
 type TSIStream struct {
 	core              *Core
+	prevClose         float64
+	outRangeBegIdx    int
+	outRangeCount     int
 	optInFirstPeriod  int32
 	optInSecondPeriod int32
 	kFirst            float64
@@ -351,10 +354,7 @@ type TSIStream struct {
 	emaFirstDen       float64
 	emaSecondNum      float64
 	emaSecondDen      float64
-	prevClose         float64
 	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TSI] reports

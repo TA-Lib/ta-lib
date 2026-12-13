@@ -335,12 +335,14 @@ func (c *Core) CDLTHRUSTING(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 // A stream belongs to one goroutine; [CDLTHRUSTINGStream.Clone] forks it.
 type CDLTHRUSTINGStream struct {
 	core                             *Core
-	EqualPeriodTotal                 float64
-	BodyLongPeriodTotal              float64
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
+	outRangeBegIdx                   int
+	outRangeCount                    int
+	EqualPeriodTotal                 float64
+	BodyLongPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx      int32
 	ringCap_BodyLongTrailingIdx      int32
 	ringLag_BodyLongTrailingIdx      int32
@@ -356,8 +358,6 @@ type CDLTHRUSTINGStream struct {
 	cs_Equal_avgPeriod               int32
 	cs_Equal_factor                  float64
 	cur_outInteger                   int32
-	outRangeBegIdx                   int
-	outRangeCount                    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLTHRUSTING]

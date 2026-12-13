@@ -468,12 +468,6 @@ func (c *Core) CDLMATHOLD(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 // A stream belongs to one goroutine; [CDLMATHOLDStream.Clone] forks it.
 type CDLMATHOLDStream struct {
 	core                              *Core
-	optInPenetration                  float64
-	BodyPeriodTotal                   [5]float64
-	BodyPeriodTotalRange2             float64
-	BodyPeriodTotalTrailRange2        float64
-	BodyPeriodTotalRange3             float64
-	BodyPeriodTotalTrailRange3        float64
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag3_inOpen                       float64
@@ -490,6 +484,14 @@ type CDLMATHOLDStream struct {
 	lag2_inClose                      float64
 	lag3_inClose                      float64
 	lag4_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	optInPenetration                  float64
+	BodyPeriodTotal                   [5]float64
+	BodyPeriodTotalRange2             float64
+	BodyPeriodTotalTrailRange2        float64
+	BodyPeriodTotalRange3             float64
+	BodyPeriodTotalTrailRange3        float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ringLag_BodyLongTrailingIdx       int32
@@ -505,8 +507,6 @@ type CDLMATHOLDStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLMATHOLD]

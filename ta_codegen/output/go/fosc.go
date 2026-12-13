@@ -274,6 +274,9 @@ func (c *Core) FOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 // A stream belongs to one goroutine; [FOSCStream.Clone] forks it.
 type FOSCStream struct {
 	core            *Core
+	lag1_inReal     float64
+	outRangeBegIdx  int
+	outRangeCount   int
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -286,12 +289,9 @@ type FOSCStream struct {
 	sumAbs          float64
 	j               int32
 	today           int32
-	lag1_inReal     float64
 	xMask           int32
 	x_inReal        []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.FOSC] reports

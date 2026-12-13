@@ -635,11 +635,6 @@ func (c *Core) CDL3BLACKCROWS(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 // A stream belongs to one goroutine; [CDL3BLACKCROWSStream.Clone] forks it.
 type CDL3BLACKCROWSStream struct {
 	core                                    *Core
-	ShadowVeryShortPeriodTotal              [3]float64
-	range1                                  float64
-	range2                                  float64
-	trailRange1                             float64
-	trailRange2                             float64
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -651,6 +646,13 @@ type CDL3BLACKCROWSStream struct {
 	lag1_inClose                            float64
 	lag2_inClose                            float64
 	lag3_inClose                            float64
+	outRangeBegIdx                          int
+	outRangeCount                           int
+	ShadowVeryShortPeriodTotal              [3]float64
+	range1                                  float64
+	range2                                  float64
+	trailRange1                             float64
+	trailRange2                             float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
 	ring_ShadowVeryShortTrailingIdx_derived []float64
@@ -658,8 +660,6 @@ type CDL3BLACKCROWSStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
 }
 
 // OutRange returns the bars the stream has a value for, as

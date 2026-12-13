@@ -181,12 +181,12 @@ func (c *Core) NVI(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 // A stream belongs to one goroutine; [NVIStream.Clone] forks it.
 type NVIStream struct {
 	core           *Core
-	prevNVI        float64
 	prevClose      float64
 	prevVolume     float64
-	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
+	prevNVI        float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.NVI] reports

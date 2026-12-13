@@ -303,18 +303,18 @@ func (c *Core) CCI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 // A stream belongs to one goroutine; [CCIStream.Clone] forks it.
 type CCIStream struct {
 	core              *Core
+	prevValue         float64
+	outRangeBegIdx    int
+	outRangeCount     int
 	optInTimePeriod   int32
 	periodTotal       float64
 	periodPeak        float64
-	prevValue         float64
 	sumDirty          int32
 	flatRun           int32
 	circBuffer_Idx    int32
 	maxIdx_circBuffer int32
 	cb_circBuffer     []float64
 	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CCI] reports

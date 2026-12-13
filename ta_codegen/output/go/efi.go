@@ -268,14 +268,14 @@ func (c *Core) EFI(startIdx, endIdx int, inClose, inVolume []float64, optInTimeP
 // A stream belongs to one goroutine; [EFIStream.Clone] forks it.
 type EFIStream struct {
 	core            *Core
-	optInTimePeriod int32
 	prevClose       float64
+	outRangeBegIdx  int
+	outRangeCount   int
+	optInTimePeriod int32
 	emaBeta         float64
 	optInK_1        float64
 	prevMA          float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.EFI] reports

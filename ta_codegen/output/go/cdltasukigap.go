@@ -644,13 +644,15 @@ func (c *Core) CDLTASUKIGAP(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 // A stream belongs to one goroutine; [CDLTASUKIGAPStream.Clone] forks it.
 type CDLTASUKIGAPStream struct {
 	core                         *Core
-	NearPeriodTotal              float64
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag1_inHigh                  float64
 	lag1_inLow                   float64
 	lag1_inClose                 float64
 	lag2_inClose                 float64
+	outRangeBegIdx               int
+	outRangeCount                int
+	NearPeriodTotal              float64
 	ringPos_NearTrailingIdx      int32
 	ringCap_NearTrailingIdx      int32
 	ringLag_NearTrailingIdx      int32
@@ -659,8 +661,6 @@ type CDLTASUKIGAPStream struct {
 	cs_Near_avgPeriod            int32
 	cs_Near_factor               float64
 	cur_outInteger               int32
-	outRangeBegIdx               int
-	outRangeCount                int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLTASUKIGAP]

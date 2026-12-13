@@ -17,7 +17,7 @@
 //! handle's last one.
 //!
 //! An accumulation the rule admits selects its signed addend instead: `acc +
-//! selF(c1, a, selF(c2, -b, -0.0))`. No select is on the accumulator's chain,
+//! selF2(c1, a, c2, -b, -0.0)`. No select is on the accumulator's chain,
 //! which takes one add, so the handle-field limit above does not apply. Only
 //! a NaN can change: a subtracted one's sign, and a signaling one comes out
 //! quiet.

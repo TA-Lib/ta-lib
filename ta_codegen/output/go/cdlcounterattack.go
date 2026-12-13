@@ -413,14 +413,16 @@ func (c *Core) CDLCOUNTERATTACK(startIdx, endIdx int, inOpen, inHigh, inLow, inC
 // A stream belongs to one goroutine; [CDLCOUNTERATTACKStream.Clone] forks it.
 type CDLCOUNTERATTACKStream struct {
 	core                             *Core
-	EqualPeriodTotal                 float64
-	BodyLongPeriodTotal              [2]float64
-	BodyLongPeriodTotalRange1        float64
-	BodyLongPeriodTotalTrailRange1   float64
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
+	outRangeBegIdx                   int
+	outRangeCount                    int
+	EqualPeriodTotal                 float64
+	BodyLongPeriodTotal              [2]float64
+	BodyLongPeriodTotalRange1        float64
+	BodyLongPeriodTotalTrailRange1   float64
 	ringPos_BodyLongTrailingIdx      int32
 	ringCap_BodyLongTrailingIdx      int32
 	ring_BodyLongTrailingIdx_derived []float64
@@ -435,8 +437,6 @@ type CDLCOUNTERATTACKStream struct {
 	cs_Equal_avgPeriod               int32
 	cs_Equal_factor                  float64
 	cur_outInteger                   int32
-	outRangeBegIdx                   int
-	outRangeCount                    int
 }
 
 // OutRange returns the bars the stream has a value for, as

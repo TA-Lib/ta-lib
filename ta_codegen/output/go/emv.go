@@ -275,16 +275,16 @@ func (c *Core) EMV(startIdx, endIdx int, inHigh, inLow, inVolume []float64, optI
 // A stream belongs to one goroutine; [EMVStream.Clone] forks it.
 type EMVStream struct {
 	core               *Core
+	prevMid            float64
+	outRangeBegIdx     int
+	outRangeCount      int
 	optInTimePeriod    int32
 	optInVolumeDivisor float64
 	periodTotal        float64
-	prevMid            float64
 	rawBuffer_Idx      int32
 	maxIdx_rawBuffer   int32
 	cb_rawBuffer       []float64
 	cur_outReal        float64
-	outRangeBegIdx     int
-	outRangeCount      int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.EMV] reports

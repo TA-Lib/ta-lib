@@ -271,8 +271,6 @@ func (c *Core) CDLUNIQUE3RIVER(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 // A stream belongs to one goroutine; [CDLUNIQUE3RIVERStream.Clone] forks it.
 type CDLUNIQUE3RIVERStream struct {
 	core                              *Core
-	BodyShortPeriodTotal              float64
-	BodyLongPeriodTotal               float64
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -281,6 +279,10 @@ type CDLUNIQUE3RIVERStream struct {
 	lag2_inLow                        float64
 	lag1_inClose                      float64
 	lag2_inClose                      float64
+	outRangeBegIdx                    int
+	outRangeCount                     int
+	BodyShortPeriodTotal              float64
+	BodyLongPeriodTotal               float64
 	ringPos_BodyLongTrailingIdx       int32
 	ringCap_BodyLongTrailingIdx       int32
 	ring_BodyLongTrailingIdx_derived  []float64
@@ -294,8 +296,6 @@ type CDLUNIQUE3RIVERStream struct {
 	cs_BodyShort_avgPeriod            int32
 	cs_BodyShort_factor               float64
 	cur_outInteger                    int32
-	outRangeBegIdx                    int
-	outRangeCount                     int
 }
 
 // OutRange returns the bars the stream has a value for, as

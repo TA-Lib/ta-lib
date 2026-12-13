@@ -102,6 +102,19 @@ func selF(c bool, a, b float64) float64 {
 	return math.Float64frombits(bb)
 }
 
+// selF2 is c1 ? a : (c2 ? b : z) without a branch. It converts once: on arm64
+// a selF given another selF's result passes it through the stack.
+func selF2(c1 bool, a float64, c2 bool, b, z float64) float64 {
+	ab, bb, zb := math.Float64bits(a), math.Float64bits(b), math.Float64bits(z)
+	if c2 {
+		zb = bb
+	}
+	if c1 {
+		zb = ab
+	}
+	return math.Float64frombits(zb)
+}
+
 func isZero(x float64) bool {
 	return -0.00000000000001 < x && x < 0.00000000000001
 }

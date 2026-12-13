@@ -260,14 +260,14 @@ func (c *Core) HA(startIdx, endIdx int, inOpen, inHigh, inLow, inClose, outHAOpe
 // A stream belongs to one goroutine; [HAStream.Clone] forks it.
 type HAStream struct {
 	core           *Core
-	haOpen         float64
 	haClose        float64
-	cur_outHAOpen  float64
-	cur_outHAHigh  float64
-	cur_outHALow   float64
 	cur_outHAClose float64
 	outRangeBegIdx int
 	outRangeCount  int
+	haOpen         float64
+	cur_outHAOpen  float64
+	cur_outHAHigh  float64
+	cur_outHALow   float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HA] reports

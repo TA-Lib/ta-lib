@@ -116,7 +116,7 @@ fn go_batch_bodies_select_only_in_bar_loops() {
                 if line.starts_with('}') && stack.pop() == Some(true) {
                     fors -= 1;
                 }
-                let picks = line.matches("selF(").count() - colour.find_iter(line).count();
+                let picks = line.matches("selF(").count() + line.matches("selF2(").count() - colour.find_iter(line).count();
                 assert!(picks == 0 || fors == 1, "{name}: {picks} select(s) at loop depth {fors}: {line}");
                 bar_loop += picks;
                 if line.ends_with('{') {
@@ -147,23 +147,26 @@ fn go_batch_bodies_select_only_in_bar_loops() {
 /// constant `-0.0`, which Go reads as +0.0.
 #[test]
 fn go_accumulates_a_coin_flip_by_selected_addends() {
-    let accrual = regex::Regex::new(r"(?m)^\s*([\w.]+) = ([\w.]+) \+ selF\(").unwrap();
+    let accrual = regex::Regex::new(r"(?m)^\s*([\w.]+) = ([\w.]+) \+ selF2?\(").unwrap();
     let neg_zero = regex::Regex::new(r"(^|[^\w.])-\s*0(\.0*)?([eE][-+]?\d+)?([^\w.]|$)").unwrap();
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
-    let mut sites = 0usize;
+    let (mut sites, mut two_arm) = (0usize, 0usize);
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
         let src = backends::go::generate(&func, &enums, registry, helpers);
         for line in src.lines() {
             assert!(!neg_zero.is_match(line), "{name}: a constant negative zero is +0.0 in Go: {line}");
         }
-        sites += accrual.captures_iter(&src).filter(|c| c[1] == c[2]).count();
+        for c in accrual.captures_iter(&src).filter(|c| c[1] == c[2]) {
+            sites += 1;
+            two_arm += usize::from(c[0].ends_with("selF2("));
+        }
         let tiers = match name.as_str() {
             "obv" => [
-                ("func (c *Core) obvImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, _r3[_k1], selF(tempReal < prevReal, -_r3[_k1], math.Float64frombits(1<<63)))"),
-                ("func (c *Core) obvOpenImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, inVolume[i], selF(tempReal < prevReal, -inVolume[i], math.Float64frombits(1<<63)))"),
-                ("func (sp *OBVStream) Update(", "sp.prevOBV = sp.prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))"),
-                ("func (sp *OBVStream) Peek(", "prevOBV = prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))"),
+                ("func (c *Core) obvImpl(", "prevOBV = prevOBV + selF2(tempReal > prevReal, _r3[_k1], tempReal < prevReal, -_r3[_k1], math.Float64frombits(1<<63))"),
+                ("func (c *Core) obvOpenImpl(", "prevOBV = prevOBV + selF2(tempReal > prevReal, inVolume[i], tempReal < prevReal, -inVolume[i], math.Float64frombits(1<<63))"),
+                ("func (sp *OBVStream) Update(", "sp.prevOBV = sp.prevOBV + selF2(tempReal > sp.prevReal, inVolume, tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63))"),
+                ("func (sp *OBVStream) Peek(", "prevOBV = prevOBV + selF2(tempReal > sp.prevReal, inVolume, tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63))"),
             ],
             "ad" | "pvt" => {
                 let branch = if name == "ad" { "if tmp > 0.0 {" } else { "if prevClose != 0.0 {" };
@@ -177,7 +180,7 @@ fn go_accumulates_a_coin_flip_by_selected_addends() {
             assert!(body.contains(line) && !body.contains("if tempReal "), "{decl}: OBV's accumulation branches:\n{body}");
         }
     }
-    assert!(common::sweep_filtered() || sites >= 28, "only {sites} accumulations select their addends");
+    assert!(common::sweep_filtered() || (sites >= 28 && two_arm >= 16 && sites - two_arm >= 12), "{sites} accumulations select their addends, {two_arm} of them with two arms");
 }
 
 /// A candle's colour is a coin flip on real bars: the batch and open bodies
@@ -903,4 +906,48 @@ fn go_a_ring_read_in_a_call_argument_lives_on_the_stack() {
     assert!(body.contains("\tvar local_circBuffer [30]float64\n"), "no stack array:\n{body}");
     let pick = "\tif optInTimePeriod <= 30 {\n\t\tcircBuffer = local_circBuffer[:optInTimePeriod]\n\t} else {\n\t\tcircBuffer = make([]float64, optInTimePeriod)\n\t}\n";
     assert!(body.contains(pick) && body.matches("circBuffer = make(").count() == 1, "the ring does not pick the stack array:\n{body}");
+}
+
+/// A handle declares the copies of its bar right after `core`, with its two
+/// range counts between them and the fields `Update` computes: a dual-mode one
+/// by both of its steps, and none where no computed real field is left.
+#[test]
+fn a_go_handle_keeps_its_input_copies_apart_from_computed_fields() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let mut led = 0usize;
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let src = backends::go::generate(&func, &enums, registry, helpers);
+        let Some(at) = src.find("Stream struct {\n") else { continue };
+        let fields: Vec<&str> = src[at..].lines().skip(1).take_while(|l| *l != "}").filter_map(|l| l.split_whitespace().next()).collect();
+        let at = |field: &str| fields.iter().position(|f| *f == field).unwrap_or_else(|| panic!("{name}: no `{field}` in {fields:?}"));
+        assert_eq!(at("core"), 0, "{name}: {fields:?}");
+        let counts = at("outRangeBegIdx");
+        assert_eq!(at("outRangeCount"), counts + 1, "{name}: {fields:?}");
+        let split = counts + 2 < fields.len();
+        led += usize::from(split);
+        let lead = |field: &str| at(field) < counts;
+        match name.as_str() {
+            "wad" => assert!(split && lead("prevClose") && !lead("sum") && !lead("cur_outReal"), "WAD: {fields:?}"),
+            "trange" => assert!(split && lead("lag1_inClose") && !lead("cur_outReal"), "TRANGE: {fields:?}"),
+            "obv" => assert!(split && lead("prevReal") && !lead("prevOBV"), "OBV: {fields:?}"),
+            "si" => assert!(split && lead("prevClose") && lead("prevBody") && !lead("cur_outReal"), "SI: {fields:?}"),
+            // One of PLUS_DM's two steps stores a computed value through the local the other copies.
+            "sma" | "cdlengulfing" | "plus_dm" => assert!(!split, "{name} has nothing to keep apart: {fields:?}"),
+            _ => {}
+        }
+    }
+    assert!(common::sweep_filtered() || led >= 80, "only {led} handles lead with their input copies");
+}
+
+/// KVO's trend falls only when H+L+C did not rise, so the second test decides
+/// a tie alone: Update and Peek keep it a branch. A batch loop keeps the
+/// select, which a bar loop on arm64 runs faster.
+#[test]
+fn go_keeps_a_retest_of_an_enclosing_order_a_branch_in_a_stream_frame() {
+    let (func, enums) = common::load_indicator("kvo");
+    let src = backends::go::generate(&func, &enums, common::make_registry(), common::make_helpers());
+    let selects = |decl: &str| go_body(&src, decl).lines().filter(|l| l.trim_start().starts_with("trend = selF(")).count();
+    assert_eq!((selects("func (sp *KVOStream) Update("), selects("func (sp *KVOStream) Peek(")), (0, 0), "KVO's stream trend is a select");
+    assert_eq!(selects("func (c *Core) kvoImpl("), 1, "KVO's batch trend branches");
 }
