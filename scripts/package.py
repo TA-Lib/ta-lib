@@ -14,6 +14,7 @@
 #            lib/ta-lib-static.lib (static library)
 #            include/*.h           (API headers)
 #            VERSION.txt           Version number "major.minor.patch"
+#            LICENSE.txt
 #
 # How to run it?
 #   Do './scripts/package.py' while current directory is the root of the ta-lib repository.
@@ -214,6 +215,7 @@ def package_windows_zip(root_dir: str, asset_file_name: str, version: str, sourc
         shutil.copy('ta-lib-static.lib', temp_lib_dir)
         for header_filepath in glob.glob(path_join(include_rootdir, '*.h')):
             shutil.copy(header_filepath, temp_include_dir)
+        shutil.copy(path_join(root_dir, 'LICENSE'), path_join(package_temp_dir, 'LICENSE.txt'))
 
         # Create the VERSION.txt file
         with open(path_join(package_temp_dir, 'VERSION.txt'), 'w') as f:
@@ -361,7 +363,8 @@ def verify_deb_payload(root_dir: str, deb_file: str) -> str:
         for required in (f'{prefix}/lib/libta-lib.so -> ',   # the dev symlink
                          f'{prefix}/lib/pkgconfig/ta-lib.pc',
                          f'{prefix}/lib/cmake/ta-lib/ta-lib-config.cmake',
-                         f'{prefix}/include/ta-lib/ta_libc.h'):
+                         f'{prefix}/include/ta-lib/ta_libc.h',
+                         f'{prefix}/share/doc/ta-lib/copyright'):
             if required not in listing:
                 return f"payload is missing {required}"
 

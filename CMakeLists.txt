@@ -645,6 +645,14 @@ else()
     )
 endif()
 
+# The headers only name the licence, and a binary package must carry its text.
+# Not for a plain install: vcpkg rejects files under a debug build's share/.
+if(CPACK_GENERATOR STREQUAL "DEB")
+    install(FILES LICENSE DESTINATION share/doc/ta-lib RENAME copyright)
+elseif(CPACK_GENERATOR STREQUAL "WIX")
+    install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+endif()
+
 install(EXPORT ta-lib-targets
     NAMESPACE ta-lib::
     FILE ta-lib-config.cmake
