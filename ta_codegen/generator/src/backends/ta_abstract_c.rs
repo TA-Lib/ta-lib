@@ -23,7 +23,7 @@ use crate::ir::{EnumDef, FuncDef, Input, OptInput, Output, ParamType, PriceCompo
 // Constants
 // ---------------------------------------------------------------------------
 
-pub(crate) const LICENSE: &str = "\
+pub const LICENSE: &str = "\
 /* TA-LIB Copyright (c) 1999-2027, Mario Fortier
  * SPDX-License-Identifier: BSD-3-Clause
  */\n\n";

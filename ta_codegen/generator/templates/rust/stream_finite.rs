@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! The streaming tier's non-finite input rejection.
 //!
 //! Hand-written, not generated: this file lives in

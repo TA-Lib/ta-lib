@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /* Fail-loud allocation checking for the TA-Lib developer tools (issue #177).
  *
  * ta_regtest / ta_bench are not the shipped library: nothing here promises

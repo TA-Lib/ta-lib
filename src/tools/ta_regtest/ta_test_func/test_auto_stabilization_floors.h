@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
    { "ADOSC", 0, 3.576e-07 },
    { "BBANDS", 0, 2.026e-09 },
    { "BBANDS", 1, 2.026e-09 },

@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! Rule rB4's empty output and rB5's two bounds, for the Rust batch API
 //! (`https://ta-lib.org/spec/errors/#rb4`), issues #262 and #265.
 //!

@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /* test_codegen.c — generic ta_abstract-driven codegen verification
  *
  * Replaces 3 hand-coded callbacks (SMA, MULT, RSI) with one generic

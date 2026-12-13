@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! The empty series and the sub-lookback range, on the Rust batch API's **public**
 //! tier — #179 C8, and the one sentence three backends carry about how Rust bounds
 //! its inputs.

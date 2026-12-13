@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /* server_verify.c — Verify hand-written C test results against JSON-RPC servers.
  *
  * Uses ta_abstract metadata to build JSON requests internally, so test files

@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 // Crate docs = README.md verbatim (single source for crates.io + docs.rs;
 // see README.md for the actual text).
 #![doc = include_str!("../README.md")]

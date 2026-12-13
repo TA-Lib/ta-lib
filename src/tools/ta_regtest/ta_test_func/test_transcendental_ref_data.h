@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 { "ACOS", 0, 0, 1.2052903700351751 },
 { "ACOS", 0, 16, 1.2150802331497397 },
 { "ACOS", 0, 32, 1.2289630683257158 },

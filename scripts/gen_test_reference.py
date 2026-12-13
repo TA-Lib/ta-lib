@@ -316,7 +316,11 @@ def build(ds):
 # Emission.
 # ---------------------------------------------------------------------------
 
-BANNER = """/* GENERATED FILE -- DO NOT EDIT.
+BANNER = """/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/* GENERATED FILE -- DO NOT EDIT.
  *
  * Produced by scripts/gen_test_reference.py from the datasets in
  * ta_test_reference.c, in exact rational arithmetic. Issue #251.

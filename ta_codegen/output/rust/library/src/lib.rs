@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! # TA-Lib: Technical Analysis Library
 //!
 //! 200+ technical-analysis indicators — moving averages, momentum oscillators,

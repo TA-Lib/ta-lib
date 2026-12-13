@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! C's TA_SetEMAVariation on one Core: each Core answers by its own setting,
 //! and a stream it opens equals its batch. An unknown value is not
 //! representable on the builder; `EMAVariation::try_from` refuses it.

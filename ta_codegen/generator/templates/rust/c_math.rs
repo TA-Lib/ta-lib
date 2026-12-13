@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! C's `max`, `min`, `floor`, `ceil` and candle colour bounds, bit for bit, inline
 //! where gcc inlines them.
 //!

@@ -3762,7 +3762,7 @@ macro_rules! dispatch_fma {
     };
 }
 "#;
-    write_if_changed(dispatch_src.join("lib.rs"), dispatch_lib).unwrap();
+    write_if_changed(dispatch_src.join("lib.rs"), format!("{}{dispatch_lib}", ta_codegen_lib::backends::ta_abstract_c::LICENSE)).unwrap();
     copy_if_changed(&templates.join("dispatch/vmath.rs"), &dispatch_src.join("vmath.rs")).unwrap();
     println!("  Scaffolding -> {}", dispatch_dir.join("Cargo.toml").display());
     println!("  Scaffolding -> {}", dispatch_dir.join("README.md").display());
@@ -4006,7 +4006,7 @@ pub use ta_func::*;
 struct ReadmeExamples;
 "#;
     let lib_path = src_dir.join("lib.rs");
-    write_if_changed(&lib_path, fill(lib_rs)).unwrap();
+    write_if_changed(&lib_path, format!("{}{}", ta_codegen_lib::backends::ta_abstract_c::LICENSE, fill(lib_rs))).unwrap();
     println!("  Scaffolding -> {}", lib_path.display());
 
     // --- README.md (crates.io / GitHub front page for the crate) ---
@@ -4112,7 +4112,7 @@ BSD-3-Clause — see [LICENSE](https://github.com/TA-Lib/ta-lib/blob/main/LICENS
     }
 
     // --- src/ta_func/mod.rs (generated: imports types + declares indicator modules) ---
-    let mut mod_rs = String::new();
+    let mut mod_rs = String::from(ta_codegen_lib::backends::ta_abstract_c::LICENSE);
     mod_rs.push_str(
         r#"//! Generated technical-analysis functions — one private module per indicator,
 //! all exposed as methods on [`Core`].

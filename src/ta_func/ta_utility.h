@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 /* Provides common mathematical or analysis functions.
  *
  * These functions are all PRIVATE to ta-lib and should

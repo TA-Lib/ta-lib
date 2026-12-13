@@ -98,6 +98,7 @@ fn render_ordered(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, order: &[
     let n = sorted.len();
 
     let mut o = String::new();
+    o.push_str(super::ta_abstract_c::LICENSE);
     o.push_str(HEADER);
     // The enum types the generated thunks convert into, taken from what is
     // actually used rather than a name spelled here.

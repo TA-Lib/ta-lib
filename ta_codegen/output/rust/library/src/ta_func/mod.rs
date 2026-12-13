@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! Generated technical-analysis functions — one private module per indicator,
 //! all exposed as methods on [`Core`].
 

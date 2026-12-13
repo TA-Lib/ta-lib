@@ -1,4 +1,6 @@
 #!/bin/sh
+# TA-LIB Copyright (c) 1999-2027, Mario Fortier
+# SPDX-License-Identifier: BSD-3-Clause
 
 # This is a work around for a slibtool bug with --mode=execute
 #

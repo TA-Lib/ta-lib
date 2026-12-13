@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! Value gate for the batch bodies' scratch-buffer election (issue #146).
 //!
 //! Hand-written, not generated: this file lives in

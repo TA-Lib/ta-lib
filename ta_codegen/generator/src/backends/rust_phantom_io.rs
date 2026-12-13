@@ -371,6 +371,7 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, out_base: &
     sorted.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut o = String::new();
+    o.push_str(super::ta_abstract_c::LICENSE);
     o.push_str(PREAMBLE);
 
     // The enum types the vectors name.

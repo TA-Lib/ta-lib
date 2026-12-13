@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 #ifndef SERVER_VERIFY_H
 #define SERVER_VERIFY_H
 

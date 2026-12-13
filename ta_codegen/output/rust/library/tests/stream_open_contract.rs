@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! An empty history for the Rust streaming openers: rule rS7
 //! (`https://ta-lib.org/spec/streaming/#rs7`), issue #268.
 //!

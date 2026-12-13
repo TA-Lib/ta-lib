@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! The MAVP stream against the batch, bit for bit, for every MAType (#445).
 //!
 //! Every slot of the bank reads its price history from one tape the bank owns,

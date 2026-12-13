@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! Apple's vForce, the array routines of the Accelerate framework, behind safe
 //! functions.
 //!

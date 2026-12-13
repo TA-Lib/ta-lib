@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 //! The range a stream handle carries: `out_range()` against the batch tier.
 //!
 //! Hand-written, not generated: this file lives in

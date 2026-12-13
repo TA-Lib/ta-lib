@@ -1,3 +1,7 @@
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 use super::EMAVariation;
 
 /// Return codes for TA-Lib function calls. Each value is C's `TA_RetCode`
