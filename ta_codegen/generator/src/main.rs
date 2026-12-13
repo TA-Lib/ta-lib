@@ -2253,6 +2253,8 @@ fn fetch_maven_distribution(mvnw: &Path, lib_dir: &Path) {
         let status = std::process::Command::new(mvnw)
             .args(["-q", "--version"])
             .current_dir(lib_dir)
+            // Otherwise the wrapper hides the HTTP status of a refused download.
+            .env("MVNW_VERBOSE", if last { "true" } else { "false" })
             .stdout(std::process::Stdio::null())
             .stderr(if last { std::process::Stdio::inherit() } else { std::process::Stdio::null() })
             .status();
