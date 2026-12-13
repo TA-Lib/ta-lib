@@ -1,4 +1,4 @@
-// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Every access names its byte order, so a big-endian host reads the same bits.

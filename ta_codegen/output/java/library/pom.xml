@@ -163,7 +163,7 @@
                reproduces the copyright line and nothing else. -->
           <!-- One line on purpose: Maven collapses the indentation of a wrapped
                value away entirely, welding "reserved." onto "Distributed". -->
-          <bottom><![CDATA[Copyright &copy; 1999-2026, Mario Fortier. All rights reserved. Distributed under the <a href="https://github.com/TA-Lib/ta-lib/blob/main/LICENSE">BSD 3-Clause License</a>: redistributions must retain the copyright notice, this list of conditions and the following disclaimer. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.]]></bottom>
+          <bottom><![CDATA[Copyright &copy; 1999-2027, Mario Fortier. All rights reserved. Distributed under the <a href="https://github.com/TA-Lib/ta-lib/blob/main/LICENSE">BSD 3-Clause License</a>: redistributions must retain the copyright notice, this list of conditions and the following disclaimer. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.]]></bottom>
         </configuration>
         <executions>
           <execution>

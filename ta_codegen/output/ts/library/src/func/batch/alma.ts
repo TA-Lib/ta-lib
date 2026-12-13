@@ -1,4 +1,4 @@
-// TA-LIB Copyright (c) 1999-2026, Mario Fortier
+// TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
 /* Arnaud Legoux Moving Average, created by Arnaud Legoux and Dimitris

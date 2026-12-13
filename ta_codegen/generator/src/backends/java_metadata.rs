@@ -29,45 +29,14 @@ const PACKAGE: &str = "io.github.talib.metadata";
 /// The license header every shipped Java file carries.
 fn header(contributors: &str) -> String {
     format!(
-        "/* TA-LIB Copyright (c) 1999-2026, Mario Fortier\n\
-         \x20* All rights reserved.\n\
-         \x20*\n\
-         \x20* Redistribution and use in source and binary forms, with or\n\
-         \x20* without modification, are permitted provided that the following\n\
-         \x20* conditions are met:\n\
-         \x20*\n\
-         \x20* - Redistributions of source code must retain the above copyright\n\
-         \x20*   notice, this list of conditions and the following disclaimer.\n\
-         \x20*\n\
-         \x20* - Redistributions in binary form must reproduce the above copyright\n\
-         \x20*   notice, this list of conditions and the following disclaimer in\n\
-         \x20*   the documentation and/or other materials provided with the\n\
-         \x20*   distribution.\n\
-         \x20*\n\
-         \x20* - Neither name of author nor the names of its contributors\n\
-         \x20*   may be used to endorse or promote products derived from this\n\
-         \x20*   software without specific prior written permission.\n\
-         \x20*\n\
-         \x20* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n\
-         \x20* ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n\
-         \x20* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS\n\
-         \x20* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE\n\
-         \x20* REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,\n\
-         \x20* INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n\
-         \x20* (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS\n\
-         \x20* OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\n\
-         \x20* INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,\n\
-         \x20* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE\n\
-         \x20* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,\n\
-         \x20* EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\
-         \x20*/\n\
-         \n\
+        "{license}\
          /* GENERATED FILE — do not edit. Produced by ta_codegen\n\
          \x20* (generator/src/backends/java_metadata.rs) from ta_codegen/input/.\n\
          \x20* {contributors}\n\
          \x20*/\n\
          \n\
-         package {PACKAGE};\n\n"
+         package {PACKAGE};\n\n",
+        license = super::ta_abstract_c::LICENSE,
     )
 }
 
