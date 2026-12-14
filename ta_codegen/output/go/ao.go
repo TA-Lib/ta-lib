@@ -139,11 +139,12 @@ func (c *Core) AODisplayShift(optInFastPeriod, optInSlowPeriod, outputIdx int) (
 
 // AO computes the Awesome Oscillator over bars startIdx through endIdx.
 //
-// Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): market
-// momentum read as the spread between a short and a long simple moving average
-// of the median price. It contrasts what the recent bars have done against a
-// longer stretch of the same market, using the bar midpoint rather than the
-// close so that intrabar range, not the settle, drives the reading.
+// AO measures market momentum as the spread between short and long simple
+// moving averages of the median price. Bill Williams introduced the Awesome
+// Oscillator in New Trading Dimensions (1998). It contrasts what the recent
+// bars have done against a longer stretch of the same market, using the bar
+// midpoint rather than the close so that intrabar range, not the settle, drives
+// the reading.
 //
 // Formula and more info at https://ta-lib.org/functions/ao.
 //

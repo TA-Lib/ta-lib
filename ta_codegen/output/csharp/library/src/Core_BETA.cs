@@ -656,11 +656,11 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Beta: the slope of a least-squares linear regression of one series'
-   /// percentage returns (y, from inReal1) against another's (x, from inReal0)
-   /// over a rolling window. Measures how much a security moves relative to a
-   /// market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-   /// more volatile.
+   /// Beta measures how much one series moves relative to another by regressing
+   /// their percentage returns over a rolling window. It is the slope of the
+   /// least-squares regression of <c>inReal1</c> returns against <c>inReal0</c>
+   /// returns. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1 more
+   /// volatile.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -739,11 +739,11 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Beta: the slope of a least-squares linear regression of one series'
-   /// percentage returns (y, from inReal1) against another's (x, from inReal0)
-   /// over a rolling window. Measures how much a security moves relative to a
-   /// market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-   /// more volatile.
+   /// Beta measures how much one series moves relative to another by regressing
+   /// their percentage returns over a rolling window. It is the slope of the
+   /// least-squares regression of <c>inReal1</c> returns against <c>inReal0</c>
+   /// returns. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1 more
+   /// volatile.
    /// </summary>
    /// <remarks>
    /// <para>

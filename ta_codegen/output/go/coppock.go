@@ -284,9 +284,10 @@ func (c *Core) COPPOCKDisplayShift(optInWMAPeriod, optInROC1Period, optInROC2Per
 
 // COPPOCK computes the Coppock Curve over bars startIdx through endIdx.
 //
-// Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-// (Barron's, originally published as the "Trendex Model"), computed as a
-// weighted moving average of the sum of two rates of change.
+// The Coppock Curve is a long-term momentum oscillator built from two rates of
+// change and a weighted moving average. Edwin S. "Sedge" Coppock originally
+// published it in Barron's as the "Trendex Model"; it uses the sum of the two
+// rates of change.
 //
 // Formula and more info at https://ta-lib.org/functions/coppock.
 //

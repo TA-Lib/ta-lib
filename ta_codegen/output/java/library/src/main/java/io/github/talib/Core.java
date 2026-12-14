@@ -10347,18 +10347,18 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Bill Williams' Awesome Oscillator (<i>New Trading Dimensions</i>, 1998):
-    * market momentum read as the spread between a short and a long simple
-    * moving average of the median price. It contrasts what the recent bars have
-    * done against a longer stretch of the same market, using the bar midpoint
-    * rather than the close so that intrabar range, not the settle, drives the
-    * reading. Above zero the short window sits higher than the long one and
-    * momentum is with the bulls; below zero it is with the bears. It is drawn
-    * as a zero-centred histogram, and the readings that get traded are the
-    * zero-line crossings, the twin-peaks divergence, and the run of consecutive
-    * same-side bars — which is why the sign and the bar-to-bar change matter
-    * more than the level. The oscillator is the first leg of Williams'
-    * Profitunity system, alongside the Alligator and the
+    * AO measures market momentum as the spread between short and long simple
+    * moving averages of the median price. Bill Williams introduced the Awesome
+    * Oscillator in <i>New Trading Dimensions</i> (1998). It contrasts what the
+    * recent bars have done against a longer stretch of the same market, using
+    * the bar midpoint rather than the close so that intrabar range, not the
+    * settle, drives the reading. Above zero the short window sits higher than
+    * the long one and momentum is with the bulls; below zero it is with the
+    * bears. It is drawn as a zero-centred histogram, and the readings that get
+    * traded are the zero-line crossings, the twin-peaks divergence, and the run
+    * of consecutive same-side bars — which is why the sign and the bar-to-bar
+    * change matter more than the level. The oscillator is the first leg of
+    * Williams' Profitunity system, alongside the Alligator and the
     * Accelerator/Decelerator (<a
     * href="https://ta-lib.org/functions/ac">{@code AC}</a>).
     * <p>Formula and more info at <a
@@ -10423,18 +10423,18 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Bill Williams' Awesome Oscillator (<i>New Trading Dimensions</i>, 1998):
-    * market momentum read as the spread between a short and a long simple
-    * moving average of the median price. It contrasts what the recent bars have
-    * done against a longer stretch of the same market, using the bar midpoint
-    * rather than the close so that intrabar range, not the settle, drives the
-    * reading. Above zero the short window sits higher than the long one and
-    * momentum is with the bulls; below zero it is with the bears. It is drawn
-    * as a zero-centred histogram, and the readings that get traded are the
-    * zero-line crossings, the twin-peaks divergence, and the run of consecutive
-    * same-side bars — which is why the sign and the bar-to-bar change matter
-    * more than the level. The oscillator is the first leg of Williams'
-    * Profitunity system, alongside the Alligator and the
+    * AO measures market momentum as the spread between short and long simple
+    * moving averages of the median price. Bill Williams introduced the Awesome
+    * Oscillator in <i>New Trading Dimensions</i> (1998). It contrasts what the
+    * recent bars have done against a longer stretch of the same market, using
+    * the bar midpoint rather than the close so that intrabar range, not the
+    * settle, drives the reading. Above zero the short window sits higher than
+    * the long one and momentum is with the bulls; below zero it is with the
+    * bears. It is drawn as a zero-centred histogram, and the readings that get
+    * traded are the zero-line crossings, the twin-peaks divergence, and the run
+    * of consecutive same-side bars — which is why the sign and the bar-to-bar
+    * change matter more than the level. The oscillator is the first leg of
+    * Williams' Profitunity system, alongside the Alligator and the
     * Accelerator/Decelerator (<a
     * href="https://ta-lib.org/functions/ac">{@code AC}</a>).
     * <p>Formula and more info at <a
@@ -20618,11 +20618,11 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Beta: the slope of a least-squares linear regression of one series'
-    * percentage returns (y, from inReal1) against another's (x, from inReal0)
-    * over a rolling window. Measures how much a security moves relative to a
-    * market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-    * more volatile.
+    * Beta measures how much one series moves relative to another by regressing
+    * their percentage returns over a rolling window. It is the slope of the
+    * least-squares regression of {@code inReal1} returns against
+    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
+    * volatile, &gt; 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>
@@ -20687,11 +20687,11 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Beta: the slope of a least-squares linear regression of one series'
-    * percentage returns (y, from inReal1) against another's (x, from inReal0)
-    * over a rolling window. Measures how much a security moves relative to a
-    * market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-    * more volatile.
+    * Beta measures how much one series moves relative to another by regressing
+    * their percentage returns over a rolling window. It is the slope of the
+    * least-squares regression of {@code inReal1} returns against
+    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
+    * volatile, &gt; 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>
@@ -88356,14 +88356,14 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * John Ehlers' Center of Gravity oscillator: the balance point of the last
-    * {@code optInTimePeriod} values, each weighted by its value and placed at
-    * its position counting back from the current bar, which is position 1,
-    * negated so that it rises with price. It is smooth and has essentially no
-    * lag. Ehlers reads turning points from it and trades its crossings with a
-    * copy of itself delayed by one bar. For a positive series it stays between
-    * -optInTimePeriod and -1, and a flat window sits at the midpoint,
-    * -(optInTimePeriod+1)/2.
+    * CG estimates the balance point of recent values to form a smooth
+    * oscillator with little lag. John Ehlers' Center of Gravity oscillator
+    * weights each of the last {@code optInTimePeriod} values by its position
+    * counting back from the current bar, which is position 1, then negates the
+    * result so that it rises with price. Ehlers reads turning points from it
+    * and trades its crossings with a copy of itself delayed by one bar. For a
+    * positive series it stays between -optInTimePeriod and -1, and a flat
+    * window sits at the midpoint, -(optInTimePeriod+1)/2.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/cg">ta-lib.org/functions/cg</a>.
     * <p><b>Notes</b>
@@ -88426,14 +88426,14 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * John Ehlers' Center of Gravity oscillator: the balance point of the last
-    * {@code optInTimePeriod} values, each weighted by its value and placed at
-    * its position counting back from the current bar, which is position 1,
-    * negated so that it rises with price. It is smooth and has essentially no
-    * lag. Ehlers reads turning points from it and trades its crossings with a
-    * copy of itself delayed by one bar. For a positive series it stays between
-    * -optInTimePeriod and -1, and a flat window sits at the midpoint,
-    * -(optInTimePeriod+1)/2.
+    * CG estimates the balance point of recent values to form a smooth
+    * oscillator with little lag. John Ehlers' Center of Gravity oscillator
+    * weights each of the last {@code optInTimePeriod} values by its position
+    * counting back from the current bar, which is position 1, then negates the
+    * result so that it rises with price. Ehlers reads turning points from it
+    * and trades its crossings with a copy of itself delayed by one bar. For a
+    * positive series it stays between -optInTimePeriod and -1, and a flat
+    * window sits at the midpoint, -(optInTimePeriod+1)/2.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/cg">ta-lib.org/functions/cg</a>.
     * <p><b>Notes</b>
@@ -96932,11 +96932,12 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-    * (<i>Barron's</i>, originally published as the "Trendex Model"), computed
-    * as a weighted moving average of the <b>sum</b> of two rates of change.
-    * Unbounded; positive turns from below zero are the signal the indicator was
-    * designed for (long-term buying opportunities on monthly index data).
+    * The Coppock Curve is a long-term momentum oscillator built from two rates
+    * of change and a weighted moving average. Edwin S. "Sedge" Coppock
+    * originally published it in <i>Barron's</i> as the "Trendex Model"; it uses
+    * the <b>sum</b> of the two rates of change. Unbounded; positive turns from
+    * below zero are the signal the indicator was designed for (long-term buying
+    * opportunities on monthly index data).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/coppock">ta-lib.org/functions/coppock</a>.
     * <p><b>Notes</b>
@@ -97003,11 +97004,12 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-    * (<i>Barron's</i>, originally published as the "Trendex Model"), computed
-    * as a weighted moving average of the <b>sum</b> of two rates of change.
-    * Unbounded; positive turns from below zero are the signal the indicator was
-    * designed for (long-term buying opportunities on monthly index data).
+    * The Coppock Curve is a long-term momentum oscillator built from two rates
+    * of change and a weighted moving average. Edwin S. "Sedge" Coppock
+    * originally published it in <i>Barron's</i> as the "Trendex Model"; it uses
+    * the <b>sum</b> of the two rates of change. Unbounded; positive turns from
+    * below zero are the signal the indicator was designed for (long-term buying
+    * opportunities on monthly index data).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/coppock">ta-lib.org/functions/coppock</a>.
     * <p><b>Notes</b>
@@ -113700,11 +113702,11 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise
-    * measure from <i>Smarter Trading</i> (1995) — the net directional movement
-    * over the period divided by the total path travelled to get there. 1.0 is a
-    * perfectly efficient (straight-line) move; values near 0 are churn. This is
-    * exactly the efficiency ratio <a
+    * ER compares net directional movement with the total path travelled over
+    * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
+    * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
+    * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
+    * values near 0 are churn. This is exactly the efficiency ratio <a
     * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
     * internally to set its adaptive smoothing constant, exposed standalone and
     * kept bit-identical to it.
@@ -113769,11 +113771,11 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise
-    * measure from <i>Smarter Trading</i> (1995) — the net directional movement
-    * over the period divided by the total path travelled to get there. 1.0 is a
-    * perfectly efficient (straight-line) move; values near 0 are churn. This is
-    * exactly the efficiency ratio <a
+    * ER compares net directional movement with the total path travelled over
+    * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
+    * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
+    * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
+    * values near 0 are churn. This is exactly the efficiency ratio <a
     * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
     * internally to set its adaptive smoothing constant, exposed standalone and
     * kept bit-identical to it.
@@ -114594,11 +114596,11 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from
-    * <i>Trading for a Living</i> (1993) — how far the bar's high and low sit
-    * from an EMA of the close. Bulls strong enough to push the high above the
-    * average read as positive Bull Power; bears dragging the low below it read
-    * as negative Bear Power.
+    * ERI measures bull and bear power as each bar's high and low relative to an
+    * EMA of the close. Alexander Elder introduced this Bull Power / Bear Power
+    * pair as the Elder Ray Index in <i>Trading for a Living</i> (1993). Bulls
+    * strong enough to push the high above the average read as positive Bull
+    * Power; bears dragging the low below it read as negative Bear Power.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/eri">ta-lib.org/functions/eri</a>.
     * <p><b>Notes</b>
@@ -114669,11 +114671,11 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from
-    * <i>Trading for a Living</i> (1993) — how far the bar's high and low sit
-    * from an EMA of the close. Bulls strong enough to push the high above the
-    * average read as positive Bull Power; bears dragging the low below it read
-    * as negative Bear Power.
+    * ERI measures bull and bear power as each bar's high and low relative to an
+    * EMA of the close. Alexander Elder introduced this Bull Power / Bear Power
+    * pair as the Elder Ray Index in <i>Trading for a Living</i> (1993). Bulls
+    * strong enough to push the high above the average read as positive Bull
+    * Power; bears dragging the low below it read as negative Bear Power.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/eri">ta-lib.org/functions/eri</a>.
     * <p><b>Notes</b>
@@ -123363,12 +123365,9 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Hull Moving Average, published by Alan Hull in 2005: a moving average
-    * built to track price with far less lag than an <a
-    * href="https://ta-lib.org/functions/sma">{@code SMA}</a>, <a
-    * href="https://ta-lib.org/functions/wma">{@code WMA}</a> or <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> of the same length
-    * while staying smooth. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with less lag than
+    * conventional moving averages. Alan Hull published the Hull Moving Average
+    * in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root
@@ -123440,12 +123439,9 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hull Moving Average, published by Alan Hull in 2005: a moving average
-    * built to track price with far less lag than an <a
-    * href="https://ta-lib.org/functions/sma">{@code SMA}</a>, <a
-    * href="https://ta-lib.org/functions/wma">{@code WMA}</a> or <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> of the same length
-    * while staying smooth. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with less lag than
+    * conventional moving averages. Alan Hull published the Hull Moving Average
+    * in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root
@@ -258952,18 +258948,18 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Zero-Lag Exponential Moving Average: an <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> applied not to
-    * price but to a de-lagged series that extrapolates price forward by the
-    * EMA's own lag, cancelling that lag to first order. It tracks a trend far
-    * more closely than an EMA of the same length, at the cost of overshooting
-    * sharp reversals — the extrapolation keeps pushing in the old direction for
-    * a bar or two. Read it as an EMA that turns sooner: crossings of price and
-    * average, and changes in its slope, arrive earlier than the equivalent EMA
-    * signal, and its overshoot after a spike is a property of the filter rather
-    * than a move in the market. ZLEMA is also selectable as a moving-average
-    * type ({@code TA_MAType_ZLEMA}) wherever an {@code optInMAType} parameter
-    * is accepted (<a href="https://ta-lib.org/functions/ma">{@code MA}</a>, <a
+    * ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
+    * sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+    * extrapolates price forward by the EMA's own lag, cancelling that lag to
+    * first order. It tracks a trend far more closely than an EMA of the same
+    * length, at the cost of overshooting sharp reversals — the extrapolation
+    * keeps pushing in the old direction for a bar or two. Read it as an EMA
+    * that turns sooner: crossings of price and average, and changes in its
+    * slope, arrive earlier than the equivalent EMA signal, and its overshoot
+    * after a spike is a property of the filter rather than a move in the
+    * market. ZLEMA is also selectable as a moving-average type
+    * ({@code TA_MAType_ZLEMA}) wherever an {@code optInMAType} parameter is
+    * accepted (<a href="https://ta-lib.org/functions/ma">{@code MA}</a>, <a
     * href="https://ta-lib.org/functions/bbands">{@code BBANDS}</a>, <a
     * href="https://ta-lib.org/functions/stoch">{@code STOCH}</a>, <a
     * href="https://ta-lib.org/functions/macdext">{@code MACDEXT}</a>, ...).
@@ -259033,18 +259029,18 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Zero-Lag Exponential Moving Average: an <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> applied not to
-    * price but to a de-lagged series that extrapolates price forward by the
-    * EMA's own lag, cancelling that lag to first order. It tracks a trend far
-    * more closely than an EMA of the same length, at the cost of overshooting
-    * sharp reversals — the extrapolation keeps pushing in the old direction for
-    * a bar or two. Read it as an EMA that turns sooner: crossings of price and
-    * average, and changes in its slope, arrive earlier than the equivalent EMA
-    * signal, and its overshoot after a spike is a property of the filter rather
-    * than a move in the market. ZLEMA is also selectable as a moving-average
-    * type ({@code TA_MAType_ZLEMA}) wherever an {@code optInMAType} parameter
-    * is accepted (<a href="https://ta-lib.org/functions/ma">{@code MA}</a>, <a
+    * ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
+    * sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+    * extrapolates price forward by the EMA's own lag, cancelling that lag to
+    * first order. It tracks a trend far more closely than an EMA of the same
+    * length, at the cost of overshooting sharp reversals — the extrapolation
+    * keeps pushing in the old direction for a bar or two. Read it as an EMA
+    * that turns sooner: crossings of price and average, and changes in its
+    * slope, arrive earlier than the equivalent EMA signal, and its overshoot
+    * after a spike is a property of the filter rather than a move in the
+    * market. ZLEMA is also selectable as a moving-average type
+    * ({@code TA_MAType_ZLEMA}) wherever an {@code optInMAType} parameter is
+    * accepted (<a href="https://ta-lib.org/functions/ma">{@code MA}</a>, <a
     * href="https://ta-lib.org/functions/bbands">{@code BBANDS}</a>, <a
     * href="https://ta-lib.org/functions/stoch">{@code STOCH}</a>, <a
     * href="https://ta-lib.org/functions/macdext">{@code MACDEXT}</a>, ...).

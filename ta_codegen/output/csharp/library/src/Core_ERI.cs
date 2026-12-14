@@ -370,11 +370,11 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from
-   /// <i>Trading for a Living</i> (1993) — how far the bar's high and low sit
-   /// from an EMA of the close. Bulls strong enough to push the high above the
-   /// average read as positive Bull Power; bears dragging the low below it read
-   /// as negative Bear Power.
+   /// ERI measures bull and bear power as each bar's high and low relative to an
+   /// EMA of the close. Alexander Elder introduced this Bull Power / Bear Power
+   /// pair as the Elder Ray Index in <i>Trading for a Living</i> (1993). Bulls
+   /// strong enough to push the high above the average read as positive Bull
+   /// Power; bears dragging the low below it read as negative Bear Power.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -462,11 +462,11 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from
-   /// <i>Trading for a Living</i> (1993) — how far the bar's high and low sit
-   /// from an EMA of the close. Bulls strong enough to push the high above the
-   /// average read as positive Bull Power; bears dragging the low below it read
-   /// as negative Bear Power.
+   /// ERI measures bull and bear power as each bar's high and low relative to an
+   /// EMA of the close. Alexander Elder introduced this Bull Power / Bear Power
+   /// pair as the Elder Ray Index in <i>Trading for a Living</i> (1993). Bulls
+   /// strong enough to push the high above the average read as positive Bull
+   /// Power; bears dragging the low below it read as negative Bear Power.
    /// </summary>
    /// <remarks>
    /// <para>

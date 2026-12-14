@@ -747,12 +747,9 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Hull Moving Average, published by Alan Hull in 2005: a moving average
-    * built to track price with far less lag than an <a
-    * href="https://ta-lib.org/functions/sma">{@code SMA}</a>, <a
-    * href="https://ta-lib.org/functions/wma">{@code WMA}</a> or <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> of the same length
-    * while staying smooth. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with less lag than
+    * conventional moving averages. Alan Hull published the Hull Moving Average
+    * in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root
@@ -824,12 +821,9 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hull Moving Average, published by Alan Hull in 2005: a moving average
-    * built to track price with far less lag than an <a
-    * href="https://ta-lib.org/functions/sma">{@code SMA}</a>, <a
-    * href="https://ta-lib.org/functions/wma">{@code WMA}</a> or <a
-    * href="https://ta-lib.org/functions/ema">{@code EMA}</a> of the same length
-    * while staying smooth. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with less lag than
+    * conventional moving averages. Alan Hull published the Hull Moving Average
+    * in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root

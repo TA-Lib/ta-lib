@@ -432,10 +432,10 @@ export function betaPositional(
 }
 
 /**
- * Beta: the slope of a least-squares linear regression of one series' percentage
- * returns (y, from real1) against another's (x, from real0) over a rolling window.
- * Measures how much a security moves relative to a market index. Beta = 1 moves
- * with the index; \< 1 less volatile, > 1 more volatile.
+ * Beta measures how much one series moves relative to another by regressing their
+ * percentage returns over a rolling window. It is the slope of the least-squares
+ * regression of `real1` returns against `real0` returns. Beta = 1 moves with the
+ * index; \< 1 less volatile, > 1 more volatile.
  *
  * Formula and more info at
  * [ta-lib.org/functions/beta](https://ta-lib.org/functions/beta).
