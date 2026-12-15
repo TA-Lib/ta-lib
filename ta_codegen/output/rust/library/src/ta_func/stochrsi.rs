@@ -384,7 +384,7 @@ impl Core {
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempRSIBuffer = sp.sub0.update(inReal)?;
         {
-            let _sub_out = sp.sub1.update(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer)?;
+            let _sub_out = sp.sub1.update_sub(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer)?;
             cur_outFastK = _sub_out.0;
             cur_outFastD = _sub_out.1;
         }

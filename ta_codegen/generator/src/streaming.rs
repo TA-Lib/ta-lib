@@ -5314,6 +5314,41 @@ pub fn tape_set_of(funcs: &[FuncDef]) -> BTreeSet<String> {
     .members
 }
 
+/// Every function, by dir-name, with two or more outputs that a composed stream
+/// holds as a sub-stream, each composed stream resolved for `lang`.
+#[must_use]
+pub fn composed_tuple_subs(
+    base_dir: &std::path::Path,
+    dirs: &[String],
+    lookup: &dyn CalleeLookup,
+    lang: crate::ir::Lang,
+) -> BTreeSet<String> {
+    let tuple = |c: &String| lookup.callee(c).is_some_and(|s| s.streaming && s.n_outputs >= 2);
+    let mut set = BTreeSet::new();
+    for dir in dirs {
+        if !lookup.callee(dir).is_some_and(|s| s.streaming) {
+            continue;
+        }
+        let yaml = base_dir.join(dir).join(format!("{dir}.yaml"));
+        let src = base_dir.join(dir).join(format!("{dir}.c"));
+        if !yaml.exists() || !src.exists() {
+            continue;
+        }
+        let mut func = crate::parser::yaml::parse_yaml(&yaml);
+        let parsed = crate::parser::c_source::parse_c_source(&src);
+        crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
+        let func = func.resolved_for(lang);
+        // Only a caller of a tuple callee pays for the stream analysis.
+        if !find_indicator_calls(func.stream_source(), lookup).iter().any(tuple) {
+            continue;
+        }
+        if let Ok(StreamPlan::Composed(cp)) = validate_streamable(&func, lookup) {
+            set.extend(cp.subs.iter().filter(|s| s.dsts.len() >= 2).map(|s| s.callee.clone()));
+        }
+    }
+    set
+}
+
 /// The narrowest band a period bank evaluates in window mode. One window
 /// evaluation costs about as much as 10 to 13 of the bank's per-period steps at
 /// any period level, so a narrower band is cheaper stepping its bank.

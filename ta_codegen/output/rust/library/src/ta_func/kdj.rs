@@ -421,7 +421,7 @@ impl Core {
 
         // Pipeline the new bar through the sub-streams (batch tail order).
         {
-            let _sub_out = sp.sub0.update(inHigh, inLow, inClose)?;
+            let _sub_out = sp.sub0.update_sub(inHigh, inLow, inClose)?;
             cur_outK = _sub_out.0;
             cur_outD = _sub_out.1;
         }

@@ -37,6 +37,8 @@ pub struct Registry {
     base_dir: std::path::PathBuf,
     /// Lookbacks parsed on first request, by dir-name.
     lookbacks: std::sync::Mutex<HashMap<String, Option<crate::streaming::CalleeLookback>>>,
+    /// [`crate::streaming::composed_tuple_subs`] per language, on first request.
+    tuple_subs: std::sync::Mutex<Vec<(Lang, std::collections::BTreeSet<String>)>>,
 }
 
 impl Registry {
@@ -91,6 +93,7 @@ impl Registry {
             tape_set: crate::streaming::TapeSet::default(),
             base_dir: base_dir.to_path_buf(),
             lookbacks: std::sync::Mutex::new(HashMap::new()),
+            tuple_subs: std::sync::Mutex::new(Vec::new()),
         };
         registry.tape_set =
             crate::streaming::tape_set(base_dir, &registry.indicators, &registry);
@@ -100,6 +103,21 @@ impl Registry {
     /// Whether a period bank steps `key` (a dir-name) through a tape frame.
     pub fn in_tape_set(&self, key: &str) -> bool {
         self.tape_set.members.contains(key)
+    }
+
+    /// Whether `key` (a dir-name) has two or more outputs and a composed stream,
+    /// resolved for `lang`, holds it as a sub-stream. Asks the whole corpus,
+    /// whatever `generate` was narrowed to.
+    pub fn is_composed_tuple_sub(&self, key: &str, lang: Lang) -> bool {
+        let cached = self.tuple_subs.lock().expect("tuple subs");
+        if let Some((_, set)) = cached.iter().find(|(l, _)| *l == lang) {
+            return set.contains(key);
+        }
+        drop(cached);
+        let set = crate::streaming::composed_tuple_subs(&self.base_dir, &self.indicators, self, lang);
+        let held = set.contains(key);
+        self.tuple_subs.lock().expect("tuple subs").push((lang, set));
+        held
     }
 
     /// The MAType labels the period bank `bank_dir` evaluates in window mode;

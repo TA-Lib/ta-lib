@@ -558,7 +558,7 @@ struct StochfStreamState {
 }
 
 impl Core {
-    #[inline]
+    #[inline(always)]
     fn stochf_step_impl(sp: &mut StochfStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
         let mut outFastK: f64 = 0.0_f64;
         let outFastK = &mut outFastK;
@@ -1051,6 +1051,12 @@ impl StochfStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_STOCHF_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
+        self.update_sub(inHigh, inLow, inClose)
+    }
+
+    /// `update`, for a stream that drives this one.
+    #[inline(always)]
+    pub(crate) fn update_sub(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
         if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
             return Err(RetCode::OutOfRangeEndIndex);
         }

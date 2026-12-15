@@ -143,7 +143,7 @@ fn rust_step_access(src: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut stored, mut read) = (BTreeSet::new(), BTreeSet::new());
     let mut k = 0;
     while k < lines.len() {
-        let Some(c) = head.captures(lines[k]).filter(|c| c[2].ends_with("_step_impl") || c[2].ends_with("_step_tape_impl") || &c[2] == "update") else {
+        let Some(c) = head.captures(lines[k]).filter(|c| c[2].ends_with("_step_impl") || c[2].ends_with("_step_tape_impl") || matches!(&c[2], "update" | "update_sub")) else {
             k += 1;
             continue;
         };

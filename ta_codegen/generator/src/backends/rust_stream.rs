@@ -607,8 +607,47 @@ pub fn generate(
         }
     }
     fma_dispatch_stream(&mut o, func, open_keeps_one_path(func, &plan));
+    let key = func.name.to_lowercase();
+    if func.outputs.len() >= 2 && registry.is_composed_tuple_sub(&key, crate::ir::Lang::Rust) {
+        inline_into_composer(&mut o, func);
+    }
 
     o
+}
+
+/// A `Result` of two values returns through memory: unless the inner update
+/// inlines, the composed step reloads it as one 16-byte load after two 8-byte stores.
+fn inline_into_composer(o: &mut String, func: &FuncDef) {
+    let Some((line, _)) = method_at(o, &format!("    fn {}_step_impl(", snake(func))) else {
+        panic!("{}: stream section has no step", func.name);
+    };
+    let attr_start = o[..line - 1].rfind('\n').map_or(0, |i| i + 1);
+    match &o[attr_start..line] {
+        "    #[inline(always)]\n" => {}
+        "    #[inline]\n" => o.replace_range(attr_start..line, "    #[inline(always)]\n"),
+        _ => o.insert_str(line, "    #[inline(always)]\n"),
+    }
+    let Some((line, end)) = method_at(o, "    pub fn update(") else {
+        panic!("{}: stream section has no `update`", func.name);
+    };
+    let (sig, body) = o[line..end].split_once('\n').expect("a method has a body");
+    let rest = sig.strip_prefix("    pub fn update(").expect("found by this prefix");
+    let args: Vec<&str> = rest
+        .split_once(") -> ")
+        .map_or("", |(params, _)| params)
+        .split(", ")
+        .skip(1)
+        .map(|p| p.split_once(": ").map_or(p, |(name, _)| name))
+        .collect();
+    let mut t = String::new();
+    let _ = writeln!(t, "{sig}");
+    let _ = writeln!(t, "        self.update_sub({})", args.join(", "));
+    let _ = writeln!(t, "    }}\n");
+    let _ = writeln!(t, "    /// `update`, for a stream that drives this one.");
+    let _ = writeln!(t, "    #[inline(always)]");
+    let _ = writeln!(t, "    pub(crate) fn update_sub({rest}");
+    t.push_str(body);
+    o.replace_range(line..end, &t);
 }
 
 /// An open that replays its last bar alone could gain from a clone only on the
@@ -5505,6 +5544,7 @@ fn emit_composed_step(
 
     // Pipeline: the batch tail, one scalar per bar through the sub handles.
     let verb = if frame { "peek" } else { "update" };
+    let tuple_verb = if frame { "peek" } else { "update_sub" };
     let _ = writeln!(o, "\n{pad}// Pipeline the new bar through the sub-streams (batch tail order).");
     let lag_names = RustComposedNames { series: cp.series.clone().unwrap_or_default() };
     let render_all = |o: &mut String, stmts: &[Statement]| {
@@ -5530,7 +5570,7 @@ fn emit_composed_step(
                     let _ = writeln!(o, "{pad}cur_{d} = sp.sub{sub_idx}.{verb}({arg_str})?;");
                 } else {
                     let _ = writeln!(o, "{pad}{{");
-                    let _ = writeln!(o, "{pad}    let _sub_out = sp.sub{sub_idx}.{verb}({arg_str})?;");
+                    let _ = writeln!(o, "{pad}    let _sub_out = sp.sub{sub_idx}.{tuple_verb}({arg_str})?;");
                     for (k, d) in sub.dsts.iter().enumerate() {
                         let _ = writeln!(o, "{pad}    cur_{d} = _sub_out.{k};");
                     }

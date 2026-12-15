@@ -244,11 +244,15 @@ fn finite_test(lang: &str, bars: &[String]) -> String {
     terms.join(" || ")
 }
 
-/// An FMA-dispatched Rust entry only forwards; its `_scalar` body carries the rules.
+/// An FMA-dispatched Rust entry, or one a composed stream inlines, only
+/// forwards; its `_scalar` or `_sub` body carries the rules.
 fn entry_body(src: &str, lang: &str, upper: &str, verb: &str) -> String {
-    let scalar = format!("fn {verb}_scalar(");
-    if lang == "rust" && src.contains(&scalar) {
-        return body_of(src, move |l: &str| l.starts_with(&scalar));
+    if lang == "rust" {
+        for inner in [format!("fn {verb}_scalar("), format!("pub(crate) fn {verb}_sub(")] {
+            if src.contains(&inner) {
+                return body_of(src, move |l: &str| l.starts_with(&inner));
+            }
+        }
     }
     body_of(src, entry_sig(lang, upper, verb))
 }
