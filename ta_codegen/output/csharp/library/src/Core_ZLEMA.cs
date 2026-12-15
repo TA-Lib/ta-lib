@@ -320,13 +320,13 @@ public partial class Core
    /// extrapolates price forward by the EMA's own lag, cancelling that lag to
    /// first order. It tracks a trend far more closely than an EMA of the same
    /// length, at the cost of overshooting sharp reversals — the extrapolation
-   /// keeps pushing in the old direction for a bar or two. Read it as an EMA
-   /// that turns sooner: crossings of price and average, and changes in its
-   /// slope, arrive earlier than the equivalent EMA signal, and its overshoot
-   /// after a spike is a property of the filter rather than a move in the
-   /// market. ZLEMA is also selectable as a moving-average type
-   /// (<c>TA_MAType_ZLEMA</c>) wherever an <c>optInMAType</c> parameter is
-   /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
+   /// keeps pushing in the old direction for a few bars. Read it as an EMA that
+   /// turns sooner: crossings of price and average, and changes in its slope,
+   /// arrive earlier than the equivalent EMA signal, and its overshoot after a
+   /// spike is a property of the filter rather than a move in the market. ZLEMA
+   /// is also selectable as a moving-average type (<c>TA_MAType_ZLEMA</c>)
+   /// wherever an <c>optInMAType</c> parameter is accepted
+   /// (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,
    /// <see href="https://ta-lib.org/functions/macdext"><c>MACDEXT</c></see>,
@@ -420,13 +420,13 @@ public partial class Core
    /// extrapolates price forward by the EMA's own lag, cancelling that lag to
    /// first order. It tracks a trend far more closely than an EMA of the same
    /// length, at the cost of overshooting sharp reversals — the extrapolation
-   /// keeps pushing in the old direction for a bar or two. Read it as an EMA
-   /// that turns sooner: crossings of price and average, and changes in its
-   /// slope, arrive earlier than the equivalent EMA signal, and its overshoot
-   /// after a spike is a property of the filter rather than a move in the
-   /// market. ZLEMA is also selectable as a moving-average type
-   /// (<c>TA_MAType_ZLEMA</c>) wherever an <c>optInMAType</c> parameter is
-   /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
+   /// keeps pushing in the old direction for a few bars. Read it as an EMA that
+   /// turns sooner: crossings of price and average, and changes in its slope,
+   /// arrive earlier than the equivalent EMA signal, and its overshoot after a
+   /// spike is a property of the filter rather than a move in the market. ZLEMA
+   /// is also selectable as a moving-average type (<c>TA_MAType_ZLEMA</c>)
+   /// wherever an <c>optInMAType</c> parameter is accepted
+   /// (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,
    /// <see href="https://ta-lib.org/functions/macdext"><c>MACDEXT</c></see>,
