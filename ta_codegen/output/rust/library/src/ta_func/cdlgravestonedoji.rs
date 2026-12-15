@@ -541,7 +541,9 @@ struct CdlgravestonedojiStreamState {
 }
 
 impl Core {
-    fn cdlgravestonedoji_step_impl(sp: &mut CdlgravestonedojiStreamState, cs_body_doji: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlgravestonedoji_step_impl(sp: &mut CdlgravestonedojiStreamState, cs_body_doji: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyDojiTrailingIdx: usize = 0_usize;
         let mut ringPosL_ShadowVeryShortTrailingIdx: usize = 0_usize;
         let BodyDoji_rangeType: i32 = cs_body_doji.range_type as i32;
@@ -678,6 +680,7 @@ impl Core {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
         sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlgravestonedoji_open_internal`]
@@ -1563,8 +1566,7 @@ impl CdlgravestonedojiStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlgravestonedoji_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlgravestonedoji_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

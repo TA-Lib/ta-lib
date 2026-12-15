@@ -621,7 +621,9 @@ struct PsoStreamState {
 }
 
 impl Core {
-    fn pso_step_impl(sp: &mut PsoStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn pso_step_impl(sp: &mut PsoStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmp: f64 = 0.0_f64;
         let mut fastK: f64 = 0.0_f64;
         let mut nsk: f64 = 0.0_f64;
@@ -674,6 +676,7 @@ impl Core {
         sp.trailingIdx = sp.trailingIdx + 1;
         sp.today = sp.today + 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::pso_open_internal`]
@@ -1193,8 +1196,7 @@ impl PsoStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::pso_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::pso_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

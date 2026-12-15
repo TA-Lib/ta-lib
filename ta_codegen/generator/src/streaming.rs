@@ -8225,8 +8225,8 @@ pub fn build_transition(model: &StreamModel, names: &dyn NameMap) -> Result<Vec<
     // Retain this bar's output(s) for the value accessor. Emitted only where
     // the body did not already write the field: Java and C# map an output
     // straight onto `cur_<name>`, so for them source and target are the same
-    // expression and the store would be `x = x`. C and Rust write through an
-    // out-pointer, so they pay one store per output per bar — which is what
+    // expression and the store would be `x = x`. C and Rust write the output
+    // elsewhere, so they pay one store per output per bar — which is what
     // buys a handle that can be asked its current value after a fork.
     for name in &model.outputs {
         // `model.outputs` carries the producer's intermediates too (STOCH's

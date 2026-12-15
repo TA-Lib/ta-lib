@@ -506,7 +506,9 @@ struct ZscoreStreamState {
 }
 
 impl Core {
-    fn zscore_step_impl(sp: &mut ZscoreStreamState, inReal: f64, outReal: &mut f64) {
+    fn zscore_step_impl(sp: &mut ZscoreStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut x: f64 = 0.0_f64;
         let mut numer: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -609,6 +611,7 @@ impl Core {
         *outReal = if variance == 0.0 { 0.0 } else { numer / variance.sqrt() };
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::zscore_open_internal`]
@@ -947,8 +950,7 @@ impl ZscoreStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::zscore_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::zscore_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

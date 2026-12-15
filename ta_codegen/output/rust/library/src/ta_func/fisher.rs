@@ -512,7 +512,11 @@ struct FisherStreamState {
 }
 
 impl Core {
-    fn fisher_step_impl(sp: &mut FisherStreamState, inHigh: f64, inLow: f64, outFisher: &mut f64, outTrigger: &mut f64) {
+    fn fisher_step_impl(sp: &mut FisherStreamState, inHigh: f64, inLow: f64) -> (f64, f64) {
+        let mut outFisher: f64 = 0.0_f64;
+        let outFisher = &mut outFisher;
+        let mut outTrigger: f64 = 0.0_f64;
+        let outTrigger = &mut outTrigger;
         let mut price: f64 = 0.0_f64;
         let mut ratio: f64 = 0.0_f64;
         let mut fish: f64 = 0.0_f64;
@@ -601,6 +605,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outFisher = *outFisher;
         sp.cur_outTrigger = *outTrigger;
+        (*outFisher, *outTrigger)
     }
 
     /// The single whole-history transcription behind [`Core::fisher_open_internal`]
@@ -972,9 +977,7 @@ impl FisherStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outFisher: f64 = 0.0_f64;
-        let mut outTrigger: f64 = 0.0_f64;
-        Core::fisher_step_impl(&mut self.state, inHigh, inLow, &mut outFisher, &mut outTrigger);
+        let (outFisher, outTrigger) = Core::fisher_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outFisher, outTrigger))
     }

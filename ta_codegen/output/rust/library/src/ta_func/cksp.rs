@@ -807,7 +807,11 @@ struct CkspStreamScalars {
 }
 
 impl Core {
-    fn cksp_step_impl(sp: &mut CkspStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], cb_hsBuf: &mut [f64], cb_lsBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outHighStop: &mut f64, outLowStop: &mut f64) {
+    fn cksp_step_impl(sp: &mut CkspStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], cb_hsBuf: &mut [f64], cb_lsBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outHighStop: f64 = 0.0_f64;
+        let outHighStop = &mut outHighStop;
+        let mut outLowStop: f64 = 0.0_f64;
+        let outLowStop = &mut outLowStop;
         let mut ip: usize = 0_usize;
         let mut iq: usize = 0_usize;
         let mut val2: f64 = 0.0_f64;
@@ -917,6 +921,7 @@ impl Core {
         sp.cur_outHighStop = *outHighStop;
         sp.cur_outLowStop = *outLowStop;
         sp.lag1_inClose = inClose;
+        (*outHighStop, *outLowStop)
     }
 
     /// The single whole-history transcription behind [`Core::cksp_open_internal`]
@@ -1499,9 +1504,7 @@ impl CkspStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outHighStop: f64 = 0.0_f64;
-        let mut outLowStop: f64 = 0.0_f64;
-        Core::cksp_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, &mut self.state.cb_hsBuf, &mut self.state.cb_lsBuf, inHigh, inLow, inClose, &mut outHighStop, &mut outLowStop);
+        let (outHighStop, outLowStop) = Core::cksp_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, &mut self.state.cb_hsBuf, &mut self.state.cb_lsBuf, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outHighStop, outLowStop))
     }

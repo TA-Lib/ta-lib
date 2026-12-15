@@ -424,14 +424,16 @@ struct AlmaStreamState {
 }
 
 impl Core {
-    fn alma_step_impl(sp: &mut AlmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn alma_step_impl(sp: &mut AlmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.win_j_inReal[sp.winPos_j] = inReal;
         sum = 0.0;
@@ -450,9 +452,12 @@ impl Core {
         if sp.winPos_j >= sp.winCap_j {
             sp.winPos_j = 0;
         }
+        *outReal
     }
 
-    fn alma_step_tape_impl(sp: &mut AlmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, _inReal: f64, outReal: &mut f64) {
+    fn alma_step_tape_impl(sp: &mut AlmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, _inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
@@ -468,6 +473,7 @@ impl Core {
         }
         *outReal = sum;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::alma_open_internal`]
@@ -746,8 +752,7 @@ impl AlmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::alma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::alma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -854,8 +859,7 @@ impl AlmaStream {
 
 impl AlmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::alma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::alma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

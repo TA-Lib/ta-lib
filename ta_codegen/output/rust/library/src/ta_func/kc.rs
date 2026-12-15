@@ -405,7 +405,14 @@ struct KcStreamState {
 }
 
 impl Core {
-    fn kc_step_impl(sp: &mut KcStreamState, inHigh: f64, inLow: f64, inClose: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn kc_step_impl(sp: &mut KcStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
+        let mut outRealUpperBand: f64 = 0.0_f64;
+        let outRealUpperBand = &mut outRealUpperBand;
+        let mut outRealMiddleBand: f64 = 0.0_f64;
+        let outRealMiddleBand = &mut outRealMiddleBand;
+        let mut outRealLowerBand: f64 = 0.0_f64;
+        let outRealLowerBand = &mut outRealLowerBand;
         let mut middle: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut cur_tempTP: f64 = 0.0_f64;
@@ -426,7 +433,7 @@ impl Core {
         *outRealUpperBand = cur_outRealUpperBand;
         *outRealMiddleBand = cur_outRealMiddleBand;
         *outRealLowerBand = cur_outRealLowerBand;
-        Ok(())
+        Ok((*outRealUpperBand, *outRealMiddleBand, *outRealLowerBand))
     }
 
     /// The single whole-history transcription behind [`Core::kc_open_internal`]
@@ -747,10 +754,7 @@ impl KcStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outRealUpperBand: f64 = 0.0_f64;
-        let mut outRealMiddleBand: f64 = 0.0_f64;
-        let mut outRealLowerBand: f64 = 0.0_f64;
-        Core::kc_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand)?;
+        let (outRealUpperBand, outRealMiddleBand, outRealLowerBand) = Core::kc_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outRealUpperBand = outRealUpperBand;
         self.state.cur_outRealMiddleBand = outRealMiddleBand;
         self.state.cur_outRealLowerBand = outRealLowerBand;

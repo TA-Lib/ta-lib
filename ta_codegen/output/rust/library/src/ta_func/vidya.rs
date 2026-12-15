@@ -474,7 +474,9 @@ struct VidyaStreamState {
 }
 
 impl Core {
-    fn vidya_step_impl(sp: &mut VidyaStreamState, inReal: f64, outReal: &mut f64) {
+    fn vidya_step_impl(sp: &mut VidyaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut live: usize = 0_usize;
         let mut sum: f64 = 0.0_f64;
         let mut diff: f64 = 0.0_f64;
@@ -486,7 +488,7 @@ impl Core {
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         tempReal = inReal;
         diff = tempReal - sp.prevValue;
@@ -527,9 +529,12 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn vidya_step_tape_impl(sp: &mut VidyaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn vidya_step_tape_impl(sp: &mut VidyaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut live: usize = 0_usize;
         let mut sum: f64 = 0.0_f64;
         let mut diff: f64 = 0.0_f64;
@@ -567,6 +572,7 @@ impl Core {
         sp.upSum -= up;
         sp.downSum -= up - diff;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::vidya_open_internal`]
@@ -948,8 +954,7 @@ impl VidyaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::vidya_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::vidya_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1069,8 +1074,7 @@ impl VidyaStream {
 
 impl VidyaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::vidya_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::vidya_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

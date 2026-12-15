@@ -474,7 +474,9 @@ struct TsfStreamState {
 }
 
 impl Core {
-    fn tsf_step_impl(sp: &mut TsfStreamState, inReal: f64, outReal: &mut f64) {
+    fn tsf_step_impl(sp: &mut TsfStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut m: f64 = 0.0_f64;
         let mut b: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
@@ -569,6 +571,7 @@ impl Core {
         *outReal = fmadd!(m, sp.optInTimePeriod as f64, b);
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::tsf_open_internal`]
@@ -948,8 +951,7 @@ impl TsfStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::tsf_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::tsf_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

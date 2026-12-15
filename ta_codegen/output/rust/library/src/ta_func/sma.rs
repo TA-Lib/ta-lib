@@ -287,7 +287,9 @@ struct SmaStreamState {
 }
 
 impl Core {
-    fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         if sp.ringCap_trailingIdx == 0 {
@@ -305,15 +307,19 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn sma_step_tape_impl(sp: &mut SmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn sma_step_tape_impl(sp: &mut SmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         sp.periodTotal += inReal as f64;
         tempReal = sp.periodTotal;
         sp.periodTotal -= tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64;
         *outReal = tempReal / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sma_open_internal`]
@@ -534,8 +540,7 @@ impl SmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::sma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -625,8 +630,7 @@ impl SmaStream {
 
 impl SmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::sma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::sma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

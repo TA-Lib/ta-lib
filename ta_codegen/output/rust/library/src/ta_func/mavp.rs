@@ -532,7 +532,9 @@ struct MavpStreamState {
 }
 
 impl Core {
-    fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64, outReal: &mut f64) {
+    fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut cp: i32 = inPeriods as i32;
         if cp < sp.optInMinPeriod {
             cp = sp.optInMinPeriod;
@@ -550,6 +552,7 @@ impl Core {
             }
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     fn mavp_tape_open(inReal: &[f64], reach: usize) -> (Vec<f64>, usize, usize) {
@@ -590,7 +593,7 @@ impl Core {
         Ok(out1[0])
     }
 
-    fn mavp_update_window(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    fn mavp_update_window(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64) -> Result<f64, RetCode> {
         let mut cp: i32 = inPeriods as i32;
         if cp < sp.optInMinPeriod {
             cp = sp.optInMinPeriod;
@@ -600,9 +603,8 @@ impl Core {
         let v = Core::mavp_eval_window(sp, inReal, cp)?;
         sp.tapePos = (sp.tapePos + 1) & sp.tapeMask;
         sp.tape[sp.tapePos] = inReal;
-        *outReal = v;
         sp.cur_outReal = v;
-        Ok(())
+        Ok(v)
     }
 
     /// Internal startIdx-anchored open behind [`Core::mavp_open`] (composition seam).
@@ -866,7 +868,7 @@ impl Core {
         let mut state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape, cur_outReal: outReal[0] };
         let mut t: usize = lookbackTotal + 1;
         while t < historyLen {
-            Core::mavp_step_impl(&mut state, inReal[t], inPeriods[t], &mut outReal[t - lookbackTotal]);
+            outReal[t - lookbackTotal] = Core::mavp_step_impl(&mut state, inReal[t], inPeriods[t]);
             t += 1;
         }
         Ok((MavpStream { state, out: OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal } }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }))
@@ -902,13 +904,12 @@ impl MavpStream {
         if !inReal.is_finite() || !inPeriods.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
         if self.state.bank.is_empty() {
-            Core::mavp_update_window(&mut self.state, inReal, inPeriods, &mut outReal)?;
+            let outReal = Core::mavp_update_window(&mut self.state, inReal, inPeriods)?;
             self.out.count += 1;
             return Ok(outReal);
         }
-        Core::mavp_step_impl(&mut self.state, inReal, inPeriods, &mut outReal);
+        let outReal = Core::mavp_step_impl(&mut self.state, inReal, inPeriods);
         self.out.count += 1;
         Ok(outReal)
     }

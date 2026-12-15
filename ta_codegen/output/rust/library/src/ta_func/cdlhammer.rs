@@ -713,7 +713,9 @@ struct CdlhammerStreamState {
 }
 
 impl Core {
-    fn cdlhammer_step_impl(sp: &mut CdlhammerStreamState, cs_body_short: &CandleSetting, cs_near: &CandleSetting, cs_shadow_long: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlhammer_step_impl(sp: &mut CdlhammerStreamState, cs_body_short: &CandleSetting, cs_near: &CandleSetting, cs_shadow_long: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyTrailingIdx: usize = 0_usize;
         let mut ringPosL_NearTrailingIdx: usize = 0_usize;
         let mut ringPosL_ShadowLongTrailingIdx: usize = 0_usize;
@@ -970,6 +972,7 @@ impl Core {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
         sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlhammer_open_internal`]
@@ -2281,8 +2284,7 @@ impl CdlhammerStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlhammer_step_impl(&mut self.state, &self.cs_body_short, &self.cs_near, &self.cs_shadow_long, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlhammer_step_impl(&mut self.state, &self.cs_body_short, &self.cs_near, &self.cs_shadow_long, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

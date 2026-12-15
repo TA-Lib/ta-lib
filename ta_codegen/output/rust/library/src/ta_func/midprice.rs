@@ -446,7 +446,9 @@ struct MidpriceStreamState {
 }
 
 impl Core {
-    fn midprice_step_impl(sp: &mut MidpriceStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn midprice_step_impl(sp: &mut MidpriceStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmpLow: f64 = 0.0_f64;
         let mut tmpHigh: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
@@ -487,6 +489,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::midprice_open_internal`]
@@ -785,8 +788,7 @@ impl MidpriceStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::midprice_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::midprice_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

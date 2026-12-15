@@ -397,12 +397,14 @@ struct ZlemaStreamState {
 }
 
 impl Core {
-    fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64, outReal: &mut f64) {
+    fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         if sp.ringCap_trailingIdx == 0 {
             sp.ring_trailingIdx_inReal[0] = inReal;
@@ -417,12 +419,16 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn zlema_step_tape_impl(sp: &mut ZlemaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn zlema_step_tape_impl(sp: &mut ZlemaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize]));
         *outReal = sp.prevMA;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::zlema_open_internal`]
@@ -719,8 +725,7 @@ impl ZlemaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::zlema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::zlema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -818,8 +823,7 @@ impl ZlemaStream {
 
 impl ZlemaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::zlema_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::zlema_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

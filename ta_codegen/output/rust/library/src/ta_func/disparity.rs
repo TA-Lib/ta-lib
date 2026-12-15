@@ -321,7 +321,10 @@ struct DisparityStreamState {
 }
 
 impl Core {
-    fn disparity_step_impl(sp: &mut DisparityStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn disparity_step_impl(sp: &mut DisparityStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut average: f64 = 0.0_f64;
         let mut x: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
@@ -346,7 +349,7 @@ impl Core {
         }
         sp.zeroRun = zeroRun;
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::disparity_open_internal`]
@@ -568,8 +571,7 @@ impl DisparityStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::disparity_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::disparity_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

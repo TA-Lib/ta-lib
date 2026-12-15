@@ -432,7 +432,9 @@ struct CviStreamState {
 }
 
 impl Core {
-    fn cvi_step_impl(sp: &mut CviStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn cvi_step_impl(sp: &mut CviStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut laggedEMA: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inHigh - inLow;
@@ -452,6 +454,7 @@ impl Core {
             *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cvi_open_internal`]
@@ -752,8 +755,7 @@ impl CviStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cvi_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::cvi_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

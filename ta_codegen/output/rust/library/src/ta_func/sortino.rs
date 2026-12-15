@@ -489,7 +489,9 @@ struct SortinoStreamState {
 }
 
 impl Core {
-    fn sortino_step_impl(sp: &mut SortinoStreamState, inReal: f64, outReal: &mut f64) {
+    fn sortino_step_impl(sp: &mut SortinoStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut windowTotal: f64 = 0.0_f64;
         let mut windowDown: f64 = 0.0_f64;
         let mut windowAbs: f64 = 0.0_f64;
@@ -612,6 +614,7 @@ impl Core {
         *outReal = sp.sqrtAnnual * ratio;
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sortino_open_internal`]
@@ -1006,8 +1009,7 @@ impl SortinoStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sortino_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::sortino_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

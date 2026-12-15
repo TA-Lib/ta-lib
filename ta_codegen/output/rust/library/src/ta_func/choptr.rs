@@ -341,7 +341,9 @@ struct ChoptrStreamState {
 }
 
 impl Core {
-    fn choptr_step_impl(sp: &mut ChoptrStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn choptr_step_impl(sp: &mut ChoptrStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut i: usize = 0_usize;
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
@@ -397,6 +399,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::choptr_open_internal`]
@@ -662,8 +665,7 @@ impl ChoptrStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::choptr_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::choptr_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

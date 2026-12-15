@@ -497,7 +497,9 @@ struct MaxddStreamState {
 }
 
 impl Core {
-    fn maxdd_step_impl(sp: &mut MaxddStreamState, inReal: f64, outReal: &mut f64) {
+    fn maxdd_step_impl(sp: &mut MaxddStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut peak: f64 = 0.0_f64;
         let mut trough: f64 = 0.0_f64;
         let mut value: f64 = 0.0_f64;
@@ -533,6 +535,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::maxdd_open_internal`]
@@ -756,8 +759,7 @@ impl MaxddStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::maxdd_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::maxdd_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

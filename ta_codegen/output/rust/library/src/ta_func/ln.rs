@@ -221,9 +221,12 @@ struct LnStreamState {
 }
 
 impl Core {
-    fn ln_step_impl(sp: &mut LnStreamState, inReal: f64, outReal: &mut f64) {
+    fn ln_step_impl(sp: &mut LnStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.ln();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ln_open_internal`]
@@ -395,8 +398,7 @@ impl LnStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ln_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ln_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

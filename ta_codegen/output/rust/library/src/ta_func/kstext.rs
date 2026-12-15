@@ -645,7 +645,12 @@ struct KstextStreamState {
 }
 
 impl Core {
-    fn kstext_step_impl(sp: &mut KstextStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn kstext_step_impl(sp: &mut KstextStreamState, inReal: f64) -> Result<(f64, f64), RetCode> {
+        let mut outKST: f64 = 0.0_f64;
+        let outKST = &mut outKST;
+        let mut outKSTSignal: f64 = 0.0_f64;
+        let outKSTSignal = &mut outKSTSignal;
         let mut cur_kstBuffer: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outKSTSignal: f64 = 0.0_f64;
@@ -668,7 +673,7 @@ impl Core {
         cur_outKSTSignal = sp.sub8.update(cur_kstBuffer)?;
         *outKST = cur_kstBuffer;
         *outKSTSignal = cur_outKSTSignal;
-        Ok(())
+        Ok((*outKST, *outKSTSignal))
     }
 
     /// The single whole-history transcription behind [`Core::kstext_open_internal`]
@@ -1118,9 +1123,7 @@ impl KstextStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outKST: f64 = 0.0_f64;
-        let mut outKSTSignal: f64 = 0.0_f64;
-        Core::kstext_step_impl(&mut self.state, inReal, &mut outKST, &mut outKSTSignal)?;
+        let (outKST, outKSTSignal) = Core::kstext_step_impl(&mut self.state, inReal)?;
         self.state.cur_outKST = outKST;
         self.state.cur_outKSTSignal = outKSTSignal;
         self.out.count += 1;

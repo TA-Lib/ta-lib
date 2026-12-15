@@ -283,7 +283,9 @@ struct MarketfiStreamState {
 }
 
 impl Core {
-    fn marketfi_step_impl(sp: &mut MarketfiStreamState, inHigh: f64, inLow: f64, inVolume: f64, outReal: &mut f64) {
+    fn marketfi_step_impl(sp: &mut MarketfiStreamState, inHigh: f64, inLow: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         // A zero-volume bar would divide by zero. Neither reference guards
         // it -- they emit +/-Inf, or NaN when the range is zero too -- but
         // issue #112 settled that a successful call never emits NaN or Inf,
@@ -299,6 +301,7 @@ impl Core {
             *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::marketfi_open_internal`]
@@ -503,8 +506,7 @@ impl MarketfiStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::marketfi_step_impl(&mut self.state, inHigh, inLow, inVolume, &mut outReal);
+        let outReal = Core::marketfi_step_impl(&mut self.state, inHigh, inLow, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

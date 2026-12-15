@@ -94,8 +94,10 @@ fn test_rust_sma_ring_stream_section() {
     assert!(!s.contains("Mirror"), "no peek mirrors in the Rust tier");
     assert!(!s.contains("peekMode"), "no peekMode in the Rust tier");
     assert!(!s.contains("unsafe"), "stream sections are safe Rust");
-    // Step: ring read-old-then-push order, `(*outReal)` write.
-    assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64, outReal: &mut f64)"));
+    // Step: ring read-old-then-push order, `(*outReal)` write into a local the
+    // step returns.
+    assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {"));
+    assert!(s.contains("let outReal = Core::sma_step_impl(&mut self.state, inReal);"));
     // `tempReal` is step-local scratch, not a handle field (#252).
     assert!(s.contains("*outReal = tempReal / (sp.optInTimePeriod as f64);"));
     assert!(!s.contains("tempReal: f64,"), "no scratch field on the state struct");
@@ -142,7 +144,10 @@ fn test_rust_macd_three_output_tuple() {
     let s = rust_stream_section("macd");
     assert!(s.contains("-> Result<(MacdStream, (f64, f64, f64)), RetCode>"));
     assert!(s.contains("pub fn update(&mut self, inReal: f64) -> Result<(f64, f64, f64), RetCode> {"));
-    assert!(s.contains(", outMACD: &mut f64, outMACDSignal: &mut f64, outMACDHist: &mut f64)"));
+    // The step returns the three in the same order.
+    assert!(s.contains("(sp: &mut MacdStreamState, inReal: f64) -> (f64, f64, f64) {"));
+    assert!(s.contains("\n        (*outMACD, *outMACDSignal, *outMACDHist)\n    }"));
+    assert!(s.contains("let (outMACD, outMACDSignal, outMACDHist) = Core::macd_step_impl("));
     // Tuple assembled in batch output order.
     assert!(s.contains("(outMACD, outMACDSignal, outMACDHist)"));
 }
@@ -154,7 +159,8 @@ fn test_rust_cdldoji_candle_settings_and_int_output() {
     assert!(s.contains("self.candle_settings"));
     // Integer output end to end.
     assert!(s.contains("pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {"));
-    assert!(s.contains("outInteger: &mut i32"));
+    assert!(s.contains("inClose: f64) -> i32 {"));
+    assert!(s.contains("let mut outInteger: i32 = 0_i32;"));
     // ONE ring over the computed candle range, not four over the price arrays:
     // #229 collapsed the per-OHLC rings into a derived ring, which is the whole
     // point of that work. This assertion named `_inOpen`/`_inClose` until then,
@@ -542,7 +548,7 @@ fn rust_mavp_window_update_evaluates_before_it_commits() {
     let narrow = format!("if (optInMaxPeriod - optInMinPeriod + 1) < {} {{", ta_codegen_lib::streaming::WINDOW_MIN_BAND);
     assert_eq!(s.matches(&narrow).count(), 2, "both opens keep the bank for a narrow band");
     assert!(
-        s.contains("fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64, outReal: &mut f64) {"),
+        s.contains("fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64) -> f64 {"),
         "the bank step stays infallible"
     );
 }

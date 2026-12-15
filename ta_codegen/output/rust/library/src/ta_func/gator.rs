@@ -528,7 +528,12 @@ struct GatorStreamState {
 }
 
 impl Core {
-    fn gator_step_impl(sp: &mut GatorStreamState, inHigh: f64, inLow: f64, outUpper: &mut f64, outLower: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn gator_step_impl(sp: &mut GatorStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
+        let mut outUpper: f64 = 0.0_f64;
+        let outUpper = &mut outUpper;
+        let mut outLower: f64 = 0.0_f64;
+        let outLower = &mut outLower;
         let mut cur_tempMP: f64 = 0.0_f64;
         let mut cur_tempA: f64 = 0.0_f64;
         let mut cur_tempB: f64 = 0.0_f64;
@@ -607,7 +612,7 @@ impl Core {
         sp.lagPos3 = lagPosL3;
         *outUpper = cur_outUpper;
         *outLower = cur_outLower;
-        Ok(())
+        Ok((*outUpper, *outLower))
     }
 
     /// The single whole-history transcription behind [`Core::gator_open_internal`]
@@ -1030,9 +1035,7 @@ impl GatorStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outUpper: f64 = 0.0_f64;
-        let mut outLower: f64 = 0.0_f64;
-        Core::gator_step_impl(&mut self.state, inHigh, inLow, &mut outUpper, &mut outLower)?;
+        let (outUpper, outLower) = Core::gator_step_impl(&mut self.state, inHigh, inLow)?;
         self.state.cur_outUpper = outUpper;
         self.state.cur_outLower = outLower;
         self.out.count += 1;

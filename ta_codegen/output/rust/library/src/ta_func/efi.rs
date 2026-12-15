@@ -446,7 +446,9 @@ struct EfiStreamState {
 }
 
 impl Core {
-    fn efi_step_impl(sp: &mut EfiStreamState, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn efi_step_impl(sp: &mut EfiStreamState, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             let mut force: f64 = 0.0_f64;
             force = (inClose - sp.prevClose) * inVolume;
@@ -461,6 +463,7 @@ impl Core {
             *outReal = sp.prevMA;
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::efi_open_internal`]
@@ -848,8 +851,7 @@ impl EfiStream {
         if !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::efi_step_impl(&mut self.state, inClose, inVolume, &mut outReal);
+        let outReal = Core::efi_step_impl(&mut self.state, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

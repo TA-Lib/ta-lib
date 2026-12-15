@@ -355,7 +355,9 @@ struct UlcerRollStreamState {
 }
 
 impl Core {
-    fn ulcer_roll_step_impl(sp: &mut UlcerRollStreamState, inReal: f64, outReal: &mut f64) {
+    fn ulcer_roll_step_impl(sp: &mut UlcerRollStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut value: f64 = 0.0_f64;
         let mut tmp: f64 = 0.0_f64;
         let mut drawdown: f64 = 0.0_f64;
@@ -421,6 +423,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ulcer_roll_open_internal`]
@@ -691,8 +694,7 @@ impl UlcerRollStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ulcer_roll_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ulcer_roll_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

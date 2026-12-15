@@ -599,7 +599,11 @@ struct KvoStreamState {
 
 impl Core {
     #[inline(always)]
-    fn kvo_step_impl(sp: &mut KvoStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outKVO: &mut f64, outKVOSignal: &mut f64) {
+    fn kvo_step_impl(sp: &mut KvoStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> (f64, f64) {
+        let mut outKVO: f64 = 0.0_f64;
+        let outKVO = &mut outKVO;
+        let mut outKVOSignal: f64 = 0.0_f64;
+        let outKVOSignal = &mut outKVOSignal;
         let mut hlc: f64 = 0.0_f64;
         let mut dmToday: f64 = 0.0_f64;
         let mut vf: f64 = 0.0_f64;
@@ -635,6 +639,7 @@ impl Core {
         sp.prevTrend = trend;
         sp.cur_outKVO = *outKVO;
         sp.cur_outKVOSignal = *outKVOSignal;
+        (*outKVO, *outKVOSignal)
     }
 
     /// The single whole-history transcription behind [`Core::kvo_open_internal`]
@@ -1060,9 +1065,7 @@ impl KvoStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outKVO: f64 = 0.0_f64;
-        let mut outKVOSignal: f64 = 0.0_f64;
-        Core::kvo_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume, &mut outKVO, &mut outKVOSignal);
+        let (outKVO, outKVOSignal) = Core::kvo_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume);
         self.out.count += 1;
         Ok((outKVO, outKVOSignal))
     }

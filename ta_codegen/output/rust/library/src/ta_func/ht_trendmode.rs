@@ -805,7 +805,9 @@ struct HtTrendmodeStreamState {
 }
 
 impl Core {
-    fn ht_trendmode_step_impl(sp: &mut HtTrendmodeStreamState, inReal: f64, outInteger: &mut i32) {
+    fn ht_trendmode_step_impl(sp: &mut HtTrendmodeStreamState, inReal: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
@@ -1093,6 +1095,7 @@ impl Core {
             sp.winPos_j = 0;
         }
         sp.streamParity = 1 - sp.streamParity;
+        *outInteger
     }
 
     /// The single whole-history transcription behind [`Core::ht_trendmode_open_internal`]
@@ -1809,8 +1812,7 @@ impl HtTrendmodeStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::ht_trendmode_step_impl(&mut self.state, inReal, &mut outInteger);
+        let outInteger = Core::ht_trendmode_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outInteger)
     }

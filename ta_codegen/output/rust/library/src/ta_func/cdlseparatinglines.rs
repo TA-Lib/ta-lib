@@ -726,7 +726,9 @@ struct CdlseparatinglinesStreamState {
 }
 
 impl Core {
-    fn cdlseparatinglines_step_impl(sp: &mut CdlseparatinglinesStreamState, cs_body_long: &CandleSetting, cs_equal: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlseparatinglines_step_impl(sp: &mut CdlseparatinglinesStreamState, cs_body_long: &CandleSetting, cs_equal: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyLongTrailingIdx: usize = 0_usize;
         let mut ringPosL_EqualTrailingIdx: usize = 0_usize;
         let mut ringPosL_ShadowVeryShortTrailingIdx: usize = 0_usize;
@@ -913,6 +915,7 @@ impl Core {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
         sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlseparatinglines_open_internal`]
@@ -2176,8 +2179,7 @@ impl CdlseparatinglinesStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlseparatinglines_step_impl(&mut self.state, &self.cs_body_long, &self.cs_equal, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlseparatinglines_step_impl(&mut self.state, &self.cs_body_long, &self.cs_equal, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

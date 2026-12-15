@@ -315,7 +315,9 @@ struct RvolStreamState {
 }
 
 impl Core {
-    fn rvol_step_impl(sp: &mut RvolStreamState, inVolume: f64, outReal: &mut f64) {
+    fn rvol_step_impl(sp: &mut RvolStreamState, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut baseline: f64 = 0.0_f64;
         let mut todayVolume: f64 = 0.0_f64;
         let mut trailingVolume: f64 = 0.0_f64;
@@ -349,6 +351,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::rvol_open_internal`]
@@ -587,8 +590,7 @@ impl RvolStream {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rvol_step_impl(&mut self.state, inVolume, &mut outReal);
+        let outReal = Core::rvol_step_impl(&mut self.state, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

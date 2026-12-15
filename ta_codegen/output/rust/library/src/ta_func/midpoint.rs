@@ -423,7 +423,9 @@ struct MidpointStreamState {
 }
 
 impl Core {
-    fn midpoint_step_impl(sp: &mut MidpointStreamState, inReal: f64, outReal: &mut f64) {
+    fn midpoint_step_impl(sp: &mut MidpointStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmpLow: f64 = 0.0_f64;
         let mut tmpHigh: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
@@ -463,6 +465,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::midpoint_open_internal`]
@@ -748,8 +751,7 @@ impl MidpointStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::midpoint_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::midpoint_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

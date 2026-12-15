@@ -376,7 +376,9 @@ struct VwapStreamState {
 }
 
 impl Core {
-    fn vwap_step_impl(sp: &mut VwapStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn vwap_step_impl(sp: &mut VwapStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut typPrice: f64 = 0.0_f64;
         let mut volume: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -464,6 +466,7 @@ impl Core {
         }
         *outReal = sp.vwap;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::vwap_open_internal`]
@@ -754,8 +757,7 @@ impl VwapStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::vwap_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume, &mut outReal);
+        let outReal = Core::vwap_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -343,7 +343,9 @@ struct AdrStreamState {
 }
 
 impl Core {
-    fn adr_step_impl(sp: &mut AdrStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn adr_step_impl(sp: &mut AdrStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         if sp.ringCap_trailingIdx == 0 {
@@ -361,6 +363,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::adr_open_internal`]
@@ -613,8 +616,7 @@ impl AdrStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::adr_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::adr_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

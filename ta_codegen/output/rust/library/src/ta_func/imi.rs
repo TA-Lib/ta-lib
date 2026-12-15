@@ -297,7 +297,9 @@ struct ImiStreamState {
 }
 
 impl Core {
-    fn imi_step_impl(sp: &mut ImiStreamState, inOpen: f64, inClose: f64, outReal: &mut f64) {
+    fn imi_step_impl(sp: &mut ImiStreamState, inOpen: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut upsum: f64 = 0.0_f64;
         let mut downsum: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
@@ -329,6 +331,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::imi_open_internal`]
@@ -548,8 +551,7 @@ impl ImiStream {
         if !inOpen.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::imi_step_impl(&mut self.state, inOpen, inClose, &mut outReal);
+        let outReal = Core::imi_step_impl(&mut self.state, inOpen, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

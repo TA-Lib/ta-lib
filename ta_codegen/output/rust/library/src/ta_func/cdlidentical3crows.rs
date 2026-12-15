@@ -1587,7 +1587,9 @@ struct Cdlidentical3crowsStreamState {
 }
 
 impl Core {
-    fn cdlidentical3crows_step_impl(sp: &mut Cdlidentical3crowsStreamState, cs_equal: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlidentical3crows_step_impl(sp: &mut Cdlidentical3crowsStreamState, cs_equal: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ShadowVeryShortPeriodTotalRange0: f64 = 0.0_f64;
         let mut ShadowVeryShortPeriodTotalTrailRange0: f64 = 0.0_f64;
         let mut EqualPeriodTotalRange1: f64 = 0.0_f64;
@@ -1724,6 +1726,7 @@ impl Core {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
         sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlidentical3crows_open_internal`]
@@ -4645,8 +4648,7 @@ impl Cdlidentical3crowsStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlidentical3crows_step_impl(&mut self.state, &self.cs_equal, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlidentical3crows_step_impl(&mut self.state, &self.cs_equal, &self.cs_shadow_very_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

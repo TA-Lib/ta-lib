@@ -275,7 +275,9 @@ struct NviStreamState {
 }
 
 impl Core {
-    fn nvi_step_impl(sp: &mut NviStreamState, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn nvi_step_impl(sp: &mut NviStreamState, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempClose: f64 = 0.0_f64;
         let mut tempVolume: f64 = 0.0_f64;
         let mut tempNVI: f64 = 0.0_f64;
@@ -305,6 +307,7 @@ impl Core {
         sp.prevClose = tempClose;
         sp.prevVolume = tempVolume;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::nvi_open_internal`]
@@ -518,8 +521,7 @@ impl NviStream {
         if !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::nvi_step_impl(&mut self.state, inClose, inVolume, &mut outReal);
+        let outReal = Core::nvi_step_impl(&mut self.state, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

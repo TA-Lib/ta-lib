@@ -413,7 +413,9 @@ struct TrixStreamState {
 
 impl Core {
     #[inline(always)]
-    fn trix_step_impl(sp: &mut TrixStreamState, inReal: f64, outReal: &mut f64) {
+    fn trix_step_impl(sp: &mut TrixStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         tempReal = sp.prevEMA3;
         sp.prevEMA1 = fmadd!(sp.emaBeta, sp.prevEMA1, (sp.optInK_1 as f64) * inReal);
@@ -425,6 +427,7 @@ impl Core {
             *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::trix_open_internal`]
@@ -754,8 +757,7 @@ impl TrixStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::trix_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::trix_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

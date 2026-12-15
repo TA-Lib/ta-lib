@@ -310,7 +310,9 @@ struct PsyStreamState {
 }
 
 impl Core {
-    fn psy_step_impl(sp: &mut PsyStreamState, inReal: f64, outReal: &mut f64) {
+    fn psy_step_impl(sp: &mut PsyStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
@@ -330,6 +332,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::psy_open_internal`]
@@ -561,8 +564,7 @@ impl PsyStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::psy_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::psy_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

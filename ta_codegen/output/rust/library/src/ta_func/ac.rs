@@ -490,7 +490,9 @@ struct AcStreamState {
 }
 
 impl Core {
-    fn ac_step_impl(sp: &mut AcStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn ac_step_impl(sp: &mut AcStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut medianPrice: f64 = 0.0_f64;
         let mut osc: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -543,6 +545,7 @@ impl Core {
             ringPosL_trailingSlowIdx = 0;
         }
         sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ac_open_internal`]
@@ -913,8 +916,7 @@ impl AcStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ac_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::ac_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

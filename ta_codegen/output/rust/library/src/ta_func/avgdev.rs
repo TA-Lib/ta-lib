@@ -280,7 +280,9 @@ struct AvgdevStreamState {
 }
 
 impl Core {
-    fn avgdev_step_impl(sp: &mut AvgdevStreamState, inReal: f64, outReal: &mut f64) {
+    fn avgdev_step_impl(sp: &mut AvgdevStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut todaySum: f64 = 0.0_f64;
         let mut todayMean: f64 = 0.0_f64;
         let mut todayDev: f64 = 0.0_f64;
@@ -307,6 +309,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::avgdev_open_internal`]
@@ -519,8 +522,7 @@ impl AvgdevStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::avgdev_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::avgdev_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

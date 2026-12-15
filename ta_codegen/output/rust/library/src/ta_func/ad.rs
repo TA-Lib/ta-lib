@@ -287,7 +287,9 @@ struct AdStreamState {
 }
 
 impl Core {
-    fn ad_step_impl(sp: &mut AdStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn ad_step_impl(sp: &mut AdStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut high: f64 = 0.0_f64;
         let mut low: f64 = 0.0_f64;
         let mut close: f64 = 0.0_f64;
@@ -303,6 +305,7 @@ impl Core {
         }
         *outReal = sp.ad;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ad_open_internal`]
@@ -524,8 +527,7 @@ impl AdStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ad_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume, &mut outReal);
+        let outReal = Core::ad_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

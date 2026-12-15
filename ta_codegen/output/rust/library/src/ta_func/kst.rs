@@ -944,7 +944,11 @@ struct KstStreamState {
 }
 
 impl Core {
-    fn kst_step_impl(sp: &mut KstStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) {
+    fn kst_step_impl(sp: &mut KstStreamState, inReal: f64) -> (f64, f64) {
+        let mut outKST: f64 = 0.0_f64;
+        let outKST = &mut outKST;
+        let mut outKSTSignal: f64 = 0.0_f64;
+        let outKSTSignal = &mut outKSTSignal;
         let mut prior: f64 = 0.0_f64;
         let mut roc: f64 = 0.0_f64;
         let mut kst: f64 = 0.0_f64;
@@ -1050,6 +1054,7 @@ impl Core {
             ringPosL_den4 = 0;
         }
         sp.ringPos_den4 = ringPosL_den4;
+        (*outKST, *outKSTSignal)
     }
 
     /// The single whole-history transcription behind [`Core::kst_open_internal`]
@@ -1590,9 +1595,7 @@ impl KstStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outKST: f64 = 0.0_f64;
-        let mut outKSTSignal: f64 = 0.0_f64;
-        Core::kst_step_impl(&mut self.state, inReal, &mut outKST, &mut outKSTSignal);
+        let (outKST, outKSTSignal) = Core::kst_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outKST, outKSTSignal))
     }

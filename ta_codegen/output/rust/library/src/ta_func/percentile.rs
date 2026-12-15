@@ -1461,7 +1461,9 @@ struct PercentileStreamScalars {
 }
 
 impl Core {
-    fn percentile_step_impl(sp: &mut PercentileStreamScalars, cb_ring: &mut [f64], cb_sorted: &mut [f64], inReal: f64, outReal: &mut f64) {
+    fn percentile_step_impl(sp: &mut PercentileStreamScalars, cb_ring: &mut [f64], cb_sorted: &mut [f64], inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut newValue: f64 = 0.0_f64;
         let mut oldValue: f64 = 0.0_f64;
         let mut result: f64 = 0.0_f64;
@@ -1901,6 +1903,7 @@ impl Core {
             }
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::percentile_open_internal`]
@@ -2799,8 +2802,7 @@ impl PercentileStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::percentile_step_impl(&mut self.state.scalars, &mut self.state.cb_ring, &mut self.state.cb_sorted, inReal, &mut outReal);
+        let outReal = Core::percentile_step_impl(&mut self.state.scalars, &mut self.state.cb_ring, &mut self.state.cb_sorted, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

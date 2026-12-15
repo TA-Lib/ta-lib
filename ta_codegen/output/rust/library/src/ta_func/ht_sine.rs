@@ -715,7 +715,11 @@ struct HtSineStreamState {
 }
 
 impl Core {
-    fn ht_sine_step_impl(sp: &mut HtSineStreamState, inReal: f64, outSine: &mut f64, outLeadSine: &mut f64) {
+    fn ht_sine_step_impl(sp: &mut HtSineStreamState, inReal: f64) -> (f64, f64) {
+        let mut outSine: f64 = 0.0_f64;
+        let outSine = &mut outSine;
+        let mut outLeadSine: f64 = 0.0_f64;
+        let outLeadSine = &mut outLeadSine;
         let mut i: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
@@ -933,6 +937,7 @@ impl Core {
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
         sp.streamParity = 1 - sp.streamParity;
+        (*outSine, *outLeadSine)
     }
 
     /// The single whole-history transcription behind [`Core::ht_sine_open_internal`]
@@ -1579,9 +1584,7 @@ impl HtSineStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outSine: f64 = 0.0_f64;
-        let mut outLeadSine: f64 = 0.0_f64;
-        Core::ht_sine_step_impl(&mut self.state, inReal, &mut outSine, &mut outLeadSine);
+        let (outSine, outLeadSine) = Core::ht_sine_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outSine, outLeadSine))
     }

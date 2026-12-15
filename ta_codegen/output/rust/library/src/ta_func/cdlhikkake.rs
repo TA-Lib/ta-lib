@@ -356,7 +356,9 @@ struct CdlhikkakeStreamState {
 }
 
 impl Core {
-    fn cdlhikkake_step_impl(sp: &mut CdlhikkakeStreamState, _inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlhikkake_step_impl(sp: &mut CdlhikkakeStreamState, _inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         if sp.lag1_inHigh < sp.lag2_inHigh &&
            sp.lag1_inLow > sp.lag2_inLow &&   // 1st + 2nd: lower high and higher low
            (inHigh < sp.lag1_inHigh &&
@@ -388,6 +390,7 @@ impl Core {
         sp.lag1_inHigh = inHigh;
         sp.lag2_inLow = sp.lag1_inLow;
         sp.lag1_inLow = inLow;
+        *outInteger
     }
 
     /// The single whole-history transcription behind [`Core::cdlhikkake_open_internal`]
@@ -671,8 +674,7 @@ impl CdlhikkakeStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlhikkake_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlhikkake_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

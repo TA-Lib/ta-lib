@@ -525,7 +525,9 @@ struct TrimaStreamState {
 }
 
 impl Core {
-    fn trima_step_impl(sp: &mut TrimaStreamState, inReal: f64, outReal: &mut f64) {
+    fn trima_step_impl(sp: &mut TrimaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod % 2 == 1 {
             let mut ringPosL_middleIdx: usize = 0_usize;
             let mut ringPosL_trailingIdx: usize = 0_usize;
@@ -603,9 +605,12 @@ impl Core {
             }
             sp.ringPos_trailingIdx = ringPosL_trailingIdx;
         }
+        *outReal
     }
 
-    fn trima_step_tape_impl(sp: &mut TrimaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn trima_step_tape_impl(sp: &mut TrimaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod % 2 == 1 {
             // Step (1)
             sp.numerator -= sp.numeratorSub;
@@ -641,6 +646,7 @@ impl Core {
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::trima_open_internal`]
@@ -1231,8 +1237,7 @@ impl TrimaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::trima_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::trima_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1348,8 +1353,7 @@ impl TrimaStream {
 
 impl TrimaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::trima_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::trima_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

@@ -407,7 +407,14 @@ struct KdjStreamState {
 }
 
 impl Core {
-    fn kdj_step_impl(sp: &mut KdjStreamState, inHigh: f64, inLow: f64, inClose: f64, outK: &mut f64, outD: &mut f64, outJ: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn kdj_step_impl(sp: &mut KdjStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
+        let mut outK: f64 = 0.0_f64;
+        let outK = &mut outK;
+        let mut outD: f64 = 0.0_f64;
+        let outD = &mut outD;
+        let mut outJ: f64 = 0.0_f64;
+        let outJ = &mut outJ;
         let mut cur_outK: f64 = 0.0_f64;
         let mut cur_outD: f64 = 0.0_f64;
         let mut cur_outJ: f64 = 0.0_f64;
@@ -423,7 +430,7 @@ impl Core {
         *outK = cur_outK;
         *outD = cur_outD;
         *outJ = cur_outJ;
-        Ok(())
+        Ok((*outK, *outD, *outJ))
     }
 
     /// The single whole-history transcription behind [`Core::kdj_open_internal`]
@@ -695,10 +702,7 @@ impl KdjStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outK: f64 = 0.0_f64;
-        let mut outD: f64 = 0.0_f64;
-        let mut outJ: f64 = 0.0_f64;
-        Core::kdj_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outK, &mut outD, &mut outJ)?;
+        let (outK, outD, outJ) = Core::kdj_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outK = outK;
         self.state.cur_outD = outD;
         self.state.cur_outJ = outJ;

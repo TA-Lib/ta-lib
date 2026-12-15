@@ -275,7 +275,9 @@ struct PviStreamState {
 }
 
 impl Core {
-    fn pvi_step_impl(sp: &mut PviStreamState, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn pvi_step_impl(sp: &mut PviStreamState, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempClose: f64 = 0.0_f64;
         let mut tempVolume: f64 = 0.0_f64;
         let mut tempPVI: f64 = 0.0_f64;
@@ -305,6 +307,7 @@ impl Core {
         sp.prevClose = tempClose;
         sp.prevVolume = tempVolume;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::pvi_open_internal`]
@@ -518,8 +521,7 @@ impl PviStream {
         if !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::pvi_step_impl(&mut self.state, inClose, inVolume, &mut outReal);
+        let outReal = Core::pvi_step_impl(&mut self.state, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -434,7 +434,9 @@ struct LinearregSlopeStreamState {
 }
 
 impl Core {
-    fn linearreg_slope_step_impl(sp: &mut LinearregSlopeStreamState, inReal: f64, outReal: &mut f64) {
+    fn linearreg_slope_step_impl(sp: &mut LinearregSlopeStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut windowStart: usize = 0_usize;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
@@ -525,6 +527,7 @@ impl Core {
         *outReal = ((sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::linearreg_slope_open_internal`]
@@ -880,8 +883,7 @@ impl LinearregSlopeStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::linearreg_slope_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::linearreg_slope_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

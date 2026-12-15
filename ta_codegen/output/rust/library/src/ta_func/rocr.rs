@@ -299,7 +299,9 @@ struct RocrStreamState {
 }
 
 impl Core {
-    fn rocr_step_impl(sp: &mut RocrStreamState, inReal: f64, outReal: &mut f64) {
+    fn rocr_step_impl(sp: &mut RocrStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
@@ -318,6 +320,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::rocr_open_internal`]
@@ -549,8 +552,7 @@ impl RocrStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rocr_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::rocr_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

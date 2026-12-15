@@ -381,10 +381,13 @@ struct RmaStreamState {
 }
 
 impl Core {
-    fn rma_step_impl(sp: &mut RmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn rma_step_impl(sp: &mut RmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         sp.prevRMA = fmadd!(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
         *outReal = sp.prevRMA;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::rma_open_internal`]
@@ -632,8 +635,7 @@ impl RmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::rma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -721,8 +723,7 @@ impl RmaStream {
 
 impl RmaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::rma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::rma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

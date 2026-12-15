@@ -480,7 +480,9 @@ struct AtrStreamState {
 }
 
 impl Core {
-    fn atr_step_impl(sp: &mut AtrStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn atr_step_impl(sp: &mut AtrStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut val2: f64 = 0.0_f64;
         let mut val3: f64 = 0.0_f64;
         let mut greatest: f64 = 0.0_f64;
@@ -501,6 +503,7 @@ impl Core {
         *outReal = sp.prevATR;
         sp.cur_outReal = *outReal;
         sp.lag1_inClose = inClose;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::atr_open_internal`]
@@ -829,8 +832,7 @@ impl AtrStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::atr_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::atr_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

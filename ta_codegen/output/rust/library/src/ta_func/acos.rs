@@ -221,9 +221,12 @@ struct AcosStreamState {
 }
 
 impl Core {
-    fn acos_step_impl(sp: &mut AcosStreamState, inReal: f64, outReal: &mut f64) {
+    fn acos_step_impl(sp: &mut AcosStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.acos();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::acos_open_internal`]
@@ -395,8 +398,7 @@ impl AcosStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::acos_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::acos_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -468,7 +468,14 @@ struct AlligatorStreamState {
 }
 
 impl Core {
-    fn alligator_step_impl(sp: &mut AlligatorStreamState, inHigh: f64, inLow: f64, outJaw: &mut f64, outTeeth: &mut f64, outLips: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn alligator_step_impl(sp: &mut AlligatorStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
+        let mut outJaw: f64 = 0.0_f64;
+        let outJaw = &mut outJaw;
+        let mut outTeeth: f64 = 0.0_f64;
+        let outTeeth = &mut outTeeth;
+        let mut outLips: f64 = 0.0_f64;
+        let outLips = &mut outLips;
         let mut cur_tempMP: f64 = 0.0_f64;
         let mut cur_outJaw: f64 = 0.0_f64;
         let mut cur_outTeeth: f64 = 0.0_f64;
@@ -482,7 +489,7 @@ impl Core {
         *outJaw = cur_outJaw;
         *outTeeth = cur_outTeeth;
         *outLips = cur_outLips;
-        Ok(())
+        Ok((*outJaw, *outTeeth, *outLips))
     }
 
     /// The single whole-history transcription behind [`Core::alligator_open_internal`]
@@ -797,10 +804,7 @@ impl AlligatorStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outJaw: f64 = 0.0_f64;
-        let mut outTeeth: f64 = 0.0_f64;
-        let mut outLips: f64 = 0.0_f64;
-        Core::alligator_step_impl(&mut self.state, inHigh, inLow, &mut outJaw, &mut outTeeth, &mut outLips)?;
+        let (outJaw, outTeeth, outLips) = Core::alligator_step_impl(&mut self.state, inHigh, inLow)?;
         self.state.cur_outJaw = outJaw;
         self.state.cur_outTeeth = outTeeth;
         self.state.cur_outLips = outLips;

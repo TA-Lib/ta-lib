@@ -414,7 +414,13 @@ struct ZigzagStreamState {
 }
 
 impl Core {
-    fn zigzag_step_impl(sp: &mut ZigzagStreamState, inHigh: f64, inLow: f64, outZigZag: &mut f64, outTrend: &mut i32, outPivotIdx: &mut i32) {
+    fn zigzag_step_impl(sp: &mut ZigzagStreamState, inHigh: f64, inLow: f64) -> (f64, i32, i32) {
+        let mut outZigZag: f64 = 0.0_f64;
+        let outZigZag = &mut outZigZag;
+        let mut outTrend: i32 = 0_i32;
+        let outTrend = &mut outTrend;
+        let mut outPivotIdx: i32 = 0_i32;
+        let outPivotIdx = &mut outPivotIdx;
         let mut isExt: usize = 0_usize;
         // The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
         // has no cursor to read a bar number from.
@@ -455,6 +461,7 @@ impl Core {
         sp.cur_outZigZag = *outZigZag;
         sp.cur_outTrend = *outTrend;
         sp.cur_outPivotIdx = *outPivotIdx;
+        (*outZigZag, *outTrend, *outPivotIdx)
     }
 
     /// The single whole-history transcription behind [`Core::zigzag_open_internal`]
@@ -738,10 +745,7 @@ impl ZigzagStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outZigZag: f64 = 0.0_f64;
-        let mut outTrend: i32 = 0_i32;
-        let mut outPivotIdx: i32 = 0_i32;
-        Core::zigzag_step_impl(&mut self.state, inHigh, inLow, &mut outZigZag, &mut outTrend, &mut outPivotIdx);
+        let (outZigZag, outTrend, outPivotIdx) = Core::zigzag_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outZigZag, outTrend, outPivotIdx))
     }

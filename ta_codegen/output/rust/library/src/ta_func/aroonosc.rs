@@ -359,7 +359,9 @@ struct AroonoscStreamState {
 }
 
 impl Core {
-    fn aroonosc_step_impl(sp: &mut AroonoscStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn aroonosc_step_impl(sp: &mut AroonoscStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmp: f64 = 0.0_f64;
         let mut aroon: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
@@ -412,6 +414,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::aroonosc_open_internal`]
@@ -710,8 +713,7 @@ impl AroonoscStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::aroonosc_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::aroonosc_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -525,7 +525,9 @@ struct KamaStreamState {
 }
 
 impl Core {
-    fn kama_step_impl(sp: &mut KamaStreamState, inReal: f64, outReal: &mut f64) {
+    fn kama_step_impl(sp: &mut KamaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut periodROC: f64 = 0.0_f64;
@@ -535,7 +537,7 @@ impl Core {
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         tempReal = inReal;
         tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
@@ -585,9 +587,12 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn kama_step_tape_impl(sp: &mut KamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn kama_step_tape_impl(sp: &mut KamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut periodROC: f64 = 0.0_f64;
@@ -632,6 +637,7 @@ impl Core {
         *outReal = sp.prevKAMA;
         sp.cur_outReal = *outReal;
         sp.lag1_inReal = inReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::kama_open_internal`]
@@ -1041,8 +1047,7 @@ impl KamaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::kama_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::kama_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1173,8 +1178,7 @@ impl KamaStream {
 
 impl KamaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::kama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::kama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

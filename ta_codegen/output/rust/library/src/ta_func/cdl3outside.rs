@@ -301,7 +301,9 @@ struct Cdl3outsideStreamState {
 }
 
 impl Core {
-    fn cdl3outside_step_impl(sp: &mut Cdl3outsideStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdl3outside_step_impl(sp: &mut Cdl3outsideStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         if (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == 1 &&
             (if sp.lag2_inClose >= sp.lag2_inOpen { 1 } else { -1 }) == -1 && // white engulfs black
             sp.lag1_inClose > sp.lag2_inOpen &&
@@ -322,6 +324,7 @@ impl Core {
         sp.lag1_inOpen = inOpen;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdl3outside_open_internal`]
@@ -630,8 +633,7 @@ impl Cdl3outsideStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdl3outside_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdl3outside_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

@@ -220,9 +220,12 @@ struct CosStreamState {
 }
 
 impl Core {
-    fn cos_step_impl(sp: &mut CosStreamState, inReal: f64, outReal: &mut f64) {
+    fn cos_step_impl(sp: &mut CosStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.cos();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cos_open_internal`]
@@ -394,8 +397,7 @@ impl CosStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cos_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::cos_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

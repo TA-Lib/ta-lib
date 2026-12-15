@@ -652,7 +652,10 @@ struct PvoStreamState {
 }
 
 impl Core {
-    fn pvo_step_impl(sp: &mut PvoStreamState, inVolume: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn pvo_step_impl(sp: &mut PvoStreamState, inVolume: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
@@ -686,7 +689,7 @@ impl Core {
         }
         sp.zeroRun = zeroRun;
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::pvo_open_internal`]
@@ -964,8 +967,7 @@ impl PvoStream {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::pvo_step_impl(&mut self.state, inVolume, &mut outReal)?;
+        let outReal = Core::pvo_step_impl(&mut self.state, inVolume)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

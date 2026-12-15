@@ -636,7 +636,9 @@ struct CdlrickshawmanStreamState {
 }
 
 impl Core {
-    fn cdlrickshawman_step_impl(sp: &mut CdlrickshawmanStreamState, cs_body_doji: &CandleSetting, cs_near: &CandleSetting, cs_shadow_long: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlrickshawman_step_impl(sp: &mut CdlrickshawmanStreamState, cs_body_doji: &CandleSetting, cs_near: &CandleSetting, cs_shadow_long: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyDojiTrailingIdx: usize = 0_usize;
         let mut ringPosL_NearTrailingIdx: usize = 0_usize;
         let mut ringPosL_ShadowLongTrailingIdx: usize = 0_usize;
@@ -834,6 +836,7 @@ impl Core {
             ringPosL_ShadowLongTrailingIdx = 0;
         }
         sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlrickshawman_open_internal`]
@@ -1957,8 +1960,7 @@ impl CdlrickshawmanStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlrickshawman_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_near, &self.cs_shadow_long, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlrickshawman_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_near, &self.cs_shadow_long, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

@@ -966,7 +966,9 @@ struct CdlbreakawayStreamState {
 }
 
 impl Core {
-    fn cdlbreakaway_step_impl(sp: &mut CdlbreakawayStreamState, cs_body_long: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlbreakaway_step_impl(sp: &mut CdlbreakawayStreamState, cs_body_long: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyLongTrailingIdx: usize = 0_usize;
         let BodyLong_rangeType: i32 = cs_body_long.range_type as i32;
         let BodyLong_avgPeriod: i32 = cs_body_long.avg_period;
@@ -1057,6 +1059,7 @@ impl Core {
             ringPosL_BodyLongTrailingIdx = 0;
         }
         sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlbreakaway_open_internal`]
@@ -2750,8 +2753,7 @@ impl CdlbreakawayStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlbreakaway_step_impl(&mut self.state, &self.cs_body_long, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlbreakaway_step_impl(&mut self.state, &self.cs_body_long, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

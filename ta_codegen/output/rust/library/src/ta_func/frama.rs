@@ -526,7 +526,9 @@ struct FramaStreamScalars {
 }
 
 impl Core {
-    fn frama_step_impl(sp: &mut FramaStreamScalars, cb_slot_sufHigh: &mut [f64], cb_slot_sufLow: &mut [f64], cb_slot_oldHigh: &mut [f64], cb_slot_oldLow: &mut [f64], inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn frama_step_impl(sp: &mut FramaStreamScalars, cb_slot_sufHigh: &mut [f64], cb_slot_sufLow: &mut [f64], cb_slot_oldHigh: &mut [f64], cb_slot_oldLow: &mut [f64], inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmpHigh: f64 = 0.0_f64;
         let mut tmpLow: f64 = 0.0_f64;
         let mut hi1: f64 = 0.0_f64;
@@ -591,6 +593,7 @@ impl Core {
             sp.slot_Idx = 0;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::frama_open_internal`]
@@ -982,8 +985,7 @@ impl FramaStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::frama_step_impl(&mut self.state.scalars, &mut self.state.cb_slot_sufHigh, &mut self.state.cb_slot_sufLow, &mut self.state.cb_slot_oldHigh, &mut self.state.cb_slot_oldLow, inHigh, inLow, &mut outReal);
+        let outReal = Core::frama_step_impl(&mut self.state.scalars, &mut self.state.cb_slot_sufHigh, &mut self.state.cb_slot_sufLow, &mut self.state.cb_slot_oldHigh, &mut self.state.cb_slot_oldLow, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

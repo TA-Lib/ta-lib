@@ -618,7 +618,9 @@ struct Cdlupsidegap2crowsStreamState {
 }
 
 impl Core {
-    fn cdlupsidegap2crows_step_impl(sp: &mut Cdlupsidegap2crowsStreamState, cs_body_long: &CandleSetting, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlupsidegap2crows_step_impl(sp: &mut Cdlupsidegap2crowsStreamState, cs_body_long: &CandleSetting, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyLongTrailingIdx: usize = 0_usize;
         let mut ringPosL_BodyShortTrailingIdx: usize = 0_usize;
         let BodyLong_rangeType: i32 = cs_body_long.range_type as i32;
@@ -768,6 +770,7 @@ impl Core {
             ringPosL_BodyShortTrailingIdx = 0;
         }
         sp.ringPos_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlupsidegap2crows_open_internal`]
@@ -1749,8 +1752,7 @@ impl Cdlupsidegap2crowsStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlupsidegap2crows_step_impl(&mut self.state, &self.cs_body_long, &self.cs_body_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlupsidegap2crows_step_impl(&mut self.state, &self.cs_body_long, &self.cs_body_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

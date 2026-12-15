@@ -554,7 +554,12 @@ struct SqzmomStreamState {
 }
 
 impl Core {
-    fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64, outMomentum: &mut f64, outSqueeze: &mut i32) -> Result<(), RetCode> {
+    #[inline]
+    fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, i32), RetCode> {
+        let mut outMomentum: f64 = 0.0_f64;
+        let outMomentum = &mut outMomentum;
+        let mut outSqueeze: i32 = 0_i32;
+        let outSqueeze = &mut outSqueeze;
         let mut band: f64 = 0.0_f64;
         let mut centre: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
@@ -597,7 +602,7 @@ impl Core {
         }
         *outMomentum = cur_outMomentum;
         *outSqueeze = cur_outSqueeze;
-        Ok(())
+        Ok((*outMomentum, *outSqueeze))
     }
 
     /// The single whole-history transcription behind [`Core::sqzmom_open_internal`]
@@ -1029,9 +1034,7 @@ impl SqzmomStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMomentum: f64 = 0.0_f64;
-        let mut outSqueeze: i32 = 0_i32;
-        Core::sqzmom_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outMomentum, &mut outSqueeze)?;
+        let (outMomentum, outSqueeze) = Core::sqzmom_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outMomentum = outMomentum;
         self.state.cur_outSqueeze = outSqueeze;
         self.out.count += 1;

@@ -578,7 +578,9 @@ struct KurtosisStreamState {
 }
 
 impl Core {
-    fn kurtosis_step_impl(sp: &mut KurtosisStreamState, inReal: f64, outReal: &mut f64) {
+    fn kurtosis_step_impl(sp: &mut KurtosisStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut dev2: f64 = 0.0_f64;
@@ -689,6 +691,7 @@ impl Core {
         *outReal = kurt;
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::kurtosis_open_internal`]
@@ -1076,8 +1079,7 @@ impl KurtosisStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::kurtosis_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::kurtosis_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

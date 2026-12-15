@@ -818,7 +818,14 @@ struct BbandsStreamState {
 }
 
 impl Core {
-    fn bbands_step_impl(sp: &mut BbandsStreamState, inReal: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn bbands_step_impl(sp: &mut BbandsStreamState, inReal: f64) -> Result<(f64, f64, f64), RetCode> {
+        let mut outRealUpperBand: f64 = 0.0_f64;
+        let outRealUpperBand = &mut outRealUpperBand;
+        let mut outRealMiddleBand: f64 = 0.0_f64;
+        let outRealMiddleBand = &mut outRealMiddleBand;
+        let mut outRealLowerBand: f64 = 0.0_f64;
+        let outRealLowerBand = &mut outRealLowerBand;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut cur_tempBuffer1: f64 = 0.0_f64;
@@ -843,7 +850,7 @@ impl Core {
         *outRealUpperBand = cur_outRealUpperBand;
         *outRealMiddleBand = cur_tempBuffer1;
         *outRealLowerBand = cur_outRealLowerBand;
-        Ok(())
+        Ok((*outRealUpperBand, *outRealMiddleBand, *outRealLowerBand))
     }
 
     /// The single whole-history transcription behind [`Core::bbands_open_internal`]
@@ -1186,10 +1193,7 @@ impl BbandsStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outRealUpperBand: f64 = 0.0_f64;
-        let mut outRealMiddleBand: f64 = 0.0_f64;
-        let mut outRealLowerBand: f64 = 0.0_f64;
-        Core::bbands_step_impl(&mut self.state, inReal, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand)?;
+        let (outRealUpperBand, outRealMiddleBand, outRealLowerBand) = Core::bbands_step_impl(&mut self.state, inReal)?;
         self.state.cur_outRealUpperBand = outRealUpperBand;
         self.state.cur_outRealMiddleBand = outRealMiddleBand;
         self.state.cur_outRealLowerBand = outRealLowerBand;

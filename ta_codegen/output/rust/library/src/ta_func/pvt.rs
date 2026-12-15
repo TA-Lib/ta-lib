@@ -260,7 +260,9 @@ struct PvtStreamState {
 }
 
 impl Core {
-    fn pvt_step_impl(sp: &mut PvtStreamState, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn pvt_step_impl(sp: &mut PvtStreamState, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempClose: f64 = 0.0_f64;
         tempClose = inClose;
         // Exact test, never an epsilon band: a band carries the quote unit and
@@ -274,6 +276,7 @@ impl Core {
         *outReal = sp.prevPVT;
         sp.prevClose = tempClose;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::pvt_open_internal`]
@@ -466,8 +469,7 @@ impl PvtStream {
         if !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::pvt_step_impl(&mut self.state, inClose, inVolume, &mut outReal);
+        let outReal = Core::pvt_step_impl(&mut self.state, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

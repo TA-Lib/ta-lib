@@ -588,7 +588,10 @@ struct ApoStreamState {
 }
 
 impl Core {
-    fn apo_step_impl(sp: &mut ApoStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn apo_step_impl(sp: &mut ApoStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
 
@@ -598,7 +601,7 @@ impl Core {
         // Combine map (batch tail, per bar).
         cur_outReal = cur_tempBuffer - cur_outReal;
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::apo_open_internal`]
@@ -831,8 +834,7 @@ impl ApoStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::apo_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::apo_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

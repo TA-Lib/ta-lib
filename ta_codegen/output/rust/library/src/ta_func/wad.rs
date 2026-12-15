@@ -325,7 +325,9 @@ struct WadStreamState {
 }
 
 impl Core {
-    fn wad_step_impl(sp: &mut WadStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn wad_step_impl(sp: &mut WadStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut close: f64 = 0.0_f64;
         let mut trueExtreme: f64 = 0.0_f64;
         close = inClose;
@@ -341,6 +343,7 @@ impl Core {
         *outReal = sp.sum;
         sp.prevClose = close;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::wad_open_internal`]
@@ -578,8 +581,7 @@ impl WadStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::wad_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::wad_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

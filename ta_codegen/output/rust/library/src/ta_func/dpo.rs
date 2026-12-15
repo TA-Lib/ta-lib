@@ -312,7 +312,9 @@ struct DpoStreamState {
 }
 
 impl Core {
-    fn dpo_step_impl(sp: &mut DpoStreamState, inReal: f64, outReal: &mut f64) {
+    fn dpo_step_impl(sp: &mut DpoStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut dispVal: f64 = 0.0_f64;
         let mut ringPosL_dispIdx: usize = 0_usize;
@@ -346,6 +348,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::dpo_open_internal`]
@@ -581,8 +584,7 @@ impl DpoStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::dpo_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::dpo_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

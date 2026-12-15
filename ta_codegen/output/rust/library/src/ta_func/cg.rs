@@ -712,7 +712,9 @@ struct CgStreamState {
 }
 
 impl Core {
-    fn cg_step_impl(sp: &mut CgStreamState, inReal: f64, outReal: &mut f64) {
+    fn cg_step_impl(sp: &mut CgStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut j: usize = 0_usize;
         let mut k: usize = 0_usize;
         let mut fits: usize = 0_usize;
@@ -1045,6 +1047,7 @@ impl Core {
         if sp.winPos_j >= sp.winCap_j {
             sp.winPos_j = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cg_open_internal`]
@@ -1651,8 +1654,7 @@ impl CgStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cg_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::cg_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -463,7 +463,9 @@ struct MinusDmStreamState {
 }
 
 impl Core {
-    fn minus_dm_step_impl(sp: &mut MinusDmStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn minus_dm_step_impl(sp: &mut MinusDmStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod <= 1 {
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
@@ -502,6 +504,7 @@ impl Core {
             *outReal = sp.prevMinusDM;
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::minus_dm_open_internal`]
@@ -961,8 +964,7 @@ impl MinusDmStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::minus_dm_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::minus_dm_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

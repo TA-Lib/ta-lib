@@ -638,7 +638,9 @@ struct RviStreamState {
 }
 
 impl Core {
-    fn rvi_step_impl(sp: &mut RviStreamState, inReal: f64, outReal: &mut f64) {
+    fn rvi_step_impl(sp: &mut RviStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut meanValue1: f64 = 0.0_f64;
         let mut variance: f64 = 0.0_f64;
@@ -726,6 +728,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outReal = *outReal;
         sp.lag1_inReal = inReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::rvi_open_internal`]
@@ -1243,8 +1246,7 @@ impl RviStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rvi_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::rvi_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

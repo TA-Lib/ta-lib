@@ -469,7 +469,9 @@ struct LinearregStreamState {
 }
 
 impl Core {
-    fn linearreg_step_impl(sp: &mut LinearregStreamState, inReal: f64, outReal: &mut f64) {
+    fn linearreg_step_impl(sp: &mut LinearregStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut m: f64 = 0.0_f64;
         let mut b: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
@@ -564,6 +566,7 @@ impl Core {
         *outReal = fmadd!(m, (sp.optInTimePeriod - 1) as f64, b);
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::linearreg_open_internal`]
@@ -943,8 +946,7 @@ impl LinearregStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::linearreg_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::linearreg_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

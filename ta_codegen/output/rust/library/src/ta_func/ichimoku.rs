@@ -394,7 +394,16 @@ struct IchimokuStreamState {
 }
 
 impl Core {
-    fn ichimoku_step_impl(sp: &mut IchimokuStreamState, inHigh: f64, inLow: f64, outTenkanSen: &mut f64, outKijunSen: &mut f64, outSenkouSpanA: &mut f64, outSenkouSpanB: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn ichimoku_step_impl(sp: &mut IchimokuStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64, f64), RetCode> {
+        let mut outTenkanSen: f64 = 0.0_f64;
+        let outTenkanSen = &mut outTenkanSen;
+        let mut outKijunSen: f64 = 0.0_f64;
+        let outKijunSen = &mut outKijunSen;
+        let mut outSenkouSpanA: f64 = 0.0_f64;
+        let outSenkouSpanA = &mut outSenkouSpanA;
+        let mut outSenkouSpanB: f64 = 0.0_f64;
+        let outSenkouSpanB = &mut outSenkouSpanB;
         let mut cur_tempT: f64 = 0.0_f64;
         let mut cur_tempK: f64 = 0.0_f64;
         let mut cur_outSenkouSpanB: f64 = 0.0_f64;
@@ -414,7 +423,7 @@ impl Core {
         *outKijunSen = cur_outKijunSen;
         *outSenkouSpanA = cur_outSenkouSpanA;
         *outSenkouSpanB = cur_outSenkouSpanB;
-        Ok(())
+        Ok((*outTenkanSen, *outKijunSen, *outSenkouSpanA, *outSenkouSpanB))
     }
 
     /// The single whole-history transcription behind [`Core::ichimoku_open_internal`]
@@ -738,11 +747,7 @@ impl IchimokuStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outTenkanSen: f64 = 0.0_f64;
-        let mut outKijunSen: f64 = 0.0_f64;
-        let mut outSenkouSpanA: f64 = 0.0_f64;
-        let mut outSenkouSpanB: f64 = 0.0_f64;
-        Core::ichimoku_step_impl(&mut self.state, inHigh, inLow, &mut outTenkanSen, &mut outKijunSen, &mut outSenkouSpanA, &mut outSenkouSpanB)?;
+        let (outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB) = Core::ichimoku_step_impl(&mut self.state, inHigh, inLow)?;
         self.state.cur_outTenkanSen = outTenkanSen;
         self.state.cur_outKijunSen = outKijunSen;
         self.state.cur_outSenkouSpanA = outSenkouSpanA;

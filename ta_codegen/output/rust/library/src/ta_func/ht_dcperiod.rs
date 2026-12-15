@@ -603,7 +603,9 @@ struct HtDcperiodStreamState {
 
 impl Core {
     #[inline(always)]
-    fn ht_dcperiod_step_impl(sp: &mut HtDcperiodStreamState, inReal: f64, outReal: &mut f64) {
+    fn ht_dcperiod_step_impl(sp: &mut HtDcperiodStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut adjustedPrevPeriod: f64 = 0.0_f64;
@@ -760,6 +762,7 @@ impl Core {
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
         sp.streamParity = 1 - sp.streamParity;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ht_dcperiod_open_internal`]
@@ -1320,8 +1323,7 @@ impl HtDcperiodStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ht_dcperiod_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ht_dcperiod_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

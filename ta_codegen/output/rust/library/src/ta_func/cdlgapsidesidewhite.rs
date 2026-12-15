@@ -713,7 +713,9 @@ struct CdlgapsidesidewhiteStreamState {
 }
 
 impl Core {
-    fn cdlgapsidesidewhite_step_impl(sp: &mut CdlgapsidesidewhiteStreamState, cs_equal: &CandleSetting, cs_near: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlgapsidesidewhite_step_impl(sp: &mut CdlgapsidesidewhiteStreamState, cs_equal: &CandleSetting, cs_near: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_EqualTrailingIdx: usize = 0_usize;
         let mut ringPosL_NearTrailingIdx: usize = 0_usize;
         let Equal_rangeType: i32 = cs_equal.range_type as i32;
@@ -826,6 +828,7 @@ impl Core {
             ringPosL_NearTrailingIdx = 0;
         }
         sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlgapsidesidewhite_open_internal`]
@@ -2015,8 +2018,7 @@ impl CdlgapsidesidewhiteStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlgapsidesidewhite_step_impl(&mut self.state, &self.cs_equal, &self.cs_near, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlgapsidesidewhite_step_impl(&mut self.state, &self.cs_equal, &self.cs_near, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

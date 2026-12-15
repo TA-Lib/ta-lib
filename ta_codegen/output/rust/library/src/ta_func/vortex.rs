@@ -532,7 +532,11 @@ struct VortexStreamState {
 }
 
 impl Core {
-    fn vortex_step_impl(sp: &mut VortexStreamState, inHigh: f64, inLow: f64, inClose: f64, outPlusVI: &mut f64, outMinusVI: &mut f64) {
+    fn vortex_step_impl(sp: &mut VortexStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outPlusVI: f64 = 0.0_f64;
+        let outPlusVI = &mut outPlusVI;
+        let mut outMinusVI: f64 = 0.0_f64;
+        let outMinusVI = &mut outMinusVI;
         let mut i: usize = 0_usize;
         let mut live: usize = 0_usize;
         let mut seeded: usize = 0_usize;
@@ -672,6 +676,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        (*outPlusVI, *outMinusVI)
     }
 
     /// The single whole-history transcription behind [`Core::vortex_open_internal`]
@@ -1107,9 +1112,7 @@ impl VortexStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outPlusVI: f64 = 0.0_f64;
-        let mut outMinusVI: f64 = 0.0_f64;
-        Core::vortex_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outPlusVI, &mut outMinusVI);
+        let (outPlusVI, outMinusVI) = Core::vortex_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outPlusVI, outMinusVI))
     }

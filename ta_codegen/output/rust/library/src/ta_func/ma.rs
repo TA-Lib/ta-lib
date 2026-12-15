@@ -491,10 +491,12 @@ enum MaSub {
 }
 
 impl Core {
-    fn ma_step_impl(sp: &mut MaStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    fn ma_step_impl(sp: &mut MaStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 || sp.optInMAType == MAType::DISABLED {
             *outReal = inReal;
-            return Ok(());
+            return Ok(*outReal);
         }
         match &mut sp.sub {
             MaSub::Identity => {
@@ -547,13 +549,15 @@ impl Core {
                 *outReal = sub.update(inReal)?;
             }
         }
-        Ok(())
+        Ok(*outReal)
     }
 
-    fn ma_step_tape_impl(sp: &mut MaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn ma_step_tape_impl(sp: &mut MaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 || sp.optInMAType == MAType::DISABLED {
             *outReal = inReal;
-            return;
+            return *outReal;
         }
         match &mut sp.sub {
             MaSub::Identity => {
@@ -606,6 +610,7 @@ impl Core {
                 *outReal = sub.step_tape(tape, tapeBase, tapeMask, inReal);
             }
         }
+        *outReal
     }
 
     /// Internal startIdx-anchored open behind [`Core::ma_open`] (composition seam).
@@ -999,8 +1004,7 @@ impl MaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ma_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::ma_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)
@@ -1110,8 +1114,7 @@ impl MaStream {
 
 impl MaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::ma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::ma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         outReal

@@ -478,7 +478,9 @@ struct RogerssatchellStreamState {
 }
 
 impl Core {
-    fn rogerssatchell_step_impl(sp: &mut RogerssatchellStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn rogerssatchell_step_impl(sp: &mut RogerssatchellStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut o: f64 = 0.0_f64;
         let mut h: f64 = 0.0_f64;
         let mut l: f64 = 0.0_f64;
@@ -556,6 +558,7 @@ impl Core {
             *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::rogerssatchell_open_internal`]
@@ -908,8 +911,7 @@ impl RogerssatchellStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rogerssatchell_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::rogerssatchell_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -254,13 +254,16 @@ struct ObvStreamState {
 }
 
 impl Core {
-    fn obv_step_impl(sp: &mut ObvStreamState, inReal: f64, inVolume: f64, outReal: &mut f64) {
+    fn obv_step_impl(sp: &mut ObvStreamState, inReal: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inReal;
         sp.prevOBV = sp.prevOBV + std::hint::select_unpredictable(sp.prevReal < tempReal, inVolume, std::hint::select_unpredictable(tempReal < sp.prevReal, -inVolume, -0.0));
         *outReal = sp.prevOBV;
         sp.prevReal = tempReal;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::obv_open_internal`]
@@ -446,8 +449,7 @@ impl ObvStream {
         if !inReal.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::obv_step_impl(&mut self.state, inReal, inVolume, &mut outReal);
+        let outReal = Core::obv_step_impl(&mut self.state, inReal, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

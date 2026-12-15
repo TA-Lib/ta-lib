@@ -542,7 +542,9 @@ struct SarStreamState {
 
 impl Core {
     #[inline(always)]
-    fn sar_step_impl(sp: &mut SarStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn sar_step_impl(sp: &mut SarStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut prevHigh: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
         prevLow = sp.newLow;
@@ -653,6 +655,7 @@ impl Core {
             }
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sar_open_internal`]
@@ -1081,8 +1084,7 @@ impl SarStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sar_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::sar_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -406,7 +406,9 @@ struct ErStreamState {
 }
 
 impl Core {
-    fn er_step_impl(sp: &mut ErStreamState, inReal: f64, outReal: &mut f64) {
+    fn er_step_impl(sp: &mut ErStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut live: usize = 0_usize;
         let mut periodROC: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -452,6 +454,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::er_open_internal`]
@@ -755,8 +758,7 @@ impl ErStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::er_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::er_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

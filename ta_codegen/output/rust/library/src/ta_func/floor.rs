@@ -210,9 +210,12 @@ struct FloorStreamState {
 }
 
 impl Core {
-    fn floor_step_impl(sp: &mut FloorStreamState, inReal: f64, outReal: &mut f64) {
+    fn floor_step_impl(sp: &mut FloorStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = c_floor(inReal);
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::floor_open_internal`]
@@ -378,8 +381,7 @@ impl FloorStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::floor_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::floor_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

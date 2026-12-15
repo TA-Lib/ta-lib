@@ -328,7 +328,10 @@ struct RvirStreamState {
 }
 
 impl Core {
-    fn rvir_step_impl(sp: &mut RvirStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn rvir_step_impl(sp: &mut RvirStreamState, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut cur_tempHigh: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
 
@@ -338,7 +341,7 @@ impl Core {
         // Combine map (batch tail, per bar).
         cur_outReal = 0.5 * (cur_tempHigh + cur_outReal);
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::rvir_open_internal`]
@@ -584,8 +587,7 @@ impl RvirStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::rvir_step_impl(&mut self.state, inHigh, inLow, &mut outReal)?;
+        let outReal = Core::rvir_step_impl(&mut self.state, inHigh, inLow)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

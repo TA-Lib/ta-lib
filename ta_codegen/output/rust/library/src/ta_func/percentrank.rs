@@ -288,7 +288,9 @@ struct PercentrankStreamState {
 }
 
 impl Core {
-    fn percentrank_step_impl(sp: &mut PercentrankStreamState, inReal: f64, outReal: &mut f64) {
+    fn percentrank_step_impl(sp: &mut PercentrankStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut i: usize = 0_usize;
         let mut count: usize = 0_usize;
         let mut current: f64 = 0.0_f64;
@@ -312,6 +314,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::percentrank_open_internal`]
@@ -520,8 +523,7 @@ impl PercentrankStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::percentrank_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::percentrank_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

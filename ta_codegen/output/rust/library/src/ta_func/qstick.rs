@@ -334,7 +334,9 @@ struct QstickStreamState {
 }
 
 impl Core {
-    fn qstick_step_impl(sp: &mut QstickStreamState, inOpen: f64, inClose: f64, outReal: &mut f64) {
+    fn qstick_step_impl(sp: &mut QstickStreamState, inOpen: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         if sp.ringCap_trailingIdx == 0 {
@@ -352,6 +354,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::qstick_open_internal`]
@@ -606,8 +609,7 @@ impl QstickStream {
         if !inOpen.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::qstick_step_impl(&mut self.state, inOpen, inClose, &mut outReal);
+        let outReal = Core::qstick_step_impl(&mut self.state, inOpen, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

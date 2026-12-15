@@ -537,7 +537,12 @@ struct StochfStreamState {
 }
 
 impl Core {
-    fn stochf_step_impl(sp: &mut StochfStreamState, inHigh: f64, inLow: f64, inClose: f64, outFastK: &mut f64, outFastD: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn stochf_step_impl(sp: &mut StochfStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
+        let mut outFastK: f64 = 0.0_f64;
+        let outFastK = &mut outFastK;
+        let mut outFastD: f64 = 0.0_f64;
+        let outFastD = &mut outFastD;
         let mut tmp: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outFastD: f64 = 0.0_f64;
@@ -599,7 +604,7 @@ impl Core {
         cur_outFastD = sp.sub0.update(cur_tempBuffer)?;
         *outFastK = cur_tempBuffer;
         *outFastD = cur_outFastD;
-        Ok(())
+        Ok((*outFastK, *outFastD))
     }
 
     /// The single whole-history transcription behind [`Core::stochf_open_internal`]
@@ -1031,9 +1036,7 @@ impl StochfStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outFastK: f64 = 0.0_f64;
-        let mut outFastD: f64 = 0.0_f64;
-        Core::stochf_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outFastK, &mut outFastD)?;
+        let (outFastK, outFastD) = Core::stochf_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outFastK = outFastK;
         self.state.cur_outFastD = outFastD;
         self.out.count += 1;

@@ -1632,7 +1632,9 @@ struct Cdl3linestrikeStreamState {
 }
 
 impl Core {
-    fn cdl3linestrike_step_impl(sp: &mut Cdl3linestrikeStreamState, cs_near: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdl3linestrike_step_impl(sp: &mut Cdl3linestrikeStreamState, cs_near: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut NearPeriodTotalRange2: f64 = 0.0_f64;
         let mut NearPeriodTotalTrailRange2: f64 = 0.0_f64;
         let mut ringPosL_NearTrailingIdx: usize = 0_usize;
@@ -1723,6 +1725,7 @@ impl Core {
             ringPosL_NearTrailingIdx = 0;
         }
         sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdl3linestrike_open_internal`]
@@ -4744,8 +4747,7 @@ impl Cdl3linestrikeStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdl3linestrike_step_impl(&mut self.state, &self.cs_near, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdl3linestrike_step_impl(&mut self.state, &self.cs_near, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

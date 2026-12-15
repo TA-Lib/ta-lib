@@ -453,17 +453,20 @@ struct TemaStreamState {
 
 impl Core {
     #[inline(always)]
-    fn tema_step_impl(sp: &mut TemaStreamState, inReal: f64, outReal: &mut f64) {
+    fn tema_step_impl(sp: &mut TemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.prevEMA1 = fmadd!(sp.emaBeta, sp.prevEMA1, (sp.optInK_1 as f64) * inReal);
         sp.prevEMA2 = fmadd!(sp.emaBeta, sp.prevEMA2, (sp.optInK_1 as f64) * sp.prevEMA1);
         sp.prevEMA3 = fmadd!(sp.emaBeta, sp.prevEMA3, (sp.optInK_1 as f64) * sp.prevEMA2);
         *outReal = sp.prevEMA3 + (3.0 * sp.prevEMA1 - 3.0 * sp.prevEMA2);
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::tema_open_internal`]
@@ -847,8 +850,7 @@ impl TemaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::tema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::tema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -944,8 +946,7 @@ impl TemaStream {
 
 impl TemaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::tema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::tema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

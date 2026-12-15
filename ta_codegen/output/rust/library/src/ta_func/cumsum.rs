@@ -233,10 +233,13 @@ struct CumsumStreamState {
 }
 
 impl Core {
-    fn cumsum_step_impl(sp: &mut CumsumStreamState, inReal: f64, outReal: &mut f64) {
+    fn cumsum_step_impl(sp: &mut CumsumStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         sp.total += inReal;
         *outReal = sp.total;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cumsum_open_internal`]
@@ -421,8 +424,7 @@ impl CumsumStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cumsum_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::cumsum_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

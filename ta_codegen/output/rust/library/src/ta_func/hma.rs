@@ -672,11 +672,13 @@ struct HmaStreamState {
 }
 
 impl Core {
-    fn hma_step_impl(sp: &mut HmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn hma_step_impl(sp: &mut HmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         if sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 {
             let mut tempReal: f64 = 0.0_f64;
@@ -861,9 +863,12 @@ impl Core {
                 sp.winPos_jHalf = 0;
             }
         }
+        *outReal
     }
 
-    fn hma_step_tape_impl(sp: &mut HmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn hma_step_tape_impl(sp: &mut HmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 {
             let mut tempReal: f64 = 0.0_f64;
             let mut fullOut: f64 = 0.0_f64;
@@ -1002,6 +1007,7 @@ impl Core {
             *outReal = sp.periodSumSqrt / sp.dividerSqrt;
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::hma_open_internal`]
@@ -1682,8 +1688,7 @@ impl HmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::hma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::hma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1904,8 +1909,7 @@ impl HmaStream {
 
 impl HmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::hma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::hma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

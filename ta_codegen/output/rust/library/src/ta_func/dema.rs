@@ -418,16 +418,19 @@ struct DemaStreamState {
 }
 
 impl Core {
-    fn dema_step_impl(sp: &mut DemaStreamState, inReal: f64, outReal: &mut f64) {
+    fn dema_step_impl(sp: &mut DemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.prevEMA1 = fmadd!(sp.emaBeta, sp.prevEMA1, (sp.optInK_1 as f64) * inReal);
         sp.prevEMA2 = fmadd!(sp.emaBeta, sp.prevEMA2, (sp.optInK_1 as f64) * sp.prevEMA1);
         *outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::dema_open_internal`]
@@ -763,8 +766,7 @@ impl DemaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::dema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::dema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -858,8 +860,7 @@ impl DemaStream {
 
 impl DemaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::dema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::dema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

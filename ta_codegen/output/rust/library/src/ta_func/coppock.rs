@@ -532,7 +532,9 @@ struct CoppockStreamState {
 }
 
 impl Core {
-    fn coppock_step_impl(sp: &mut CoppockStreamState, inReal: f64, outReal: &mut f64) {
+    fn coppock_step_impl(sp: &mut CoppockStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut q: usize = 0_usize;
         let mut ringWalk: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
@@ -613,6 +615,7 @@ impl Core {
             ringPosL_roc2Idx = 0;
         }
         sp.ringPos_roc2Idx = ringPosL_roc2Idx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::coppock_open_internal`]
@@ -953,8 +956,7 @@ impl CoppockStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::coppock_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::coppock_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

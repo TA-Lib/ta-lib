@@ -354,15 +354,18 @@ struct EmaStreamState {
 }
 
 impl Core {
-    fn ema_step_impl(sp: &mut EmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn ema_step_impl(sp: &mut EmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * inReal);
         *outReal = sp.prevMA;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ema_open_internal`]
@@ -637,8 +640,7 @@ impl EmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -730,8 +732,7 @@ impl EmaStream {
 
 impl EmaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::ema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

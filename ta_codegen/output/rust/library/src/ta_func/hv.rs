@@ -424,7 +424,9 @@ struct HvStreamState {
 }
 
 impl Core {
-    fn hv_step_impl(sp: &mut HvStreamState, inReal: f64, outReal: &mut f64) {
+    fn hv_step_impl(sp: &mut HvStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut price: f64 = 0.0_f64;
         let mut trailingPrevPrice: f64 = 0.0_f64;
         let mut windowPrevPrice: f64 = 0.0_f64;
@@ -528,6 +530,7 @@ impl Core {
         *outReal = if moment2 > 0.0 { sp.sqrtAnnual * (moment2 / (sp.dPeriod - 1.0)).sqrt() } else { 0.0 };
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::hv_open_internal`]
@@ -877,8 +880,7 @@ impl HvStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::hv_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::hv_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -371,7 +371,12 @@ struct StochrsiStreamState {
 }
 
 impl Core {
-    fn stochrsi_step_impl(sp: &mut StochrsiStreamState, inReal: f64, outFastK: &mut f64, outFastD: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn stochrsi_step_impl(sp: &mut StochrsiStreamState, inReal: f64) -> Result<(f64, f64), RetCode> {
+        let mut outFastK: f64 = 0.0_f64;
+        let outFastK = &mut outFastK;
+        let mut outFastD: f64 = 0.0_f64;
+        let outFastD = &mut outFastD;
         let mut cur_tempRSIBuffer: f64 = 0.0_f64;
         let mut cur_outFastK: f64 = 0.0_f64;
         let mut cur_outFastD: f64 = 0.0_f64;
@@ -385,7 +390,7 @@ impl Core {
         }
         *outFastK = cur_outFastK;
         *outFastD = cur_outFastD;
-        Ok(())
+        Ok((*outFastK, *outFastD))
     }
 
     /// The single whole-history transcription behind [`Core::stochrsi_open_internal`]
@@ -655,9 +660,7 @@ impl StochrsiStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outFastK: f64 = 0.0_f64;
-        let mut outFastD: f64 = 0.0_f64;
-        Core::stochrsi_step_impl(&mut self.state, inReal, &mut outFastK, &mut outFastD)?;
+        let (outFastK, outFastD) = Core::stochrsi_step_impl(&mut self.state, inReal)?;
         self.state.cur_outFastK = outFastK;
         self.state.cur_outFastD = outFastD;
         self.out.count += 1;

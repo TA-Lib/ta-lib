@@ -273,7 +273,9 @@ struct BopStreamState {
 }
 
 impl Core {
-    fn bop_step_impl(sp: &mut BopStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn bop_step_impl(sp: &mut BopStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         // BOP is a fraction of the bar's own range, so it is scale-free and the
         // divisor only has to be positive. An exact test, not the fixed
@@ -287,6 +289,7 @@ impl Core {
             *outReal = (inClose - inOpen) / tempReal;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::bop_open_internal`]
@@ -483,8 +486,7 @@ impl BopStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::bop_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::bop_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

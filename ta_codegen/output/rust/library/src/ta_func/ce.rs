@@ -608,7 +608,11 @@ struct CeStreamScalars {
 }
 
 impl Core {
-    fn ce_step_impl(sp: &mut CeStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outRealLong: &mut f64, outRealShort: &mut f64) {
+    fn ce_step_impl(sp: &mut CeStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outRealLong: f64 = 0.0_f64;
+        let outRealLong = &mut outRealLong;
+        let mut outRealShort: f64 = 0.0_f64;
+        let outRealShort = &mut outRealShort;
         let mut ip: usize = 0_usize;
         let mut val2: f64 = 0.0_f64;
         let mut val3: f64 = 0.0_f64;
@@ -682,6 +686,7 @@ impl Core {
         sp.cur_outRealLong = *outRealLong;
         sp.cur_outRealShort = *outRealShort;
         sp.lag1_inClose = inClose;
+        (*outRealLong, *outRealShort)
     }
 
     /// The single whole-history transcription behind [`Core::ce_open_internal`]
@@ -1109,9 +1114,7 @@ impl CeStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outRealLong: f64 = 0.0_f64;
-        let mut outRealShort: f64 = 0.0_f64;
-        Core::ce_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, inHigh, inLow, inClose, &mut outRealLong, &mut outRealShort);
+        let (outRealLong, outRealShort) = Core::ce_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outRealLong, outRealShort))
     }

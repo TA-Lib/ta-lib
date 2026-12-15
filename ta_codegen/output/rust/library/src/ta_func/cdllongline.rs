@@ -505,7 +505,9 @@ struct CdllonglineStreamState {
 }
 
 impl Core {
-    fn cdllongline_step_impl(sp: &mut CdllonglineStreamState, cs_body_long: &CandleSetting, cs_shadow_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdllongline_step_impl(sp: &mut CdllonglineStreamState, cs_body_long: &CandleSetting, cs_shadow_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyTrailingIdx: usize = 0_usize;
         let mut ringPosL_ShadowTrailingIdx: usize = 0_usize;
         let BodyLong_rangeType: i32 = cs_body_long.range_type as i32;
@@ -634,6 +636,7 @@ impl Core {
             ringPosL_ShadowTrailingIdx = 0;
         }
         sp.ringPos_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdllongline_open_internal`]
@@ -1473,8 +1476,7 @@ impl CdllonglineStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdllongline_step_impl(&mut self.state, &self.cs_body_long, &self.cs_shadow_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdllongline_step_impl(&mut self.state, &self.cs_body_long, &self.cs_shadow_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

@@ -262,7 +262,9 @@ struct IbsStreamState {
 }
 
 impl Core {
-    fn ibs_step_impl(sp: &mut IbsStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn ibs_step_impl(sp: &mut IbsStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut range: f64 = 0.0_f64;
         // An exact test: the range of one bar carries the quote unit, so any
         // band would flip every bar of a small enough instrument to 0.5. Spelled
@@ -276,6 +278,7 @@ impl Core {
             *outReal = 0.5;
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ibs_open_internal`]
@@ -472,8 +475,7 @@ impl IbsStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ibs_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::ibs_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

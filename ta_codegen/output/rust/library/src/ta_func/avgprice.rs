@@ -257,9 +257,12 @@ struct AvgpriceStreamState {
 }
 
 impl Core {
-    fn avgprice_step_impl(sp: &mut AvgpriceStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn avgprice_step_impl(sp: &mut AvgpriceStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = (inHigh + inLow + inClose + inOpen) / 4_f64;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::avgprice_open_internal`]
@@ -449,8 +452,7 @@ impl AvgpriceStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::avgprice_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::avgprice_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

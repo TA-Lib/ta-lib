@@ -360,7 +360,10 @@ struct CrsiStreamState {
 }
 
 impl Core {
-    fn crsi_step_impl(sp: &mut CrsiStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn crsi_step_impl(sp: &mut CrsiStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut close: f64 = 0.0_f64;
         let mut cur_tempStreak: f64 = 0.0_f64;
         let mut cur_tempStreakRSI: f64 = 0.0_f64;
@@ -385,7 +388,7 @@ impl Core {
         // Combine map (batch tail, per bar).
         cur_outReal = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::crsi_open_internal`]
@@ -646,8 +649,7 @@ impl CrsiStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::crsi_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::crsi_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

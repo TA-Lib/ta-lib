@@ -521,7 +521,9 @@ struct MassiStreamState {
 }
 
 impl Core {
-    fn massi_step_impl(sp: &mut MassiStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn massi_step_impl(sp: &mut MassiStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut hl: f64 = 0.0_f64;
         let mut ratio: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -543,6 +545,7 @@ impl Core {
         sp.total = sp.total - sp.cb_ratioRing[sp.ratioRing_Idx];
         *outReal = tempReal;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::massi_open_internal`]
@@ -937,8 +940,7 @@ impl MassiStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::massi_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::massi_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

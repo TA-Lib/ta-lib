@@ -690,7 +690,11 @@ struct WavetrendStreamState {
 
 impl Core {
     #[inline(always)]
-    fn wavetrend_step_impl(sp: &mut WavetrendStreamState, inHigh: f64, inLow: f64, inClose: f64, outWT1: &mut f64, outWT2: &mut f64) {
+    fn wavetrend_step_impl(sp: &mut WavetrendStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outWT1: f64 = 0.0_f64;
+        let outWT1 = &mut outWT1;
+        let mut outWT2: f64 = 0.0_f64;
+        let outWT2 = &mut outWT2;
         let mut ap: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut ci: f64 = 0.0_f64;
@@ -724,6 +728,7 @@ impl Core {
         sp.prevEsa = sp.esa;
         sp.cur_outWT1 = *outWT1;
         sp.cur_outWT2 = *outWT2;
+        (*outWT1, *outWT2)
     }
 
     /// The single whole-history transcription behind [`Core::wavetrend_open_internal`]
@@ -1254,9 +1259,7 @@ impl WavetrendStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outWT1: f64 = 0.0_f64;
-        let mut outWT2: f64 = 0.0_f64;
-        Core::wavetrend_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outWT1, &mut outWT2);
+        let (outWT1, outWT2) = Core::wavetrend_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outWT1, outWT2))
     }

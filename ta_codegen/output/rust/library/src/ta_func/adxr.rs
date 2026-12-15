@@ -331,7 +331,10 @@ struct AdxrStreamState {
 }
 
 impl Core {
-    fn adxr_step_impl(sp: &mut AdxrStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn adxr_step_impl(sp: &mut AdxrStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut cur_adx: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
         let mut lagIn0: f64 = 0.0_f64;
@@ -354,7 +357,7 @@ impl Core {
         }
         sp.lagPos0 = lagPosL0;
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::adxr_open_internal`]
@@ -618,8 +621,7 @@ impl AdxrStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::adxr_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal)?;
+        let outReal = Core::adxr_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

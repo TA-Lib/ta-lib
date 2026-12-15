@@ -431,7 +431,9 @@ struct LinearregInterceptStreamState {
 }
 
 impl Core {
-    fn linearreg_intercept_step_impl(sp: &mut LinearregInterceptStreamState, inReal: f64, outReal: &mut f64) {
+    fn linearreg_intercept_step_impl(sp: &mut LinearregInterceptStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut m: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
         let mut tempValue1: f64 = 0.0_f64;
@@ -524,6 +526,7 @@ impl Core {
         *outReal = (sp.SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::linearreg_intercept_open_internal`]
@@ -882,8 +885,7 @@ impl LinearregInterceptStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::linearreg_intercept_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::linearreg_intercept_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

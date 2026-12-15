@@ -584,7 +584,9 @@ struct CdlspinningtopStreamState {
 }
 
 impl Core {
-    fn cdlspinningtop_step_impl(sp: &mut CdlspinningtopStreamState, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlspinningtop_step_impl(sp: &mut CdlspinningtopStreamState, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyTrailingIdx: usize = 0_usize;
         let BodyShort_rangeType: i32 = cs_body_short.range_type as i32;
         let BodyShort_avgPeriod: i32 = cs_body_short.avg_period;
@@ -653,6 +655,7 @@ impl Core {
             ringPosL_BodyTrailingIdx = 0;
         }
         sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlspinningtop_open_internal`]
@@ -1678,8 +1681,7 @@ impl CdlspinningtopStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlspinningtop_step_impl(&mut self.state, &self.cs_body_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlspinningtop_step_impl(&mut self.state, &self.cs_body_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

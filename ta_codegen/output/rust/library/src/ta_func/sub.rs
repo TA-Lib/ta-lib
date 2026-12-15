@@ -222,9 +222,12 @@ struct SubStreamState {
 }
 
 impl Core {
-    fn sub_step_impl(sp: &mut SubStreamState, inReal0: f64, inReal1: f64, outReal: &mut f64) {
+    fn sub_step_impl(sp: &mut SubStreamState, inReal0: f64, inReal1: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal0 - inReal1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sub_open_internal`]
@@ -403,8 +406,7 @@ impl SubStream {
         if !inReal0.is_finite() || !inReal1.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sub_step_impl(&mut self.state, inReal0, inReal1, &mut outReal);
+        let outReal = Core::sub_step_impl(&mut self.state, inReal0, inReal1);
         self.out.count += 1;
         Ok(outReal)
     }

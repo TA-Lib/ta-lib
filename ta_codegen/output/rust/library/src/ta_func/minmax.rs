@@ -431,7 +431,11 @@ struct MinmaxStreamState {
 }
 
 impl Core {
-    fn minmax_step_impl(sp: &mut MinmaxStreamState, inReal: f64, outMin: &mut f64, outMax: &mut f64) {
+    fn minmax_step_impl(sp: &mut MinmaxStreamState, inReal: f64) -> (f64, f64) {
+        let mut outMin: f64 = 0.0_f64;
+        let outMin = &mut outMin;
+        let mut outMax: f64 = 0.0_f64;
+        let outMax = &mut outMax;
         let mut tmpHigh: f64 = 0.0_f64;
         let mut tmpLow: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
@@ -473,6 +477,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outMin = *outMin;
         sp.cur_outMax = *outMax;
+        (*outMin, *outMax)
     }
 
     /// The single whole-history transcription behind [`Core::minmax_open_internal`]
@@ -764,9 +769,7 @@ impl MinmaxStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMin: f64 = 0.0_f64;
-        let mut outMax: f64 = 0.0_f64;
-        Core::minmax_step_impl(&mut self.state, inReal, &mut outMin, &mut outMax);
+        let (outMin, outMax) = Core::minmax_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outMin, outMax))
     }

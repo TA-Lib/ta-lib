@@ -211,9 +211,12 @@ struct SqrtStreamState {
 }
 
 impl Core {
-    fn sqrt_step_impl(sp: &mut SqrtStreamState, inReal: f64, outReal: &mut f64) {
+    fn sqrt_step_impl(sp: &mut SqrtStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.sqrt();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sqrt_open_internal`]
@@ -379,8 +382,7 @@ impl SqrtStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sqrt_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::sqrt_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

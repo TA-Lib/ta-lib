@@ -416,7 +416,15 @@ struct HaStreamState {
 }
 
 impl Core {
-    fn ha_step_impl(sp: &mut HaStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outHAOpen: &mut f64, outHAHigh: &mut f64, outHALow: &mut f64, outHAClose: &mut f64) {
+    fn ha_step_impl(sp: &mut HaStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64, f64, f64) {
+        let mut outHAOpen: f64 = 0.0_f64;
+        let outHAOpen = &mut outHAOpen;
+        let mut outHAHigh: f64 = 0.0_f64;
+        let outHAHigh = &mut outHAHigh;
+        let mut outHALow: f64 = 0.0_f64;
+        let outHALow = &mut outHALow;
+        let mut outHAClose: f64 = 0.0_f64;
+        let outHAClose = &mut outHAClose;
         let mut haHigh: f64 = 0.0_f64;
         let mut haLow: f64 = 0.0_f64;
         let mut tempOpen: f64 = 0.0_f64;
@@ -447,6 +455,7 @@ impl Core {
         sp.cur_outHAHigh = *outHAHigh;
         sp.cur_outHALow = *outHALow;
         sp.cur_outHAClose = *outHAClose;
+        (*outHAOpen, *outHAHigh, *outHALow, *outHAClose)
     }
 
     /// The single whole-history transcription behind [`Core::ha_open_internal`]
@@ -746,11 +755,7 @@ impl HaStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outHAOpen: f64 = 0.0_f64;
-        let mut outHAHigh: f64 = 0.0_f64;
-        let mut outHALow: f64 = 0.0_f64;
-        let mut outHAClose: f64 = 0.0_f64;
-        Core::ha_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outHAOpen, &mut outHAHigh, &mut outHALow, &mut outHAClose);
+        let (outHAOpen, outHAHigh, outHALow, outHAClose) = Core::ha_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outHAOpen, outHAHigh, outHALow, outHAClose))
     }

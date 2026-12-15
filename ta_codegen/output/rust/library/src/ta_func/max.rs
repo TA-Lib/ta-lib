@@ -378,7 +378,9 @@ struct MaxStreamState {
 }
 
 impl Core {
-    fn max_step_impl(sp: &mut MaxStreamState, inReal: f64, outReal: &mut f64) {
+    fn max_step_impl(sp: &mut MaxStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
         tmp = sp.x_inReal[(sp.today & sp.xMask) as usize];
@@ -401,6 +403,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::max_open_internal`]
@@ -650,8 +653,7 @@ impl MaxStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::max_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::max_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

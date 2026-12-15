@@ -779,7 +779,11 @@ struct SmiStreamState {
 }
 
 impl Core {
-    fn smi_step_impl(sp: &mut SmiStreamState, inHigh: f64, inLow: f64, inClose: f64, outSMI: &mut f64, outSMISignal: &mut f64) {
+    fn smi_step_impl(sp: &mut SmiStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outSMI: f64 = 0.0_f64;
+        let outSMI = &mut outSMI;
+        let mut outSMISignal: f64 = 0.0_f64;
+        let outSMISignal = &mut outSMISignal;
         let mut tmp: f64 = 0.0_f64;
         let mut num: f64 = 0.0_f64;
         let mut den: f64 = 0.0_f64;
@@ -848,6 +852,7 @@ impl Core {
         sp.today = sp.today + 1;
         sp.cur_outSMI = *outSMI;
         sp.cur_outSMISignal = *outSMISignal;
+        (*outSMI, *outSMISignal)
     }
 
     /// The single whole-history transcription behind [`Core::smi_open_internal`]
@@ -1479,9 +1484,7 @@ impl SmiStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outSMI: f64 = 0.0_f64;
-        let mut outSMISignal: f64 = 0.0_f64;
-        Core::smi_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outSMI, &mut outSMISignal);
+        let (outSMI, outSMISignal) = Core::smi_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outSMI, outSMISignal))
     }

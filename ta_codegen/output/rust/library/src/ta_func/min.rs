@@ -376,7 +376,9 @@ struct MinStreamState {
 }
 
 impl Core {
-    fn min_step_impl(sp: &mut MinStreamState, inReal: f64, outReal: &mut f64) {
+    fn min_step_impl(sp: &mut MinStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
         tmp = sp.x_inReal[(sp.today & sp.xMask) as usize];
@@ -399,6 +401,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::min_open_internal`]
@@ -646,8 +649,7 @@ impl MinStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::min_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::min_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

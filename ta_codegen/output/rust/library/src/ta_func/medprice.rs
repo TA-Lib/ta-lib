@@ -233,9 +233,12 @@ struct MedpriceStreamState {
 }
 
 impl Core {
-    fn medprice_step_impl(sp: &mut MedpriceStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn medprice_step_impl(sp: &mut MedpriceStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = (inHigh + inLow) / 2.0;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::medprice_open_internal`]
@@ -417,8 +420,7 @@ impl MedpriceStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::medprice_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::medprice_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

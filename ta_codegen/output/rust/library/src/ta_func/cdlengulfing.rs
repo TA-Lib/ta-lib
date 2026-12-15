@@ -299,7 +299,9 @@ struct CdlengulfingStreamState {
 }
 
 impl Core {
-    fn cdlengulfing_step_impl(sp: &mut CdlengulfingStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlengulfing_step_impl(sp: &mut CdlengulfingStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         if (if inClose >= inOpen { 1 } else { -1 }) == 1 &&
             (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == -1 && // white engulfs black
             (inClose >= sp.lag1_inOpen &&
@@ -324,6 +326,7 @@ impl Core {
         sp.cur_outInteger = *outInteger;
         sp.lag1_inOpen = inOpen;
         sp.lag1_inClose = inClose;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlengulfing_open_internal`]
@@ -620,8 +623,7 @@ impl CdlengulfingStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlengulfing_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlengulfing_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

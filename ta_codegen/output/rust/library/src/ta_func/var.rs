@@ -501,7 +501,9 @@ struct VarStreamState {
 }
 
 impl Core {
-    fn var_step_impl(sp: &mut VarStreamState, inReal: f64, outReal: &mut f64) {
+    fn var_step_impl(sp: &mut VarStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut meanValue1: f64 = 0.0_f64;
         let mut variance: f64 = 0.0_f64;
@@ -593,6 +595,7 @@ impl Core {
         *outReal = variance;
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::var_open_internal`]
@@ -924,8 +927,7 @@ impl VarStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::var_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::var_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

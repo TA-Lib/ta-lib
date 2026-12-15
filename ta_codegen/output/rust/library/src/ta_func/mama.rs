@@ -735,7 +735,11 @@ struct MamaStreamState {
 
 impl Core {
     #[inline(always)]
-    fn mama_step_impl(sp: &mut MamaStreamState, inReal: f64, outMAMA: &mut f64, outFAMA: &mut f64) {
+    fn mama_step_impl(sp: &mut MamaStreamState, inReal: f64) -> (f64, f64) {
+        let mut outMAMA: f64 = 0.0_f64;
+        let outMAMA = &mut outMAMA;
+        let mut outFAMA: f64 = 0.0_f64;
+        let outFAMA = &mut outFAMA;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut adjustedPrevPeriod: f64 = 0.0_f64;
@@ -922,9 +926,14 @@ impl Core {
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
         sp.streamParity = 1 - sp.streamParity;
+        (*outMAMA, *outFAMA)
     }
 
-    fn mama_step_tape_impl(sp: &mut MamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outMAMA: &mut f64, outFAMA: &mut f64) {
+    fn mama_step_tape_impl(sp: &mut MamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> (f64, f64) {
+        let mut outMAMA: f64 = 0.0_f64;
+        let outMAMA = &mut outMAMA;
+        let mut outFAMA: f64 = 0.0_f64;
+        let outFAMA = &mut outFAMA;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut adjustedPrevPeriod: f64 = 0.0_f64;
@@ -1101,6 +1110,7 @@ impl Core {
         sp.cur_outMAMA = *outMAMA;
         sp.cur_outFAMA = *outFAMA;
         sp.streamParity = 1 - sp.streamParity;
+        (*outMAMA, *outFAMA)
     }
 
     /// The single whole-history transcription behind [`Core::mama_open_internal`]
@@ -1720,9 +1730,7 @@ impl MamaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMAMA: f64 = 0.0_f64;
-        let mut outFAMA: f64 = 0.0_f64;
-        Core::mama_step_impl(&mut self.state, inReal, &mut outMAMA, &mut outFAMA);
+        let (outMAMA, outFAMA) = Core::mama_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outMAMA, outFAMA))
     }
@@ -1909,9 +1917,7 @@ impl MamaStream {
 
 impl MamaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> (f64, f64) {
-        let mut outMAMA: f64 = 0.0_f64;
-        let mut outFAMA: f64 = 0.0_f64;
-        Core::mama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outMAMA, &mut outFAMA);
+        let (outMAMA, outFAMA) = Core::mama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         (outMAMA, outFAMA)
     }

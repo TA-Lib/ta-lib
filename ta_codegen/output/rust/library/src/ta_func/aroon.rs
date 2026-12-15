@@ -360,7 +360,11 @@ struct AroonStreamState {
 }
 
 impl Core {
-    fn aroon_step_impl(sp: &mut AroonStreamState, inHigh: f64, inLow: f64, outAroonDown: &mut f64, outAroonUp: &mut f64) {
+    fn aroon_step_impl(sp: &mut AroonStreamState, inHigh: f64, inLow: f64) -> (f64, f64) {
+        let mut outAroonDown: f64 = 0.0_f64;
+        let outAroonDown = &mut outAroonDown;
+        let mut outAroonUp: f64 = 0.0_f64;
+        let outAroonUp = &mut outAroonUp;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
@@ -406,6 +410,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outAroonDown = *outAroonDown;
         sp.cur_outAroonUp = *outAroonUp;
+        (*outAroonDown, *outAroonUp)
     }
 
     /// The single whole-history transcription behind [`Core::aroon_open_internal`]
@@ -702,9 +707,7 @@ impl AroonStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outAroonDown: f64 = 0.0_f64;
-        let mut outAroonUp: f64 = 0.0_f64;
-        Core::aroon_step_impl(&mut self.state, inHigh, inLow, &mut outAroonDown, &mut outAroonUp);
+        let (outAroonDown, outAroonUp) = Core::aroon_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outAroonDown, outAroonUp))
     }

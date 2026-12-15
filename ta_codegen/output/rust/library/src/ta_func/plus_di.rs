@@ -621,7 +621,9 @@ struct PlusDiStreamState {
 }
 
 impl Core {
-    fn plus_di_step_impl(sp: &mut PlusDiStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn plus_di_step_impl(sp: &mut PlusDiStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod <= 1 {
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
@@ -700,6 +702,7 @@ impl Core {
             }
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::plus_di_open_internal`]
@@ -1320,8 +1323,7 @@ impl PlusDiStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::plus_di_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::plus_di_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

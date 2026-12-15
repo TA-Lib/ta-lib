@@ -301,7 +301,9 @@ struct VhfStreamState {
 }
 
 impl Core {
-    fn vhf_step_impl(sp: &mut VhfStreamState, inReal: f64, outReal: &mut f64) {
+    fn vhf_step_impl(sp: &mut VhfStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut i: usize = 0_usize;
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
@@ -344,6 +346,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::vhf_open_internal`]
@@ -571,8 +574,7 @@ impl VhfStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::vhf_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::vhf_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -508,11 +508,13 @@ struct T3StreamState {
 
 impl Core {
     #[inline(always)]
-    fn t3_step_impl(sp: &mut T3StreamState, inReal: f64, outReal: &mut f64) {
+    fn t3_step_impl(sp: &mut T3StreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.e1 = fmadd!(sp.one_minus_k, sp.e1, sp.k * inReal);
         sp.e2 = fmadd!(sp.one_minus_k, sp.e2, sp.k * sp.e1);
@@ -522,6 +524,7 @@ impl Core {
         sp.e6 = fmadd!(sp.one_minus_k, sp.e6, sp.k * sp.e5);
         *outReal = fmadd!(sp.c4, sp.e3, fmadd!(sp.c3, sp.e4, fmadd!(sp.c1, sp.e6, sp.c2 * sp.e5)));
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::t3_open_internal`]
@@ -941,8 +944,7 @@ impl T3Stream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::t3_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::t3_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1044,8 +1046,7 @@ impl T3Stream {
 
 impl T3Stream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::t3_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::t3_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

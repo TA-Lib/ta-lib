@@ -656,7 +656,10 @@ struct BbwStreamState {
 }
 
 impl Core {
-    fn bbw_step_impl(sp: &mut BbwStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn bbw_step_impl(sp: &mut BbwStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut deviation: f64 = 0.0_f64;
         let mut lower: f64 = 0.0_f64;
         let mut middle: f64 = 0.0_f64;
@@ -689,7 +692,7 @@ impl Core {
             }
         }
         *outReal = cur_outReal;
-        Ok(())
+        Ok(*outReal)
     }
 
     /// The single whole-history transcription behind [`Core::bbw_open_internal`]
@@ -951,8 +954,7 @@ impl BbwStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::bbw_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::bbw_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)

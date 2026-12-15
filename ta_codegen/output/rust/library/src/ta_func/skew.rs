@@ -440,7 +440,9 @@ struct SkewStreamState {
 }
 
 impl Core {
-    fn skew_step_impl(sp: &mut SkewStreamState, inReal: f64, outReal: &mut f64) {
+    fn skew_step_impl(sp: &mut SkewStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut dev2: f64 = 0.0_f64;
@@ -542,6 +544,7 @@ impl Core {
         *outReal = skewness;
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::skew_open_internal`]
@@ -903,8 +906,7 @@ impl SkewStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::skew_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::skew_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

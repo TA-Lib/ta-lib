@@ -276,9 +276,12 @@ struct WclpriceStreamState {
 }
 
 impl Core {
-    fn wclprice_step_impl(sp: &mut WclpriceStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn wclprice_step_impl(sp: &mut WclpriceStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = (inHigh + inLow + inClose * 2.0) / 4.0;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::wclprice_open_internal`]
@@ -462,8 +465,7 @@ impl WclpriceStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::wclprice_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::wclprice_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

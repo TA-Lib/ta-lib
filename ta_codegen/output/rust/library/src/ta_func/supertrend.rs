@@ -535,7 +535,11 @@ struct SupertrendStreamState {
 }
 
 impl Core {
-    fn supertrend_step_impl(sp: &mut SupertrendStreamState, inHigh: f64, inLow: f64, inClose: f64, outSupertrend: &mut f64, outTrend: &mut i32) {
+    fn supertrend_step_impl(sp: &mut SupertrendStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, i32) {
+        let mut outSupertrend: f64 = 0.0_f64;
+        let outSupertrend = &mut outSupertrend;
+        let mut outTrend: i32 = 0_i32;
+        let outTrend = &mut outTrend;
         let mut val2: f64 = 0.0_f64;
         let mut val3: f64 = 0.0_f64;
         let mut greatest: f64 = 0.0_f64;
@@ -599,6 +603,7 @@ impl Core {
         sp.cur_outSupertrend = *outSupertrend;
         sp.cur_outTrend = *outTrend;
         sp.lag1_inClose = inClose;
+        (*outSupertrend, *outTrend)
     }
 
     /// The single whole-history transcription behind [`Core::supertrend_open_internal`]
@@ -971,9 +976,7 @@ impl SupertrendStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outSupertrend: f64 = 0.0_f64;
-        let mut outTrend: i32 = 0_i32;
-        Core::supertrend_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outSupertrend, &mut outTrend);
+        let (outSupertrend, outTrend) = Core::supertrend_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outSupertrend, outTrend))
     }

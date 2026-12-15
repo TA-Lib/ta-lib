@@ -220,9 +220,12 @@ struct ExpStreamState {
 }
 
 impl Core {
-    fn exp_step_impl(sp: &mut ExpStreamState, inReal: f64, outReal: &mut f64) {
+    fn exp_step_impl(sp: &mut ExpStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.exp();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::exp_open_internal`]
@@ -394,8 +397,7 @@ impl ExpStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::exp_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::exp_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

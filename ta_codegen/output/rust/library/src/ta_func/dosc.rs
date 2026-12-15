@@ -640,7 +640,9 @@ struct DoscStreamState {
 }
 
 impl Core {
-    fn dosc_step_impl(sp: &mut DoscStreamState, inReal: f64, outReal: &mut f64) {
+    fn dosc_step_impl(sp: &mut DoscStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut gainDelta: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
@@ -672,6 +674,7 @@ impl Core {
         }
         sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx];
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::dosc_open_internal`]
@@ -1162,8 +1165,7 @@ impl DoscStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::dosc_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::dosc_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

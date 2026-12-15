@@ -610,7 +610,9 @@ struct BetaStreamState {
 }
 
 impl Core {
-    fn beta_step_impl(sp: &mut BetaStreamState, inReal0: f64, inReal1: f64, outReal: &mut f64) {
+    fn beta_step_impl(sp: &mut BetaStreamState, inReal0: f64, inReal1: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tmp_real: f64 = 0.0_f64;
         let mut denom: f64 = 0.0_f64;
         let mut denom_scale: f64 = 0.0_f64;
@@ -799,6 +801,7 @@ impl Core {
         sp.S_x -= x;
         sp.S_y -= y;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::beta_open_internal`]
@@ -1341,8 +1344,7 @@ impl BetaStream {
         if !inReal0.is_finite() || !inReal1.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::beta_step_impl(&mut self.state, inReal0, inReal1, &mut outReal);
+        let outReal = Core::beta_step_impl(&mut self.state, inReal0, inReal1);
         self.out.count += 1;
         Ok(outReal)
     }

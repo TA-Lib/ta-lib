@@ -758,7 +758,9 @@ struct StcStreamScalars {
 }
 
 impl Core {
-    fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64, outReal: &mut f64) {
+    fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut lineValue: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
@@ -857,6 +859,7 @@ impl Core {
         sp.pff = fmadd!(0.5 as f64, sp.frac2 - sp.pff, sp.pff);
         *outReal = sp.pff;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::stc_open_internal`]
@@ -1453,8 +1456,7 @@ impl StcStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::stc_step_impl(&mut self.state.scalars, &mut self.state.cb_lineRing, &mut self.state.cb_lineSufHi, &mut self.state.cb_lineSufLo, &mut self.state.cb_pfRing, &mut self.state.cb_pfSufHi, &mut self.state.cb_pfSufLo, inReal, &mut outReal);
+        let outReal = Core::stc_step_impl(&mut self.state.scalars, &mut self.state.cb_lineRing, &mut self.state.cb_lineSufHi, &mut self.state.cb_lineSufLo, &mut self.state.cb_pfRing, &mut self.state.cb_pfSufHi, &mut self.state.cb_pfSufLo, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

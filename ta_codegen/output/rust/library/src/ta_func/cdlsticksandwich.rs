@@ -843,7 +843,9 @@ struct CdlsticksandwichStreamState {
 }
 
 impl Core {
-    fn cdlsticksandwich_step_impl(sp: &mut CdlsticksandwichStreamState, cs_equal: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlsticksandwich_step_impl(sp: &mut CdlsticksandwichStreamState, cs_equal: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_EqualTrailingIdx: usize = 0_usize;
         let Equal_rangeType: i32 = cs_equal.range_type as i32;
         let Equal_avgPeriod: i32 = cs_equal.avg_period;
@@ -912,6 +914,7 @@ impl Core {
             ringPosL_EqualTrailingIdx = 0;
         }
         sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlsticksandwich_open_internal`]
@@ -2397,8 +2400,7 @@ impl CdlsticksandwichStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlsticksandwich_step_impl(&mut self.state, &self.cs_equal, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlsticksandwich_step_impl(&mut self.state, &self.cs_equal, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

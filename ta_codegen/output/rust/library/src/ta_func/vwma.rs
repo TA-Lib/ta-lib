@@ -377,7 +377,9 @@ struct VwmaStreamState {
 }
 
 impl Core {
-    fn vwma_step_impl(sp: &mut VwmaStreamState, inReal: f64, inVolume: f64, outReal: &mut f64) {
+    fn vwma_step_impl(sp: &mut VwmaStreamState, inReal: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempPV: f64 = 0.0_f64;
         let mut tempV: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -387,7 +389,7 @@ impl Core {
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         tempReal = inReal * inVolume;
         sp.sumPV += tempReal;
@@ -430,6 +432,7 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::vwma_open_internal`]
@@ -743,8 +746,7 @@ impl VwmaStream {
         if !inReal.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::vwma_step_impl(&mut self.state, inReal, inVolume, &mut outReal);
+        let outReal = Core::vwma_step_impl(&mut self.state, inReal, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

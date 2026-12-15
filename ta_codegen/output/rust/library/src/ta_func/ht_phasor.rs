@@ -623,7 +623,11 @@ struct HtPhasorStreamState {
 
 impl Core {
     #[inline(always)]
-    fn ht_phasor_step_impl(sp: &mut HtPhasorStreamState, inReal: f64, outInPhase: &mut f64, outQuadrature: &mut f64) {
+    fn ht_phasor_step_impl(sp: &mut HtPhasorStreamState, inReal: f64) -> (f64, f64) {
+        let mut outInPhase: f64 = 0.0_f64;
+        let outInPhase = &mut outInPhase;
+        let mut outQuadrature: f64 = 0.0_f64;
+        let outQuadrature = &mut outQuadrature;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut adjustedPrevPeriod: f64 = 0.0_f64;
@@ -783,6 +787,7 @@ impl Core {
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
         sp.streamParity = 1 - sp.streamParity;
+        (*outInPhase, *outQuadrature)
     }
 
     /// The single whole-history transcription behind [`Core::ht_phasor_open_internal`]
@@ -1354,9 +1359,7 @@ impl HtPhasorStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInPhase: f64 = 0.0_f64;
-        let mut outQuadrature: f64 = 0.0_f64;
-        Core::ht_phasor_step_impl(&mut self.state, inReal, &mut outInPhase, &mut outQuadrature);
+        let (outInPhase, outQuadrature) = Core::ht_phasor_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outInPhase, outQuadrature))
     }

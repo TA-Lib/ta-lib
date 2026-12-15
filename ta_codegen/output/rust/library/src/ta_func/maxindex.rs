@@ -299,7 +299,9 @@ struct MaxindexStreamState {
 }
 
 impl Core {
-    fn maxindex_step_impl(sp: &mut MaxindexStreamState, inReal: f64, outInteger: &mut i32) {
+    fn maxindex_step_impl(sp: &mut MaxindexStreamState, inReal: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
         tmp = sp.x_inReal[(sp.today & sp.xMask) as usize];
@@ -322,6 +324,7 @@ impl Core {
         sp.trailingIdx += 1;
         sp.today += 1;
         sp.cur_outInteger = *outInteger;
+        *outInteger
     }
 
     /// The single whole-history transcription behind [`Core::maxindex_open_internal`]
@@ -560,8 +563,7 @@ impl MaxindexStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::maxindex_step_impl(&mut self.state, inReal, &mut outInteger);
+        let outInteger = Core::maxindex_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outInteger)
     }

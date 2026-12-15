@@ -1714,8 +1714,8 @@ fn localize_state_writes(
 }
 
 /// The transition's own early exit — the param-degenerate identity
-/// short-circuit — is valueless, because a step returns `()`. Inline in `peek`
-/// it exits a `Result`, and inside the frame's block the outputs are `&mut`.
+/// short-circuit — is valueless in the IR. Inline in `peek` it exits a
+/// `Result`, and inside the frame's block the outputs are `&mut`.
 fn answer_bare_returns_rust(func: &FuncDef, body: &[Statement]) -> Vec<Statement> {
     let vals: Vec<String> = func.outputs.iter().map(|o| format!("(*{})", o.name)).collect();
     let ret = if vals.len() == 1 { vals[0].clone() } else { format!("({})", vals.join(", ")) };
@@ -1803,8 +1803,8 @@ fn peek_frame_arm(
     });
 
     // The transition's own early exit — the param-degenerate identity
-    // short-circuit — is valueless, because a step returns `()`. Inline in
-    // `peek` it exits a `Result`.
+    // short-circuit — is valueless in the IR. Inline in `peek` it exits a
+    // `Result`.
     // Inside the block the outputs are `&mut`, so an early exit dereferences.
     let vals: Vec<String> = func.outputs.iter().map(|o| format!("(*{})", o.name)).collect();
     let ret = if vals.len() == 1 { vals[0].clone() } else { format!("({})", vals.join(", ")) };
@@ -1969,7 +1969,7 @@ fn build_peek_frame_dual(
     Some(out)
 }
 
-/// `fn <name>_step_impl(sp, <buffers>, <settings>, <bars>, <&mut outs>)`.
+/// `fn <name>_step_impl(sp, <buffers>, <settings>, <bars>) -> <outs>`.
 #[allow(clippy::too_many_arguments)]
 fn emit_step(
     o: &mut String,
@@ -1986,7 +1986,7 @@ fn emit_step(
     split.assert_unshadowed(func, model.temps.iter().map(|(n, _)| n));
     let ctx = build_step_ctx(func, &[model], typing);
     emit_step_body(o, func, model, typing, &split.names(), &ctx, enums, registry, helpers, counter, 8);
-    emit_step_end(o, false);
+    emit_step_end(o, func, false);
 }
 
 /// The step signature line, shared by every tier (dispatch/period-bank steps
@@ -2008,25 +2008,61 @@ fn emit_step_sig_as(o: &mut String, func: &FuncDef, split: &StateSplit, verb: &s
     for bar in streaming::input_array_names(func) {
         let _ = write!(params, ", {bar}: f64");
     }
-    for out in &func.outputs {
-        let _ = write!(params, ", {}: &mut {}", out.name, out_rust_type(func, &out.name));
-    }
-    // Fallible exactly where the step calls a sub-stream's public `update` (the
-    // composed and dispatch tiers); every other step cannot fail. An IR-rendered
-    // body also carries bare `return` statements (the period-1 identity arm),
-    // which a `Result` return would not typecheck.
-    let ret = if fallible { " -> Result<(), RetCode>" } else { "" };
+    // Fallible exactly where the step updates a sub-stream (the composed and
+    // dispatch tiers); every other step cannot fail.
+    let vt = value_type(func);
+    let ret = if fallible { format!("Result<{vt}, RetCode>") } else { vt };
     let _ = writeln!(
         o,
-        "    fn {sn}_{verb}(sp: &mut {sp_ty}{bufs}{extra}{cs_params}{params}){ret} {{"
+        "    fn {sn}_{verb}(sp: &mut {sp_ty}{bufs}{extra}{cs_params}{params}) -> {ret} {{"
     );
+    // The outputs leave by value, not through `&mut` parameters: a step that is
+    // not inlined would store each one into its caller's frame on every bar,
+    // where the store can alias a state field the next bar loads. Rebinding each
+    // local as `&mut` keeps the body's `(*out) = …` spelling.
+    for out in &func.outputs {
+        o.push_str(&step_out_local(func, &out.name));
+        let _ = writeln!(o, "        let {0} = &mut {0};", out.name);
+    }
 }
 
-/// Close a step body: the `Ok(())` a fallible step's return type needs, then the
-/// brace.
-fn emit_step_end(o: &mut String, fallible: bool) {
+/// What a step returns: `*outReal`, or `(*outA, *outB)` in output order.
+fn step_value(func: &FuncDef) -> String {
+    let vals: Vec<String> = func.outputs.iter().map(|o| format!("*{}", o.name)).collect();
+    if vals.len() == 1 {
+        vals[0].clone()
+    } else {
+        format!("({})", vals.join(", "))
+    }
+}
+
+/// `return <step value>;`, the exit a step takes ahead of its end.
+fn step_return(func: &FuncDef, fallible: bool) -> String {
+    let v = step_value(func);
     if fallible {
-        let _ = writeln!(o, "        Ok(())");
+        format!("return Ok({v});")
+    } else {
+        format!("return {v};")
+    }
+}
+
+/// An infallible step's IR body with every valueless `return` returning the
+/// outputs.
+fn answer_step_returns(func: &FuncDef, body: &[Statement]) -> Vec<Statement> {
+    let v = step_value(func);
+    streaming::rewrite_stmts(body, &|e| e, &|st| match st {
+        Statement::Return { value: None } => Some(Statement::Return { value: Some(Expr::Var(v.clone())) }),
+        other => Some(other),
+    })
+}
+
+/// Close a step body: its value, then the brace.
+fn emit_step_end(o: &mut String, func: &FuncDef, fallible: bool) {
+    let v = step_value(func);
+    if fallible {
+        let _ = writeln!(o, "        Ok({v})");
+    } else {
+        let _ = writeln!(o, "        {v}");
     }
     let _ = writeln!(o, "    }}\n");
 }
@@ -2096,7 +2132,7 @@ fn emit_step_body(
         .filter(|p| p.param_type == ParamType::Real)
         .map(|p| p.name.clone())
         .collect();
-    let transition = respell(func, &transition, ctx, helpers, false);
+    let transition = answer_step_returns(func, &respell(func, &transition, ctx, helpers, false));
     let var_inits: HashMap<String, &Expr> = HashMap::new();
     let mut body = String::new();
     for s in &transition {
@@ -2139,8 +2175,9 @@ fn emit_identity_step_branch(
         let output_names: Vec<String> =
             model.func.outputs.iter().map(|out| out.name.clone()).collect();
         let var_inits: HashMap<String, &Expr> = HashMap::new();
+        let s = answer_step_returns(model.func, std::slice::from_ref(&s));
         o.push_str(&render_statement(
-            &s,
+            &s[0],
             indent,
             ctx,
             &[],
@@ -3480,9 +3517,9 @@ fn emit_update_and_peek(
     let sig_bars = sig_bars.trim_end_matches(", ");
     let fwd_bars = fwd_bars.trim_end_matches(", ");
 
-    let (out_decls, out_refs) = step_out_locals(func);
+    let out_decls = step_out_locals(func);
     let ret = open_value_tuple_names(func);
-    // Fallible exactly where the step calls a sub-stream's public `update`.
+    // Fallible exactly where the step updates a sub-stream.
     let step_try = if step_fallible { "?" } else { "" };
     let _ = writeln!(
         o,
@@ -3518,9 +3555,9 @@ fn emit_update_and_peek(
     o.push_str(&out_range_ceiling_guard("        "));
     o.push_str(&finite_bar_check(func, "        "));
     // Retain the value(s) this bar produced where the step has no transition
-    // tail to ride on: the composed and dispatch steps write the caller's
-    // slots directly. `step_fallible` is exactly that set. Placed with the count
-    // so the two describe the same bar.
+    // tail to ride on: the composed and dispatch steps only return theirs.
+    // `step_fallible` is exactly that set. Placed with the count so the two
+    // describe the same bar.
     let cur_retain = || -> String {
         if !step_fallible {
             return String::new();
@@ -3532,7 +3569,6 @@ fn emit_update_and_peek(
         }
         t
     };
-    o.push_str(&out_decls);
     // A bank-less period bank answers from its own fallible step, ahead of the
     // infallible one.
     if let Some(b) = update_branch {
@@ -3540,7 +3576,7 @@ fn emit_update_and_peek(
     }
     let _ = writeln!(
         o,
-        "        Core::{sn}_step_impl({}, {cs_args}{fwd_bars}{out_refs}){step_try};",
+        "        let {ret} = Core::{sn}_step_impl({}, {cs_args}{fwd_bars}){step_try};",
         split.step_args()
     );
     o.push_str(&cur_retain());
@@ -3781,7 +3817,7 @@ fn emit_step_tape_impl(
             let _ = writeln!(o, "        }}");
         }
     }
-    emit_step_end(o, false);
+    emit_step_end(o, func, false);
 }
 
 /// The handle's `step_tape` / `peek_tape` / `tape_detach`, over a Loop model or
@@ -3804,7 +3840,7 @@ fn emit_tape_methods(
     let sn = snake(func);
     let cs_args = cs_step_args(&handle_candle_settings(func));
     let bars = &t.input;
-    let (out_decls, out_refs) = step_out_locals(func);
+    let out_decls = step_out_locals(func);
     let ret = open_value_tuple_names(func);
     let vt = value_type(func);
     let params = tape_params(&t);
@@ -3816,10 +3852,9 @@ fn emit_tape_methods(
         ("step_tape_impl", format!("{}, ", tape_args(&t)))
     };
     let _ = writeln!(o, "    pub(crate) fn step_tape(&mut self, {params}, {bars}: f64) -> {vt} {{");
-    o.push_str(&out_decls);
     let _ = writeln!(
         o,
-        "        Core::{sn}_{step}({}, {step_tape}{cs_args}{bars}{out_refs});",
+        "        let {ret} = Core::{sn}_{step}({}, {step_tape}{cs_args}{bars});",
         split.step_args()
     );
     o.push_str(&advance_out_count("        "));
@@ -3882,15 +3917,13 @@ fn emit_tape_impl_head(o: &mut String, func: &FuncDef) {
     );
 }
 
-fn step_out_locals(func: &FuncDef) -> (String, String) {
-    let mut decls = String::new();
-    let mut refs = String::new();
-    for out in &func.outputs {
-        let (t, d) = if out_is_int(func, &out.name) { ("i32", "0_i32") } else { ("f64", "0.0_f64") };
-        let _ = writeln!(decls, "        let mut {}: {t} = {d};", out.name);
-        let _ = write!(refs, ", &mut {}", out.name);
-    }
-    (decls, refs)
+fn step_out_locals(func: &FuncDef) -> String {
+    func.outputs.iter().map(|out| step_out_local(func, &out.name)).collect()
+}
+
+fn step_out_local(func: &FuncDef, name: &str) -> String {
+    let (t, d) = if out_is_int(func, name) { ("i32", "0_i32") } else { ("f64", "0.0_f64") };
+    format!("        let mut {name}: {t} = {d};\n")
 }
 
 // ---------------------------------------------------------------------------
@@ -4053,7 +4086,7 @@ fn emit_dual_mode(
     let _ = writeln!(o, "        }} else {{");
     emit_step_body(o, func, mb, &typing, &names, &ctx, enums, registry, helpers, counter, 12);
     let _ = writeln!(o, "        }}");
-    emit_step_end(o, false);
+    emit_step_end(o, func, false);
     let taped = registry.in_tape_set(&func.name.to_lowercase());
     if taped {
         emit_step_tape_impl(o, func, &[ma, mb], Some(dmp), &typing, &split, enums, registry, helpers, counter);
@@ -4297,10 +4330,7 @@ fn emit_dispatch(
         for (out, inp) in &idp.pairs {
             let _ = writeln!(o, "            (*{out}) = {inp};");
         }
-        // The step is fallible on this tier (its arms drive sub-streams), so the
-        // identity short-circuit returns the unit success rather than a bare
-        // `return`.
-        let _ = writeln!(o, "            return Ok(());");
+        let _ = writeln!(o, "            {}", step_return(func, true));
         let _ = writeln!(o, "        }}");
     }
     let _ = writeln!(o, "        match &mut sp.sub {{");
@@ -4333,7 +4363,7 @@ fn emit_dispatch(
         let _ = writeln!(o, "            }}");
     }
     let _ = writeln!(o, "        }}");
-    emit_step_end(o, true);
+    emit_step_end(o, func, true);
     let taped = registry.in_tape_set(&func.name.to_lowercase());
     if taped {
         emit_dispatch_step_tape_impl(o, func, dp, &split, &ctx, registry, helpers);
@@ -4703,7 +4733,7 @@ fn emit_dispatch_step_tape_impl(
         for (out, inp) in &idp.pairs {
             let _ = writeln!(o, "            (*{out}) = {inp};");
         }
-        let _ = writeln!(o, "            return;\n        }}");
+        let _ = writeln!(o, "            {}\n        }}", step_return(func, false));
     }
     let _ = writeln!(o, "        match &mut sp.sub {{");
     if let Some(idp) = &dp.identity {
@@ -4719,7 +4749,7 @@ fn emit_dispatch_step_tape_impl(
         let _ = writeln!(o, "            }}");
     }
     let _ = writeln!(o, "        }}");
-    emit_step_end(o, false);
+    emit_step_end(o, func, false);
 }
 
 /// The dispatcher's `step_tape` / `peek_tape` / `tape_detach`.
@@ -4737,17 +4767,16 @@ fn emit_dispatch_tape_methods(
     let bars = &t.input;
     let sub_enum = sub_enum_name(func);
     let outputs: Vec<String> = func.outputs.iter().map(|x| x.name.clone()).collect();
-    let (out_decls, out_refs) = step_out_locals(func);
+    let out_decls = step_out_locals(func);
     let ret = open_value_tuple_names(func);
     let vt = value_type(func);
     let params = tape_params(&t);
     emit_tape_impl_head(o, func);
 
     let _ = writeln!(o, "    pub(crate) fn step_tape(&mut self, {params}, {bars}: f64) -> {vt} {{");
-    o.push_str(&out_decls);
     let _ = writeln!(
         o,
-        "        Core::{sn}_step_tape_impl({}, {}, {bars}{out_refs});",
+        "        let {ret} = Core::{sn}_step_tape_impl({}, {}, {bars});",
         split.step_args(),
         tape_args(&t)
     );
@@ -4901,7 +4930,7 @@ fn emit_period_bank(
     let _ = writeln!(o, "            }}");
     let _ = writeln!(o, "        }}");
     let _ = writeln!(o, "        sp.cur_{out} = (*{out});");
-    emit_step_end(o, false);
+    emit_step_end(o, func, false);
 
     // --- tape open: sized by the deepest lag any slot reads -----------------
     // Strictly above `reach`: at size == reach the deepest read lands on the
@@ -4971,15 +5000,14 @@ fn emit_period_bank(
         // bar only once the value exists: a failure changes nothing.
         let _ = writeln!(
             o,
-            "    fn {fn_sn}_update_window(sp: &mut {state}, {price}: f64, {period}: f64, {out}: &mut f64) -> Result<(), RetCode> {{"
+            "    fn {fn_sn}_update_window(sp: &mut {state}, {price}: f64, {period}: f64) -> Result<f64, RetCode> {{"
         );
         clamp_to(o, "        ", "cp", period, "sp.");
         let _ = writeln!(o, "        let v = Core::{fn_sn}_eval_window(sp, {price}, cp)?;");
         let _ = writeln!(o, "        sp.tapePos = (sp.tapePos + 1) & sp.tapeMask;");
         let _ = writeln!(o, "        sp.tape[sp.tapePos] = {price};");
-        let _ = writeln!(o, "        (*{out}) = v;");
         let _ = writeln!(o, "        sp.cur_{out} = v;");
-        let _ = writeln!(o, "        Ok(())");
+        let _ = writeln!(o, "        Ok(v)");
         let _ = writeln!(o, "    }}\n");
     }
     // A window-mode open starts from Lookback(max) like the bank does, so every
@@ -5142,7 +5170,7 @@ fn emit_period_bank(
     let _ = writeln!(o, "        let mut state = {state} {{ {params_join}, bank, tapeMask, tapePos, tape, cur_{out}: {out}[0] }};");
     let _ = writeln!(o, "        let mut t: usize = lookbackTotal + 1;");
     let _ = writeln!(o, "        while t < historyLen {{");
-    let _ = writeln!(o, "            Core::{}_step_impl(&mut state, {price}[t], {period}[t], &mut {out}[t - lookbackTotal]);", snake(func));
+    let _ = writeln!(o, "            {out}[t - lookbackTotal] = Core::{}_step_impl(&mut state, {price}[t], {period}[t]);", snake(func));
     let _ = writeln!(o, "            t += 1;");
     let _ = writeln!(o, "        }}");
     let _ = writeln!(
@@ -5153,12 +5181,9 @@ fn emit_period_bank(
     let _ = writeln!(o, "}}\n");
 
     let window_branch = windowed.then(|| {
-        let args = streaming::input_array_names(func).iter().fold(String::new(), |mut acc, a| {
-            let _ = write!(acc, "{a}, ");
-            acc
-        });
+        let args = streaming::input_array_names(func).join(", ");
         format!(
-            "        if self.state.bank.is_empty() {{\n            Core::{fn_sn}_update_window(&mut self.state, {args}&mut {out})?;\n{}            return Ok({out});\n        }}\n",
+            "        if self.state.bank.is_empty() {{\n            let {out} = Core::{fn_sn}_update_window(&mut self.state, {args})?;\n{}            return Ok({out});\n        }}\n",
             advance_out_count("            ")
         )
     });
@@ -5325,6 +5350,9 @@ fn emit_composed_step(
     let mut sink = String::new();
     let o: &mut String = if frame { &mut sink } else { o };
     if !frame {
+        // A `Result` comes back through memory; inlined into its caller, the
+        // values stay in registers.
+        let _ = writeln!(o, "    #[inline]");
         emit_step_sig(o, func, split, true);
         let producer_temps = cp.producer.iter().flat_map(|m| &m.temps);
         split.assert_unshadowed(
@@ -5463,7 +5491,7 @@ fn emit_composed_step(
     if frame {
         return Some(sink);
     }
-    emit_step_end(o, true);
+    emit_step_end(o, func, true);
     None
 }
 

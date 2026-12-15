@@ -716,7 +716,9 @@ struct SarextStreamState {
 
 impl Core {
     #[inline(always)]
-    fn sarext_step_impl(sp: &mut SarextStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn sarext_step_impl(sp: &mut SarextStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut prevHigh: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
         prevLow = sp.newLow;
@@ -833,6 +835,7 @@ impl Core {
             }
         }
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::sarext_open_internal`]
@@ -1350,8 +1353,7 @@ impl SarextStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::sarext_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::sarext_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -413,7 +413,9 @@ struct EmvStreamState {
 }
 
 impl Core {
-    fn emv_step_impl(sp: &mut EmvStreamState, inHigh: f64, inLow: f64, inVolume: f64, outReal: &mut f64) {
+    fn emv_step_impl(sp: &mut EmvStreamState, inHigh: f64, inLow: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut mid: f64 = 0.0_f64;
         let mut range: f64 = 0.0_f64;
         let mut boxRatio: f64 = 0.0_f64;
@@ -443,6 +445,7 @@ impl Core {
         sp.periodTotal -= sp.cb_rawBuffer[sp.rawBuffer_Idx];
         *outReal = tempReal / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::emv_open_internal`]
@@ -726,8 +729,7 @@ impl EmvStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::emv_step_impl(&mut self.state, inHigh, inLow, inVolume, &mut outReal);
+        let outReal = Core::emv_step_impl(&mut self.state, inHigh, inLow, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

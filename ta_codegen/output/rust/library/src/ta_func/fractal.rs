@@ -375,7 +375,11 @@ struct FractalStreamState {
 }
 
 impl Core {
-    fn fractal_step_impl(sp: &mut FractalStreamState, inHigh: f64, inLow: f64, outSwingHigh: &mut i32, outSwingLow: &mut i32) {
+    fn fractal_step_impl(sp: &mut FractalStreamState, inHigh: f64, inLow: f64) -> (i32, i32) {
+        let mut outSwingHigh: i32 = 0_i32;
+        let outSwingHigh = &mut outSwingHigh;
+        let mut outSwingLow: i32 = 0_i32;
+        let outSwingLow = &mut outSwingLow;
         let mut i: usize = 0_usize;
         let mut pivotHigh: f64 = 0.0_f64;
         let mut pivotLow: f64 = 0.0_f64;
@@ -425,6 +429,7 @@ impl Core {
         if sp.winPos_i >= sp.winCap_i {
             sp.winPos_i = 0;
         }
+        (*outSwingHigh, *outSwingLow)
     }
 
     /// The single whole-history transcription behind [`Core::fractal_open_internal`]
@@ -678,9 +683,7 @@ impl FractalStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outSwingHigh: i32 = 0_i32;
-        let mut outSwingLow: i32 = 0_i32;
-        Core::fractal_step_impl(&mut self.state, inHigh, inLow, &mut outSwingHigh, &mut outSwingLow);
+        let (outSwingHigh, outSwingLow) = Core::fractal_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outSwingHigh, outSwingLow))
     }

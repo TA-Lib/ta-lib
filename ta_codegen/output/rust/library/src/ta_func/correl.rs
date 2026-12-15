@@ -526,7 +526,9 @@ struct CorrelStreamState {
 }
 
 impl Core {
-    fn correl_step_impl(sp: &mut CorrelStreamState, inReal0: f64, inReal1: f64, outReal: &mut f64) {
+    fn correl_step_impl(sp: &mut CorrelStreamState, inReal0: f64, inReal1: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut x: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
         let mut trailingX: f64 = 0.0_f64;
@@ -712,6 +714,7 @@ impl Core {
         sp.sumY2 -= trailingY * trailingY;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::correl_open_internal`]
@@ -1171,8 +1174,7 @@ impl CorrelStream {
         if !inReal0.is_finite() || !inReal1.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::correl_step_impl(&mut self.state, inReal0, inReal1, &mut outReal);
+        let outReal = Core::correl_step_impl(&mut self.state, inReal0, inReal1);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -384,7 +384,13 @@ struct DonchianStreamState {
 }
 
 impl Core {
-    fn donchian_step_impl(sp: &mut DonchianStreamState, inHigh: f64, inLow: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) {
+    fn donchian_step_impl(sp: &mut DonchianStreamState, inHigh: f64, inLow: f64) -> (f64, f64, f64) {
+        let mut outRealUpperBand: f64 = 0.0_f64;
+        let outRealUpperBand = &mut outRealUpperBand;
+        let mut outRealMiddleBand: f64 = 0.0_f64;
+        let outRealMiddleBand = &mut outRealMiddleBand;
+        let mut outRealLowerBand: f64 = 0.0_f64;
+        let outRealLowerBand = &mut outRealLowerBand;
         let mut tmpLow: f64 = 0.0_f64;
         let mut tmpHigh: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
@@ -429,6 +435,7 @@ impl Core {
         sp.cur_outRealUpperBand = *outRealUpperBand;
         sp.cur_outRealMiddleBand = *outRealMiddleBand;
         sp.cur_outRealLowerBand = *outRealLowerBand;
+        (*outRealUpperBand, *outRealMiddleBand, *outRealLowerBand)
     }
 
     /// The single whole-history transcription behind [`Core::donchian_open_internal`]
@@ -746,10 +753,7 @@ impl DonchianStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outRealUpperBand: f64 = 0.0_f64;
-        let mut outRealMiddleBand: f64 = 0.0_f64;
-        let mut outRealLowerBand: f64 = 0.0_f64;
-        Core::donchian_step_impl(&mut self.state, inHigh, inLow, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+        let (outRealUpperBand, outRealMiddleBand, outRealLowerBand) = Core::donchian_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand))
     }

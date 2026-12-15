@@ -426,7 +426,9 @@ struct FoscStreamState {
 }
 
 impl Core {
-    fn fosc_step_impl(sp: &mut FoscStreamState, inReal: f64, outReal: &mut f64) {
+    fn fosc_step_impl(sp: &mut FoscStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut m: f64 = 0.0_f64;
         let mut b: f64 = 0.0_f64;
         let mut closeValue: f64 = 0.0_f64;
@@ -471,6 +473,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outReal = *outReal;
         sp.lag1_inReal = inReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::fosc_open_internal`]
@@ -792,8 +795,7 @@ impl FoscStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::fosc_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::fosc_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

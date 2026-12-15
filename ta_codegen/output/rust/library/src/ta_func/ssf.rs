@@ -407,13 +407,15 @@ struct SsfStreamState {
 }
 
 impl Core {
-    fn ssf_step_impl(sp: &mut SsfStreamState, inReal: f64, outReal: &mut f64) {
+    fn ssf_step_impl(sp: &mut SsfStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut x0: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         // c2*y1 stays the outermost term: y1 is the newest output, so that keeps
         // the bar rate at one fused step.
@@ -424,6 +426,7 @@ impl Core {
         sp.y1 = y;
         *outReal = y;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ssf_open_internal`]
@@ -712,8 +715,7 @@ impl SsfStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ssf_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ssf_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -812,8 +814,7 @@ impl SsfStream {
 
 impl SsfStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::ssf_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ssf_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         outReal
     }

@@ -678,7 +678,9 @@ struct HtTrendlineStreamState {
 }
 
 impl Core {
-    fn ht_trendline_step_impl(sp: &mut HtTrendlineStreamState, inReal: f64, outReal: &mut f64) {
+    fn ht_trendline_step_impl(sp: &mut HtTrendlineStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut i: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
@@ -879,6 +881,7 @@ impl Core {
             sp.winPos_i = 0;
         }
         sp.streamParity = 1 - sp.streamParity;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ht_trendline_open_internal`]
@@ -1485,8 +1488,7 @@ impl HtTrendlineStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ht_trendline_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ht_trendline_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

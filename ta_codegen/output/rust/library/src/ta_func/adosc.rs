@@ -465,7 +465,9 @@ struct AdoscStreamState {
 }
 
 impl Core {
-    fn adosc_step_impl(sp: &mut AdoscStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outReal: &mut f64) {
+    fn adosc_step_impl(sp: &mut AdoscStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut high: f64 = 0.0_f64;
         let mut low: f64 = 0.0_f64;
         let mut close: f64 = 0.0_f64;
@@ -483,6 +485,7 @@ impl Core {
         sp.slowEMA = fmadd!(sp.one_minus_slowk, sp.slowEMA, sp.slowk * sp.ad);
         *outReal = sp.fastEMA - sp.slowEMA;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::adosc_open_internal`]
@@ -817,8 +820,7 @@ impl AdoscStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::adosc_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume, &mut outReal);
+        let outReal = Core::adosc_step_impl(&mut self.state, inHigh, inLow, inClose, inVolume);
         self.out.count += 1;
         Ok(outReal)
     }

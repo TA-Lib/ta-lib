@@ -431,7 +431,11 @@ struct EriStreamState {
 }
 
 impl Core {
-    fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64, outBullPower: &mut f64, outBearPower: &mut f64) {
+    fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outBullPower: f64 = 0.0_f64;
+        let outBullPower = &mut outBullPower;
+        let mut outBearPower: f64 = 0.0_f64;
+        let outBearPower = &mut outBearPower;
         if sp.optInTimePeriod == 1 {
             let mut tempReal: f64 = 0.0_f64;
             let mut tempHT: f64 = 0.0_f64;
@@ -454,6 +458,7 @@ impl Core {
             sp.cur_outBullPower = *outBullPower;
             sp.cur_outBearPower = *outBearPower;
         }
+        (*outBullPower, *outBearPower)
     }
 
     /// The single whole-history transcription behind [`Core::eri_open_internal`]
@@ -815,9 +820,7 @@ impl EriStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outBullPower: f64 = 0.0_f64;
-        let mut outBearPower: f64 = 0.0_f64;
-        Core::eri_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outBullPower, &mut outBearPower);
+        let (outBullPower, outBearPower) = Core::eri_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outBullPower, outBearPower))
     }

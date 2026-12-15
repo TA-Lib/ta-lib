@@ -220,9 +220,12 @@ struct Log10StreamState {
 }
 
 impl Core {
-    fn log10_step_impl(sp: &mut Log10StreamState, inReal: f64, outReal: &mut f64) {
+    fn log10_step_impl(sp: &mut Log10StreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         *outReal = inReal.log10();
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::log10_open_internal`]
@@ -394,8 +397,7 @@ impl Log10Stream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::log10_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::log10_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

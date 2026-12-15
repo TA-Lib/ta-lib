@@ -480,7 +480,14 @@ struct MacdextStreamState {
 }
 
 impl Core {
-    fn macdext_step_impl(sp: &mut MacdextStreamState, inReal: f64, outMACD: &mut f64, outMACDSignal: &mut f64, outMACDHist: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn macdext_step_impl(sp: &mut MacdextStreamState, inReal: f64) -> Result<(f64, f64, f64), RetCode> {
+        let mut outMACD: f64 = 0.0_f64;
+        let outMACD = &mut outMACD;
+        let mut outMACDSignal: f64 = 0.0_f64;
+        let outMACDSignal = &mut outMACDSignal;
+        let mut outMACDHist: f64 = 0.0_f64;
+        let outMACDHist = &mut outMACDHist;
         let mut cur_slowMABuffer: f64 = 0.0_f64;
         let mut cur_fastMABuffer: f64 = 0.0_f64;
         let mut cur_outMACDSignal: f64 = 0.0_f64;
@@ -497,7 +504,7 @@ impl Core {
         *outMACD = cur_fastMABuffer;
         *outMACDSignal = cur_outMACDSignal;
         *outMACDHist = cur_outMACDHist;
-        Ok(())
+        Ok((*outMACD, *outMACDSignal, *outMACDHist))
     }
 
     /// The single whole-history transcription behind [`Core::macdext_open_internal`]
@@ -853,10 +860,7 @@ impl MacdextStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMACD: f64 = 0.0_f64;
-        let mut outMACDSignal: f64 = 0.0_f64;
-        let mut outMACDHist: f64 = 0.0_f64;
-        Core::macdext_step_impl(&mut self.state, inReal, &mut outMACD, &mut outMACDSignal, &mut outMACDHist)?;
+        let (outMACD, outMACDSignal, outMACDHist) = Core::macdext_step_impl(&mut self.state, inReal)?;
         self.state.cur_outMACD = outMACD;
         self.state.cur_outMACDSignal = outMACDSignal;
         self.state.cur_outMACDHist = outMACDHist;

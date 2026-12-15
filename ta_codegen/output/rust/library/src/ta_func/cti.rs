@@ -451,7 +451,9 @@ struct CtiStreamState {
 }
 
 impl Core {
-    fn cti_step_impl(sp: &mut CtiStreamState, inReal: f64, outReal: &mut f64) {
+    fn cti_step_impl(sp: &mut CtiStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut x: f64 = 0.0_f64;
         let mut trailingX: f64 = 0.0_f64;
         let mut ssX: f64 = 0.0_f64;
@@ -576,6 +578,7 @@ impl Core {
         sp.sumX2 -= trailingX * trailingX;
         sp.today += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cti_open_internal`]
@@ -958,8 +961,7 @@ impl CtiStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cti_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::cti_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

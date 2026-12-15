@@ -401,7 +401,9 @@ struct AoStreamState {
 }
 
 impl Core {
-    fn ao_step_impl(sp: &mut AoStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn ao_step_impl(sp: &mut AoStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut medianPrice: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingFastIdx: usize = 0_usize;
@@ -439,6 +441,7 @@ impl Core {
             ringPosL_trailingSlowIdx = 0;
         }
         sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ao_open_internal`]
@@ -750,8 +753,7 @@ impl AoStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ao_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::ao_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }
