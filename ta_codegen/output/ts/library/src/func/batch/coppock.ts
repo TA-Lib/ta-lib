@@ -305,12 +305,11 @@ export function coppockPositional(
 }
 
 /**
- * The Coppock Curve is a long-term momentum oscillator built from two rates of
- * change and a weighted moving average. Edwin S. "Sedge" Coppock originally
- * published it in *Barron's* as the "Trendex Model"; it uses the **sum** of the
- * two rates of change. Unbounded; positive turns from below zero are the signal
- * the indicator was designed for (long-term buying opportunities on monthly index
- * data).
+ * The Coppock Curve is a long-term momentum oscillator: a weighted moving average
+ * of the sum of two rates of change. Edwin S. "Sedge" Coppock originally published
+ * it in *Barron's* as the "Trendex Model". Unbounded; positive turns from below
+ * zero are the signal the indicator was designed for (long-term buying
+ * opportunities on monthly index data).
  *
  * Formula and more info at
  * [ta-lib.org/functions/coppock](https://ta-lib.org/functions/coppock).

@@ -190,8 +190,9 @@ export function zlemaPositional(
 }
 
 /**
- * ZLEMA applies an EMA to de-lagged prices so it responds to trend changes sooner
- * than a standard EMA. The Zero-Lag Exponential Moving Average extrapolates price
+ * ZLEMA applies an [`EMA`](https://ta-lib.org/functions/ema) to de-lagged prices
+ * so it responds to trend changes sooner than a standard EMA. The Zero-Lag
+ * Exponential Moving Average feeds the EMA a series that extrapolates price
  * forward by the EMA's own lag, cancelling that lag to first order. It tracks a
  * trend far more closely than an EMA of the same length, at the cost of
  * overshooting sharp reversals — the extrapolation keeps pushing in the old

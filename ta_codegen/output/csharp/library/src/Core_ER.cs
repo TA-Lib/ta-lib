@@ -323,11 +323,12 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// ER compares net directional movement with the total path travelled over
-   /// the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-   /// Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-   /// or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-   /// values near 0 are churn. This is exactly the efficiency ratio
+   /// ER divides the absolute net change over a period by the total path
+   /// travelled to get there. Perry Kaufman introduced this noise measure in
+   /// <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+   /// Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+   /// (straight-line) move; values near 0 are churn. This is exactly the
+   /// efficiency ratio
    /// <see href="https://ta-lib.org/functions/kama"><c>KAMA</c></see> computes
    /// internally to set its adaptive smoothing constant, exposed standalone and
    /// kept bit-identical to it.
@@ -407,11 +408,12 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// ER compares net directional movement with the total path travelled over
-   /// the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-   /// Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-   /// or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-   /// values near 0 are churn. This is exactly the efficiency ratio
+   /// ER divides the absolute net change over a period by the total path
+   /// travelled to get there. Perry Kaufman introduced this noise measure in
+   /// <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+   /// Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+   /// (straight-line) move; values near 0 are churn. This is exactly the
+   /// efficiency ratio
    /// <see href="https://ta-lib.org/functions/kama"><c>KAMA</c></see> computes
    /// internally to set its adaptive smoothing constant, exposed standalone and
    /// kept bit-identical to it.

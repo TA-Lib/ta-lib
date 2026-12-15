@@ -20259,8 +20259,8 @@ class Core {
         * Beta measures how much one series moves relative to another by regressing
         * their percentage returns over a rolling window. It is the slope of the
         * least-squares regression of {@code inReal1} returns against
-        * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
-        * volatile, &gt; 1 more volatile.
+        * {@code inReal0} returns. Measured against a market index, a beta of 1
+        * moves with the index; below 1 is less volatile, above 1 more volatile.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
         * <p><b>Notes</b>
@@ -20328,8 +20328,8 @@ class Core {
         * Beta measures how much one series moves relative to another by regressing
         * their percentage returns over a rolling window. It is the slope of the
         * least-squares regression of {@code inReal1} returns against
-        * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
-        * volatile, &gt; 1 more volatile.
+        * {@code inReal0} returns. Measured against a market index, a beta of 1
+        * moves with the index; below 1 is less volatile, above 1 more volatile.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
         * <p><b>Notes</b>
@@ -87994,14 +87994,14 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * CG estimates the balance point of recent values to form a smooth
-        * oscillator with little lag. John Ehlers' Center of Gravity oscillator
-        * weights each of the last {@code optInTimePeriod} values by its position
-        * counting back from the current bar, which is position 1, then negates the
-        * result so that it rises with price. Ehlers reads turning points from it
-        * and trades its crossings with a copy of itself delayed by one bar. For a
-        * positive series it stays between -optInTimePeriod and -1, and a flat
-        * window sits at the midpoint, -(optInTimePeriod+1)/2.
+        * CG tracks the balance point of recent values as a smooth oscillator with
+        * little lag. John Ehlers' Center of Gravity oscillator weights each of the
+        * last {@code optInTimePeriod} values by its position counting back from the
+        * current bar, which is position 1, divides by the sum of the values, then
+        * negates the result so that it rises with price. Ehlers reads turning
+        * points from it and trades its crossings with a copy of itself delayed by
+        * one bar. For a positive series it stays between -optInTimePeriod and -1,
+        * and a flat window sits at the midpoint, -(optInTimePeriod+1)/2.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/cg">ta-lib.org/functions/cg</a>.
         * <p><b>Notes</b>
@@ -88064,14 +88064,14 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * CG estimates the balance point of recent values to form a smooth
-        * oscillator with little lag. John Ehlers' Center of Gravity oscillator
-        * weights each of the last {@code optInTimePeriod} values by its position
-        * counting back from the current bar, which is position 1, then negates the
-        * result so that it rises with price. Ehlers reads turning points from it
-        * and trades its crossings with a copy of itself delayed by one bar. For a
-        * positive series it stays between -optInTimePeriod and -1, and a flat
-        * window sits at the midpoint, -(optInTimePeriod+1)/2.
+        * CG tracks the balance point of recent values as a smooth oscillator with
+        * little lag. John Ehlers' Center of Gravity oscillator weights each of the
+        * last {@code optInTimePeriod} values by its position counting back from the
+        * current bar, which is position 1, divides by the sum of the values, then
+        * negates the result so that it rises with price. Ehlers reads turning
+        * points from it and trades its crossings with a copy of itself delayed by
+        * one bar. For a positive series it stays between -optInTimePeriod and -1,
+        * and a flat window sits at the midpoint, -(optInTimePeriod+1)/2.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/cg">ta-lib.org/functions/cg</a>.
         * <p><b>Notes</b>
@@ -96570,12 +96570,11 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * The Coppock Curve is a long-term momentum oscillator built from two rates
-        * of change and a weighted moving average. Edwin S. "Sedge" Coppock
-        * originally published it in <i>Barron's</i> as the "Trendex Model"; it uses
-        * the <b>sum</b> of the two rates of change. Unbounded; positive turns from
-        * below zero are the signal the indicator was designed for (long-term buying
-        * opportunities on monthly index data).
+        * The Coppock Curve is a long-term momentum oscillator: a weighted moving
+        * average of the sum of two rates of change. Edwin S. "Sedge" Coppock
+        * originally published it in <i>Barron's</i> as the "Trendex Model".
+        * Unbounded; positive turns from below zero are the signal the indicator was
+        * designed for (long-term buying opportunities on monthly index data).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/coppock">ta-lib.org/functions/coppock</a>.
         * <p><b>Notes</b>
@@ -96642,12 +96641,11 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * The Coppock Curve is a long-term momentum oscillator built from two rates
-        * of change and a weighted moving average. Edwin S. "Sedge" Coppock
-        * originally published it in <i>Barron's</i> as the "Trendex Model"; it uses
-        * the <b>sum</b> of the two rates of change. Unbounded; positive turns from
-        * below zero are the signal the indicator was designed for (long-term buying
-        * opportunities on monthly index data).
+        * The Coppock Curve is a long-term momentum oscillator: a weighted moving
+        * average of the sum of two rates of change. Edwin S. "Sedge" Coppock
+        * originally published it in <i>Barron's</i> as the "Trendex Model".
+        * Unbounded; positive turns from below zero are the signal the indicator was
+        * designed for (long-term buying opportunities on monthly index data).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/coppock">ta-lib.org/functions/coppock</a>.
         * <p><b>Notes</b>
@@ -113340,11 +113338,12 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * ER compares net directional movement with the total path travelled over
-        * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-        * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-        * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-        * values near 0 are churn. This is exactly the efficiency ratio <a
+        * ER divides the absolute net change over a period by the total path
+        * travelled to get there. Perry Kaufman introduced this noise measure in
+        * <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+        * Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+        * (straight-line) move; values near 0 are churn. This is exactly the
+        * efficiency ratio <a
         * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
         * internally to set its adaptive smoothing constant, exposed standalone and
         * kept bit-identical to it.
@@ -113409,11 +113408,12 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * ER compares net directional movement with the total path travelled over
-        * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-        * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-        * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-        * values near 0 are churn. This is exactly the efficiency ratio <a
+        * ER divides the absolute net change over a period by the total path
+        * travelled to get there. Perry Kaufman introduced this noise measure in
+        * <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+        * Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+        * (straight-line) move; values near 0 are churn. This is exactly the
+        * efficiency ratio <a
         * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
         * internally to set its adaptive smoothing constant, exposed standalone and
         * kept bit-identical to it.
@@ -123003,9 +123003,9 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * HMA is a smooth moving average designed to follow price with less lag than
-        * conventional moving averages. Alan Hull published the Hull Moving Average
-        * in 2005. It first removes lag by doubling a half-period <a
+        * HMA is a smooth moving average designed to follow price with far less lag
+        * than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+        * Moving Average in 2005. It first removes lag by doubling a half-period <a
         * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
         * the full-period one — extrapolating the average toward current price —
         * then smooths that de-lagged series with a final WMA over the square root
@@ -123077,9 +123077,9 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * HMA is a smooth moving average designed to follow price with less lag than
-        * conventional moving averages. Alan Hull published the Hull Moving Average
-        * in 2005. It first removes lag by doubling a half-period <a
+        * HMA is a smooth moving average designed to follow price with far less lag
+        * than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+        * Moving Average in 2005. It first removes lag by doubling a half-period <a
         * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
         * the full-period one — extrapolating the average toward current price —
         * then smooths that de-lagged series with a final WMA over the square root
@@ -258586,8 +258586,10 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
-        * sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+        * ZLEMA applies an <a
+        * href="https://ta-lib.org/functions/ema">{@code EMA}</a> to de-lagged
+        * prices so it responds to trend changes sooner than a standard EMA. The
+        * Zero-Lag Exponential Moving Average feeds the EMA a series that
         * extrapolates price forward by the EMA's own lag, cancelling that lag to
         * first order. It tracks a trend far more closely than an EMA of the same
         * length, at the cost of overshooting sharp reversals — the extrapolation
@@ -258667,8 +258669,10 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
-        * sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+        * ZLEMA applies an <a
+        * href="https://ta-lib.org/functions/ema">{@code EMA}</a> to de-lagged
+        * prices so it responds to trend changes sooner than a standard EMA. The
+        * Zero-Lag Exponential Moving Average feeds the EMA a series that
         * extrapolates price forward by the EMA's own lag, cancelling that lag to
         * first order. It tracks a trend far more closely than an EMA of the same
         * length, at the cost of overshooting sharp reversals — the extrapolation
@@ -260308,7 +260312,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "59245b940589436d";
+    static final String SPLICED_GENCODE_DIGEST = "4d7798b18900cc25";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

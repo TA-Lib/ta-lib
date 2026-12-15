@@ -310,11 +310,12 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * ER compares net directional movement with the total path travelled over
-    * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-    * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-    * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-    * values near 0 are churn. This is exactly the efficiency ratio <a
+    * ER divides the absolute net change over a period by the total path
+    * travelled to get there. Perry Kaufman introduced this noise measure in
+    * <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+    * Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+    * (straight-line) move; values near 0 are churn. This is exactly the
+    * efficiency ratio <a
     * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
     * internally to set its adaptive smoothing constant, exposed standalone and
     * kept bit-identical to it.
@@ -379,11 +380,12 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * ER compares net directional movement with the total path travelled over
-    * the same period. Perry Kaufman introduced this noise measure in <i>Smarter
-    * Trading</i> (1995), and it is also known as the Kaufman Efficiency Ratio
-    * or KER. A value of 1.0 is a perfectly efficient (straight-line) move;
-    * values near 0 are churn. This is exactly the efficiency ratio <a
+    * ER divides the absolute net change over a period by the total path
+    * travelled to get there. Perry Kaufman introduced this noise measure in
+    * <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+    * Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+    * (straight-line) move; values near 0 are churn. This is exactly the
+    * efficiency ratio <a
     * href="https://ta-lib.org/functions/kama">{@code KAMA}</a> computes
     * internally to set its adaptive smoothing constant, exposed standalone and
     * kept bit-identical to it.

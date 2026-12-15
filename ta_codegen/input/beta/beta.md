@@ -2,7 +2,7 @@
 
 ## Summary
 
-Beta measures how much one series moves relative to another by regressing their percentage returns over a rolling window. It is the slope of the least-squares regression of `inReal1` returns against `inReal0` returns. Beta = 1 moves with the index; < 1 less volatile, > 1 more volatile.
+Beta measures how much one series moves relative to another by regressing their percentage returns over a rolling window. It is the slope of the least-squares regression of `inReal1` returns against `inReal0` returns. Measured against a market index, a beta of 1 moves with the index; below 1 is less volatile, above 1 more volatile.
 
 ## Formula
 

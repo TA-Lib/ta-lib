@@ -247,7 +247,7 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// ER compares net directional movement with the total path travelled over the same period.
+    /// ER divides the absolute net change over a period by the total path travelled to get there.
     /// Perry Kaufman introduced this noise measure in *Smarter Trading* (1995), and it is also
     /// known as the Kaufman Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
     /// (straight-line) move; values near 0 are churn. This is exactly the efficiency ratio

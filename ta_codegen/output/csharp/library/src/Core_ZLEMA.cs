@@ -313,8 +313,10 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
-   /// sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+   /// ZLEMA applies an
+   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> to de-lagged
+   /// prices so it responds to trend changes sooner than a standard EMA. The
+   /// Zero-Lag Exponential Moving Average feeds the EMA a series that
    /// extrapolates price forward by the EMA's own lag, cancelling that lag to
    /// first order. It tracks a trend far more closely than an EMA of the same
    /// length, at the cost of overshooting sharp reversals — the extrapolation
@@ -411,8 +413,10 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// ZLEMA applies an EMA to de-lagged prices so it responds to trend changes
-   /// sooner than a standard EMA. The Zero-Lag Exponential Moving Average
+   /// ZLEMA applies an
+   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> to de-lagged
+   /// prices so it responds to trend changes sooner than a standard EMA. The
+   /// Zero-Lag Exponential Moving Average feeds the EMA a series that
    /// extrapolates price forward by the EMA's own lag, cancelling that lag to
    /// first order. It tracks a trend far more closely than an EMA of the same
    /// length, at the cost of overshooting sharp reversals — the extrapolation

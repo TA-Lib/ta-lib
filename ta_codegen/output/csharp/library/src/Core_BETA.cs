@@ -659,8 +659,8 @@ public partial class Core
    /// Beta measures how much one series moves relative to another by regressing
    /// their percentage returns over a rolling window. It is the slope of the
    /// least-squares regression of <c>inReal1</c> returns against <c>inReal0</c>
-   /// returns. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1 more
-   /// volatile.
+   /// returns. Measured against a market index, a beta of 1 moves with the
+   /// index; below 1 is less volatile, above 1 more volatile.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -742,8 +742,8 @@ public partial class Core
    /// Beta measures how much one series moves relative to another by regressing
    /// their percentage returns over a rolling window. It is the slope of the
    /// least-squares regression of <c>inReal1</c> returns against <c>inReal0</c>
-   /// returns. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1 more
-   /// volatile.
+   /// returns. Measured against a market index, a beta of 1 moves with the
+   /// index; below 1 is less volatile, above 1 more volatile.
    /// </summary>
    /// <remarks>
    /// <para>

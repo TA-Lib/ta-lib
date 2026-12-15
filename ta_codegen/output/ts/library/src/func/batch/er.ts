@@ -217,11 +217,11 @@ export function erPositional(
 }
 
 /**
- * ER compares net directional movement with the total path travelled over the same
- * period. Perry Kaufman introduced this noise measure in *Smarter Trading* (1995),
- * and it is also known as the Kaufman Efficiency Ratio or KER. A value of 1.0 is a
- * perfectly efficient (straight-line) move; values near 0 are churn. This is
- * exactly the efficiency ratio [`KAMA`](https://ta-lib.org/functions/kama)
+ * ER divides the absolute net change over a period by the total path travelled to
+ * get there. Perry Kaufman introduced this noise measure in *Smarter Trading*
+ * (1995), and it is also known as the Kaufman Efficiency Ratio or KER. A value of
+ * 1.0 is a perfectly efficient (straight-line) move; values near 0 are churn. This
+ * is exactly the efficiency ratio [`KAMA`](https://ta-lib.org/functions/kama)
  * computes internally to set its adaptive smoothing constant, exposed standalone
  * and kept bit-identical to it.
  *

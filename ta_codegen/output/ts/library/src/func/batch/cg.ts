@@ -495,13 +495,13 @@ export function cgPositional(
 }
 
 /**
- * CG estimates the balance point of recent values to form a smooth oscillator with
- * little lag. John Ehlers' Center of Gravity oscillator weights each of the last
+ * CG tracks the balance point of recent values as a smooth oscillator with little
+ * lag. John Ehlers' Center of Gravity oscillator weights each of the last
  * `timePeriod` values by its position counting back from the current bar, which is
- * position 1, then negates the result so that it rises with price. Ehlers reads
- * turning points from it and trades its crossings with a copy of itself delayed by
- * one bar. For a positive series it stays between -timePeriod and -1, and a flat
- * window sits at the midpoint, -(timePeriod+1)/2.
+ * position 1, divides by the sum of the values, then negates the result so that it
+ * rises with price. Ehlers reads turning points from it and trades its crossings
+ * with a copy of itself delayed by one bar. For a positive series it stays between
+ * -timePeriod and -1, and a flat window sits at the midpoint, -(timePeriod+1)/2.
  *
  * Formula and more info at
  * [ta-lib.org/functions/cg](https://ta-lib.org/functions/cg).

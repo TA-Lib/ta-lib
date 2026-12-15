@@ -747,9 +747,9 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * HMA is a smooth moving average designed to follow price with less lag than
-    * conventional moving averages. Alan Hull published the Hull Moving Average
-    * in 2005. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with far less lag
+    * than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+    * Moving Average in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root
@@ -821,9 +821,9 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * HMA is a smooth moving average designed to follow price with less lag than
-    * conventional moving averages. Alan Hull published the Hull Moving Average
-    * in 2005. It first removes lag by doubling a half-period <a
+    * HMA is a smooth moving average designed to follow price with far less lag
+    * than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+    * Moving Average in 2005. It first removes lag by doubling a half-period <a
     * href="https://ta-lib.org/functions/wma">{@code WMA}</a> and subtracting
     * the full-period one — extrapolating the average toward current price —
     * then smooths that de-lagged series with a final WMA over the square root

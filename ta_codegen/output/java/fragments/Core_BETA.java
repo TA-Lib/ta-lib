@@ -642,8 +642,8 @@
     * Beta measures how much one series moves relative to another by regressing
     * their percentage returns over a rolling window. It is the slope of the
     * least-squares regression of {@code inReal1} returns against
-    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
-    * volatile, &gt; 1 more volatile.
+    * {@code inReal0} returns. Measured against a market index, a beta of 1
+    * moves with the index; below 1 is less volatile, above 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>
@@ -711,8 +711,8 @@
     * Beta measures how much one series moves relative to another by regressing
     * their percentage returns over a rolling window. It is the slope of the
     * least-squares regression of {@code inReal1} returns against
-    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
-    * volatile, &gt; 1 more volatile.
+    * {@code inReal0} returns. Measured against a market index, a beta of 1
+    * moves with the index; below 1 is less volatile, above 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>

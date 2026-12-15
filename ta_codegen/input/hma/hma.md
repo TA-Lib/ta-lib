@@ -2,7 +2,7 @@
 
 ## Summary
 
-HMA is a smooth moving average designed to follow price with less lag than conventional moving averages. Alan Hull published the Hull Moving Average in 2005. It first removes lag by doubling a half-period [`WMA`](/functions/wma) and subtracting the full-period one — extrapolating the average toward current price — then smooths that de-lagged series with a final WMA over the square root of the period.
+HMA is a smooth moving average designed to follow price with far less lag than an SMA, WMA or EMA of the same length. Alan Hull published the Hull Moving Average in 2005. It first removes lag by doubling a half-period [`WMA`](/functions/wma) and subtracting the full-period one — extrapolating the average toward current price — then smooths that de-lagged series with a final WMA over the square root of the period.
 
 HMA is also selectable as a moving-average type (`TA_MAType_HMA`) wherever an `optInMAType` parameter is accepted ([`MA`](/functions/ma), [`BBANDS`](/functions/bbands), [`STOCH`](/functions/stoch), [`MACDEXT`](/functions/macdext), ...).
 
