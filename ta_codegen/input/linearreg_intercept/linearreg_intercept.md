@@ -6,9 +6,10 @@ Returns the y-intercept (b) of the least-squares regression line fitted over the
 
 ## Formula
 
-Fit y = b + m·x over the window with x = bars-ago (x=0 is the current bar, x=period-1 the oldest). With SumX = period(period-1)/2, SumXSqr = period(period-1)(2·period-1)/6, Divisor = SumX² − period·SumXSqr:
+Fit y = b + m·x over the window with x = 0 at the oldest bar and x = period−1 at the current bar. The output is b, the line's value at the oldest bar. With SumX = period(period-1)/2, SumXSqr = period(period-1)(2·period-1)/6, Divisor = SumX² − period·SumXSqr:
 m = (period·SumXY − SumX·SumY) / Divisor
 b = (SumY − m·SumX) / period   ← output
+SumXY = Σ i·y[today−i],  SumY = Σ y[today−i],  i=0..period−1
 
 ## Inputs
 
