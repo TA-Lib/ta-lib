@@ -591,18 +591,23 @@ pub struct RviStream {
 #[derive(Debug, Clone)]
 struct RviStreamState {
     lag1_inReal: f64,
-    x_inReal: Vec<f64>,
-    shift: f64,
-    periodTotal1: f64,
-    periodTotal2: f64,
-    peakTotal2: f64,
+    barsSinceReseed: usize,
     invPeriod: f64,
-    prevUp: f64,
-    prevDn: f64,
     wAlpha: f64,
     wBeta: f64,
-    barsSinceReseed: usize,
     nbInitialElementNeeded: usize,
+    shift: f64,
+    x_inReal: Vec<f64>,
+    periodTotal1: f64,
+    _pad0: u64,
+    periodTotal2: f64,
+    _pad1: u64,
+    peakTotal2: f64,
+    _pad2: u64,
+    prevUp: f64,
+    _pad3: u64,
+    prevDn: f64,
+    _pad4: u64,
     cur_outReal: f64,
     optInStdDevPeriod: i32,
     trailingIdx: i32,
@@ -1113,6 +1118,16 @@ impl Core {
             lag1_inReal: inReal[historyLen - 1],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
         };
         Ok(RviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

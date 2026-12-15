@@ -327,9 +327,11 @@ pub struct AsiStream {
 struct AsiStreamState {
     prevClose: f64,
     prevBody: f64,
-    _pad: u64,
+    _pad0: u64,
     optInLimitMove: f64,
+    _pad1: u64,
     sum: f64,
+    _pad2: u64,
     cur_outReal: f64,
 }
 
@@ -472,7 +474,11 @@ impl Core {
             sum,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(AsiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -35,7 +35,7 @@ use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common;
 use super::fma;
-use super::handle_layout;
+use super::handle_layout::{self, StepAccess};
 use super::rust_doc::{fmt_real_literal, series_def};
 use super::rust_lang::{
     build_matype_map, collect_for_loop_vars, collect_sentinel_vars, collect_signed_int_vars,
@@ -1213,6 +1213,8 @@ fn emit_state_struct_decl(
     let owned: Vec<(String, String, String)> =
         fields.iter().cloned().chain(cur_state_fields(func)).collect();
     let fields = &owned[..];
+    let scalars: Vec<(String, String)> = fields.iter().filter(|f| !split.is_buffer(&f.0)).map(|(n, t, _)| (n.clone(), t.clone())).collect();
+    assert_eq!(scalars, split.members, "{}: the state split was built over other fields", func.name);
     let decl = |o: &mut String, name: &str, rty: &str| {
         for (field, text) in comments {
             if *field == name {
@@ -1232,9 +1234,9 @@ fn emit_state_struct_decl(
         let _ = writeln!(o, "}}\n");
         sp_ty = &split.sp_ty;
     }
-    if !split.lead.is_empty() {
+    if let Some(order) = split.aarch64_order(func) {
         let _ = writeln!(o, "#[cfg({AARCH64})]\n#[repr(C)]\n{head} {sp_ty} {{");
-        for (name, rty) in split.aarch64_order(func, fields) {
+        for (name, rty) in &order {
             decl(o, name, rty);
         }
         let _ = writeln!(o, "}}\n");
@@ -1262,33 +1264,73 @@ fn emit_state_struct_decl(
 struct StateSplit {
     sp_ty: String,
     bufs: Vec<(String, String)>,
+    /// `(name, type)` of each member of the struct `sp` names, in declaration order.
+    members: Vec<(String, String)>,
     /// The members the aarch64 declaration puts first, apart from the other reals.
     lead: BTreeSet<String>,
+    access: StepAccess,
+    outputs: Vec<String>,
 }
 
-/// The only target the lead layout pays on: on x86-64 it slows Updates.
-const AARCH64: &str = "target_arch = \"aarch64\"";
+/// What the step does with a real field past the lead: never stores it, only
+/// stores it, or stores and reads it. A constant pairs harmlessly with another
+/// and an echo with another; a carried real pairs with nothing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RealRole {
+    Constant,
+    Echo,
+    Carried,
+}
 
-/// Keeps the lead reals from sitting next to another real; dropped later
-/// where no real follows.
-pub(super) const STATE_PAD: (&str, &str) = ("_pad", "u64");
+/// The only target [`aarch64_layout`] applies to: on x86-64 the lead layout slows Updates.
+pub(super) const AARCH64: &str = "target_arch = \"aarch64\"";
 
 pub(super) fn is_real(rty: &str) -> bool {
     rty == "f64" || rty.starts_with("[f64;")
 }
 
-/// Sorting by this reproduces, on a 64-bit target, the order rustc gives a
-/// struct without `repr`, and only over the member types
-/// [`StateSplit::aarch64_order`] admits: rustc places any other type by rules
-/// this does not model.
-fn rustc_group(rty: &str) -> u8 {
-    if rty.starts_with("Vec<") {
-        0
-    } else if rty == "i32" {
-        2
-    } else {
-        1
+/// A member [`aarch64_layout`] adds to keep two reals apart; nothing reads it.
+pub(super) fn is_pad(name: &str, rty: &str) -> bool {
+    rty == "u64" && name.strip_prefix("_pad").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The members of an aarch64 `#[repr(C)]` state declaration: the reals of
+/// `groups` in order, each group's reals side by side, and one member between
+/// two groups. arm64 loads or stores two adjacent reals as one pair, which
+/// yields neither half until both are ready, and a paired store of a value
+/// carried to the next bar delays that bar's read of it; reals that may pair
+/// share a group. Each gap takes the next `usize`, `u64` or `Vec` of `rest`,
+/// whose edges are never a real, or else a pad; a nested handle may begin or
+/// end with a real, so it separates nothing. The members no gap took follow
+/// in order, `i32` last.
+///
+/// `rust_prune` calls this again after dropping members, with the groups it
+/// reads off the declaration before any member goes and the other targets'
+/// declaration order: the order must follow from those alone.
+pub(super) fn aarch64_layout(groups: &[Vec<(String, String)>], rest: &[(String, String)]) -> Vec<(String, String)> {
+    for (n, t) in rest {
+        assert!(!is_real(t) && (t.starts_with("Vec<") || !t.contains("f64")), "state member {n}: {t} holds a real no layout rule sees");
     }
+    let mut seps = rest.iter().filter(|(_, t)| matches!(t.as_str(), "usize" | "u64") || t.starts_with("Vec<"));
+    let mut taken: BTreeSet<&str> = BTreeSet::new();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut pads = 0;
+    for group in groups.iter().filter(|g| !g.is_empty()) {
+        if !out.is_empty() {
+            if let Some(sep) = seps.next() {
+                taken.insert(&sep.0);
+                out.push(sep.clone());
+            } else {
+                out.push((format!("_pad{pads}"), "u64".to_string()));
+                pads += 1;
+            }
+        }
+        out.extend(group.iter().cloned());
+    }
+    let (ints, others): (Vec<_>, Vec<_>) = rest.iter().filter(|(n, _)| !taken.contains(n.as_str())).cloned().partition(|(_, t)| t == "i32");
+    out.extend(others);
+    out.extend(ints);
+    out
 }
 
 impl StateSplit {
@@ -1309,29 +1351,64 @@ impl StateSplit {
         } else {
             format!("{}StreamScalars", common::pascal_words(&func.name))
         };
-        StateSplit { sp_ty, bufs, lead: BTreeSet::new() }
+        let members = fields
+            .iter()
+            .map(|(n, t, _)| (n.clone(), t.clone()))
+            .chain(cur_state_fields(func).into_iter().map(|(n, t, _)| (n, t)))
+            .filter(|(n, _)| !bufs.iter().any(|(b, _)| b == n))
+            .collect();
+        let access = handle_layout::step_access(func, models);
+        let outputs = func.outputs.iter().map(|o| o.name.clone()).collect();
+        StateSplit { sp_ty, bufs, members, lead: BTreeSet::new(), access, outputs }
     }
 
     fn with_lead(self, lead: BTreeSet<String>) -> Self {
         StateSplit { lead, ..self }
     }
 
-    /// The members of the aarch64 declaration of the struct `sp` names, in
-    /// declaration order.
-    fn aarch64_order<'f>(&self, func: &FuncDef, fields: &'f [(String, String, String)]) -> Vec<(&'f str, &'f str)> {
-        let (lead, mut rest): (Vec<_>, Vec<_>) = fields
-            .iter()
-            .filter(|f| !self.is_buffer(&f.0))
-            .map(|(n, t, _)| (n.as_str(), t.as_str()))
-            .partition(|(n, _)| self.lead.contains(*n));
-        assert_eq!(lead.len(), self.lead.len(), "{}: a lead field the state does not declare: {:?}", func.name, self.lead);
-        let has_vec = rest.iter().any(|(_, t)| t.starts_with("Vec<"));
-        for (n, t) in &rest {
-            let known = matches!(*t, "f64" | "usize" | "i32") || t.starts_with("Vec<") || (has_vec && t.starts_with("[f64;"));
-            assert!(known, "{}: no rustc placement known for state member {n}: {t}", func.name);
+    /// A composed state: the step runs the producer's transition, which is all
+    /// the analysis sees, then the maps, which may read what it stores.
+    fn with_maps(mut self, maps: &[streaming::MapState]) -> Self {
+        let stored = self.access.stored.clone();
+        self.access.read.extend(stored);
+        for st in maps {
+            self.access.known.insert(st.name.clone());
+            if st.carried {
+                self.access.stored.insert(st.name.clone());
+                self.access.read.insert(st.name.clone());
+            }
         }
-        rest.sort_by_key(|(_, t)| rustc_group(t));
-        lead.into_iter().chain([STATE_PAD]).chain(rest).collect()
+        self
+    }
+
+    /// The role of real member `name` in the step, past the lead. Every
+    /// `cur_` output is stored each bar, by the step or by `update`.
+    fn role(&self, name: &str, rty: &str) -> RealRole {
+        let stored = self.access.stored.contains(name) || name.strip_prefix("cur_").is_some_and(|o| self.outputs.iter().any(|x| x == o));
+        if rty.starts_with("[f64;") || (stored && self.access.read.contains(name)) {
+            RealRole::Carried
+        } else if stored {
+            RealRole::Echo
+        } else if self.access.known.contains(name) {
+            RealRole::Constant
+        } else {
+            RealRole::Carried
+        }
+    }
+
+    /// The members of the aarch64 declaration of the struct `sp` names: the
+    /// lead, the constants, each carried real alone, then the echoes, every
+    /// group in declaration order. `None` where the reals form one group, which
+    /// one declaration lays out as well for every target.
+    fn aarch64_order(&self, func: &FuncDef) -> Option<Vec<(String, String)>> {
+        let (reals, rest): (Vec<_>, Vec<_>) = self.members.iter().cloned().partition(|(_, t)| is_real(t));
+        let (lead, reals): (Vec<_>, Vec<_>) = reals.into_iter().partition(|(n, _)| self.lead.contains(n));
+        assert_eq!(lead.len(), self.lead.len(), "{}: a lead field the state does not declare: {:?}", func.name, self.lead);
+        let of = |role: RealRole| -> Vec<(String, String)> { reals.iter().filter(|(n, t)| self.role(n, t) == role).cloned().collect() };
+        let mut groups = vec![lead, of(RealRole::Constant)];
+        groups.extend(of(RealRole::Carried).into_iter().map(|r| vec![r]));
+        groups.push(of(RealRole::Echo));
+        (groups.iter().filter(|g| !g.is_empty()).count() > 1).then(|| aarch64_layout(&groups, &rest))
     }
 
     fn is_split(&self) -> bool {
@@ -1417,8 +1494,8 @@ impl StateSplit {
         for init in inits.iter().filter(|i| !self.is_buffer(&field(i))) {
             let _ = writeln!(s, "{inner}{init},");
         }
-        if !self.lead.is_empty() {
-            let _ = writeln!(s, "{inner}#[cfg({AARCH64})]\n{inner}{}: 0,", STATE_PAD.0);
+        for (name, _) in self.aarch64_order(func).iter().flatten().filter(|(n, t)| is_pad(n, t)) {
+            let _ = writeln!(s, "{inner}#[cfg({AARCH64})]\n{inner}{name}: 0,");
         }
         if self.is_split() {
             let _ = writeln!(s, "{pad}    }},");
@@ -6171,7 +6248,7 @@ fn emit_composed(
         fields.push((st.name.clone(), rty, String::new()));
     }
     let models: Vec<&StreamModel> = cp.producer.iter().collect();
-    let split = StateSplit::of(func, &fields, &models);
+    let split = StateSplit::of(func, &fields, &models).with_maps(&cp.map_state);
     assert!(
         !split.is_split(),
         "{}: the Rust composed emitters do not split a state; a producer that stores into a \

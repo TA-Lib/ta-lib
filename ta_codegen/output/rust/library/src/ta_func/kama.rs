@@ -494,15 +494,16 @@ pub struct KamaStream {
 #[derive(Debug, Clone)]
 struct KamaStreamState {
     lag1_inReal: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    nullRun: usize,
     constMax: f64,
     constDiff: f64,
-    sumROC1: f64,
-    prevKAMA: f64,
-    nullRun: usize,
-    trailingValue: f64,
     ringPos_trailingIdx: usize,
+    sumROC1: f64,
     ringCap_trailingIdx: usize,
+    prevKAMA: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    trailingValue: f64,
+    _pad0: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -698,6 +699,8 @@ impl Core {
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -914,6 +917,8 @@ impl Core {
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(KamaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

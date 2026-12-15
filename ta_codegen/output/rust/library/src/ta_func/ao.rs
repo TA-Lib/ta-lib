@@ -385,6 +385,24 @@ pub struct AoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AoStreamState {
+    sumFast: f64,
+    ringPos_trailingFastIdx: usize,
+    sumSlow: f64,
+    ringCap_trailingFastIdx: usize,
+    cur_outReal: f64,
+    ring_trailingFastIdx_derived: Vec<f64>,
+    ringPos_trailingSlowIdx: usize,
+    ringCap_trailingSlowIdx: usize,
+    ring_trailingSlowIdx_derived: Vec<f64>,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AoStreamState {
     optInFastPeriod: i32,

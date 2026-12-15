@@ -1048,6 +1048,23 @@ pub struct CdlpiercingStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlpiercingStreamState {
+    BodyLongPeriodTotal: [f64; 2 as usize],
+    ringPos_BodyLongTrailingIdx: usize,
+    lag1_inOpen: f64,
+    ringCap_BodyLongTrailingIdx: usize,
+    lag1_inHigh: f64,
+    ringLag_BodyLongTrailingIdx: usize,
+    lag1_inLow: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    lag1_inClose: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlpiercingStreamState {
     BodyLongPeriodTotal: [f64; 2 as usize],

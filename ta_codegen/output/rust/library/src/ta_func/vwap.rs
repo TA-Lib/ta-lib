@@ -367,6 +367,20 @@ pub struct VwapStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct VwapStreamState {
+    sumPV: f64,
+    _pad0: u64,
+    sumV: f64,
+    _pad1: u64,
+    vwap: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct VwapStreamState {
     sumPV: f64,
@@ -603,6 +617,12 @@ impl Core {
             sumV,
             vwap,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(VwapStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

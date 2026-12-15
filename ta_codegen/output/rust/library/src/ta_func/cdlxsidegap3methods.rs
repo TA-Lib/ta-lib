@@ -307,6 +307,21 @@ pub struct Cdlxsidegap3methodsStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct Cdlxsidegap3methodsStreamState {
+    lag1_inOpen: f64,
+    _pad0: u64,
+    lag2_inOpen: f64,
+    _pad1: u64,
+    lag1_inClose: f64,
+    _pad2: u64,
+    lag2_inClose: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct Cdlxsidegap3methodsStreamState {
     lag1_inOpen: f64,
@@ -434,6 +449,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdlxsidegap3methodsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -520,6 +541,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdlxsidegap3methodsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

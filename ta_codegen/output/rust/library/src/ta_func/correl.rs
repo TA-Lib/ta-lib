@@ -501,6 +501,39 @@ pub struct CorrelStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CorrelStreamState {
+    invPeriod: f64,
+    lookbackTotal: usize,
+    sumXY: f64,
+    barsSinceReseed: usize,
+    sumX: f64,
+    x_inReal0: Vec<f64>,
+    sumY: f64,
+    x_inReal1: Vec<f64>,
+    sumX2: f64,
+    _pad0: u64,
+    sumY2: f64,
+    _pad1: u64,
+    shiftX: f64,
+    _pad2: u64,
+    shiftY: f64,
+    _pad3: u64,
+    peakX2: f64,
+    _pad4: u64,
+    peakY2: f64,
+    _pad5: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CorrelStreamState {
     optInTimePeriod: i32,
@@ -1032,6 +1065,18 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inReal0,
             x_inReal1,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
         };
         Ok(CorrelStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

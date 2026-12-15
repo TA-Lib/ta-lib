@@ -523,6 +523,22 @@ pub struct CdllongleggeddojiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdllongleggeddojiStreamState {
+    BodyDojiPeriodTotal: f64,
+    ringPos_BodyDojiTrailingIdx: usize,
+    ShadowLongPeriodTotal: f64,
+    ringCap_BodyDojiTrailingIdx: usize,
+    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowLongTrailingIdx: usize,
+    ringCap_ShadowLongTrailingIdx: usize,
+    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdllongleggeddojiStreamState {
     BodyDojiPeriodTotal: f64,

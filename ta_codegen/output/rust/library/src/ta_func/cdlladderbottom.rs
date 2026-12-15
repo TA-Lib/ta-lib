@@ -843,11 +843,11 @@ struct CdlladderbottomStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
-    ShadowVeryShortPeriodTotal: f64,
     ringPos_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
     ringCap_ShadowVeryShortTrailingIdx: usize,
     ringLag_ShadowVeryShortTrailingIdx: usize,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

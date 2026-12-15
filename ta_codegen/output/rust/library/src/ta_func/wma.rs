@@ -343,6 +343,27 @@ pub struct WmaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct WmaStreamState {
+    divider: f64,
+    barsUntilAnchor: usize,
+    trailingValue: f64,
+    lookbackTotal: usize,
+    periodSum: f64,
+    ringPos_trailingIdx: usize,
+    periodSub: f64,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    winPos_j: usize,
+    winCap_j: usize,
+    win_j_inReal: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct WmaStreamState {
     optInTimePeriod: i32,

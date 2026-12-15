@@ -384,6 +384,21 @@ pub struct ZlemaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct ZlemaStreamState {
+    emaBeta: f64,
+    optInK_1: f64,
+    ringPos_trailingIdx: usize,
+    prevMA: f64,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct ZlemaStreamState {
     optInTimePeriod: i32,

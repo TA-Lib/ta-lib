@@ -348,6 +348,22 @@ pub struct CrsiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CrsiStreamState {
+    prevClose: f64,
+    _pad0: u64,
+    streak: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+    sub0: RsiStream,
+    sub1: RsiStream,
+    sub2: RocpStream,
+    sub3: PercentrankStream,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CrsiStreamState {
     prevClose: f64,
@@ -512,6 +528,10 @@ impl Core {
             sub1,
             sub2,
             sub3,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         if outStride != 1 && *outNBElement > 0 {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];

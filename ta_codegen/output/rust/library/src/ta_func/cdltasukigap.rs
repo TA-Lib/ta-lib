@@ -956,11 +956,11 @@ struct CdltasukigapStreamState {
     lag1_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ring_NearTrailingIdx_derived: Vec<f64>,
-    NearPeriodTotal: f64,
     ringPos_NearTrailingIdx: usize,
+    NearPeriodTotal: f64,
     ringCap_NearTrailingIdx: usize,
     ringLag_NearTrailingIdx: usize,
+    ring_NearTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

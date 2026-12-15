@@ -363,10 +363,12 @@ pub struct SwakHpStream {
 #[derive(Debug, Clone)]
 struct SwakHpStreamState {
     x1: f64,
-    _pad: u64,
+    _pad0: u64,
     c0: f64,
     a1: f64,
+    _pad1: u64,
     y1: f64,
+    _pad2: u64,
     cur_outReal: f64,
 }
 
@@ -525,7 +527,11 @@ impl Core {
             y1,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(SwakHpStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

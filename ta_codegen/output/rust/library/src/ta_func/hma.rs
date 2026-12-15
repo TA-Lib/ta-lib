@@ -632,6 +632,48 @@ pub struct HmaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HmaStreamState {
+    dividerFull: f64,
+    dividerHalf: f64,
+    dividerSqrt: f64,
+    lookbackFull: usize,
+    periodSubFull: f64,
+    barsUntilAnchorFull: usize,
+    periodSumFull: f64,
+    halfPeriod: usize,
+    trailingFull: f64,
+    sqrtPeriod: usize,
+    periodSumHalf: f64,
+    ringSize: usize,
+    subHalf: f64,
+    lookbackHalf: usize,
+    periodSubSqrt: f64,
+    barsUntilAnchorHalf: usize,
+    periodSumSqrt: f64,
+    barsUntilAnchorSqrt: usize,
+    cur_outReal: f64,
+    dRing_Idx: usize,
+    maxIdx_dRing: usize,
+    ringPos_trailingIdxFull: usize,
+    ringCap_trailingIdxFull: usize,
+    ring_trailingIdxFull_inReal: Vec<f64>,
+    winPos_jFull: usize,
+    winCap_jFull: usize,
+    win_jFull_inReal: Vec<f64>,
+    ringPos_trailingIdxHalf: usize,
+    ringCap_trailingIdxHalf: usize,
+    ring_trailingIdxHalf_inReal: Vec<f64>,
+    winPos_jHalf: usize,
+    winCap_jHalf: usize,
+    win_jHalf_inReal: Vec<f64>,
+    cb_dRing: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HmaStreamState {
     optInTimePeriod: i32,

@@ -930,11 +930,11 @@ struct CdlbreakawayStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
-    BodyLongPeriodTotal: f64,
     ringPos_BodyLongTrailingIdx: usize,
+    BodyLongPeriodTotal: f64,
     ringCap_BodyLongTrailingIdx: usize,
     ringLag_BodyLongTrailingIdx: usize,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

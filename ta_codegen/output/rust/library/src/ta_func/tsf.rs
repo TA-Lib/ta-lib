@@ -454,6 +454,30 @@ pub struct TsfStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct TsfStreamState {
+    SumX: f64,
+    Divisor: f64,
+    lookbackTotal: usize,
+    SumXY: f64,
+    barsSinceReseed: usize,
+    SumY: f64,
+    x_inReal: Vec<f64>,
+    trailingValue: f64,
+    _pad0: u64,
+    sumAbs: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TsfStreamState {
     optInTimePeriod: i32,
@@ -818,6 +842,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(TsfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

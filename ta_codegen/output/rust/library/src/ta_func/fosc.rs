@@ -387,15 +387,18 @@ pub struct FoscStream {
 #[derive(Debug, Clone)]
 struct FoscStreamState {
     lag1_inReal: f64,
-    x_inReal: Vec<f64>,
     lookbackTotal: usize,
     SumX: f64,
-    SumXY: f64,
-    SumY: f64,
     Divisor: f64,
     barsSinceReseed: usize,
+    SumXY: f64,
+    x_inReal: Vec<f64>,
+    SumY: f64,
+    _pad0: u64,
     trailingValue: f64,
+    _pad1: u64,
     sumAbs: f64,
+    _pad2: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
     trailingIdx: i32,
@@ -662,6 +665,12 @@ impl Core {
             lag1_inReal: inReal[historyLen - 1],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(FoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

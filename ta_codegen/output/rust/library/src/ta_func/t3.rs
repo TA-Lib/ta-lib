@@ -488,6 +488,34 @@ pub struct T3Stream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct T3StreamState {
+    k: f64,
+    one_minus_k: f64,
+    c1: f64,
+    c2: f64,
+    c3: f64,
+    c4: f64,
+    _pad0: u64,
+    e1: f64,
+    _pad1: u64,
+    e2: f64,
+    _pad2: u64,
+    e3: f64,
+    _pad3: u64,
+    e4: f64,
+    _pad4: u64,
+    e5: f64,
+    _pad5: u64,
+    e6: f64,
+    _pad6: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct T3StreamState {
     optInTimePeriod: i32,
@@ -592,6 +620,20 @@ impl Core {
                 c2: 0.0_f64,
                 c3: 0.0_f64,
                 c4: 0.0_f64,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad6: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -797,6 +839,20 @@ impl Core {
             c3,
             c4,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
         };
         Ok(T3Stream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -490,6 +490,22 @@ pub struct CdlshortlineStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlshortlineStreamState {
+    BodyPeriodTotal: f64,
+    ringPos_BodyTrailingIdx: usize,
+    ShadowPeriodTotal: f64,
+    ringCap_BodyTrailingIdx: usize,
+    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowTrailingIdx: usize,
+    ringCap_ShadowTrailingIdx: usize,
+    ring_ShadowTrailingIdx_derived: Vec<f64>,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlshortlineStreamState {
     BodyPeriodTotal: f64,

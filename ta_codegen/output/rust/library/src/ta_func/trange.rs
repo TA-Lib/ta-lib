@@ -285,7 +285,7 @@ pub struct TrangeStream {
 #[derive(Debug, Clone)]
 struct TrangeStreamState {
     lag1_inClose: f64,
-    _pad: u64,
+    _pad0: u64,
     cur_outReal: f64,
 }
 
@@ -396,7 +396,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
         };
         Ok(TrangeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

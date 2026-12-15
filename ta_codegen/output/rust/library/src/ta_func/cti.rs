@@ -428,6 +428,34 @@ pub struct CtiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CtiStreamState {
+    invPeriod: f64,
+    dPeriod: f64,
+    sumY: f64,
+    ssY: f64,
+    lookbackTotal: usize,
+    sumX: f64,
+    barsSinceReseed: usize,
+    sumX2: f64,
+    x_inReal: Vec<f64>,
+    sumXY: f64,
+    _pad0: u64,
+    peakX2: f64,
+    _pad1: u64,
+    shift: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CtiStreamState {
     optInTimePeriod: i32,
@@ -828,6 +856,12 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(CtiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -464,6 +464,36 @@ pub struct SortinoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SortinoStreamState {
+    optInMAR: f64,
+    invPeriod: f64,
+    sqrtAnnual: f64,
+    barsSinceReseed: usize,
+    periodTotal: f64,
+    nbBelow: usize,
+    downTotal: f64,
+    nbAbove: usize,
+    absTotal: f64,
+    x_inReal: Vec<f64>,
+    peakDown: f64,
+    _pad0: u64,
+    peakAbs: f64,
+    _pad1: u64,
+    prevPrice: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    windowStart: i32,
+    i: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SortinoStreamState {
     optInTimePeriod: i32,
@@ -876,6 +906,12 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(SortinoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

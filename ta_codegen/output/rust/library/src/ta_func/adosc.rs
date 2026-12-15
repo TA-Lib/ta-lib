@@ -452,6 +452,25 @@ pub struct AdoscStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AdoscStreamState {
+    slowk: f64,
+    one_minus_slowk: f64,
+    fastk: f64,
+    one_minus_fastk: f64,
+    _pad0: u64,
+    slowEMA: f64,
+    _pad1: u64,
+    fastEMA: f64,
+    _pad2: u64,
+    ad: f64,
+    _pad3: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AdoscStreamState {
     slowEMA: f64,
@@ -666,6 +685,14 @@ impl Core {
             one_minus_fastk,
             ad,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(AdoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

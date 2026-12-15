@@ -408,6 +408,24 @@ pub struct MidpointStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MidpointStreamState {
+    lowest: f64,
+    x_inReal: Vec<f64>,
+    highest: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+    trailingIdx: i32,
+    lowestIdx: i32,
+    highestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MidpointStreamState {
     lowest: f64,
@@ -618,6 +636,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(MidpointStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

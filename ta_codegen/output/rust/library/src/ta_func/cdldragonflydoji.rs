@@ -526,6 +526,22 @@ pub struct CdldragonflydojiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdldragonflydojiStreamState {
+    BodyDojiPeriodTotal: f64,
+    ringPos_BodyDojiTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
+    ringCap_BodyDojiTrailingIdx: usize,
+    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdldragonflydojiStreamState {
     BodyDojiPeriodTotal: f64,

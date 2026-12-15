@@ -420,6 +420,21 @@ pub struct EriStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct EriStreamState {
+    k: f64,
+    beta: f64,
+    _pad0: u64,
+    prevMA: f64,
+    _pad1: u64,
+    cur_outBullPower: f64,
+    cur_outBearPower: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct EriStreamState {
     optInTimePeriod: i32,
@@ -565,6 +580,10 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
             };
             Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -662,6 +681,10 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
             };
             Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

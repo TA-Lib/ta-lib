@@ -401,6 +401,23 @@ pub struct TrixStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct TrixStreamState {
+    optInK_1: f64,
+    emaBeta: f64,
+    _pad0: u64,
+    prevEMA1: f64,
+    _pad1: u64,
+    prevEMA2: f64,
+    _pad2: u64,
+    prevEMA3: f64,
+    _pad3: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TrixStreamState {
     prevEMA1: f64,
@@ -610,6 +627,14 @@ impl Core {
             optInK_1,
             emaBeta,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(TrixStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

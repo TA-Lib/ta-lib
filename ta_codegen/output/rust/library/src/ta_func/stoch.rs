@@ -661,6 +661,28 @@ pub struct StochStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct StochStreamState {
+    lowest: f64,
+    x_inHigh: Vec<f64>,
+    highest: f64,
+    x_inLow: Vec<f64>,
+    cur_outSlowK: f64,
+    cur_outSlowD: f64,
+    x_inClose: Vec<f64>,
+    sub0: MaStream,
+    sub1: MaStream,
+    lowestIdx: i32,
+    highestIdx: i32,
+    trailingIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct StochStreamState {
     lowest: f64,

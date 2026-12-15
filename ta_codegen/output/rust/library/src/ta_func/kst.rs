@@ -900,6 +900,52 @@ pub struct KstStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KstStreamState {
+    total1: f64,
+    ring1_Idx: usize,
+    total2: f64,
+    ring2_Idx: usize,
+    total3: f64,
+    ring3_Idx: usize,
+    total4: f64,
+    ring4_Idx: usize,
+    sigTotal: f64,
+    sigRing_Idx: usize,
+    cur_outKST: f64,
+    cur_outKSTSignal: f64,
+    maxIdx_ring1: usize,
+    maxIdx_ring2: usize,
+    maxIdx_ring3: usize,
+    maxIdx_ring4: usize,
+    maxIdx_sigRing: usize,
+    ringPos_den1: usize,
+    ringCap_den1: usize,
+    ring_den1_inReal: Vec<f64>,
+    ringPos_den2: usize,
+    ringCap_den2: usize,
+    ring_den2_inReal: Vec<f64>,
+    ringPos_den3: usize,
+    ringCap_den3: usize,
+    ring_den3_inReal: Vec<f64>,
+    ringPos_den4: usize,
+    ringCap_den4: usize,
+    ring_den4_inReal: Vec<f64>,
+    cb_ring1: Vec<f64>,
+    cb_ring2: Vec<f64>,
+    cb_ring3: Vec<f64>,
+    cb_ring4: Vec<f64>,
+    cb_sigRing: Vec<f64>,
+    optInSMA1Period: i32,
+    optInSMA2Period: i32,
+    optInSMA3Period: i32,
+    optInSMA4Period: i32,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KstStreamState {
     optInSMA1Period: i32,

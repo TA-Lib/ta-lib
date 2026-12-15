@@ -637,6 +637,95 @@ pub struct HtDcphaseStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HtDcphaseStreamState {
+    a: f64,
+    b: f64,
+    rad2Deg: f64,
+    constDeg2RadBy360: f64,
+    hilbertIdx: usize,
+    period: f64,
+    smoothPrice_Idx: usize,
+    periodWMASum: f64,
+    maxIdx_smoothPrice: usize,
+    periodWMASub: f64,
+    streamParity: usize,
+    trailingWMAValue: f64,
+    ringPos_trailingWMAIdx: usize,
+    detrender_Odd: [f64; 3 as usize],
+    ringCap_trailingWMAIdx: usize,
+    detrender_Even: [f64; 3 as usize],
+    ring_trailingWMAIdx_inReal: Vec<f64>,
+    prev_detrender_Odd: f64,
+    cb_smoothPrice: Vec<f64>,
+    prev_detrender_Even: f64,
+    _pad0: u64,
+    prev_detrender_input_Odd: f64,
+    _pad1: u64,
+    prev_detrender_input_Even: f64,
+    _pad2: u64,
+    Q1_Odd: [f64; 3 as usize],
+    _pad3: u64,
+    Q1_Even: [f64; 3 as usize],
+    _pad4: u64,
+    prev_Q1_Odd: f64,
+    _pad5: u64,
+    prev_Q1_Even: f64,
+    _pad6: u64,
+    prev_Q1_input_Odd: f64,
+    _pad7: u64,
+    prev_Q1_input_Even: f64,
+    _pad8: u64,
+    jI_Odd: [f64; 3 as usize],
+    _pad9: u64,
+    jI_Even: [f64; 3 as usize],
+    _pad10: u64,
+    prev_jI_Odd: f64,
+    _pad11: u64,
+    prev_jI_Even: f64,
+    _pad12: u64,
+    prev_jI_input_Odd: f64,
+    _pad13: u64,
+    prev_jI_input_Even: f64,
+    _pad14: u64,
+    jQ_Odd: [f64; 3 as usize],
+    _pad15: u64,
+    jQ_Even: [f64; 3 as usize],
+    _pad16: u64,
+    prev_jQ_Odd: f64,
+    _pad17: u64,
+    prev_jQ_Even: f64,
+    _pad18: u64,
+    prev_jQ_input_Odd: f64,
+    _pad19: u64,
+    prev_jQ_input_Even: f64,
+    _pad20: u64,
+    prevQ2: f64,
+    _pad21: u64,
+    prevI2: f64,
+    _pad22: u64,
+    Re: f64,
+    _pad23: u64,
+    Im: f64,
+    _pad24: u64,
+    I1ForOddPrev2: f64,
+    _pad25: u64,
+    I1ForOddPrev3: f64,
+    _pad26: u64,
+    I1ForEvenPrev2: f64,
+    _pad27: u64,
+    I1ForEvenPrev3: f64,
+    _pad28: u64,
+    smoothPeriod: f64,
+    _pad29: u64,
+    DCPhase: f64,
+    _pad30: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HtDcphaseStreamState {
     period: f64,
@@ -1411,6 +1500,68 @@ impl Core {
             ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
             ring_trailingWMAIdx_inReal,
             cb_smoothPrice: smoothPrice,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad7: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad8: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad9: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad10: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad11: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad12: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad13: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad14: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad15: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad16: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad17: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad18: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad19: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad20: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad21: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad22: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad23: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad24: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad25: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad26: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad27: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad28: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad29: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad30: 0,
         };
         Ok(HtDcphaseStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

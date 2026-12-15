@@ -291,6 +291,17 @@ pub struct CdlengulfingStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlengulfingStreamState {
+    lag1_inOpen: f64,
+    _pad0: u64,
+    lag1_inClose: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlengulfingStreamState {
     lag1_inOpen: f64,
@@ -404,6 +415,8 @@ impl Core {
             cur_outInteger: outInteger[0],
             lag1_inOpen: inOpen[historyLen - 1],
             lag1_inClose: inClose[historyLen - 1],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(CdlengulfingStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -470,6 +483,8 @@ impl Core {
             cur_outInteger: outInteger[*outNBElement - 1],
             lag1_inOpen: inOpen[historyLen - 1],
             lag1_inClose: inClose[historyLen - 1],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(CdlengulfingStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

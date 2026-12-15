@@ -372,6 +372,19 @@ pub struct RmaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct RmaStreamState {
+    wAlpha: f64,
+    wBeta: f64,
+    _pad0: u64,
+    prevRMA: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct RmaStreamState {
     prevRMA: f64,
@@ -502,6 +515,10 @@ impl Core {
             wAlpha,
             wBeta,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(RmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -561,6 +561,30 @@ pub struct MacdStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MacdStreamState {
+    slowK: f64,
+    fastK: f64,
+    signalK: f64,
+    slowBeta: f64,
+    fastBeta: f64,
+    signalBeta: f64,
+    _pad0: u64,
+    prevFast: f64,
+    _pad1: u64,
+    prevSlow: f64,
+    _pad2: u64,
+    prevSignal: f64,
+    _pad3: u64,
+    cur_outMACD: f64,
+    cur_outMACDSignal: f64,
+    cur_outMACDHist: f64,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MacdStreamState {
     optInSignalPeriod: i32,
@@ -882,6 +906,14 @@ impl Core {
             cur_outMACD: outMACD[(*outNBElement - 1) * outStride],
             cur_outMACDSignal: outMACDSignal[(*outNBElement - 1) * outStride],
             cur_outMACDHist: outMACDHist[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(MacdStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

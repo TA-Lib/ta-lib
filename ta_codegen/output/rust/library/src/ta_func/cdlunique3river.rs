@@ -583,14 +583,14 @@ struct Cdlunique3riverStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
-    ring_BodyShortTrailingIdx_derived: Vec<f64>,
-    BodyShortPeriodTotal: f64,
-    BodyLongPeriodTotal: f64,
     ringPos_BodyLongTrailingIdx: usize,
+    BodyShortPeriodTotal: f64,
     ringCap_BodyLongTrailingIdx: usize,
+    BodyLongPeriodTotal: f64,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
     ringPos_BodyShortTrailingIdx: usize,
     ringCap_BodyShortTrailingIdx: usize,
+    ring_BodyShortTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

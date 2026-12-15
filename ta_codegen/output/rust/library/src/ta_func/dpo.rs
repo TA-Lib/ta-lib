@@ -298,6 +298,22 @@ pub struct DpoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct DpoStreamState {
+    periodTotal: f64,
+    ringPos_dispIdx: usize,
+    cur_outReal: f64,
+    ringCap_dispIdx: usize,
+    ring_dispIdx_inReal: Vec<f64>,
+    ringPos_trailingIdx: usize,
+    ringCap_trailingIdx: usize,
+    ring_trailingIdx_inReal: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct DpoStreamState {
     optInTimePeriod: i32,

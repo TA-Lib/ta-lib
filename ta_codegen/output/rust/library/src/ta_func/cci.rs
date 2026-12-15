@@ -463,14 +463,14 @@ pub struct CciStream {
 #[derive(Debug, Clone)]
 struct CciStreamState {
     prevValue: f64,
-    cb_circBuffer: Vec<f64>,
-    periodTotal: f64,
-    periodPeak: f64,
     sumDirty: usize,
+    periodTotal: f64,
     flatRun: usize,
+    periodPeak: f64,
     circBuffer_Idx: usize,
-    maxIdx_circBuffer: usize,
     cur_outReal: f64,
+    maxIdx_circBuffer: usize,
+    cb_circBuffer: Vec<f64>,
     optInTimePeriod: i32,
 }
 

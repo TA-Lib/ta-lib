@@ -456,6 +456,28 @@ pub struct VidyaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct VidyaStreamState {
+    alpha: f64,
+    nullRun: usize,
+    upSum: f64,
+    ringPos_trailingIdx: usize,
+    downSum: f64,
+    ringCap_trailingIdx: usize,
+    prevValue: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    trailingValue: f64,
+    _pad0: u64,
+    prevVIDYA: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    optInCMOPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct VidyaStreamState {
     optInTimePeriod: i32,
@@ -639,6 +661,10 @@ impl Core {
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -821,6 +847,10 @@ impl Core {
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(VidyaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

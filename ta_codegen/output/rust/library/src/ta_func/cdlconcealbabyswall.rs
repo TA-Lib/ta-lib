@@ -1867,15 +1867,16 @@ struct CdlconcealbabyswallStreamState {
     lag1_inClose: f64,
     lag2_inClose: f64,
     lag3_inClose: f64,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
-    ShadowVeryShortPeriodTotal: [f64; 4 as usize],
-    ShadowVeryShortPeriodTotalRange2: f64,
-    ShadowVeryShortPeriodTotalTrailRange2: f64,
-    ShadowVeryShortPeriodTotalRange3: f64,
-    ShadowVeryShortPeriodTotalTrailRange3: f64,
     ringPos_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: [f64; 4 as usize],
     ringCap_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotalRange2: f64,
     ringLag_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotalTrailRange2: f64,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ShadowVeryShortPeriodTotalRange3: f64,
+    _pad0: u64,
+    ShadowVeryShortPeriodTotalTrailRange3: f64,
     cur_outInteger: i32,
 }
 
@@ -2462,6 +2463,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
@@ -2863,6 +2866,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
@@ -3264,6 +3269,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -3665,6 +3672,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -4139,6 +4148,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
@@ -4575,6 +4586,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
@@ -5011,6 +5024,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -5447,6 +5462,8 @@ impl Core {
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

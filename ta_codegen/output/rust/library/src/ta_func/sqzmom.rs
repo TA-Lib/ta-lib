@@ -536,6 +536,27 @@ pub struct SqzmomStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SqzmomStreamState {
+    optInNbDev: f64,
+    optInFactorWide: f64,
+    optInFactorNormal: f64,
+    optInFactorNarrow: f64,
+    _pad0: u64,
+    cur_outMomentum: f64,
+    sub0: MidpriceStream,
+    sub1: SmaStream,
+    sub2: TrangeStream,
+    sub3: SmaStream,
+    sub4: SmaStream,
+    sub5: StddevStream,
+    sub6: LinearregStream,
+    cur_outSqueeze: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SqzmomStreamState {
     optInNbDev: f64,
@@ -864,6 +885,8 @@ impl Core {
             sub4,
             sub5,
             sub6,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         state.cur_outMomentum = sc_outMomentum[*outNBElement - 1];
         state.cur_outSqueeze = sc_outSqueeze[*outNBElement - 1];

@@ -326,6 +326,24 @@ pub struct MinmaxindexStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MinmaxindexStreamState {
+    highest: f64,
+    x_inReal: Vec<f64>,
+    lowest: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    lowestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+    cur_outMinIdx: i32,
+    cur_outMaxIdx: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MinmaxindexStreamState {
     highest: f64,

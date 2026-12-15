@@ -464,6 +464,22 @@ pub struct RogerssatchellStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct RogerssatchellStreamState {
+    sqrtA: f64,
+    barsSinceRebuild: usize,
+    periodTotal: f64,
+    termRing_Idx: usize,
+    peakTotal: f64,
+    maxIdx_termRing: usize,
+    cur_outReal: f64,
+    cb_termRing: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct RogerssatchellStreamState {
     optInTimePeriod: i32,

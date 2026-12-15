@@ -287,6 +287,18 @@ pub struct McgdStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct McgdStreamState {
+    period: f64,
+    _pad0: u64,
+    prevMD: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct McgdStreamState {
     prevMD: f64,
@@ -394,6 +406,10 @@ impl Core {
             prevMD,
             period,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(McgdStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

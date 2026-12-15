@@ -510,6 +510,30 @@ pub struct CoppockStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CoppockStreamState {
+    divider: f64,
+    ringSize: usize,
+    periodSum: f64,
+    barsUntilAnchor: usize,
+    periodSub: f64,
+    sRing_Idx: usize,
+    trailingValue: f64,
+    maxIdx_sRing: usize,
+    cur_outReal: f64,
+    ringPos_roc1Idx: usize,
+    ringCap_roc1Idx: usize,
+    ring_roc1Idx_inReal: Vec<f64>,
+    ringPos_roc2Idx: usize,
+    ringCap_roc2Idx: usize,
+    ring_roc2Idx_inReal: Vec<f64>,
+    cb_sRing: Vec<f64>,
+    optInWMAPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CoppockStreamState {
     optInWMAPeriod: i32,

@@ -407,6 +407,22 @@ pub struct DemaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct DemaStreamState {
+    optInK_1: f64,
+    emaBeta: f64,
+    _pad0: u64,
+    prevEMA1: f64,
+    _pad1: u64,
+    prevEMA2: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct DemaStreamState {
     optInTimePeriod: i32,
@@ -485,6 +501,12 @@ impl Core {
                 prevEMA2: 0.0_f64,
                 optInK_1: 0.0_f64,
                 emaBeta: 0.0_f64,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -633,6 +655,12 @@ impl Core {
             optInK_1,
             emaBeta,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(DemaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

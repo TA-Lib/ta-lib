@@ -353,6 +353,22 @@ pub struct SwakGaussStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SwakGaussStreamState {
+    c0: f64,
+    a1: f64,
+    a2: f64,
+    _pad0: u64,
+    y1: f64,
+    _pad1: u64,
+    y2: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SwakGaussStreamState {
     c0: f64,
@@ -496,6 +512,12 @@ impl Core {
             y1,
             y2,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(SwakGaussStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

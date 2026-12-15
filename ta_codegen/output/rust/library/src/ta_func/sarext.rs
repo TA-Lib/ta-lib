@@ -679,7 +679,7 @@ struct SarextStreamState {
     newHigh: f64,
     newLow: f64,
     ep: f64,
-    _pad: u64,
+    isLong: usize,
     optInOffsetOnReverse: f64,
     optInAccelerationInitLong: f64,
     optInAccelerationLong: f64,
@@ -687,10 +687,13 @@ struct SarextStreamState {
     optInAccelerationInitShort: f64,
     optInAccelerationShort: f64,
     optInAccelerationMaxShort: f64,
-    isLong: usize,
+    _pad0: u64,
     afLong: f64,
+    _pad1: u64,
     afShort: f64,
+    _pad2: u64,
     sar: f64,
+    _pad3: u64,
     cur_outReal: f64,
 }
 
@@ -1196,7 +1199,13 @@ impl Core {
             sar,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(SarextStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

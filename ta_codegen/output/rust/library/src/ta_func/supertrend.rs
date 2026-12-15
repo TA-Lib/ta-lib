@@ -506,14 +506,17 @@ pub struct SupertrendStream {
 struct SupertrendStreamState {
     prevClose: f64,
     lag1_inClose: f64,
-    _pad: u64,
-    optInMultiplier: f64,
     isUptrend: usize,
-    prevATR: f64,
+    optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
+    _pad0: u64,
+    prevATR: f64,
+    _pad1: u64,
     finalUpper: f64,
+    _pad2: u64,
     finalLower: f64,
+    _pad3: u64,
     cur_outSupertrend: f64,
     cur_outTrend: i32,
 }
@@ -819,7 +822,13 @@ impl Core {
             cur_outTrend: outTrend[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(SupertrendStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

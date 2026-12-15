@@ -397,6 +397,25 @@ pub struct AccbandsStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AccbandsStreamState {
+    periodTotalUpper: f64,
+    ringPos_trailingIdx: usize,
+    periodTotalMiddle: f64,
+    ringCap_trailingIdx: usize,
+    periodTotalLower: f64,
+    ring_trailingIdx_inHigh: Vec<f64>,
+    cur_outRealUpperBand: f64,
+    cur_outRealMiddleBand: f64,
+    cur_outRealLowerBand: f64,
+    ring_trailingIdx_inLow: Vec<f64>,
+    ring_trailingIdx_inClose: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AccbandsStreamState {
     optInTimePeriod: i32,

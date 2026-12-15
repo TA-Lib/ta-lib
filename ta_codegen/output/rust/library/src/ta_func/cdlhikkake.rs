@@ -342,6 +342,26 @@ pub struct CdlhikkakeStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlhikkakeStreamState {
+    savedHigh: f64,
+    cd: usize,
+    savedLow: f64,
+    _pad0: u64,
+    lag1_inHigh: f64,
+    _pad1: u64,
+    lag2_inHigh: f64,
+    _pad2: u64,
+    lag1_inLow: f64,
+    _pad3: u64,
+    lag2_inLow: f64,
+    patternResult: i32,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlhikkakeStreamState {
     patternResult: i32,
@@ -521,6 +541,14 @@ impl Core {
             lag2_inHigh: inHigh[historyLen - 2],
             lag1_inLow: inLow[historyLen - 1],
             lag2_inLow: inLow[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(CdlhikkakeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

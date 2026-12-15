@@ -422,6 +422,22 @@ pub struct CmfStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CmfStreamState {
+    sumMFV: f64,
+    nullRun: usize,
+    sumVol: f64,
+    mfv_Idx: usize,
+    cur_outReal: f64,
+    maxIdx_mfv: usize,
+    cb_mfv_flow: Vec<f64>,
+    cb_mfv_volume: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CmfStreamState {
     optInTimePeriod: i32,

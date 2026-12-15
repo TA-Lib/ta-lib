@@ -390,11 +390,11 @@ pub struct EmvStream {
 #[derive(Debug, Clone)]
 struct EmvStreamState {
     prevMid: f64,
-    cb_rawBuffer: Vec<f64>,
-    optInVolumeDivisor: f64,
-    periodTotal: f64,
     rawBuffer_Idx: usize,
+    optInVolumeDivisor: f64,
     maxIdx_rawBuffer: usize,
+    periodTotal: f64,
+    cb_rawBuffer: Vec<f64>,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }

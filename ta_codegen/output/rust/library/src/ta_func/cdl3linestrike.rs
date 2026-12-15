@@ -1596,13 +1596,13 @@ struct Cdl3linestrikeStreamState {
     lag1_inClose: f64,
     lag2_inClose: f64,
     lag3_inClose: f64,
-    ring_NearTrailingIdx_derived: Vec<f64>,
-    NearPeriodTotal: [f64; 4 as usize],
-    NearPeriodTotalRange3: f64,
-    NearPeriodTotalTrailRange3: f64,
     ringPos_NearTrailingIdx: usize,
+    NearPeriodTotal: [f64; 4 as usize],
     ringCap_NearTrailingIdx: usize,
+    NearPeriodTotalRange3: f64,
     ringLag_NearTrailingIdx: usize,
+    NearPeriodTotalTrailRange3: f64,
+    ring_NearTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

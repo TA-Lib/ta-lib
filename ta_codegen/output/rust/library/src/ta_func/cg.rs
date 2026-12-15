@@ -640,13 +640,7 @@ pub struct CgStream {
 struct CgStreamState {
     width: f64,
     ylim: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
-    win_j_inReal: Vec<f64>,
     lookbackTotal: usize,
-    limbs: usize,
-    stickyBars: usize,
-    num: f64,
-    den: f64,
     periodDouble: f64,
     flatValue: f64,
     width2: f64,
@@ -655,21 +649,33 @@ struct CgStreamState {
     ylim3: f64,
     head2: f64,
     head3: f64,
-    scale: f64,
-    invWidth: f64,
-    widthSq: f64,
-    invWidthSq: f64,
-    half: f64,
-    denA: f64,
-    denB: f64,
-    denC: f64,
-    numA: f64,
-    numB: f64,
-    numC: f64,
+    limbs: usize,
+    num: f64,
+    stickyBars: usize,
+    den: f64,
     ringPos_trailingIdx: usize,
+    scale: f64,
     ringCap_trailingIdx: usize,
+    invWidth: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    widthSq: f64,
     winPos_j: usize,
+    invWidthSq: f64,
     winCap_j: usize,
+    half: f64,
+    win_j_inReal: Vec<f64>,
+    denA: f64,
+    _pad0: u64,
+    denB: f64,
+    _pad1: u64,
+    denC: f64,
+    _pad2: u64,
+    numA: f64,
+    _pad3: u64,
+    numB: f64,
+    _pad4: u64,
+    numC: f64,
+    _pad5: u64,
     cur_outReal: f64,
 }
 
@@ -1521,6 +1527,18 @@ impl Core {
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
             win_j_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
         };
         Ok(CgStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

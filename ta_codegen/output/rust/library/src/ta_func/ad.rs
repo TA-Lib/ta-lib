@@ -280,6 +280,16 @@ pub struct AdStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AdStreamState {
+    ad: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AdStreamState {
     ad: f64,
@@ -373,6 +383,8 @@ impl Core {
         let state = AdStreamState {
             ad,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(AdStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

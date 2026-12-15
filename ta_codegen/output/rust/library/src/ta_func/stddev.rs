@@ -294,6 +294,17 @@ pub struct StddevStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct StddevStreamState {
+    optInNbDev: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+    sub0: VarStream,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct StddevStreamState {
     optInNbDev: f64,
@@ -404,6 +415,8 @@ impl Core {
             cur_outReal: 0.0_f64,
             optInNbDev,
             sub0,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
         if outStride != 1 && *outNBElement > 0 {

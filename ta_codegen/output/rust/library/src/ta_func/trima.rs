@@ -507,6 +507,26 @@ pub struct TrimaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct TrimaStreamState {
+    factor: f64,
+    ringPos_middleIdx: usize,
+    numerator: f64,
+    ringCap_middleIdx: usize,
+    numeratorSub: f64,
+    ring_middleIdx_inReal: Vec<f64>,
+    numeratorAdd: f64,
+    ringPos_trailingIdx: usize,
+    tempReal: f64,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TrimaStreamState {
     optInTimePeriod: i32,

@@ -553,6 +553,37 @@ pub struct KurtosisStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KurtosisStreamState {
+    dPeriod: f64,
+    coefA: f64,
+    coefB: f64,
+    invPeriod: f64,
+    nbInitialElementNeeded: usize,
+    shift: f64,
+    barsSinceReseed: usize,
+    total1: f64,
+    reseedPeriod: usize,
+    total2: f64,
+    x_inReal: Vec<f64>,
+    total3: f64,
+    _pad0: u64,
+    total4: f64,
+    _pad1: u64,
+    peak2: f64,
+    _pad2: u64,
+    peak4: f64,
+    _pad3: u64,
+    cur_outReal: f64,
+    trailingIdx: i32,
+    j: i32,
+    i: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KurtosisStreamState {
     shift: f64,
@@ -946,6 +977,14 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(KurtosisStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

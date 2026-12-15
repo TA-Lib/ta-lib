@@ -582,6 +582,47 @@ pub struct BetaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct BetaStreamState {
+    n: f64,
+    barsSinceReseed: usize,
+    S_xx: f64,
+    x_inReal0: Vec<f64>,
+    S_xy: f64,
+    x_inReal1: Vec<f64>,
+    S_x: f64,
+    _pad0: u64,
+    S_y: f64,
+    _pad1: u64,
+    last_price_x: f64,
+    _pad2: u64,
+    last_price_y: f64,
+    _pad3: u64,
+    trailing_last_price_x: f64,
+    _pad4: u64,
+    trailing_last_price_y: f64,
+    _pad5: u64,
+    shift_x: f64,
+    _pad6: u64,
+    shift_y: f64,
+    _pad7: u64,
+    leaving_xx: f64,
+    _pad8: u64,
+    leaving_yy: f64,
+    _pad9: u64,
+    S_yy: f64,
+    _pad10: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    j: i32,
+    i: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct BetaStreamState {
     optInTimePeriod: i32,
@@ -1202,6 +1243,28 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inReal0,
             x_inReal1,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad7: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad8: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad9: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad10: 0,
         };
         Ok(BetaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

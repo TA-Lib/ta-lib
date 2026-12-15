@@ -734,11 +734,11 @@ struct CdlmatchinglowStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
-    EqualPeriodTotal: f64,
     ringPos_EqualTrailingIdx: usize,
+    EqualPeriodTotal: f64,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
+    ring_EqualTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

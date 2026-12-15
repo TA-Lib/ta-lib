@@ -291,6 +291,21 @@ pub struct Cdl3outsideStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct Cdl3outsideStreamState {
+    lag1_inOpen: f64,
+    _pad0: u64,
+    lag2_inOpen: f64,
+    _pad1: u64,
+    lag1_inClose: f64,
+    _pad2: u64,
+    lag2_inClose: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct Cdl3outsideStreamState {
     lag1_inOpen: f64,
@@ -407,6 +422,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdl3outsideStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -480,6 +501,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdl3outsideStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

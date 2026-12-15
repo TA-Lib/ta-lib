@@ -420,6 +420,20 @@ pub struct CviStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CviStreamState {
+    optInK_1: f64,
+    emaBeta: f64,
+    emaRing_Idx: usize,
+    prevEMA: f64,
+    maxIdx_emaRing: usize,
+    cur_outReal: f64,
+    cb_emaRing: Vec<f64>,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CviStreamState {
     prevEMA: f64,

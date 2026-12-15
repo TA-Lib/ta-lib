@@ -809,10 +809,10 @@ struct CdltristarStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ring_BodyTrailingIdx_derived: Vec<f64>,
-    BodyPeriodTotal: f64,
     ringPos_BodyTrailingIdx: usize,
+    BodyPeriodTotal: f64,
     ringCap_BodyTrailingIdx: usize,
+    ring_BodyTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

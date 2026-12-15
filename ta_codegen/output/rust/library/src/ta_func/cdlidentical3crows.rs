@@ -1539,21 +1539,22 @@ struct Cdlidentical3crowsStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
-    ShadowVeryShortPeriodTotal: [f64; 3 as usize],
-    EqualPeriodTotal: [f64; 3 as usize],
-    ShadowVeryShortPeriodTotalRange1: f64,
-    ShadowVeryShortPeriodTotalTrailRange1: f64,
-    ShadowVeryShortPeriodTotalRange2: f64,
-    ShadowVeryShortPeriodTotalTrailRange2: f64,
-    EqualPeriodTotalRange2: f64,
-    EqualPeriodTotalTrailRange2: f64,
     ringPos_EqualTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: [f64; 3 as usize],
     ringCap_EqualTrailingIdx: usize,
+    EqualPeriodTotal: [f64; 3 as usize],
     ringLag_EqualTrailingIdx: usize,
+    ShadowVeryShortPeriodTotalRange1: f64,
+    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ShadowVeryShortPeriodTotalTrailRange1: f64,
     ringPos_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotalRange2: f64,
     ringCap_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotalTrailRange2: f64,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    EqualPeriodTotalRange2: f64,
+    _pad0: u64,
+    EqualPeriodTotalTrailRange2: f64,
     cur_outInteger: i32,
 }
 
@@ -2443,6 +2444,8 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -3089,6 +3092,8 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -3815,6 +3820,8 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -4494,6 +4501,8 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ring_ShadowVeryShortTrailingIdx_derived,
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

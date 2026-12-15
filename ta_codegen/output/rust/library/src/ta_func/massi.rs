@@ -507,6 +507,23 @@ pub struct MassiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MassiStreamState {
+    optInK_1: f64,
+    emaBeta: f64,
+    ratioRing_Idx: usize,
+    ema1: f64,
+    maxIdx_ratioRing: usize,
+    ema2: f64,
+    cb_ratioRing: Vec<f64>,
+    total: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MassiStreamState {
     optInK_1: f64,
@@ -798,6 +815,8 @@ impl Core {
             maxIdx_ratioRing,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_ratioRing: ratioRing,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(MassiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

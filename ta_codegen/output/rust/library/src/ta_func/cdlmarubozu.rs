@@ -490,6 +490,22 @@ pub struct CdlmarubozuStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdlmarubozuStreamState {
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
+    ringCap_BodyLongTrailingIdx: usize,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlmarubozuStreamState {
     BodyLongPeriodTotal: f64,

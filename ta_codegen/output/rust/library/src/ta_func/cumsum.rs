@@ -226,6 +226,16 @@ pub struct CumsumStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CumsumStreamState {
+    total: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CumsumStreamState {
     total: f64,
@@ -291,6 +301,8 @@ impl Core {
         let state = CumsumStreamState {
             total,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(CumsumStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

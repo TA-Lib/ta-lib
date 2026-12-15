@@ -150,3 +150,77 @@ pub fn lead_fields(func: &FuncDef, models: &[&StreamModel]) -> BTreeSet<String> 
     }
     lead.into_iter().collect()
 }
+
+/// Which state fields the per-bar transition of a stream stores and reads.
+#[derive(Debug, Default)]
+pub struct StepAccess {
+    /// The fields some store of the transition targets.
+    pub stored: BTreeSet<String>,
+    /// The fields the transition reads anywhere, a compound store's own target
+    /// and an element store's array included.
+    pub read: BTreeSet<String>,
+    /// The real fields this analysis covers; a real outside it is unclassified.
+    pub known: BTreeSet<String>,
+}
+
+/// [`StepAccess`] over the transitions of `models` (both modes of a
+/// dual-mode tier), by the name Go, C and Rust declare each field under.
+#[must_use]
+pub fn step_access(func: &FuncDef, models: &[&StreamModel]) -> StepAccess {
+    fn field(n: &str) -> Option<String> {
+        n.strip_prefix("sp.").map(str::to_string)
+    }
+    fn note(e: &Expr, acc: &mut StepAccess) {
+        streaming::walk_expr(e, &mut |x| match x {
+            Expr::Var(n) | Expr::PointerDeref(n) | Expr::ArrayAccess(n, _) => acc.read.extend(field(n)),
+            Expr::PostIncrement(i) | Expr::PostDecrement(i) | Expr::PreIncrement(i) | Expr::PreDecrement(i) => {
+                if let Expr::Var(n) | Expr::PointerDeref(n) | Expr::ArrayAccess(n, _) = i.as_ref() {
+                    acc.stored.extend(field(n));
+                }
+            }
+            _ => {}
+        });
+    }
+    fn scan(block: &[Statement], acc: &mut StepAccess) {
+        for st in block {
+            match st {
+                Statement::Assign { target, value, compound } => {
+                    match target {
+                        Expr::Var(n) | Expr::PointerDeref(n) => {
+                            acc.stored.extend(field(n));
+                            if *compound {
+                                acc.read.extend(field(n));
+                            }
+                        }
+                        other => {
+                            note(other, acc);
+                            if let Expr::ArrayAccess(n, _) = other {
+                                acc.stored.extend(field(n));
+                            }
+                        }
+                    }
+                    note(value, acc);
+                }
+                Statement::VarDecl { init: Some(e), .. } | Statement::Expr(e) | Statement::Return { value: Some(e) } => note(e, acc),
+                Statement::While { condition, .. } | Statement::DoWhile { condition, .. } | Statement::If { condition, .. } => note(condition, acc),
+                Statement::For { count, .. } => note(count, acc),
+                Statement::Switch { expr, .. } => note(expr, acc),
+                Statement::ForC { init, condition, update, .. } => {
+                    scan(std::slice::from_ref(init.as_ref()), acc);
+                    scan(std::slice::from_ref(update.as_ref()), acc);
+                    note(condition, acc);
+                }
+                _ => {}
+            }
+            for b in select_rule::nested(st).into_iter().chain(select_rule::loop_body(st)) {
+                scan(b, acc);
+            }
+        }
+    }
+    let mut acc = StepAccess { known: real_fields(func, models), ..StepAccess::default() };
+    for m in models {
+        let transition = streaming::build_transition(m, &Names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+        scan(&transition, &mut acc);
+    }
+    acc
+}

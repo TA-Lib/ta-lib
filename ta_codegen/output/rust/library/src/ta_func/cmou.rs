@@ -387,6 +387,23 @@ pub struct CmouStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CmouStreamState {
+    upSum: f64,
+    nullRun: usize,
+    downSum: f64,
+    ringPos_trailingIdx: usize,
+    prevValue: f64,
+    ringCap_trailingIdx: usize,
+    trailingValue: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CmouStreamState {
     optInTimePeriod: i32,

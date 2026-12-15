@@ -503,11 +503,10 @@ struct FramaStreamState {
 struct FramaStreamScalars {
     preHigh: f64,
     preLow: f64,
-    _pad: u64,
-    expScale: f64,
-    prevFRAMA: f64,
     lastSlot: usize,
+    expScale: f64,
     slot_Idx: usize,
+    prevFRAMA: f64,
     maxIdx_slot: usize,
     cur_outReal: f64,
 }
@@ -832,8 +831,6 @@ impl Core {
                 slot_Idx,
                 maxIdx_slot,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
-                #[cfg(target_arch = "aarch64")]
-                _pad: 0,
             },
             cb_slot_sufHigh: slot_sufHigh,
             cb_slot_sufLow: slot_sufLow,

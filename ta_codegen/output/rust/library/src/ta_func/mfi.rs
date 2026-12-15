@@ -448,6 +448,23 @@ pub struct MfiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MfiStreamState {
+    posSumMF: f64,
+    nullRun: usize,
+    negSumMF: f64,
+    mflow_Idx: usize,
+    prevValue: f64,
+    maxIdx_mflow: usize,
+    cur_outReal: f64,
+    cb_mflow_positive: Vec<f64>,
+    cb_mflow_negative: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MfiStreamState {
     optInTimePeriod: i32,

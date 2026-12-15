@@ -340,6 +340,23 @@ pub struct UlcerRollStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct UlcerRollStreamState {
+    highest: f64,
+    highestAge: usize,
+    cur_outReal: f64,
+    sqDrawdown_Idx: usize,
+    maxIdx_sqDrawdown: usize,
+    winPos_i: usize,
+    winCap_i: usize,
+    win_i_inReal: Vec<f64>,
+    cb_sqDrawdown: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct UlcerRollStreamState {
     optInTimePeriod: i32,

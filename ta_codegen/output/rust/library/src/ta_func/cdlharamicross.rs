@@ -556,14 +556,14 @@ struct CdlharamicrossStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
-    BodyDojiPeriodTotal: f64,
-    BodyLongPeriodTotal: f64,
     ringPos_BodyDojiTrailingIdx: usize,
+    BodyDojiPeriodTotal: f64,
     ringCap_BodyDojiTrailingIdx: usize,
+    BodyLongPeriodTotal: f64,
+    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 

@@ -381,13 +381,13 @@ pub struct ErStream {
 #[derive(Debug, Clone)]
 struct ErStreamState {
     lag1_inReal: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
     nullRun: usize,
     sumROC1: f64,
-    trailingValue: f64,
     ringPos_trailingIdx: usize,
+    trailingValue: f64,
     ringCap_trailingIdx: usize,
     cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
     optInTimePeriod: i32,
 }
 

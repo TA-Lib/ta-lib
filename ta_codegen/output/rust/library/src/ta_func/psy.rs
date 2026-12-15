@@ -297,6 +297,21 @@ pub struct PsyStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PsyStreamState {
+    period: f64,
+    count: usize,
+    prevValue: f64,
+    ringPos_trailingIdx: usize,
+    trailingValue: f64,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PsyStreamState {
     count: usize,

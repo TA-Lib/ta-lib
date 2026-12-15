@@ -430,6 +430,24 @@ pub struct MidpriceStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MidpriceStreamState {
+    lowest: f64,
+    x_inHigh: Vec<f64>,
+    highest: f64,
+    x_inLow: Vec<f64>,
+    cur_outReal: f64,
+    trailingIdx: i32,
+    lowestIdx: i32,
+    highestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MidpriceStreamState {
     lowest: f64,

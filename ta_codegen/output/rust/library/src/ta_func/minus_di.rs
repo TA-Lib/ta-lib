@@ -600,12 +600,17 @@ pub struct MinusDiStream {
 #[derive(Debug, Clone)]
 struct MinusDiStreamState {
     prevClose: f64,
-    _pad: u64,
-    prevHigh: f64,
-    prevLow: f64,
+    _pad0: u64,
     invPeriod: f64,
+    _pad1: u64,
+    prevHigh: f64,
+    _pad2: u64,
+    prevLow: f64,
+    _pad3: u64,
     prevMinusDM: f64,
+    _pad4: u64,
     prevTR: f64,
+    _pad5: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -907,7 +912,17 @@ impl Core {
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
-                _pad: 0,
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1176,7 +1191,17 @@ impl Core {
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
-                _pad: 0,
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

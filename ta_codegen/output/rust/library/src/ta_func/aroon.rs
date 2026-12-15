@@ -341,6 +341,28 @@ pub struct AroonStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AroonStreamState {
+    factor: f64,
+    x_inHigh: Vec<f64>,
+    lowest: f64,
+    x_inLow: Vec<f64>,
+    highest: f64,
+    _pad0: u64,
+    cur_outAroonDown: f64,
+    cur_outAroonUp: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    lowestIdx: i32,
+    highestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AroonStreamState {
     optInTimePeriod: i32,
@@ -556,6 +578,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh,
             x_inLow,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(AroonStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

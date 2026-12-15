@@ -453,6 +453,23 @@ pub struct PlusDmStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PlusDmStreamState {
+    invPeriod: f64,
+    _pad0: u64,
+    prevHigh: f64,
+    _pad1: u64,
+    prevLow: f64,
+    _pad2: u64,
+    prevPlusDM: f64,
+    _pad3: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PlusDmStreamState {
     optInTimePeriod: i32,
@@ -653,6 +670,14 @@ impl Core {
                 invPeriod,
                 prevPlusDM,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
             };
             Ok(PlusDmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -822,6 +847,14 @@ impl Core {
                 invPeriod,
                 prevPlusDM,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
             };
             Ok(PlusDmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

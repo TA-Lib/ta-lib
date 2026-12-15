@@ -618,6 +618,34 @@ pub struct DoscStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct DoscStreamState {
+    k1: f64,
+    beta1: f64,
+    k2: f64,
+    beta2: f64,
+    invPeriod: f64,
+    dsBuffer_Idx: usize,
+    prevGain: f64,
+    maxIdx_dsBuffer: usize,
+    prevLoss: f64,
+    cb_dsBuffer: Vec<f64>,
+    prevValue: f64,
+    _pad0: u64,
+    ema1: f64,
+    _pad1: u64,
+    ema2: f64,
+    _pad2: u64,
+    sumSignal: f64,
+    _pad3: u64,
+    cur_outReal: f64,
+    optInTimePeriod: i32,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct DoscStreamState {
     optInTimePeriod: i32,
@@ -1032,6 +1060,14 @@ impl Core {
             maxIdx_dsBuffer,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_dsBuffer: dsBuffer,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(DoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

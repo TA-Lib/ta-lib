@@ -598,6 +598,26 @@ pub struct CdltakuriStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct CdltakuriStreamState {
+    BodyDojiPeriodTotal: f64,
+    ringPos_BodyDojiTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
+    ringCap_BodyDojiTrailingIdx: usize,
+    ShadowVeryLongPeriodTotal: f64,
+    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowVeryLongTrailingIdx: usize,
+    ringCap_ShadowVeryLongTrailingIdx: usize,
+    ring_ShadowVeryLongTrailingIdx_derived: Vec<f64>,
+    ringPos_ShadowVeryShortTrailingIdx: usize,
+    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdltakuriStreamState {
     BodyDojiPeriodTotal: f64,

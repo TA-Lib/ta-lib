@@ -806,6 +806,21 @@ pub struct BbandsStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct BbandsStreamState {
+    optInNbDevUp: f64,
+    optInNbDevDn: f64,
+    _pad0: u64,
+    cur_outRealUpperBand: f64,
+    cur_outRealMiddleBand: f64,
+    cur_outRealLowerBand: f64,
+    sub0: MaStream,
+    sub1: StddevStream,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct BbandsStreamState {
     optInNbDevUp: f64,
@@ -1027,6 +1042,8 @@ impl Core {
             optInNbDevDn,
             sub0,
             sub1,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         state.cur_outRealUpperBand = sc_outRealUpperBand[*outNBElement - 1];
         state.cur_outRealMiddleBand = sc_outRealMiddleBand[*outNBElement - 1];

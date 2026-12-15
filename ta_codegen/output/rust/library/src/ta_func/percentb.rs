@@ -663,6 +663,19 @@ pub struct PercentbStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PercentbStreamState {
+    optInNbDevUp: f64,
+    optInNbDevDn: f64,
+    _pad0: u64,
+    cur_outReal: f64,
+    sub0: MaStream,
+    sub1: VarStream,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PercentbStreamState {
     optInNbDevUp: f64,
@@ -873,6 +886,8 @@ impl Core {
             cur_outReal: sc_outReal[*outNBElement - 1],
             sub0,
             sub1,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         if outStride != 1 && *outNBElement > 0 {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];

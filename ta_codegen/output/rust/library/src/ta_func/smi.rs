@@ -750,6 +750,42 @@ pub struct SmiStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SmiStreamState {
+    kSlow: f64,
+    kFast: f64,
+    kSignal: f64,
+    betaSlow: f64,
+    betaFast: f64,
+    betaSignal: f64,
+    x_inHigh: Vec<f64>,
+    highest: f64,
+    x_inLow: Vec<f64>,
+    lowest: f64,
+    x_inClose: Vec<f64>,
+    emaSlowNum: f64,
+    _pad0: u64,
+    emaFastNum: f64,
+    _pad1: u64,
+    emaSlowDen: f64,
+    _pad2: u64,
+    emaFastDen: f64,
+    _pad3: u64,
+    prevSignal: f64,
+    _pad4: u64,
+    cur_outSMI: f64,
+    cur_outSMISignal: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    lowestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SmiStreamState {
     kSlow: f64,
@@ -1327,6 +1363,16 @@ impl Core {
             x_inHigh,
             x_inLow,
             x_inClose,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
         };
         Ok(SmiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

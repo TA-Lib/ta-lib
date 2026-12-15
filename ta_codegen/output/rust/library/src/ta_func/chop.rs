@@ -325,6 +325,21 @@ pub struct ChopStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct ChopStreamState {
+    logPeriod: f64,
+    winPos_i: usize,
+    cur_outReal: f64,
+    winCap_i: usize,
+    win_i_inHigh: Vec<f64>,
+    win_i_inLow: Vec<f64>,
+    win_i_inClose: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct ChopStreamState {
     optInTimePeriod: i32,

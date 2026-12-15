@@ -399,6 +399,23 @@ pub struct ZigzagStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct ZigzagStreamState {
+    up: f64,
+    dn: f64,
+    barsSincePivot: usize,
+    pivot: f64,
+    barIdx: usize,
+    cur_outZigZag: f64,
+    optInMinTrendLength: i32,
+    trend: i32,
+    cur_outTrend: i32,
+    cur_outPivotIdx: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct ZigzagStreamState {
     optInMinTrendLength: i32,

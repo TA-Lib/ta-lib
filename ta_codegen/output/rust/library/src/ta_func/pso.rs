@@ -600,6 +600,31 @@ pub struct PsoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PsoStreamState {
+    emaK: f64,
+    emaBeta: f64,
+    x_inHigh: Vec<f64>,
+    highest: f64,
+    x_inLow: Vec<f64>,
+    lowest: f64,
+    x_inClose: Vec<f64>,
+    ema1: f64,
+    _pad0: u64,
+    ema2: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    lowestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PsoStreamState {
     emaK: f64,
@@ -1048,6 +1073,10 @@ impl Core {
             x_inHigh,
             x_inLow,
             x_inClose,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(PsoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

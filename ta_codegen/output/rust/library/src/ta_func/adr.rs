@@ -332,6 +332,19 @@ pub struct AdrStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AdrStreamState {
+    periodTotal: f64,
+    ringPos_trailingIdx: usize,
+    cur_outReal: f64,
+    ringCap_trailingIdx: usize,
+    ring_trailingIdx_derived: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AdrStreamState {
     optInTimePeriod: i32,

@@ -393,6 +393,21 @@ pub struct KcStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KcStreamState {
+    optInNbDev: f64,
+    _pad0: u64,
+    cur_outRealUpperBand: f64,
+    cur_outRealMiddleBand: f64,
+    cur_outRealLowerBand: f64,
+    sub0: TyppriceStream,
+    sub1: AtrStream,
+    sub2: EmaStream,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KcStreamState {
     optInNbDev: f64,
@@ -573,6 +588,8 @@ impl Core {
             sub0,
             sub1,
             sub2,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         state.cur_outRealUpperBand = sc_outRealUpperBand[*outNBElement - 1];
         state.cur_outRealMiddleBand = sc_outRealMiddleBand[*outNBElement - 1];

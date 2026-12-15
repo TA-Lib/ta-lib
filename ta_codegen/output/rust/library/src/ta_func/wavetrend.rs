@@ -650,18 +650,22 @@ pub struct WavetrendStream {
 #[derive(Debug, Clone)]
 struct WavetrendStreamState {
     prevAp: f64,
-    cb_wtBuffer: Vec<f64>,
+    wtBuffer_Idx: usize,
     k1: f64,
     beta1: f64,
     k2: f64,
     beta2: f64,
-    esa: f64,
-    d: f64,
-    wt1: f64,
-    prevEsa: f64,
-    sumSignal: f64,
-    wtBuffer_Idx: usize,
     maxIdx_wtBuffer: usize,
+    esa: f64,
+    cb_wtBuffer: Vec<f64>,
+    d: f64,
+    _pad0: u64,
+    wt1: f64,
+    _pad1: u64,
+    prevEsa: f64,
+    _pad2: u64,
+    sumSignal: f64,
+    _pad3: u64,
     cur_outWT1: f64,
     cur_outWT2: f64,
     optInSignalPeriod: i32,
@@ -1088,6 +1092,14 @@ impl Core {
             cur_outWT1: outWT1[(*outNBElement - 1) * outStride],
             cur_outWT2: outWT2[(*outNBElement - 1) * outStride],
             cb_wtBuffer: wtBuffer,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(WavetrendStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

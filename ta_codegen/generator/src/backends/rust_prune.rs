@@ -1,6 +1,7 @@
 //! Tidies the locals of an emitted Rust file: drops the locals, fields and
 //! stores nothing reads and the blocks that leaves empty, a `mut` nothing
-//! needs, and redundant parentheses. A declaration and its initial value stay
+//! needs, and redundant parentheses, and lays each aarch64-only state struct
+//! out again over the fields left. A declaration and its initial value stay
 //! as emitted.
 //!
 //! Line-based, over the emitter's own layout: one statement per line, space
@@ -10,7 +11,7 @@
 //! values without a compile error when misjudged, so each fires only on a form
 //! it recognises and keeps anything else.
 
-use super::rust_stream::{is_real, STATE_PAD};
+use super::rust_stream::{aarch64_layout, is_pad, is_real, AARCH64};
 
 const ASSIGN_OPS: &[&str] = &["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
 
@@ -668,11 +669,6 @@ fn entry_value<'a>(entry: &'a str, field: &str) -> Option<&'a str> {
 /// Drops one field of a private struct that nothing reads, with the entry
 /// every literal of the struct gives it; `false` when there is none left.
 fn drop_unread_field(lines: &mut Vec<String>) -> bool {
-    // The pad is judged last: what follows it is settled only once no other member can go.
-    drop_member(lines, false) || drop_member(lines, true)
-}
-
-fn drop_member(lines: &mut Vec<String>, pad: bool) -> bool {
     for k in 0..lines.len() {
         let Some(sname) = lines[k].strip_prefix("struct ").and_then(|r| r.strip_suffix(" {")) else { continue };
         let close = (k + 1..lines.len()).find(|&j| lines[j] == "}").unwrap_or(lines.len());
@@ -684,17 +680,9 @@ fn drop_member(lines: &mut Vec<String>, pad: bool) -> bool {
             })
         };
         for f in k + 1..close {
-            let Some((field, ty)) = member(&lines[f]) else { continue };
-            let is_pad = (field.as_str(), ty.as_str()) == STATE_PAD;
-            if is_pad != pad {
-                continue;
-            }
-            let keep = if is_pad {
-                (f + 1..close).find_map(|j| member(&lines[j])).is_some_and(|(_, t)| is_real(&t))
-            } else {
-                // A leading `_` declares a member nothing is meant to read.
-                field.is_empty() || field.starts_with('_') || !field.chars().all(is_ident_char) || read(&field)
-            };
+            let Some((field, _)) = member(&lines[f]) else { continue };
+            // A leading `_` declares a member nothing is meant to read.
+            let keep = field.is_empty() || field.starts_with('_') || !field.chars().all(is_ident_char) || read(&field);
             if keep {
                 continue;
             }
@@ -758,6 +746,132 @@ fn drop_member(lines: &mut Vec<String>, pad: bool) -> bool {
         }
     }
     false
+}
+
+/// The head of the declaration of a struct whose attributes include `cfg`.
+fn decl_under(lines: &[String], cfg: &str) -> Vec<usize> {
+    (0..lines.len())
+        .filter(|&k| lines[k].starts_with("struct ") && lines[..k].iter().rev().take_while(|l| l.starts_with("#[")).any(|l| l == cfg))
+        .collect()
+}
+
+/// `(comment lines, name, type)` of each member of the struct declared at `k`.
+fn decl_members(lines: &[String], k: usize) -> Vec<(Vec<String>, String, String)> {
+    let mut out = Vec::new();
+    let mut notes = Vec::new();
+    for line in lines[k + 1..].iter().take_while(|l| *l != "}") {
+        if trim_lead(line).starts_with("//") {
+            notes.push(line.clone());
+            continue;
+        }
+        let (n, t) = line.trim().strip_suffix(',').and_then(|d| d.split_once(": ")).unwrap_or_else(|| panic!("not a member: {line}"));
+        out.push((std::mem::take(&mut notes), n.to_string(), t.to_string()));
+    }
+    out
+}
+
+/// The head line of each aarch64-only struct, with its groups of reals: each
+/// run of reals side by side, in order. `aarch64_layout` keeps every group in
+/// one run and puts a member between two, so the runs are the groups exactly
+/// until a member goes: a dropped separator would merge two runs.
+fn aarch64_groups(lines: &[String]) -> Vec<(String, Vec<Vec<String>>)> {
+    decl_under(lines, &format!("#[cfg({AARCH64})]"))
+        .into_iter()
+        .map(|k| {
+            let mut groups: Vec<Vec<String>> = vec![Vec::new()];
+            for (_, n, t) in decl_members(lines, k) {
+                if is_real(&t) {
+                    groups.last_mut().unwrap_or_else(|| unreachable!()).push(n);
+                } else if groups.last().is_some_and(|g| !g.is_empty()) {
+                    groups.push(Vec::new());
+                }
+            }
+            groups.retain(|g| !g.is_empty());
+            (lines[k].clone(), groups)
+        })
+        .collect()
+}
+
+/// Lays each aarch64-only struct out again over the members its declaration
+/// for other targets kept, and gives each of its literals the pads it then
+/// declares; where the reals left form one group, one declaration serves.
+fn relayout(lines: &mut Vec<String>, all_groups: &[(String, Vec<Vec<String>>)]) {
+    let (arm_cfg, other_cfg) = (format!("#[cfg({AARCH64})]"), format!("#[cfg(not({AARCH64}))]"));
+    for (head, groups) in all_groups {
+        let at = |cfg: &str| *decl_under(lines, cfg).iter().find(|&&k| lines[k] == *head).unwrap_or_else(|| panic!("one declaration of `{head}`"));
+        let (arm, other) = (at(&arm_cfg), at(&other_cfg));
+        let kept = decl_members(lines, other);
+        let close = arm + 1 + lines[arm + 1..].iter().position(|l| l == "}").unwrap_or(0);
+        let pads = |members: &[(String, String)]| -> Vec<String> { members.iter().filter(|(n, t)| is_pad(n, t)).map(|(n, _)| n.clone()).collect() };
+        let was: Vec<(String, String)> = decl_members(lines, arm).into_iter().map(|(_, n, t)| (n, t)).collect();
+        let old_pads = pads(&was);
+        let groups: Vec<Vec<(String, String)>> = groups
+            .iter()
+            .map(|g| g.iter().filter_map(|n| kept.iter().find(|(_, m, _)| m == n).map(|(_, m, t)| (m.clone(), t.clone()))).collect::<Vec<_>>())
+            .filter(|g| !g.is_empty())
+            .collect();
+        if groups.len() < 2 {
+            let attrs = |k: usize| k - lines[..k].iter().rev().take_while(|l| l.starts_with("#[")).count();
+            let cfg_at = (attrs(other)..other).find(|&j| lines[j] == other_cfg).unwrap_or(other);
+            let start = attrs(arm);
+            let end = if lines.get(close + 1).is_some_and(String::is_empty) { close + 2 } else { close + 1 };
+            lines.remove(cfg_at);
+            lines.drain(start..end);
+            if !old_pads.is_empty() {
+                pad_literals(lines, head, &[]);
+            }
+            continue;
+        }
+        let rest: Vec<(String, String)> = kept.iter().filter(|(_, _, t)| !is_real(t)).map(|(_, n, t)| (n.clone(), t.clone())).collect();
+        let order = aarch64_layout(&groups, &rest);
+        let new_pads = pads(&order);
+        let mut body = Vec::new();
+        for (n, t) in &order {
+            body.extend(kept.iter().filter(|(_, m, _)| m == n).flat_map(|(notes, _, _)| notes.iter().cloned()));
+            body.push(format!("    {n}: {t},"));
+        }
+        lines.splice(arm + 1..close, body);
+        if old_pads != new_pads {
+            pad_literals(lines, head, &new_pads);
+        }
+    }
+}
+
+/// Gives every literal of the struct declared by `head` exactly `pads`, under
+/// the aarch64 cfg, as its last entries.
+fn pad_literals(lines: &mut Vec<String>, head: &str, pads: &[String]) {
+    let sname = head.trim_start_matches("struct ").trim_end_matches(" {");
+    let cfg = format!("#[cfg({AARCH64})]");
+    let mut j = 0;
+    while j < lines.len() {
+        let l = &lines[j];
+        let opens = !l.starts_with("struct ") && positions(l, sname).into_iter().any(|at| l[at + sname.len()..].starts_with(" {"));
+        if !opens {
+            j += 1;
+            continue;
+        }
+        assert!(l.trim_end().ends_with('{'), "a one-line literal of `{sname}`, whose pads differ by target: {l}");
+        let inner = indent_of(l) + 4;
+        let end = (j + 1..lines.len()).find(|&e| indent_of(&lines[e]) < inner && trim_lead(&lines[e]).starts_with('}')).unwrap_or(lines.len());
+        let mut e = j + 1;
+        let mut end = end;
+        while e < end {
+            let pad_entry = indent_of(&lines[e]) == inner
+                && lines[e].trim() == cfg
+                && lines.get(e + 1).and_then(|n| n.trim().strip_suffix(": 0,")).is_some_and(|n| is_pad(n, "u64"));
+            if pad_entry {
+                lines.drain(e..e + 2);
+                end -= 2;
+            } else {
+                e += 1;
+            }
+        }
+        let ind = " ".repeat(inner);
+        let entries: Vec<String> = pads.iter().flat_map(|p| [format!("{ind}{cfg}"), format!("{ind}{p}: 0,")]).collect();
+        let added = entries.len();
+        lines.splice(end..end, entries);
+        j = end + added + 1;
+    }
 }
 
 /// `line` with string and char literal contents and any comment blanked to
@@ -1174,7 +1288,9 @@ fn misplaced_line(lines: &[String]) -> Option<usize> {
 #[must_use]
 pub fn tidy(src: &str) -> String {
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let groups = aarch64_groups(&lines);
     while drop_unread_field(&mut lines) {}
+    relayout(&mut lines, &groups);
     if let Some(k) = misplaced_line(&lines) {
         let from = k.saturating_sub(3);
         panic!("emitted Rust is indented against its braces at line {}:\n{}", k + 1, lines[from..(k + 2).min(lines.len())].join("\n"));
@@ -1438,16 +1554,41 @@ mod tests {
     }
 
     #[test]
-    fn the_state_pad_stays_only_where_a_real_follows_it_once_unread_fields_are_gone() {
-        let src = "#[cfg(target_arch = \"aarch64\")]\nstruct S {\n    a: f64,\n    _pad: u64,\n    n: usize,\n    b: f64,\n}\n\n\
-                   #[cfg(not(target_arch = \"aarch64\"))]\nstruct S {\n    a: f64,\n    b: f64,\n    n: usize,\n}\n\n\
-                   fn f() -> f64 {\n    let s = S {\n        a: 1.0,\n        #[cfg(target_arch = \"aarch64\")]\n        _pad: 0,\n        n: 0,\n        b: 2.0,\n    };\n    return s.a + s.b;\n}\n";
-        assert_eq!(tidy(src), src.replace("    n: usize,\n", "").replace("        n: 0,\n", ""));
-        let src = src.replace("s.a + s.b", "s.a + s.b + s.n as f64");
-        assert_eq!(
-            tidy(&src),
-            src.replace("    _pad: u64,\n", "").replace("        #[cfg(target_arch = \"aarch64\")]\n        _pad: 0,\n", "")
-        );
+    fn the_aarch64_layout_is_laid_out_again_over_the_members_left_by_group() {
+        let state = |arm: &str, other: &str, pads: &str| {
+            let member = |m: &str| match m {
+                "n" => "    n: usize,\n".to_string(),
+                p if p.starts_with('_') => format!("    {p}: u64,\n"),
+                r => format!("    {r}: f64,\n"),
+            };
+            let entry = |m: &str| format!("        {m}: {},\n", if m == "n" { "0" } else { "1.0" });
+            let reads: Vec<String> = other.chars().map(|m| if m == 'n' { "s.n as f64".to_string() } else { format!("s.{m}") }).collect();
+            format!(
+                "#[cfg(target_arch = \"aarch64\")]\n#[repr(C)]\nstruct S {{\n{}}}\n\n#[cfg(not(target_arch = \"aarch64\"))]\nstruct S {{\n{}}}\n\n\
+                 fn f() -> f64 {{\n    let s = S {{\n{}{}    }};\n    return {};\n}}\n",
+                arm.split(' ').map(member).collect::<String>(),
+                other.chars().map(|m| member(&m.to_string())).collect::<String>(),
+                other.chars().map(|m| entry(&m.to_string())).collect::<String>(),
+                pads.split_whitespace().map(|p| ["        #[cfg(target_arch = \"aarch64\")]\n        ", p, ": 0,\n"].concat()).collect::<String>(),
+                reads.join(" + "),
+            )
+        };
+        let src = state("a n b _pad0 c", "abnc", "_pad0");
+        assert_eq!(tidy(&src), src);
+        for (gone, arm, other, pads) in [
+            ("n", "a _pad0 b _pad1 c", "abc", "_pad0 _pad1"),
+            ("b", "a n c", "anc", ""),
+            ("a", "b n c", "bnc", ""),
+        ] {
+            let unread = src.replace(&format!(" + s.{gone} as f64"), "").replace(&format!("s.{gone} + "), "");
+            assert_eq!(tidy(&unread), state(arm, other, pads), "{gone} unread");
+        }
+        // `a` and `b` share a group: the group survives its separator's going.
+        let grouped = state("a b n c", "abnc", "");
+        assert_eq!(tidy(&grouped), grouped);
+        assert_eq!(tidy(&grouped.replace(" + s.n as f64", "")), state("a b _pad0 c", "abc", "_pad0"));
+        let one_real = src.replace("s.a + s.b + s.n as f64 + s.c", "s.a + s.n as f64");
+        assert_eq!(tidy(&one_real), "struct S {\n    a: f64,\n    n: usize,\n}\n\nfn f() -> f64 {\n    let s = S {\n        a: 1.0,\n        n: 0,\n    };\n    return s.a + s.n as f64;\n}\n");
     }
 
     #[test]
