@@ -487,11 +487,9 @@ export function hmaPositional(
 }
 
 /**
- * Hull Moving Average, published by Alan Hull in 2005: a moving average built to
- * track price with far less lag than an [`SMA`](https://ta-lib.org/functions/sma),
- * [`WMA`](https://ta-lib.org/functions/wma) or
- * [`EMA`](https://ta-lib.org/functions/ema) of the same length while staying
- * smooth. It first removes lag by doubling a half-period
+ * HMA is a smooth moving average designed to follow price with less lag than
+ * conventional moving averages. Alan Hull published the Hull Moving Average in 2005.
+ * It first removes lag by doubling a half-period
  * [`WMA`](https://ta-lib.org/functions/wma) and subtracting the full-period one —
  * extrapolating the average toward current price — then smooths that de-lagged
  * series with a final WMA over the square root of the period. HMA is also

@@ -1,11 +1,11 @@
 ---
 title: "Elder Ray Index (Bull Power / Bear Power) (ERI)"
-description: "Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from Trading for a Living (1993) — how far the bar's high and low sit from an EMA of the…"
+description: "ERI measures bull and bear power as each bar's high and low relative to an EMA of the close."
 ---
 
 ## Summary
 
-Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from *Trading for a Living* (1993) — how far the bar's high and low sit from an EMA of the close. Bulls strong enough to push the high above the average read as positive Bull Power; bears dragging the low below it read as negative Bear Power.
+ERI measures bull and bear power as each bar's high and low relative to an EMA of the close. Alexander Elder introduced this Bull Power / Bear Power pair as the Elder Ray Index in *Trading for a Living* (1993). Bulls strong enough to push the high above the average read as positive Bull Power; bears dragging the low below it read as negative Bear Power.
 
 ## Chart
 

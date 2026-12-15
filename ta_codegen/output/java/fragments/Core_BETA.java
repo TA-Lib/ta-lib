@@ -639,11 +639,11 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Beta: the slope of a least-squares linear regression of one series'
-    * percentage returns (y, from inReal1) against another's (x, from inReal0)
-    * over a rolling window. Measures how much a security moves relative to a
-    * market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-    * more volatile.
+    * Beta measures how much one series moves relative to another by regressing
+    * their percentage returns over a rolling window. It is the slope of the
+    * least-squares regression of {@code inReal1} returns against
+    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
+    * volatile, &gt; 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>
@@ -708,11 +708,11 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Beta: the slope of a least-squares linear regression of one series'
-    * percentage returns (y, from inReal1) against another's (x, from inReal0)
-    * over a rolling window. Measures how much a security moves relative to a
-    * market index. Beta = 1 moves with the index; &lt; 1 less volatile, &gt; 1
-    * more volatile.
+    * Beta measures how much one series moves relative to another by regressing
+    * their percentage returns over a rolling window. It is the slope of the
+    * least-squares regression of {@code inReal1} returns against
+    * {@code inReal0} returns. Beta = 1 moves with the index; &lt; 1 less
+    * volatile, &gt; 1 more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
     * <p><b>Notes</b>

@@ -413,12 +413,12 @@ func (c *Core) HMADisplayShift(optInTimePeriod, outputIdx int) (int, error) {
 
 // HMA computes the Hull Moving Average over bars startIdx through endIdx.
 //
-// Hull Moving Average, published by Alan Hull in 2005: a moving average built
-// to track price with far less lag than an [Core.SMA], [Core.WMA] or [Core.EMA]
-// of the same length while staying smooth. It first removes lag by doubling a
-// half-period [Core.WMA] and subtracting the full-period one — extrapolating
-// the average toward current price — then smooths that de-lagged series with a
-// final WMA over the square root of the period.
+// HMA is a smooth moving average designed to follow price with less lag than
+// conventional moving averages. Alan Hull published the Hull Moving Average in
+// 2005. It first removes lag by doubling a half-period [Core.WMA] and
+// subtracting the full-period one — extrapolating the average toward current
+// price — then smooths that de-lagged series with a final WMA over the square
+// root of the period.
 //
 // Formula and more info at https://ta-lib.org/functions/hma.
 //

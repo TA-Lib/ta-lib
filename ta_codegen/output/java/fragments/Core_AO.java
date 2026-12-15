@@ -279,18 +279,18 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Bill Williams' Awesome Oscillator (<i>New Trading Dimensions</i>, 1998):
-    * market momentum read as the spread between a short and a long simple
-    * moving average of the median price. It contrasts what the recent bars have
-    * done against a longer stretch of the same market, using the bar midpoint
-    * rather than the close so that intrabar range, not the settle, drives the
-    * reading. Above zero the short window sits higher than the long one and
-    * momentum is with the bulls; below zero it is with the bears. It is drawn
-    * as a zero-centred histogram, and the readings that get traded are the
-    * zero-line crossings, the twin-peaks divergence, and the run of consecutive
-    * same-side bars — which is why the sign and the bar-to-bar change matter
-    * more than the level. The oscillator is the first leg of Williams'
-    * Profitunity system, alongside the Alligator and the
+    * AO measures market momentum as the spread between short and long simple
+    * moving averages of the median price. Bill Williams introduced the Awesome
+    * Oscillator in <i>New Trading Dimensions</i> (1998). It contrasts what the
+    * recent bars have done against a longer stretch of the same market, using
+    * the bar midpoint rather than the close so that intrabar range, not the
+    * settle, drives the reading. Above zero the short window sits higher than
+    * the long one and momentum is with the bulls; below zero it is with the
+    * bears. It is drawn as a zero-centred histogram, and the readings that get
+    * traded are the zero-line crossings, the twin-peaks divergence, and the run
+    * of consecutive same-side bars — which is why the sign and the bar-to-bar
+    * change matter more than the level. The oscillator is the first leg of
+    * Williams' Profitunity system, alongside the Alligator and the
     * Accelerator/Decelerator (<a
     * href="https://ta-lib.org/functions/ac">{@code AC}</a>).
     * <p>Formula and more info at <a
@@ -355,18 +355,18 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Bill Williams' Awesome Oscillator (<i>New Trading Dimensions</i>, 1998):
-    * market momentum read as the spread between a short and a long simple
-    * moving average of the median price. It contrasts what the recent bars have
-    * done against a longer stretch of the same market, using the bar midpoint
-    * rather than the close so that intrabar range, not the settle, drives the
-    * reading. Above zero the short window sits higher than the long one and
-    * momentum is with the bulls; below zero it is with the bears. It is drawn
-    * as a zero-centred histogram, and the readings that get traded are the
-    * zero-line crossings, the twin-peaks divergence, and the run of consecutive
-    * same-side bars — which is why the sign and the bar-to-bar change matter
-    * more than the level. The oscillator is the first leg of Williams'
-    * Profitunity system, alongside the Alligator and the
+    * AO measures market momentum as the spread between short and long simple
+    * moving averages of the median price. Bill Williams introduced the Awesome
+    * Oscillator in <i>New Trading Dimensions</i> (1998). It contrasts what the
+    * recent bars have done against a longer stretch of the same market, using
+    * the bar midpoint rather than the close so that intrabar range, not the
+    * settle, drives the reading. Above zero the short window sits higher than
+    * the long one and momentum is with the bulls; below zero it is with the
+    * bears. It is drawn as a zero-centred histogram, and the readings that get
+    * traded are the zero-line crossings, the twin-peaks divergence, and the run
+    * of consecutive same-side bars — which is why the sign and the bar-to-bar
+    * change matter more than the level. The oscillator is the first leg of
+    * Williams' Profitunity system, alongside the Alligator and the
     * Accelerator/Decelerator (<a
     * href="https://ta-lib.org/functions/ac">{@code AC}</a>).
     * <p>Formula and more info at <a
