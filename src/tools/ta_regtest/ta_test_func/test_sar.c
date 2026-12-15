@@ -25,6 +25,7 @@
 /**** Headers ****/
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 #include "ta_test_priv.h"
 #include "ta_test_func.h"
@@ -68,6 +69,7 @@ typedef struct
 /**** Local functions declarations.    ****/
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test );
+static ErrorNumber do_test_sarext( const TA_Test *test );
 
 /**** Local variables definitions.     ****/
 
@@ -127,6 +129,14 @@ ErrorNumber test_func_sar( TA_History *history )
       if( retValue != 0 )
       {
          printf( "%s Failed Test #%d (Code=%d)\n", __FILE__,
+                 i, retValue );
+         return retValue;
+      }
+
+      retValue = do_test_sarext( &tableTest[i] );
+      if( retValue != 0 )
+      {
+         printf( "%s Failed SAREXT Test #%d (Code=%d)\n", __FILE__,
                  i, retValue );
          return retValue;
       }
@@ -271,6 +281,64 @@ static ErrorNumber do_test( const TA_History *history,
    errNb = checkDataSame( gBuffer[1].in, lowPtr, nbPriceBar);
    if( errNb != TA_TEST_PASS )
       return errNb;
+
+   return TA_TEST_PASS;
+}
+
+/* SAREXT set up as SAR: same magnitudes, negative while short. */
+static ErrorNumber do_test_sarext( const TA_Test *test )
+{
+   TA_RetCode retCode;
+   ErrorNumber errNb;
+   TA_Integer outBegIdx;
+   TA_Integer outNbElement;
+   TA_Integer i;
+   const double optParams[8] = { 0.0, 0.0,
+                                 test->optInAcceleration, test->optInAcceleration, test->optInMaximum,
+                                 test->optInAcceleration, test->optInAcceleration, test->optInMaximum };
+
+   clearAllBuffers();
+   setInputBuffer( 0, wilderHigh, WILDER_NB_BAR );
+   setInputBuffer( 1, wilderLow,  WILDER_NB_BAR );
+
+   retCode = TA_SAREXT( test->startIdx,
+                        test->endIdx,
+                        gBuffer[0].in,
+                        gBuffer[1].in,
+                        optParams[0], optParams[1],
+                        optParams[2], optParams[3], optParams[4],
+                        optParams[5], optParams[6], optParams[7],
+                        &outBegIdx,
+                        &outNbElement,
+                        gBuffer[0].out0 );
+
+   if( server_verify_active() )
+   {
+      errNb = server_verify("SAREXT", test->startIdx, test->endIdx, WILDER_NB_BAR,
+                            retCode, outBegIdx, outNbElement,
+                            (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in, NULL },
+                            optParams, 8,
+                            (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL);
+      if( errNb != TA_TEST_PASS ) return errNb;
+   }
+
+   /* Wilder's example is long at output 0, short at 35, long again at 36. */
+   if( retCode == TA_SUCCESS && outNbElement == test->expectedNbElement )
+   {
+      if( !(gBuffer[0].out0[0] > 0.0) ||
+          !(gBuffer[0].out0[35] < 0.0) ||
+          !(gBuffer[0].out0[36] > 0.0) )
+      {
+         printf( "SAREXT sign: out[0]=%g out[35]=%g out[36]=%g\n",
+                 gBuffer[0].out0[0], gBuffer[0].out0[35], gBuffer[0].out0[36] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   for( i=0; i < outNbElement; i++ )
+      gBuffer[0].out1[i] = fabs( gBuffer[0].out0[i] );
+
+   CHECK_EXPECTED_VALUE( gBuffer[0].out1, 0 );
 
    return TA_TEST_PASS;
 }
