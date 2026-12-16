@@ -976,9 +976,7 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       int ringPosL_trailingIdxHalf;
       int ringCapL_trailingIdxFull;
       int ringCapL_trailingIdxHalf;
-      double periodSumSqrt;
 
-      periodSumSqrt = sp->periodSumSqrt;
       sp->win_jFull_inReal[sp->winPos_jFull] = inReal;
       sp->win_jHalf_inReal[sp->winPos_jHalf] = inReal;
       tempReal = inReal;
@@ -1004,10 +1002,15 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
          sp->periodSumFull = windowSum;
       } else 
       {
+         /* Each stage steps its total itself and divides a copy: a C# stream
+          * reloads a total it divides after this branch, and a stepped copy
+          * lengthens the open loop's chain.
+          */
          sp->periodSumFull -= sp->periodSubFull - tempReal * sp->optInTimePeriod;
+         windowSum = sp->periodSumFull;
          sp->periodSubFull += tempReal - tempReal2;
       }
-      fullOut = sp->periodSumFull / sp->dividerFull;
+      fullOut = windowSum / sp->dividerFull;
       tempReal2 = sp->ring_trailingIdxHalf_inReal[sp->ringPos_trailingIdxHalf];
       sp->barsUntilAnchorHalf -= 1;
       if( TA_UNLIKELY(sp->barsUntilAnchorHalf <= 0) )
@@ -1028,9 +1031,10 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       } else 
       {
          sp->periodSumHalf -= sp->subHalf - tempReal * sp->halfPeriod;
+         windowSum = sp->periodSumHalf;
          sp->subHalf += tempReal - tempReal2;
       }
-      halfOut = sp->periodSumHalf / sp->dividerHalf;
+      halfOut = windowSum / sp->dividerHalf;
       diffReal = 2.0 * halfOut - fullOut;
       /* The outer WMA consumes a DERIVED series that is never
        * materialised, so its rescan walks the de-lag ring: the slots after
@@ -1042,8 +1046,8 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       if( TA_UNLIKELY(sp->barsUntilAnchorSqrt <= 0) )
       {
          sp->barsUntilAnchorSqrt = 6 * sp->sqrtPeriod;
-         sp->periodSubSqrt = 0.0;
-         periodSumSqrt = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          ringWalk = sp->dRing_Idx;
          for( q = 1; q < sp->ringSize; q += 1 )
@@ -1054,15 +1058,18 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
                ringWalk = 0;
             }
             tempReal2 = sp->cb_dRing[ringWalk];
-            sp->periodSubSqrt += tempReal2;
-            periodSumSqrt += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
-         sp->periodSubSqrt += diffReal;
-         periodSumSqrt += diffReal * sp->sqrtPeriod;
+         windowSub += diffReal;
+         windowSum += diffReal * sp->sqrtPeriod;
+         sp->periodSubSqrt = windowSub;
+         sp->periodSumSqrt = windowSum;
       } else 
       {
-         periodSumSqrt -= sp->periodSubSqrt - diffReal * sp->sqrtPeriod;
+         sp->periodSumSqrt -= sp->periodSubSqrt - diffReal * sp->sqrtPeriod;
+         windowSum = sp->periodSumSqrt;
          sp->periodSubSqrt += diffReal - sp->cb_dRing[sp->dRing_Idx];
       }
       sp->cb_dRing[sp->dRing_Idx] = diffReal;
@@ -1071,7 +1078,7 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       {
          sp->dRing_Idx = 0;
       }
-      *outReal= periodSumSqrt / sp->dividerSqrt;
+      *outReal= windowSum / sp->dividerSqrt;
       sp->cur_outReal = *outReal;
       ringCapL_trailingIdxFull = sp->ringCap_trailingIdxFull;
       ringPosL_trailingIdxFull = sp->ringPos_trailingIdxFull;
@@ -1101,7 +1108,6 @@ static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *ou
       {
          sp->winPos_jHalf = 0;
       }
-      sp->periodSumSqrt = periodSumSqrt;
    }
 }
 
@@ -1507,10 +1513,15 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
             periodSumFull = windowSum;
          } else 
          {
+            /* Each stage steps its total itself and divides a copy: a C# stream
+             * reloads a total it divides after this branch, and a stepped copy
+             * lengthens the open loop's chain.
+             */
             periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
+            windowSum = periodSumFull;
             periodSubFull += tempReal - tempReal2;
          }
-         fullOut = periodSumFull / dividerFull;
+         fullOut = windowSum / dividerFull;
          tempReal2 = inReal[trailingIdxHalf];
          trailingIdxHalf += 1;
          barsUntilAnchorHalf -= 1;
@@ -1532,9 +1543,10 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
          } else 
          {
             periodSumHalf -= subHalf - tempReal * halfPeriod;
+            windowSum = periodSumHalf;
             subHalf += tempReal - tempReal2;
          }
-         halfOut = periodSumHalf / dividerHalf;
+         halfOut = windowSum / dividerHalf;
          diffReal = 2.0 * halfOut - fullOut;
          /* The outer WMA consumes a DERIVED series that is never
           * materialised, so its rescan walks the de-lag ring: the slots after
@@ -1546,8 +1558,8 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
          if( TA_UNLIKELY(barsUntilAnchorSqrt <= 0) )
          {
             barsUntilAnchorSqrt = 6 * sqrtPeriod;
-            periodSubSqrt = 0.0;
-            periodSumSqrt = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             ringWalk = dRing_Idx;
             for( q = 1; q < ringSize; q += 1 )
@@ -1558,21 +1570,24 @@ static TA_OPEN_INLINE TA_RetCode TA_HMA_OpenBody( struct TA_HMA_Stream **stream,
                   ringWalk = 0;
                }
                tempReal2 = dRing[ringWalk];
-               periodSubSqrt += tempReal2;
-               periodSumSqrt += tempReal2 * rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2 * rw;
                rw += 1;
             }
-            periodSubSqrt += diffReal;
-            periodSumSqrt += diffReal * sqrtPeriod;
+            windowSub += diffReal;
+            windowSum += diffReal * sqrtPeriod;
+            periodSubSqrt = windowSub;
+            periodSumSqrt = windowSum;
          } else 
          {
             periodSumSqrt -= periodSubSqrt - diffReal * sqrtPeriod;
+            windowSum = periodSumSqrt;
             periodSubSqrt += diffReal - dRing[dRing_Idx];
          }
          dRing[dRing_Idx] = diffReal;
          dRing_Idx++;
          if( dRing_Idx > maxIdx_dRing ) dRing_Idx = 0;
-         outReal[outIdx++ * outStride] = periodSumSqrt / dividerSqrt;
+         outReal[outIdx++ * outStride] = windowSum / dividerSqrt;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;
@@ -1869,10 +1884,15 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
          periodSumFull = windowSum;
       } else 
       {
+         /* Each stage steps its total itself and divides a copy: a C# stream
+          * reloads a total it divides after this branch, and a stepped copy
+          * lengthens the open loop's chain.
+          */
          periodSumFull -= periodSubFull - tempReal * sp->optInTimePeriod;
+         windowSum = periodSumFull;
          periodSubFull += tempReal - tempReal2;
       }
-      fullOut = periodSumFull / sp->dividerFull;
+      fullOut = windowSum / sp->dividerFull;
       tempReal2 = ring_trailingIdxHalf_inReal[sp->ringPos_trailingIdxHalf];
       barsUntilAnchorHalf -= 1;
       if( barsUntilAnchorHalf <= 0 )
@@ -1893,9 +1913,10 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       } else 
       {
          periodSumHalf -= subHalf - tempReal * sp->halfPeriod;
+         windowSum = periodSumHalf;
          subHalf += tempReal - tempReal2;
       }
-      halfOut = periodSumHalf / sp->dividerHalf;
+      halfOut = windowSum / sp->dividerHalf;
       diffReal = 2.0 * halfOut - fullOut;
       /* The outer WMA consumes a DERIVED series that is never
        * materialised, so its rescan walks the de-lag ring: the slots after
@@ -1907,8 +1928,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       if( barsUntilAnchorSqrt <= 0 )
       {
          barsUntilAnchorSqrt = 6 * sp->sqrtPeriod;
-         periodSubSqrt = 0.0;
-         periodSumSqrt = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          ringWalk = dRing_Idx;
          for( q = 1; q < sp->ringSize; q += 1 )
@@ -1919,15 +1940,18 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
                ringWalk = 0;
             }
             tempReal2 = cb_dRing[ringWalk];
-            periodSubSqrt += tempReal2;
-            periodSumSqrt += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
-         periodSubSqrt += diffReal;
-         periodSumSqrt += diffReal * sp->sqrtPeriod;
+         windowSub += diffReal;
+         windowSum += diffReal * sp->sqrtPeriod;
+         periodSubSqrt = windowSub;
+         periodSumSqrt = windowSum;
       } else 
       {
          periodSumSqrt -= periodSubSqrt - diffReal * sp->sqrtPeriod;
+         windowSum = periodSumSqrt;
          periodSubSqrt += diffReal - cb_dRing[dRing_Idx];
       }
       dRing_Idx = dRing_Idx + 1;
@@ -1935,7 +1959,7 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       {
          dRing_Idx = 0;
       }
-      *outReal= periodSumSqrt / sp->dividerSqrt;
+      *outReal= windowSum / sp->dividerSqrt;
    }
    return TA_SUCCESS;
 }
@@ -1996,9 +2020,7 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       double windowSub;
       double windowSum;
       double rw;
-      double periodSumSqrt;
 
-      periodSumSqrt = sp->periodSumSqrt;
       tempReal = inReal;
       tempReal2 = tape[(tapeBase - sp->ringCap_trailingIdxFull) & tapeMask];
       sp->barsUntilAnchorFull -= 1;
@@ -2022,10 +2044,15 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
          sp->periodSumFull = windowSum;
       } else 
       {
+         /* Each stage steps its total itself and divides a copy: a C# stream
+          * reloads a total it divides after this branch, and a stepped copy
+          * lengthens the open loop's chain.
+          */
          sp->periodSumFull -= sp->periodSubFull - tempReal * sp->optInTimePeriod;
+         windowSum = sp->periodSumFull;
          sp->periodSubFull += tempReal - tempReal2;
       }
-      fullOut = sp->periodSumFull / sp->dividerFull;
+      fullOut = windowSum / sp->dividerFull;
       tempReal2 = tape[(tapeBase - sp->ringCap_trailingIdxHalf) & tapeMask];
       sp->barsUntilAnchorHalf -= 1;
       if( TA_UNLIKELY(sp->barsUntilAnchorHalf <= 0) )
@@ -2046,9 +2073,10 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       } else 
       {
          sp->periodSumHalf -= sp->subHalf - tempReal * sp->halfPeriod;
+         windowSum = sp->periodSumHalf;
          sp->subHalf += tempReal - tempReal2;
       }
-      halfOut = sp->periodSumHalf / sp->dividerHalf;
+      halfOut = windowSum / sp->dividerHalf;
       diffReal = 2.0 * halfOut - fullOut;
       /* The outer WMA consumes a DERIVED series that is never
        * materialised, so its rescan walks the de-lag ring: the slots after
@@ -2060,8 +2088,8 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       if( TA_UNLIKELY(sp->barsUntilAnchorSqrt <= 0) )
       {
          sp->barsUntilAnchorSqrt = 6 * sp->sqrtPeriod;
-         sp->periodSubSqrt = 0.0;
-         periodSumSqrt = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          ringWalk = sp->dRing_Idx;
          for( q = 1; q < sp->ringSize; q += 1 )
@@ -2072,15 +2100,18 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
                ringWalk = 0;
             }
             tempReal2 = sp->cb_dRing[ringWalk];
-            sp->periodSubSqrt += tempReal2;
-            periodSumSqrt += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
-         sp->periodSubSqrt += diffReal;
-         periodSumSqrt += diffReal * sp->sqrtPeriod;
+         windowSub += diffReal;
+         windowSum += diffReal * sp->sqrtPeriod;
+         sp->periodSubSqrt = windowSub;
+         sp->periodSumSqrt = windowSum;
       } else 
       {
-         periodSumSqrt -= sp->periodSubSqrt - diffReal * sp->sqrtPeriod;
+         sp->periodSumSqrt -= sp->periodSubSqrt - diffReal * sp->sqrtPeriod;
+         windowSum = sp->periodSumSqrt;
          sp->periodSubSqrt += diffReal - sp->cb_dRing[sp->dRing_Idx];
       }
       sp->cb_dRing[sp->dRing_Idx] = diffReal;
@@ -2089,9 +2120,8 @@ void TA_HMA_StepTape( struct TA_HMA_Stream *sp, const double tape[], int tapeBas
       {
          sp->dRing_Idx = 0;
       }
-      *outReal= periodSumSqrt / sp->dividerSqrt;
+      *outReal= windowSum / sp->dividerSqrt;
       sp->cur_outReal = *outReal;
-      sp->periodSumSqrt = periodSumSqrt;
    }
    sp->outRangeCount++;
 }
@@ -2207,10 +2237,15 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
          periodSumFull = windowSum;
       } else 
       {
+         /* Each stage steps its total itself and divides a copy: a C# stream
+          * reloads a total it divides after this branch, and a stepped copy
+          * lengthens the open loop's chain.
+          */
          periodSumFull -= periodSubFull - tempReal * sp->optInTimePeriod;
+         windowSum = periodSumFull;
          periodSubFull += tempReal - tempReal2;
       }
-      fullOut = periodSumFull / sp->dividerFull;
+      fullOut = windowSum / sp->dividerFull;
       tempReal2 = tape[(tapeBase - sp->ringCap_trailingIdxHalf) & tapeMask];
       barsUntilAnchorHalf -= 1;
       if( barsUntilAnchorHalf <= 0 )
@@ -2231,9 +2266,10 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       } else 
       {
          periodSumHalf -= subHalf - tempReal * sp->halfPeriod;
+         windowSum = periodSumHalf;
          subHalf += tempReal - tempReal2;
       }
-      halfOut = periodSumHalf / sp->dividerHalf;
+      halfOut = windowSum / sp->dividerHalf;
       diffReal = 2.0 * halfOut - fullOut;
       /* The outer WMA consumes a DERIVED series that is never
        * materialised, so its rescan walks the de-lag ring: the slots after
@@ -2245,8 +2281,8 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       if( barsUntilAnchorSqrt <= 0 )
       {
          barsUntilAnchorSqrt = 6 * sp->sqrtPeriod;
-         periodSubSqrt = 0.0;
-         periodSumSqrt = 0.0;
+         windowSub = 0.0;
+         windowSum = 0.0;
          rw = 1.0;
          ringWalk = dRing_Idx;
          for( q = 1; q < sp->ringSize; q += 1 )
@@ -2257,15 +2293,18 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
                ringWalk = 0;
             }
             tempReal2 = cb_dRing[ringWalk];
-            periodSubSqrt += tempReal2;
-            periodSumSqrt += tempReal2 * rw;
+            windowSub += tempReal2;
+            windowSum += tempReal2 * rw;
             rw += 1;
          }
-         periodSubSqrt += diffReal;
-         periodSumSqrt += diffReal * sp->sqrtPeriod;
+         windowSub += diffReal;
+         windowSum += diffReal * sp->sqrtPeriod;
+         periodSubSqrt = windowSub;
+         periodSumSqrt = windowSum;
       } else 
       {
          periodSumSqrt -= periodSubSqrt - diffReal * sp->sqrtPeriod;
+         windowSum = periodSumSqrt;
          periodSubSqrt += diffReal - cb_dRing[dRing_Idx];
       }
       dRing_Idx = dRing_Idx + 1;
@@ -2273,7 +2312,7 @@ void TA_HMA_PeekTape( const struct TA_HMA_Stream *sp, const double tape[], int t
       {
          dRing_Idx = 0;
       }
-      *outReal= periodSumSqrt / sp->dividerSqrt;
+      *outReal= windowSum / sp->dividerSqrt;
    }
 }
 

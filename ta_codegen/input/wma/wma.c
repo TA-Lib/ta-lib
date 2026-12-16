@@ -232,7 +232,12 @@ TA_RetCode wma_ALT1(int startIdx, int endIdx,
       else
       {
          tempReal = inReal[inIdx];
+         /* Step the total itself and divide a copy: a C# stream reloads a total
+          * it divides after this branch, and a stepped copy lengthens the open
+          * loop's chain.
+          */
          periodSum -= periodSub - tempReal*optInTimePeriod;
+         windowSum = periodSum;
          periodSub += tempReal - trailingValue;
       }
 
@@ -240,7 +245,7 @@ TA_RetCode wma_ALT1(int startIdx, int endIdx,
       trailingValue = inReal[trailingIdx];
       trailingIdx++;
 
-      outReal[outIdx++] = periodSum/divider;
+      outReal[outIdx++] = windowSum/divider;
       inIdx++;
    }
 

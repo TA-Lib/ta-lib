@@ -657,10 +657,15 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
          }
          else
          {
+            /* Each stage steps its total itself and divides a copy: a C# stream
+             * reloads a total it divides after this branch, and a stepped copy
+             * lengthens the open loop's chain.
+             */
             periodSumFull -= periodSubFull - tempReal*optInTimePeriod;
+            windowSum = periodSumFull;
             periodSubFull += tempReal - tempReal2;
          }
-         fullOut = periodSumFull/dividerFull;
+         fullOut = windowSum/dividerFull;
 
          tempReal2 = inReal[trailingIdxHalf];
          trailingIdxHalf++;
@@ -684,9 +689,10 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
          else
          {
             periodSumHalf -= subHalf - tempReal*halfPeriod;
+            windowSum = periodSumHalf;
             subHalf += tempReal - tempReal2;
          }
-         halfOut = periodSumHalf/dividerHalf;
+         halfOut = windowSum/dividerHalf;
 
          diffReal = 2.0*halfOut - fullOut;
          /* The outer WMA consumes a DERIVED series that is never
@@ -699,8 +705,8 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
          if( TA_UNLIKELY(barsUntilAnchorSqrt <= 0) )
          {
             barsUntilAnchorSqrt = 6 * sqrtPeriod;
-            periodSubSqrt = 0.0;
-            periodSumSqrt = 0.0;
+            windowSub = 0.0;
+            windowSum = 0.0;
             rw = 1.0;
             ringWalk = dRing_Idx;
             for( q = 1; q < ringSize; q++ )
@@ -708,22 +714,25 @@ TA_RetCode hma_ALT1(int startIdx, int endIdx,
                ringWalk++;
                if( ringWalk >= ringSize ) ringWalk = 0;
                tempReal2 = dRing[ringWalk];
-               periodSubSqrt += tempReal2;
-               periodSumSqrt += tempReal2*rw;
+               windowSub += tempReal2;
+               windowSum += tempReal2*rw;
                rw++;
             }
-            periodSubSqrt += diffReal;
-            periodSumSqrt += diffReal*sqrtPeriod;
+            windowSub += diffReal;
+            windowSum += diffReal*sqrtPeriod;
+            periodSubSqrt = windowSub;
+            periodSumSqrt = windowSum;
          }
          else
          {
             periodSumSqrt -= periodSubSqrt - diffReal*sqrtPeriod;
+            windowSum = periodSumSqrt;
             periodSubSqrt += diffReal - dRing[dRing_Idx];
          }
 
          dRing[dRing_Idx] = diffReal;
          CIRCBUF_NEXT(dRing);
-         outReal[outIdx++] = periodSumSqrt/dividerSqrt;
+         outReal[outIdx++] = windowSum/dividerSqrt;
       }
 
       CIRCBUF_DESTROY(dRing);

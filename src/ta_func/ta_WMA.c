@@ -363,12 +363,17 @@ static void TA_WMA_StepImpl( struct TA_WMA_Stream *sp, double inReal, double *ou
    } else 
    {
       tempReal = inReal;
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       sp->periodSum -= sp->periodSub - tempReal * sp->optInTimePeriod;
+      windowSum = sp->periodSum;
       sp->periodSub += tempReal - sp->trailingValue;
    }
    /* Read before the store below: at outReal == inReal it can be the same slot. */
    sp->trailingValue = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   *outReal= sp->periodSum / sp->divider;
+   *outReal= windowSum / sp->divider;
    sp->cur_outReal = *outReal;
    ringCapL_trailingIdx = sp->ringCap_trailingIdx;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
@@ -514,13 +519,18 @@ static TA_OPEN_INLINE TA_RetCode TA_WMA_OpenBody( struct TA_WMA_Stream **stream,
          } else 
          {
             tempReal = inReal[inIdx];
+            /* Step the total itself and divide a copy: a C# stream reloads a total
+             * it divides after this branch, and a stepped copy lengthens the open
+             * loop's chain.
+             */
             periodSum -= periodSub - tempReal * optInTimePeriod;
+            windowSum = periodSum;
             periodSub += tempReal - trailingValue;
          }
          /* Read before the store below: at outReal == inReal it can be the same slot. */
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++ * outStride] = periodSum / divider;
+         outReal[outIdx++ * outStride] = windowSum / divider;
          inIdx += 1;
       }
       /* Set output limits. */
@@ -702,12 +712,17 @@ TA_LIB_API TA_RetCode TA_WMA_Peek( const TA_WMA_Stream *stream, double inReal, d
    } else 
    {
       tempReal = inReal;
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       periodSum -= periodSub - tempReal * sp->optInTimePeriod;
+      windowSum = periodSum;
       periodSub += tempReal - trailingValue;
    }
    /* Read before the store below: at outReal == inReal it can be the same slot. */
    trailingValue = ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   *outReal= periodSum / sp->divider;
+   *outReal= windowSum / sp->divider;
    return TA_SUCCESS;
 }
 
@@ -748,12 +763,17 @@ void TA_WMA_StepTape( struct TA_WMA_Stream *sp, const double tape[], int tapeBas
    } else 
    {
       tempReal = inReal;
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       sp->periodSum -= sp->periodSub - tempReal * sp->optInTimePeriod;
+      windowSum = sp->periodSum;
       sp->periodSub += tempReal - sp->trailingValue;
    }
    /* Read before the store below: at outReal == inReal it can be the same slot. */
    sp->trailingValue = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
-   *outReal= sp->periodSum / sp->divider;
+   *outReal= windowSum / sp->divider;
    sp->cur_outReal = *outReal;
    sp->outRangeCount++;
 }
@@ -801,12 +821,17 @@ void TA_WMA_PeekTape( const struct TA_WMA_Stream *sp, const double tape[], int t
    } else 
    {
       tempReal = inReal;
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       periodSum -= periodSub - tempReal * sp->optInTimePeriod;
+      windowSum = periodSum;
       periodSub += tempReal - trailingValue;
    }
    /* Read before the store below: at outReal == inReal it can be the same slot. */
    trailingValue = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
-   *outReal= periodSum / sp->divider;
+   *outReal= windowSum / sp->divider;
 }
 
 /* Private function, not in public API. */

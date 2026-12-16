@@ -422,12 +422,16 @@ impl Core {
             sp.periodSum = windowSum;
         } else {
             tempReal = inReal;
+            // Step the total itself and divide a copy: a C# stream reloads a total
+            // it divides after this branch, and a stepped copy lengthens the open
+            // loop's chain.
             sp.periodSum -= sp.periodSub - tempReal * (sp.optInTimePeriod as f64);
+            windowSum = sp.periodSum;
             sp.periodSub += tempReal - sp.trailingValue;
         }
         // Read before the store below: at outReal == inReal it can be the same slot.
         sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-        *outReal = sp.periodSum / sp.divider;
+        *outReal = windowSum / sp.divider;
         sp.cur_outReal = *outReal;
         ringCapL_trailingIdx = sp.ringCap_trailingIdx;
         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
@@ -475,12 +479,16 @@ impl Core {
             sp.periodSum = windowSum;
         } else {
             tempReal = inReal;
+            // Step the total itself and divide a copy: a C# stream reloads a total
+            // it divides after this branch, and a stepped copy lengthens the open
+            // loop's chain.
             sp.periodSum -= sp.periodSub - tempReal * (sp.optInTimePeriod as f64);
+            windowSum = sp.periodSum;
             sp.periodSub += tempReal - sp.trailingValue;
         }
         // Read before the store below: at outReal == inReal it can be the same slot.
         sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
-        *outReal = sp.periodSum / sp.divider;
+        *outReal = windowSum / sp.divider;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -600,13 +608,17 @@ impl Core {
                 periodSum = windowSum;
             } else {
                 tempReal = inReal[inIdx];
+                // Step the total itself and divide a copy: a C# stream reloads a total
+                // it divides after this branch, and a stepped copy lengthens the open
+                // loop's chain.
                 periodSum -= periodSub - tempReal * (optInTimePeriod as f64);
+                windowSum = periodSum;
                 periodSub += tempReal - trailingValue;
             }
             // Read before the store below: at outReal == inReal it can be the same slot.
             trailingValue = inReal[trailingIdx];
             trailingIdx += 1;
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = periodSum / divider;
+            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = windowSum / divider;
             inIdx += 1;
         }
         // Set output limits.
@@ -832,13 +844,16 @@ impl WmaStream {
                     if j == 0 { break; }
                     j -= 1;
                 }
-                periodSum = windowSum;
             } else {
                 tempReal = inReal;
+                // Step the total itself and divide a copy: a C# stream reloads a total
+                // it divides after this branch, and a stepped copy lengthens the open
+                // loop's chain.
                 periodSum -= periodSub - tempReal * (sp.optInTimePeriod as f64);
+                windowSum = periodSum;
             }
             // Read before the store below: at outReal == inReal it can be the same slot.
-            *outReal = periodSum / sp.divider;
+            *outReal = windowSum / sp.divider;
         }
         Ok(outReal)
     }
@@ -934,13 +949,16 @@ impl WmaStream {
                     if j == 0 { break; }
                     j -= 1;
                 }
-                periodSum = windowSum;
             } else {
                 tempReal = inReal;
+                // Step the total itself and divide a copy: a C# stream reloads a total
+                // it divides after this branch, and a stepped copy lengthens the open
+                // loop's chain.
                 periodSum -= periodSub - tempReal * (sp.optInTimePeriod as f64);
+                windowSum = periodSum;
             }
             // Read before the store below: at outReal == inReal it can be the same slot.
-            *outReal = periodSum / sp.divider;
+            *outReal = windowSum / sp.divider;
         }
         Ok(outReal)
     }

@@ -156,14 +156,18 @@ export class WmaStream {
         windowSum += tempReal * weight;
         weight += 1;
       }
-      periodSum = windowSum;
     } else {
       tempReal = inReal;
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+      windowSum = periodSum;
       periodSub += tempReal - trailingValue;
     }
     /* Read before the store below: at outReal == inReal it can be the same slot. */
-    cur_outReal = periodSum / sp.divider;
+    cur_outReal = windowSum / sp.divider;
     return cur_outReal;
   }
 
@@ -232,12 +236,17 @@ function wmaStepImpl(sp: WmaStream, inReal: number): void {
     sp.periodSum = windowSum;
   } else {
     tempReal = inReal;
+    /* Step the total itself and divide a copy: a C# stream reloads a total
+     * it divides after this branch, and a stepped copy lengthens the open
+     * loop's chain.
+     */
     sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+    windowSum = sp.periodSum;
     sp.periodSub += tempReal - sp.trailingValue;
   }
   /* Read before the store below: at outReal == inReal it can be the same slot. */
   sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  sp.cur_outReal = sp.periodSum / sp.divider;
+  sp.cur_outReal = windowSum / sp.divider;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -372,13 +381,18 @@ function wmaOpenImpl(
       periodSum = windowSum;
     } else {
       tempReal = inReal[inIdx];
+      /* Step the total itself and divide a copy: a C# stream reloads a total
+       * it divides after this branch, and a stepped copy lengthens the open
+       * loop's chain.
+       */
       periodSum -= periodSub - tempReal * optInTimePeriod;
+      windowSum = periodSum;
       periodSub += tempReal - trailingValue;
     }
     /* Read before the store below: at outReal == inReal it can be the same slot. */
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
-    outReal[((outIdx++ * outStride) | 0)] = periodSum / divider;
+    outReal[((outIdx++ * outStride) | 0)] = windowSum / divider;
     inIdx += 1;
   }
   /* Set output limits. */
@@ -601,12 +615,17 @@ export function wmaStepTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
     sp.periodSum = windowSum;
   } else {
     tempReal = inReal;
+    /* Step the total itself and divide a copy: a C# stream reloads a total
+     * it divides after this branch, and a stepped copy lengthens the open
+     * loop's chain.
+     */
     sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+    windowSum = sp.periodSum;
     sp.periodSub += tempReal - sp.trailingValue;
   }
   /* Read before the store below: at outReal == inReal it can be the same slot. */
   sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-  sp.cur_outReal = sp.periodSum / sp.divider;
+  sp.cur_outReal = windowSum / sp.divider;
   sp.outRangeCount++;
   return sp.cur_outReal;
 }
@@ -638,14 +657,18 @@ export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
       windowSum += tempReal * weight;
       weight += 1;
     }
-    periodSum = windowSum;
   } else {
     tempReal = inReal;
+    /* Step the total itself and divide a copy: a C# stream reloads a total
+     * it divides after this branch, and a stepped copy lengthens the open
+     * loop's chain.
+     */
     periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+    windowSum = periodSum;
     periodSub += tempReal - trailingValue;
   }
   /* Read before the store below: at outReal == inReal it can be the same slot. */
-  cur_outReal = periodSum / sp.divider;
+  cur_outReal = windowSum / sp.divider;
   return cur_outReal;
 }
 

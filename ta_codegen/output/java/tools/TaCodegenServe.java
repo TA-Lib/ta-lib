@@ -123417,12 +123417,16 @@ class Core {
                       windowSum += tempReal2 * rw;
                       rw += 1;
                    }
-                   periodSumFull = windowSum;
                 } else {
+                   /* Each stage steps its total itself and divides a copy: a C# stream
+                    * reloads a total it divides after this branch, and a stepped copy
+                    * lengthens the open loop's chain.
+                    */
                    periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                   windowSum = periodSumFull;
                    periodSubFull += tempReal - tempReal2;
                 }
-                fullOut = periodSumFull / sp.dividerFull;
+                fullOut = windowSum / sp.dividerFull;
                 tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
                 barsUntilAnchorHalf -= 1;
                 if( barsUntilAnchorHalf <= 0 ) {
@@ -123436,12 +123440,12 @@ class Core {
                       windowSum += tempReal2 * rw;
                       rw += 1;
                    }
-                   periodSumHalf = windowSum;
                 } else {
                    periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+                   windowSum = periodSumHalf;
                    subHalf += tempReal - tempReal2;
                 }
-                halfOut = periodSumHalf / sp.dividerHalf;
+                halfOut = windowSum / sp.dividerHalf;
                 diffReal = 2.0 * halfOut - fullOut;
                 /* The outer WMA consumes a DERIVED series that is never
                  * materialised, so its rescan walks the de-lag ring: the slots after
@@ -123451,8 +123455,8 @@ class Core {
                  */
                 barsUntilAnchorSqrt -= 1;
                 if( barsUntilAnchorSqrt <= 0 ) {
-                   periodSubSqrt = 0.0;
-                   periodSumSqrt = 0.0;
+                   windowSub = 0.0;
+                   windowSum = 0.0;
                    rw = 1.0;
                    ringWalk = dRing_Idx;
                    for( q = 1; q < sp.ringSize; q += 1 ) {
@@ -123461,17 +123465,18 @@ class Core {
                          ringWalk = 0;
                       }
                       tempReal2 = sp.cb_dRing[ringWalk];
-                      periodSubSqrt += tempReal2;
-                      periodSumSqrt += tempReal2 * rw;
+                      windowSub += tempReal2;
+                      windowSum += tempReal2 * rw;
                       rw += 1;
                    }
-                   periodSubSqrt += diffReal;
-                   periodSumSqrt += diffReal * sp.sqrtPeriod;
+                   windowSub += diffReal;
+                   windowSum += diffReal * sp.sqrtPeriod;
                 } else {
                    periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+                   windowSum = periodSumSqrt;
                    periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
                 }
-                cur_outReal = periodSumSqrt / sp.dividerSqrt;
+                cur_outReal = windowSum / sp.dividerSqrt;
              }
              return cur_outReal;
           }
@@ -123586,10 +123591,15 @@ class Core {
                 sp.periodSubFull = windowSub;
                 sp.periodSumFull = windowSum;
              } else {
+                /* Each stage steps its total itself and divides a copy: a C# stream
+                 * reloads a total it divides after this branch, and a stepped copy
+                 * lengthens the open loop's chain.
+                 */
                 sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                windowSum = sp.periodSumFull;
                 sp.periodSubFull += tempReal - tempReal2;
              }
-             fullOut = sp.periodSumFull / sp.dividerFull;
+             fullOut = windowSum / sp.dividerFull;
              tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
              sp.barsUntilAnchorHalf -= 1;
              if( sp.barsUntilAnchorHalf <= 0 ) {
@@ -123607,9 +123617,10 @@ class Core {
                 sp.periodSumHalf = windowSum;
              } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+                windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
              }
-             halfOut = sp.periodSumHalf / sp.dividerHalf;
+             halfOut = windowSum / sp.dividerHalf;
              diffReal = 2.0 * halfOut - fullOut;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
@@ -123620,8 +123631,8 @@ class Core {
              sp.barsUntilAnchorSqrt -= 1;
              if( sp.barsUntilAnchorSqrt <= 0 ) {
                 sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
-                sp.periodSubSqrt = 0.0;
-                sp.periodSumSqrt = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 ringWalk = sp.dRing_Idx;
                 for( q = 1; q < sp.ringSize; q += 1 ) {
@@ -123630,14 +123641,17 @@ class Core {
                       ringWalk = 0;
                    }
                    tempReal2 = sp.cb_dRing[ringWalk];
-                   sp.periodSubSqrt += tempReal2;
-                   sp.periodSumSqrt += tempReal2 * rw;
+                   windowSub += tempReal2;
+                   windowSum += tempReal2 * rw;
                    rw += 1;
                 }
-                sp.periodSubSqrt += diffReal;
-                sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
+                windowSub += diffReal;
+                windowSum += diffReal * sp.sqrtPeriod;
+                sp.periodSubSqrt = windowSub;
+                sp.periodSumSqrt = windowSum;
              } else {
                 sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+                windowSum = sp.periodSumSqrt;
                 sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
              }
              sp.cb_dRing[sp.dRing_Idx] = diffReal;
@@ -123645,7 +123659,7 @@ class Core {
              if( sp.dRing_Idx > sp.maxIdx_dRing ) {
                 sp.dRing_Idx = 0;
              }
-             sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt;
+             sp.cur_outReal = windowSum / sp.dividerSqrt;
              ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
              ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
              sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
@@ -124078,10 +124092,15 @@ class Core {
                    periodSubFull = windowSub;
                    periodSumFull = windowSum;
                 } else {
+                   /* Each stage steps its total itself and divides a copy: a C# stream
+                    * reloads a total it divides after this branch, and a stepped copy
+                    * lengthens the open loop's chain.
+                    */
                    periodSumFull -= periodSubFull - tempReal * optInTimePeriod;
+                   windowSum = periodSumFull;
                    periodSubFull += tempReal - tempReal2;
                 }
-                fullOut = periodSumFull / dividerFull;
+                fullOut = windowSum / dividerFull;
                 tempReal2 = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
                 barsUntilAnchorHalf -= 1;
@@ -124100,9 +124119,10 @@ class Core {
                    periodSumHalf = windowSum;
                 } else {
                    periodSumHalf -= subHalf - tempReal * halfPeriod;
+                   windowSum = periodSumHalf;
                    subHalf += tempReal - tempReal2;
                 }
-                halfOut = periodSumHalf / dividerHalf;
+                halfOut = windowSum / dividerHalf;
                 diffReal = 2.0 * halfOut - fullOut;
                 /* The outer WMA consumes a DERIVED series that is never
                  * materialised, so its rescan walks the de-lag ring: the slots after
@@ -124113,8 +124133,8 @@ class Core {
                 barsUntilAnchorSqrt -= 1;
                 if( barsUntilAnchorSqrt <= 0 ) {
                    barsUntilAnchorSqrt = 6 * sqrtPeriod;
-                   periodSubSqrt = 0.0;
-                   periodSumSqrt = 0.0;
+                   windowSub = 0.0;
+                   windowSum = 0.0;
                    rw = 1.0;
                    ringWalk = dRing_Idx;
                    for( q = 1; q < ringSize; q += 1 ) {
@@ -124123,20 +124143,23 @@ class Core {
                          ringWalk = 0;
                       }
                       tempReal2 = dRing[ringWalk];
-                      periodSubSqrt += tempReal2;
-                      periodSumSqrt += tempReal2 * rw;
+                      windowSub += tempReal2;
+                      windowSum += tempReal2 * rw;
                       rw += 1;
                    }
-                   periodSubSqrt += diffReal;
-                   periodSumSqrt += diffReal * sqrtPeriod;
+                   windowSub += diffReal;
+                   windowSum += diffReal * sqrtPeriod;
+                   periodSubSqrt = windowSub;
+                   periodSumSqrt = windowSum;
                 } else {
                    periodSumSqrt -= periodSubSqrt - diffReal * sqrtPeriod;
+                   windowSum = periodSumSqrt;
                    periodSubSqrt += diffReal - dRing[dRing_Idx];
                 }
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx++;
                 if( dRing_Idx > maxIdx_dRing ) { dRing_Idx = 0; }
-                outReal[outIdx++ * outStride] = periodSumSqrt / dividerSqrt;
+                outReal[outIdx++ * outStride] = windowSum / dividerSqrt;
              }
              outBegIdx.value = startIdx;
              outNBElement.value = outIdx;
@@ -124344,10 +124367,15 @@ class Core {
                 sp.periodSubFull = windowSub;
                 sp.periodSumFull = windowSum;
              } else {
+                /* Each stage steps its total itself and divides a copy: a C# stream
+                 * reloads a total it divides after this branch, and a stepped copy
+                 * lengthens the open loop's chain.
+                 */
                 sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+                windowSum = sp.periodSumFull;
                 sp.periodSubFull += tempReal - tempReal2;
              }
-             fullOut = sp.periodSumFull / sp.dividerFull;
+             fullOut = windowSum / sp.dividerFull;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
              sp.barsUntilAnchorHalf -= 1;
              if( sp.barsUntilAnchorHalf <= 0 ) {
@@ -124365,9 +124393,10 @@ class Core {
                 sp.periodSumHalf = windowSum;
              } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+                windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
              }
-             halfOut = sp.periodSumHalf / sp.dividerHalf;
+             halfOut = windowSum / sp.dividerHalf;
              diffReal = 2.0 * halfOut - fullOut;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
@@ -124378,8 +124407,8 @@ class Core {
              sp.barsUntilAnchorSqrt -= 1;
              if( sp.barsUntilAnchorSqrt <= 0 ) {
                 sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
-                sp.periodSubSqrt = 0.0;
-                sp.periodSumSqrt = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 ringWalk = sp.dRing_Idx;
                 for( q = 1; q < sp.ringSize; q += 1 ) {
@@ -124388,14 +124417,17 @@ class Core {
                       ringWalk = 0;
                    }
                    tempReal2 = sp.cb_dRing[ringWalk];
-                   sp.periodSubSqrt += tempReal2;
-                   sp.periodSumSqrt += tempReal2 * rw;
+                   windowSub += tempReal2;
+                   windowSum += tempReal2 * rw;
                    rw += 1;
                 }
-                sp.periodSubSqrt += diffReal;
-                sp.periodSumSqrt += diffReal * sp.sqrtPeriod;
+                windowSub += diffReal;
+                windowSum += diffReal * sp.sqrtPeriod;
+                sp.periodSubSqrt = windowSub;
+                sp.periodSumSqrt = windowSum;
              } else {
                 sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+                windowSum = sp.periodSumSqrt;
                 sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
              }
              sp.cb_dRing[sp.dRing_Idx] = diffReal;
@@ -124403,7 +124435,7 @@ class Core {
              if( sp.dRing_Idx > sp.maxIdx_dRing ) {
                 sp.dRing_Idx = 0;
              }
-             sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt;
+             sp.cur_outReal = windowSum / sp.dividerSqrt;
           }
           sp.outRangeCount++;
           return sp.cur_outReal;
@@ -124486,12 +124518,16 @@ class Core {
                    windowSum += tempReal2 * rw;
                    rw += 1;
                 }
-                periodSumFull = windowSum;
              } else {
+                /* Each stage steps its total itself and divides a copy: a C# stream
+                 * reloads a total it divides after this branch, and a stepped copy
+                 * lengthens the open loop's chain.
+                 */
                 periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+                windowSum = periodSumFull;
                 periodSubFull += tempReal - tempReal2;
              }
-             fullOut = periodSumFull / sp.dividerFull;
+             fullOut = windowSum / sp.dividerFull;
              tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
              barsUntilAnchorHalf -= 1;
              if( barsUntilAnchorHalf <= 0 ) {
@@ -124504,12 +124540,12 @@ class Core {
                    windowSum += tempReal2 * rw;
                    rw += 1;
                 }
-                periodSumHalf = windowSum;
              } else {
                 periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+                windowSum = periodSumHalf;
                 subHalf += tempReal - tempReal2;
              }
-             halfOut = periodSumHalf / sp.dividerHalf;
+             halfOut = windowSum / sp.dividerHalf;
              diffReal = 2.0 * halfOut - fullOut;
              /* The outer WMA consumes a DERIVED series that is never
               * materialised, so its rescan walks the de-lag ring: the slots after
@@ -124519,8 +124555,8 @@ class Core {
               */
              barsUntilAnchorSqrt -= 1;
              if( barsUntilAnchorSqrt <= 0 ) {
-                periodSubSqrt = 0.0;
-                periodSumSqrt = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 ringWalk = dRing_Idx;
                 for( q = 1; q < sp.ringSize; q += 1 ) {
@@ -124529,17 +124565,18 @@ class Core {
                       ringWalk = 0;
                    }
                    tempReal2 = sp.cb_dRing[ringWalk];
-                   periodSubSqrt += tempReal2;
-                   periodSumSqrt += tempReal2 * rw;
+                   windowSub += tempReal2;
+                   windowSum += tempReal2 * rw;
                    rw += 1;
                 }
-                periodSubSqrt += diffReal;
-                periodSumSqrt += diffReal * sp.sqrtPeriod;
+                windowSub += diffReal;
+                windowSum += diffReal * sp.sqrtPeriod;
              } else {
                 periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+                windowSum = periodSumSqrt;
                 periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
              }
-             cur_outReal = periodSumSqrt / sp.dividerSqrt;
+             cur_outReal = windowSum / sp.dividerSqrt;
           }
           return cur_outReal;
        }
@@ -256928,14 +256965,18 @@ class Core {
                    windowSum += tempReal * weight;
                    weight += 1;
                 }
-                periodSum = windowSum;
              } else {
                 tempReal = inReal;
+                /* Step the total itself and divide a copy: a C# stream reloads a total
+                 * it divides after this branch, and a stepped copy lengthens the open
+                 * loop's chain.
+                 */
                 periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+                windowSum = periodSum;
                 periodSub += tempReal - trailingValue;
              }
              /* Read before the store below: at outReal == inReal it can be the same slot. */
-             cur_outReal = periodSum / sp.divider;
+             cur_outReal = windowSum / sp.divider;
              return cur_outReal;
           }
 
@@ -256998,12 +257039,17 @@ class Core {
              sp.periodSum = windowSum;
           } else {
              tempReal = inReal;
+             /* Step the total itself and divide a copy: a C# stream reloads a total
+              * it divides after this branch, and a stepped copy lengthens the open
+              * loop's chain.
+              */
              sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+             windowSum = sp.periodSum;
              sp.periodSub += tempReal - sp.trailingValue;
           }
           /* Read before the store below: at outReal == inReal it can be the same slot. */
           sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-          sp.cur_outReal = sp.periodSum / sp.divider;
+          sp.cur_outReal = windowSum / sp.divider;
           ringCapL_trailingIdx = sp.ringCap_trailingIdx;
           ringPosL_trailingIdx = sp.ringPos_trailingIdx;
           sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -257127,13 +257173,18 @@ class Core {
                 periodSum = windowSum;
              } else {
                 tempReal = inReal[inIdx];
+                /* Step the total itself and divide a copy: a C# stream reloads a total
+                 * it divides after this branch, and a stepped copy lengthens the open
+                 * loop's chain.
+                 */
                 periodSum -= periodSub - tempReal * optInTimePeriod;
+                windowSum = periodSum;
                 periodSub += tempReal - trailingValue;
              }
              /* Read before the store below: at outReal == inReal it can be the same slot. */
              trailingValue = inReal[trailingIdx];
              trailingIdx += 1;
-             outReal[outIdx++ * outStride] = periodSum / divider;
+             outReal[outIdx++ * outStride] = windowSum / divider;
              inIdx += 1;
           }
           /* Set output limits. */
@@ -257269,12 +257320,17 @@ class Core {
              sp.periodSum = windowSum;
           } else {
              tempReal = inReal;
+             /* Step the total itself and divide a copy: a C# stream reloads a total
+              * it divides after this branch, and a stepped copy lengthens the open
+              * loop's chain.
+              */
              sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
+             windowSum = sp.periodSum;
              sp.periodSub += tempReal - sp.trailingValue;
           }
           /* Read before the store below: at outReal == inReal it can be the same slot. */
           sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-          sp.cur_outReal = sp.periodSum / sp.divider;
+          sp.cur_outReal = windowSum / sp.divider;
           sp.outRangeCount++;
           return sp.cur_outReal;
        }
@@ -257308,14 +257364,18 @@ class Core {
                 windowSum += tempReal * weight;
                 weight += 1;
              }
-             periodSum = windowSum;
           } else {
              tempReal = inReal;
+             /* Step the total itself and divide a copy: a C# stream reloads a total
+              * it divides after this branch, and a stepped copy lengthens the open
+              * loop's chain.
+              */
              periodSum -= periodSub - tempReal * sp.optInTimePeriod;
+             windowSum = periodSum;
              periodSub += tempReal - trailingValue;
           }
           /* Read before the store below: at outReal == inReal it can be the same slot. */
-          cur_outReal = periodSum / sp.divider;
+          cur_outReal = windowSum / sp.divider;
           return cur_outReal;
        }
        private int wmaTapeDetach( WmaStream sp )
@@ -260312,7 +260372,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "eaa4e65b8927760d";
+    static final String SPLICED_GENCODE_DIGEST = "1a23bf64c03390b9";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

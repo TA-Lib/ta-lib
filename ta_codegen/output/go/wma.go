@@ -327,10 +327,11 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 	} else {
 		tempReal = inReal
 		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		windowSum = sp.periodSum
 		sp.periodSub += tempReal - sp.trailingValue
 	}
 	sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-	sp.cur_outReal = sp.periodSum / sp.divider
+	sp.cur_outReal = windowSum / sp.divider
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
@@ -404,13 +405,13 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
-		periodSum = windowSum
 	} else {
 		tempReal = inReal
 		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		windowSum = periodSum
 		periodSub += tempReal - trailingValue
 	}
-	cur_outReal = periodSum / sp.divider
+	cur_outReal = windowSum / sp.divider
 	return cur_outReal, nil
 }
 
@@ -526,11 +527,12 @@ func (c *Core) wmaOpenImpl(sp *WMAStream, inReal []float64, startIdx, optInTimeP
 		} else {
 			tempReal = inReal[inIdx]
 			periodSum -= periodSub - float64(tempReal*float64(optInTimePeriod))
+			windowSum = periodSum
 			periodSub += tempReal - trailingValue
 		}
 		trailingValue = inReal[trailingIdx]
 		trailingIdx += 1
-		outReal[outIdx*outStride] = periodSum / divider
+		outReal[outIdx*outStride] = windowSum / divider
 		outIdx++
 		inIdx += 1
 	}
@@ -671,10 +673,11 @@ func wmaStepTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	} else {
 		tempReal = inReal
 		sp.periodSum -= sp.periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		windowSum = sp.periodSum
 		sp.periodSub += tempReal - sp.trailingValue
 	}
 	sp.trailingValue = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
-	sp.cur_outReal = sp.periodSum / sp.divider
+	sp.cur_outReal = windowSum / sp.divider
 	sp.outRangeCount++
 	return sp.cur_outReal
 }
@@ -710,13 +713,13 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			windowSum += float64(tempReal * weight)
 			weight += 1.0
 		}
-		periodSum = windowSum
 	} else {
 		tempReal = inReal
 		periodSum -= periodSub - float64(tempReal*float64(sp.optInTimePeriod))
+		windowSum = periodSum
 		periodSub += tempReal - trailingValue
 	}
-	cur_outReal = periodSum / sp.divider
+	cur_outReal = windowSum / sp.divider
 	return cur_outReal, nil
 }
 

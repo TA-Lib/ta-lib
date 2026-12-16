@@ -811,10 +811,14 @@ impl Core {
                 sp.periodSubFull = windowSub;
                 sp.periodSumFull = windowSum;
             } else {
+                // Each stage steps its total itself and divides a copy: a C# stream
+                // reloads a total it divides after this branch, and a stepped copy
+                // lengthens the open loop's chain.
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
+                windowSum = sp.periodSumFull;
                 sp.periodSubFull += tempReal - tempReal2;
             }
-            fullOut = sp.periodSumFull / sp.dividerFull;
+            fullOut = windowSum / sp.dividerFull;
             tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
             sp.barsUntilAnchorHalf -= 1;
             if sp.barsUntilAnchorHalf <= 0 {
@@ -837,9 +841,10 @@ impl Core {
                 sp.periodSumHalf = windowSum;
             } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
+                windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
             }
-            halfOut = sp.periodSumHalf / sp.dividerHalf;
+            halfOut = windowSum / sp.dividerHalf;
             diffReal = 2.0 * halfOut - fullOut;
             // The outer WMA consumes a DERIVED series that is never
             // materialised, so its rescan walks the de-lag ring: the slots after
@@ -850,8 +855,8 @@ impl Core {
             if sp.barsUntilAnchorSqrt <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
-                sp.periodSubSqrt = 0.0;
-                sp.periodSumSqrt = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 ringWalk = sp.dRing_Idx;
                 // for( q = 1; q < sp.ringSize; q += 1 )
@@ -862,15 +867,18 @@ impl Core {
                         ringWalk = 0;
                     }
                     tempReal2 = sp.cb_dRing[ringWalk];
-                    sp.periodSubSqrt += tempReal2;
-                    sp.periodSumSqrt += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     q += 1;
                 }
-                sp.periodSubSqrt += diffReal;
-                sp.periodSumSqrt += diffReal * (sp.sqrtPeriod as f64);
+                windowSub += diffReal;
+                windowSum += diffReal * (sp.sqrtPeriod as f64);
+                sp.periodSubSqrt = windowSub;
+                sp.periodSumSqrt = windowSum;
             } else {
                 sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                windowSum = sp.periodSumSqrt;
                 sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
             }
             sp.cb_dRing[sp.dRing_Idx] = diffReal;
@@ -878,7 +886,7 @@ impl Core {
             if sp.dRing_Idx > sp.maxIdx_dRing {
                 sp.dRing_Idx = 0;
             }
-            *outReal = sp.periodSumSqrt / sp.dividerSqrt;
+            *outReal = windowSum / sp.dividerSqrt;
             sp.cur_outReal = *outReal;
             ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
             ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
@@ -979,10 +987,14 @@ impl Core {
                 sp.periodSubFull = windowSub;
                 sp.periodSumFull = windowSum;
             } else {
+                // Each stage steps its total itself and divides a copy: a C# stream
+                // reloads a total it divides after this branch, and a stepped copy
+                // lengthens the open loop's chain.
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
+                windowSum = sp.periodSumFull;
                 sp.periodSubFull += tempReal - tempReal2;
             }
-            fullOut = sp.periodSumFull / sp.dividerFull;
+            fullOut = windowSum / sp.dividerFull;
             tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf & tapeMask) as usize];
             sp.barsUntilAnchorHalf -= 1;
             if sp.barsUntilAnchorHalf <= 0 {
@@ -1005,9 +1017,10 @@ impl Core {
                 sp.periodSumHalf = windowSum;
             } else {
                 sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
+                windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
             }
-            halfOut = sp.periodSumHalf / sp.dividerHalf;
+            halfOut = windowSum / sp.dividerHalf;
             diffReal = 2.0 * halfOut - fullOut;
             // The outer WMA consumes a DERIVED series that is never
             // materialised, so its rescan walks the de-lag ring: the slots after
@@ -1018,8 +1031,8 @@ impl Core {
             if sp.barsUntilAnchorSqrt <= 0 {
                 unlikely_arm();
                 sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
-                sp.periodSubSqrt = 0.0;
-                sp.periodSumSqrt = 0.0;
+                windowSub = 0.0;
+                windowSum = 0.0;
                 rw = 1.0;
                 ringWalk = sp.dRing_Idx;
                 // for( q = 1; q < sp.ringSize; q += 1 )
@@ -1030,15 +1043,18 @@ impl Core {
                         ringWalk = 0;
                     }
                     tempReal2 = sp.cb_dRing[ringWalk];
-                    sp.periodSubSqrt += tempReal2;
-                    sp.periodSumSqrt += tempReal2 * rw;
+                    windowSub += tempReal2;
+                    windowSum += tempReal2 * rw;
                     rw += 1 as f64;
                     q += 1;
                 }
-                sp.periodSubSqrt += diffReal;
-                sp.periodSumSqrt += diffReal * (sp.sqrtPeriod as f64);
+                windowSub += diffReal;
+                windowSum += diffReal * (sp.sqrtPeriod as f64);
+                sp.periodSubSqrt = windowSub;
+                sp.periodSumSqrt = windowSum;
             } else {
                 sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                windowSum = sp.periodSumSqrt;
                 sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
             }
             sp.cb_dRing[sp.dRing_Idx] = diffReal;
@@ -1046,7 +1062,7 @@ impl Core {
             if sp.dRing_Idx > sp.maxIdx_dRing {
                 sp.dRing_Idx = 0;
             }
-            *outReal = sp.periodSumSqrt / sp.dividerSqrt;
+            *outReal = windowSum / sp.dividerSqrt;
             sp.cur_outReal = *outReal;
         }
         *outReal
@@ -1459,10 +1475,14 @@ impl Core {
                     periodSubFull = windowSub;
                     periodSumFull = windowSum;
                 } else {
+                    // Each stage steps its total itself and divides a copy: a C# stream
+                    // reloads a total it divides after this branch, and a stepped copy
+                    // lengthens the open loop's chain.
                     periodSumFull -= periodSubFull - tempReal * (optInTimePeriod as f64);
+                    windowSum = periodSumFull;
                     periodSubFull += tempReal - tempReal2;
                 }
-                fullOut = periodSumFull / dividerFull;
+                fullOut = windowSum / dividerFull;
                 tempReal2 = inReal[trailingIdxHalf];
                 trailingIdxHalf += 1;
                 barsUntilAnchorHalf -= 1;
@@ -1482,9 +1502,10 @@ impl Core {
                     periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (halfPeriod as f64);
+                    windowSum = periodSumHalf;
                     subHalf += tempReal - tempReal2;
                 }
-                halfOut = periodSumHalf / dividerHalf;
+                halfOut = windowSum / dividerHalf;
                 diffReal = 2.0 * halfOut - fullOut;
                 // The outer WMA consumes a DERIVED series that is never
                 // materialised, so its rescan walks the de-lag ring: the slots after
@@ -1495,8 +1516,8 @@ impl Core {
                 if barsUntilAnchorSqrt <= 0 {
                     unlikely_arm();
                     barsUntilAnchorSqrt = 6 * sqrtPeriod;
-                    periodSubSqrt = 0.0;
-                    periodSumSqrt = 0.0;
+                    windowSub = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     ringWalk = dRing_Idx;
                     // for( q = 1; q < ringSize; q += 1 )
@@ -1507,21 +1528,24 @@ impl Core {
                             ringWalk = 0;
                         }
                         tempReal2 = dRing[ringWalk];
-                        periodSubSqrt += tempReal2;
-                        periodSumSqrt += tempReal2 * rw;
+                        windowSub += tempReal2;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         q += 1;
                     }
-                    periodSubSqrt += diffReal;
-                    periodSumSqrt += diffReal * (sqrtPeriod as f64);
+                    windowSub += diffReal;
+                    windowSum += diffReal * (sqrtPeriod as f64);
+                    periodSubSqrt = windowSub;
+                    periodSumSqrt = windowSum;
                 } else {
                     periodSumSqrt -= periodSubSqrt - diffReal * (sqrtPeriod as f64);
+                    windowSum = periodSumSqrt;
                     periodSubSqrt += diffReal - dRing[dRing_Idx];
                 }
                 dRing[dRing_Idx] = diffReal;
                 dRing_Idx += 1;
                 if dRing_Idx > maxIdx_dRing { dRing_Idx = 0; }
-                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = periodSumSqrt / dividerSqrt;
+                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = windowSum / dividerSqrt;
             }
             today = endIdx + 1;
             *outBegIdx = startIdx;
@@ -1839,11 +1863,14 @@ impl HmaStream {
                         if jFull == 0 { break; }
                         jFull -= 1;
                     }
-                    periodSumFull = windowSum;
                 } else {
+                    // Each stage steps its total itself and divides a copy: a C# stream
+                    // reloads a total it divides after this branch, and a stepped copy
+                    // lengthens the open loop's chain.
                     periodSumFull -= periodSubFull - tempReal * (sp.optInTimePeriod as f64);
+                    windowSum = periodSumFull;
                 }
-                fullOut = periodSumFull / sp.dividerFull;
+                fullOut = windowSum / sp.dividerFull;
                 tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
@@ -1858,11 +1885,11 @@ impl HmaStream {
                         if jHalf == 0 { break; }
                         jHalf -= 1;
                     }
-                    periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
+                    windowSum = periodSumHalf;
                 }
-                halfOut = periodSumHalf / sp.dividerHalf;
+                halfOut = windowSum / sp.dividerHalf;
                 diffReal = 2.0 * halfOut - fullOut;
                 // The outer WMA consumes a DERIVED series that is never
                 // materialised, so its rescan walks the de-lag ring: the slots after
@@ -1871,7 +1898,7 @@ impl HmaStream {
                 // priming order above.
                 barsUntilAnchorSqrt -= 1;
                 if barsUntilAnchorSqrt <= 0 {
-                    periodSumSqrt = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     ringWalk = dRing_Idx;
                     // for( q = 1; q < sp.ringSize; q += 1 )
@@ -1882,15 +1909,16 @@ impl HmaStream {
                             ringWalk = 0;
                         }
                         tempReal2 = sp.cb_dRing[ringWalk];
-                        periodSumSqrt += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         q += 1;
                     }
-                    periodSumSqrt += diffReal * (sp.sqrtPeriod as f64);
+                    windowSum += diffReal * (sp.sqrtPeriod as f64);
                 } else {
                     periodSumSqrt -= periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                    windowSum = periodSumSqrt;
                 }
-                *outReal = periodSumSqrt / sp.dividerSqrt;
+                *outReal = windowSum / sp.dividerSqrt;
             }
         }
         Ok(outReal)
@@ -2036,11 +2064,14 @@ impl HmaStream {
                         if jFull == 0 { break; }
                         jFull -= 1;
                     }
-                    periodSumFull = windowSum;
                 } else {
+                    // Each stage steps its total itself and divides a copy: a C# stream
+                    // reloads a total it divides after this branch, and a stepped copy
+                    // lengthens the open loop's chain.
                     periodSumFull -= periodSubFull - tempReal * (sp.optInTimePeriod as f64);
+                    windowSum = periodSumFull;
                 }
-                fullOut = periodSumFull / sp.dividerFull;
+                fullOut = windowSum / sp.dividerFull;
                 tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf & tapeMask) as usize];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
@@ -2055,11 +2086,11 @@ impl HmaStream {
                         if jHalf == 0 { break; }
                         jHalf -= 1;
                     }
-                    periodSumHalf = windowSum;
                 } else {
                     periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
+                    windowSum = periodSumHalf;
                 }
-                halfOut = periodSumHalf / sp.dividerHalf;
+                halfOut = windowSum / sp.dividerHalf;
                 diffReal = 2.0 * halfOut - fullOut;
                 // The outer WMA consumes a DERIVED series that is never
                 // materialised, so its rescan walks the de-lag ring: the slots after
@@ -2068,7 +2099,7 @@ impl HmaStream {
                 // priming order above.
                 barsUntilAnchorSqrt -= 1;
                 if barsUntilAnchorSqrt <= 0 {
-                    periodSumSqrt = 0.0;
+                    windowSum = 0.0;
                     rw = 1.0;
                     ringWalk = dRing_Idx;
                     // for( q = 1; q < sp.ringSize; q += 1 )
@@ -2079,15 +2110,16 @@ impl HmaStream {
                             ringWalk = 0;
                         }
                         tempReal2 = sp.cb_dRing[ringWalk];
-                        periodSumSqrt += tempReal2 * rw;
+                        windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         q += 1;
                     }
-                    periodSumSqrt += diffReal * (sp.sqrtPeriod as f64);
+                    windowSum += diffReal * (sp.sqrtPeriod as f64);
                 } else {
                     periodSumSqrt -= periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                    windowSum = periodSumSqrt;
                 }
-                *outReal = periodSumSqrt / sp.dividerSqrt;
+                *outReal = windowSum / sp.dividerSqrt;
             }
         }
         Ok(outReal)
