@@ -292,6 +292,9 @@ static ErrorNumber do_test_sarext( const TA_Test *test )
    ErrorNumber errNb;
    TA_Integer outBegIdx;
    TA_Integer outNbElement;
+   TA_RetCode sarRetCode;
+   TA_Integer sarBegIdx;
+   TA_Integer sarNbElement;
    TA_Integer i;
    const double optParams[8] = { 0.0, 0.0,
                                  test->optInAcceleration, test->optInAcceleration, test->optInMaximum,
@@ -339,6 +342,37 @@ static ErrorNumber do_test_sarext( const TA_Test *test )
       gBuffer[0].out1[i] = fabs( gBuffer[0].out0[i] );
 
    CHECK_EXPECTED_VALUE( gBuffer[0].out1, 0 );
+
+   /* Own range variables: reusing outBegIdx/outNbElement would compare SAR with itself. */
+   sarRetCode = TA_SAR( test->startIdx,
+                        test->endIdx,
+                        gBuffer[0].in,
+                        gBuffer[1].in,
+                        test->optInAcceleration,
+                        test->optInMaximum,
+                        &sarBegIdx,
+                        &sarNbElement,
+                        gBuffer[0].out2 );
+
+   if( sarRetCode != retCode ||
+       sarBegIdx != outBegIdx ||
+       sarNbElement != outNbElement )
+   {
+      printf( "SAREXT vs SAR range: retCode %d/%d begIdx %d/%d nbElement %d/%d\n",
+              retCode, sarRetCode, outBegIdx, sarBegIdx, outNbElement, sarNbElement );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   /* Exact on purpose: configured as SAR, SAREXT runs the same arithmetic, so a tolerance would hide a divergence. */
+   for( i=0; i < outNbElement; i++ )
+   {
+      if( gBuffer[0].out1[i] != gBuffer[0].out2[i] )
+      {
+         printf( "SAREXT vs SAR at %d: |SAREXT|=%.17g SAR=%.17g\n",
+                 i, gBuffer[0].out1[i], gBuffer[0].out2[i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
 
    return TA_TEST_PASS;
 }
