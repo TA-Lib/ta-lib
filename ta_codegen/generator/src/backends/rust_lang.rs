@@ -1535,7 +1535,7 @@ fn lookback_is_zero(func: &FuncDef) -> bool {
 }
 
 /// Every array `body` indexes, at any depth.
-fn indexed_arrays(body: &[Statement]) -> std::collections::HashSet<String> {
+pub(crate) fn indexed_arrays(body: &[Statement]) -> std::collections::HashSet<String> {
     let found = std::cell::RefCell::new(std::collections::HashSet::new());
     crate::streaming::rewrite_stmts(
         body,

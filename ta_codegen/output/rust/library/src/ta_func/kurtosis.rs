@@ -778,6 +778,7 @@ impl Core {
         let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inReal = &inReal[..historyLen];
         let mut tempReal: f64 = 0.0_f64;
         let mut shift: f64 = 0.0_f64;
         let mut total1: f64 = 0.0_f64;
@@ -1121,6 +1122,7 @@ impl Core {
         let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inReal = &inReal[..historyLen];
         let mut tempReal: f64 = 0.0_f64;
         let mut shift: f64 = 0.0_f64;
         let mut total1: f64 = 0.0_f64;

@@ -1517,6 +1517,10 @@ impl Core {
         let historyLen: usize = inOpen.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inOpen = &inOpen[..historyLen];
+        let inHigh = &inHigh[..historyLen];
+        let inLow = &inLow[..historyLen];
+        let inClose = &inClose[..historyLen];
         let mut BodyPeriodTotal: [f64; 5 as usize] = [0.0_f64; 5 as usize];
         let mut BodyPeriodTotalRange1: f64 = 0.0_f64;
         let mut BodyPeriodTotalTrailRange1: f64 = 0.0_f64;
@@ -2595,6 +2599,10 @@ impl Core {
         let historyLen: usize = inOpen.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inOpen = &inOpen[..historyLen];
+        let inHigh = &inHigh[..historyLen];
+        let inLow = &inLow[..historyLen];
+        let inClose = &inClose[..historyLen];
         let mut BodyPeriodTotal: [f64; 5 as usize] = [0.0_f64; 5 as usize];
         let mut BodyPeriodTotalRange1: f64 = 0.0_f64;
         let mut BodyPeriodTotalTrailRange1: f64 = 0.0_f64;

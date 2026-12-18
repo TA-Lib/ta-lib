@@ -2523,6 +2523,12 @@ fn emit_open_frames(
     ] {
         emit_open_sig(o, func, mode, enums);
         emit_open_inits(o, func, &model.outputs, &frame, registry, helpers, false);
+        // The frame's typing assumes equal input lengths; without the slices
+        // LLVM checks every input on every read.
+        let indexed = super::rust_lang::indexed_arrays(body);
+        for name in streaming::input_array_names(func).iter().filter(|n| indexed.contains(*n)) {
+            let _ = writeln!(o, "        let {name} = &{name}[..historyLen];");
+        }
         render_open_region(o, func, &frame, body, enums, registry, helpers, counter, &[], &mut |o: &mut String| {
             emit_capture_and_publish(o, func, model, &model.state, &frame, split, registry, helpers, counter, &[]);
         });

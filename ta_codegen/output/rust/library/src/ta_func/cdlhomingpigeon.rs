@@ -804,6 +804,10 @@ impl Core {
         let historyLen: usize = inOpen.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inOpen = &inOpen[..historyLen];
+        let inHigh = &inHigh[..historyLen];
+        let inLow = &inLow[..historyLen];
+        let inClose = &inClose[..historyLen];
         let mut BodyShortPeriodTotal: f64 = 0.0_f64;
         let mut BodyLongPeriodTotal: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
@@ -1215,6 +1219,10 @@ impl Core {
         let historyLen: usize = inOpen.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let inOpen = &inOpen[..historyLen];
+        let inHigh = &inHigh[..historyLen];
+        let inLow = &inLow[..historyLen];
+        let inClose = &inClose[..historyLen];
         let mut BodyShortPeriodTotal: f64 = 0.0_f64;
         let mut BodyLongPeriodTotal: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
