@@ -292,21 +292,15 @@ impl Core {
         // Now start to write the final NATR in the caller
         // provided outReal.
         outIdx = 1;
-        if optInTimePeriod <= 1 {
-            // Period 1 is the raw True Range and is deliberately NOT normalized,
-            // which is the TRANGE delegation this path replaced.
-            outReal[0] = prevATR;
+        // NATR is the ATR as a percentage of the close, so it is scale-free and
+        // the divisor only has to be non-zero. An exact test, not the fixed
+        // TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+        // band zeroed the whole output for any instrument quoted below it (#253).
+        tempValue = inClose[startIdx];
+        if tempValue != 0.0 {
+            outReal[0] = prevATR / tempValue * 100.0;
         } else {
-            // NATR is the ATR as a percentage of the close, so it is scale-free and
-            // the divisor only has to be non-zero. An exact test, not the fixed
-            // TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-            // band zeroed the whole output for any instrument quoted below it (#253).
-            tempValue = inClose[startIdx];
-            if tempValue != 0.0 {
-                outReal[0] = prevATR / tempValue * 100.0;
-            } else {
-                outReal[0] = 0.0;
-            }
+            outReal[0] = 0.0;
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
@@ -323,15 +317,11 @@ impl Core {
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
             prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
-            if optInTimePeriod <= 1 {
-                outReal[outIdx] = prevATR;
+            tempValue = inClose[today];
+            if tempValue != 0.0 {
+                outReal[outIdx] = prevATR / tempValue * 100.0;
             } else {
-                tempValue = inClose[today];
-                if tempValue != 0.0 {
-                    outReal[outIdx] = prevATR / tempValue * 100.0;
-                } else {
-                    outReal[outIdx] = 0.0;
-                }
+                outReal[outIdx] = 0.0;
             }
             outIdx += 1;
             today += 1;
@@ -493,13 +483,11 @@ struct NatrStreamState {
     prevATR: f64,
     _pad2: u64,
     cur_outReal: f64,
-    optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct NatrStreamState {
-    optInTimePeriod: i32,
     prevATR: f64,
     wAlpha: f64,
     wBeta: f64,
@@ -529,15 +517,11 @@ impl Core {
         val3 = (tempCY - tempLT).abs();
         greatest = c_max(val3, greatest);
         sp.prevATR = fmadd!(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-        if sp.optInTimePeriod <= 1 {
-            *outReal = sp.prevATR;
+        tempValue = inClose;
+        if tempValue != 0.0 {
+            *outReal = sp.prevATR / tempValue * 100.0;
         } else {
-            tempValue = inClose;
-            if tempValue != 0.0 {
-                *outReal = sp.prevATR / tempValue * 100.0;
-            } else {
-                *outReal = 0.0;
-            }
+            *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
         sp.lag1_inClose = inClose;
@@ -707,21 +691,15 @@ impl Core {
         // Now start to write the final NATR in the caller
         // provided outReal.
         outIdx = 1;
-        if optInTimePeriod <= 1 {
-            // Period 1 is the raw True Range and is deliberately NOT normalized,
-            // which is the TRANGE delegation this path replaced.
-            outReal[0] = prevATR;
+        // NATR is the ATR as a percentage of the close, so it is scale-free and
+        // the divisor only has to be non-zero. An exact test, not the fixed
+        // TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+        // band zeroed the whole output for any instrument quoted below it (#253).
+        tempValue = inClose[startIdx];
+        if tempValue != 0.0 {
+            outReal[0] = prevATR / tempValue * 100.0;
         } else {
-            // NATR is the ATR as a percentage of the close, so it is scale-free and
-            // the divisor only has to be non-zero. An exact test, not the fixed
-            // TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-            // band zeroed the whole output for any instrument quoted below it (#253).
-            tempValue = inClose[startIdx];
-            if tempValue != 0.0 {
-                outReal[0] = prevATR / tempValue * 100.0;
-            } else {
-                outReal[0] = 0.0;
-            }
+            outReal[0] = 0.0;
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
@@ -738,15 +716,11 @@ impl Core {
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
             prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
-            if optInTimePeriod <= 1 {
-                outReal[outIdx * outStride] = prevATR;
+            tempValue = inClose[today];
+            if tempValue != 0.0 {
+                outReal[outIdx * outStride] = prevATR / tempValue * 100.0;
             } else {
-                tempValue = inClose[today];
-                if tempValue != 0.0 {
-                    outReal[outIdx * outStride] = prevATR / tempValue * 100.0;
-                } else {
-                    outReal[outIdx * outStride] = 0.0;
-                }
+                outReal[outIdx * outStride] = 0.0;
             }
             outIdx += 1;
             today += 1;
@@ -756,7 +730,6 @@ impl Core {
 
         // Capture the live batch state into the handle.
         let state = NatrStreamState {
-            optInTimePeriod,
             prevATR,
             wAlpha,
             wBeta,
@@ -961,15 +934,11 @@ impl NatrStream {
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
             prevATR = fmadd!(sp.wBeta, prevATR, sp.wAlpha * greatest);
-            if sp.optInTimePeriod <= 1 {
-                *outReal = prevATR;
+            tempValue = inClose;
+            if tempValue != 0.0 {
+                *outReal = prevATR / tempValue * 100.0;
             } else {
-                tempValue = inClose;
-                if tempValue != 0.0 {
-                    *outReal = prevATR / tempValue * 100.0;
-                } else {
-                    *outReal = 0.0;
-                }
+                *outReal = 0.0;
             }
         }
         Ok(outReal)

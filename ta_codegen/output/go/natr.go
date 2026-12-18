@@ -120,15 +120,11 @@ func (c *Core) natrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 		today += int32(_n1)
 	}
 	outIdx = 1
-	if optInTimePeriod <= 1 {
-		outReal[0] = prevATR
+	tempValue = inClose[startIdx]
+	if tempValue != 0.0 {
+		outReal[0] = float64(prevATR / tempValue * 100.0)
 	} else {
-		tempValue = inClose[startIdx]
-		if tempValue != 0.0 {
-			outReal[0] = float64(prevATR / tempValue * 100.0)
-		} else {
-			outReal[0] = 0.0
-		}
+		outReal[0] = 0.0
 	}
 	nbATR = endIdx - startIdx + 1
 	for {
@@ -149,15 +145,11 @@ func (c *Core) natrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 			greatest = val3
 		}
 		prevATR = math.FMA(wBeta, prevATR, float64(wAlpha*greatest))
-		if optInTimePeriod <= 1 {
-			outReal[outIdx] = prevATR
+		tempValue = inClose[today]
+		if tempValue != 0.0 {
+			outReal[outIdx] = float64(prevATR / tempValue * 100.0)
 		} else {
-			tempValue = inClose[today]
-			if tempValue != 0.0 {
-				outReal[outIdx] = float64(prevATR / tempValue * 100.0)
-			} else {
-				outReal[outIdx] = 0.0
-			}
+			outReal[outIdx] = 0.0
 		}
 		outIdx += 1
 		today += 1
@@ -347,15 +339,11 @@ func (sp *NATRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		greatest = val3
 	}
 	sp.prevATR = math.FMA(sp.wBeta, sp.prevATR, float64(sp.wAlpha*greatest))
-	if sp.optInTimePeriod <= 1 {
-		sp.cur_outReal = sp.prevATR
+	tempValue = inClose
+	if tempValue != 0.0 {
+		sp.cur_outReal = float64(sp.prevATR / tempValue * 100.0)
 	} else {
-		tempValue = inClose
-		if tempValue != 0.0 {
-			sp.cur_outReal = float64(sp.prevATR / tempValue * 100.0)
-		} else {
-			sp.cur_outReal = 0.0
-		}
+		sp.cur_outReal = 0.0
 	}
 	sp.lag1_inClose = inClose
 	return sp.cur_outReal, nil
@@ -386,15 +374,11 @@ func (sp *NATRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	val3 = math.Abs(tempCY - tempLT)
 	greatest = selF(val3 > greatest, val3, greatest)
 	prevATR = math.FMA(sp.wBeta, prevATR, float64(sp.wAlpha*greatest))
-	if sp.optInTimePeriod <= 1 {
-		cur_outReal = prevATR
+	tempValue = inClose
+	if tempValue != 0.0 {
+		cur_outReal = float64(prevATR / tempValue * 100.0)
 	} else {
-		tempValue = inClose
-		if tempValue != 0.0 {
-			cur_outReal = float64(prevATR / tempValue * 100.0)
-		} else {
-			cur_outReal = 0.0
-		}
+		cur_outReal = 0.0
 	}
 	return cur_outReal, nil
 }
@@ -501,15 +485,11 @@ func (c *Core) natrOpenImpl(sp *NATRStream, inHigh, inLow, inClose []float64, st
 		i -= 1
 	}
 	outIdx = 1
-	if optInTimePeriod <= 1 {
-		outReal[0*outStride] = prevATR
+	tempValue = inClose[startIdx]
+	if tempValue != 0.0 {
+		outReal[0*outStride] = float64(prevATR / tempValue * 100.0)
 	} else {
-		tempValue = inClose[startIdx]
-		if tempValue != 0.0 {
-			outReal[0*outStride] = float64(prevATR / tempValue * 100.0)
-		} else {
-			outReal[0*outStride] = 0.0
-		}
+		outReal[0*outStride] = 0.0
 	}
 	nbATR = endIdx - startIdx + 1
 	for {
@@ -530,15 +510,11 @@ func (c *Core) natrOpenImpl(sp *NATRStream, inHigh, inLow, inClose []float64, st
 			greatest = val3
 		}
 		prevATR = math.FMA(wBeta, prevATR, float64(wAlpha*greatest))
-		if optInTimePeriod <= 1 {
-			outReal[outIdx*outStride] = prevATR
+		tempValue = inClose[today]
+		if tempValue != 0.0 {
+			outReal[outIdx*outStride] = float64(prevATR / tempValue * 100.0)
 		} else {
-			tempValue = inClose[today]
-			if tempValue != 0.0 {
-				outReal[outIdx*outStride] = float64(prevATR / tempValue * 100.0)
-			} else {
-				outReal[outIdx*outStride] = 0.0
-			}
+			outReal[outIdx*outStride] = 0.0
 		}
 		outIdx += 1
 		today += 1
