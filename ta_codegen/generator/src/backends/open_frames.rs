@@ -11,12 +11,12 @@
 //! and the opener keeps its single strided body.
 
 use crate::helper_registry::HelperRegistry;
-use crate::ir::{BinOp, Expr, FuncDef, Statement};
+use crate::ir::{BinOp, Expr, Statement};
 use crate::streaming::{expr_effect, rewrite_stmts, walk_expr, walk_stmt_exprs, StreamModel};
 
 /// An opener whose body is offered to the split.
-pub(crate) fn is_framed(func: &FuncDef, model: &StreamModel) -> bool {
-    func.is_candlestick() && model.identity.is_none()
+pub(crate) fn is_framed(model: &StreamModel) -> bool {
+    model.identity.is_none()
 }
 
 /// A call every backend may let a decision make.

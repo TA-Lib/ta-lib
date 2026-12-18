@@ -647,8 +647,9 @@ impl Core {
         *outReal
     }
 
-    /// The single whole-history transcription behind [`Core::sortino_open_internal`]
+    /// The checks behind [`Core::sortino_open_internal`]
     /// (stride 0, scalar sink) and [`Core::sortino_open_and_fill`] (stride 1, caller slices).
+    /// Each stride then runs in a frame of its own.
     pub(crate) fn sortino_open_impl(
         &self, inReal: &[f64], startIdx: usize, mut optInTimePeriod: i32, mut optInMAR: f64, mut optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
     ) -> Result<SortinoStream, RetCode> {
@@ -676,6 +677,366 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        if outStride == 0 {
+            self.sortino_open_sink_frame(inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal)
+        } else {
+            self.sortino_open_fill_frame(inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal)
+        }
+    }
+
+    /// Every bar but the last carries the state alone; the last is decided once.
+    #[inline(never)]
+    fn sortino_open_sink_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, optInMAR: f64, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<SortinoStream, RetCode> {
+        let historyLen: usize = inReal.len();
+        let endIdx: usize = historyLen - 1;
+        let mut startIdx = startIdx;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut downTotal: f64 = 0.0_f64;
+        let mut absTotal: f64 = 0.0_f64;
+        let mut peakDown: f64 = 0.0_f64;
+        let mut peakAbs: f64 = 0.0_f64;
+        let mut windowTotal: f64 = 0.0_f64;
+        let mut windowDown: f64 = 0.0_f64;
+        let mut windowAbs: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut prevPrice: f64 = 0.0_f64;
+        let mut trailingPrevPrice: f64 = 0.0_f64;
+        let mut windowPrevPrice: f64 = 0.0_f64;
+        let mut ret: f64 = 0.0_f64;
+        let mut dev: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut sqrtAnnual: f64 = 0.0_f64;
+        let mut excess: f64 = 0.0_f64;
+        let mut ratio: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut windowStart: usize = 0_usize;
+        let mut barsSinceReseed: usize = 0_usize;
+        let mut nbBelow: usize = 0_usize;
+        let mut nbAbove: usize = 0_usize;
+        let mut windowBelow: usize = 0_usize;
+        let mut windowAbove: usize = 0_usize;
+        if startIdx < (optInTimePeriod as usize) {
+            startIdx = optInTimePeriod as usize;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        invPeriod = 1.0 / (optInTimePeriod as f64);
+        sqrtAnnual = optInAnnualization.sqrt();
+        // The window holds the returns of the bars after trailingIdx up to i; a
+        // bar's return reads the price before it. A return needs a non-zero base
+        // price and nothing more: a zero base gives a zero return.
+        //
+        // The counts of returns below and above the MAR are exact, so they, not
+        // the running sums, decide when the window has no downside.
+        trailingIdx = startIdx - (optInTimePeriod as usize);
+        prevPrice = inReal[trailingIdx];
+        periodTotal = 0.0;
+        downTotal = 0.0;
+        absTotal = 0.0;
+        nbBelow = 0;
+        nbAbove = 0;
+        // for( j = trailingIdx + 1; j < startIdx; j += 1 )
+        j = trailingIdx + 1;
+        while j < startIdx {
+            price = inReal[j];
+            ret = 0.0;
+            if prevPrice != 0.0 {
+                ret = (price - prevPrice) / prevPrice;
+            } else {
+                cold_arm();
+            }
+            prevPrice = price;
+            periodTotal += ret;
+            absTotal += ret.abs();
+            dev = ret - (optInMAR as f64);
+            if dev < 0.0 {
+                downTotal += dev * dev;
+                nbBelow += 1;
+            } else if dev > 0.0 {
+                nbAbove += 1;
+            }
+            j += 1;
+        }
+        i = startIdx;
+        outIdx = 0;
+        barsSinceReseed = (32 * optInTimePeriod) as usize;
+        peakDown = downTotal;
+        peakAbs = absTotal;
+        while i < endIdx {
+            price = inReal[i];
+            ret = 0.0;
+            if prevPrice != 0.0 {
+                ret = (price - prevPrice) / prevPrice;
+            } else {
+                cold_arm();
+            }
+            prevPrice = price;
+            periodTotal += ret;
+            absTotal += ret.abs();
+            dev = ret - (optInMAR as f64);
+            if dev < 0.0 {
+                downTotal += dev * dev;
+                nbBelow += 1;
+            } else if dev > 0.0 {
+                nbAbove += 1;
+            }
+            peakDown = if downTotal > peakDown { downTotal } else { peakDown };
+            peakAbs = if absTotal > peakAbs { absTotal } else { peakAbs };
+            windowTotal = periodTotal;
+            windowDown = downTotal;
+            windowAbs = absTotal;
+            windowBelow = nbBelow;
+            // inReal and outReal may be the same buffer, and the trailing prices
+            // sit in slots the output reaches: every read of the window happens
+            // before this bar's write.
+            trailingPrevPrice = inReal[trailingIdx];
+            trailingIdx += 1;
+            price = inReal[trailingIdx];
+            ret = 0.0;
+            if trailingPrevPrice != 0.0 {
+                ret = (price - trailingPrevPrice) / trailingPrevPrice;
+            } else {
+                cold_arm();
+            }
+            periodTotal -= ret;
+            absTotal -= ret.abs();
+            dev = ret - (optInMAR as f64);
+            if dev < 0.0 {
+                downTotal -= dev * dev;
+                nbBelow -= 1;
+            } else if dev > 0.0 {
+                nbAbove -= 1;
+            }
+            // Rebuild when the downside sum, or the sum of absolute returns, has
+            // shrunk below 1% of the largest one held since the last rebuild, or at
+            // least every 32 windows. The rounding a running sum carries scales
+            // with that peak, so once a large return leaves, the mean or the
+            // divisor can be all rounding.
+            barsSinceReseed -= 1;
+            if windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 {
+                barsSinceReseed = (32 * optInTimePeriod) as usize;
+                windowStart = i - (optInTimePeriod as usize) + 1;
+                windowPrevPrice = inReal[windowStart - 1];
+                windowTotal = 0.0;
+                windowDown = 0.0;
+                windowAbs = 0.0;
+                for j in windowStart..i + 1 {
+                    price = inReal[j];
+                    ret = 0.0;
+                    if windowPrevPrice != 0.0 {
+                        ret = (price - windowPrevPrice) / windowPrevPrice;
+                    } else {
+                        cold_arm();
+                    }
+                    windowPrevPrice = price;
+                    windowTotal += ret;
+                    windowAbs += ret.abs();
+                    dev = ret - (optInMAR as f64);
+                    if dev < 0.0 {
+                        windowDown += dev * dev;
+                    }
+                }
+                j = i + 1;
+                peakDown = windowDown;
+                peakAbs = windowAbs;
+                // Re-remove the trailing return so the carried state matches the
+                // path without a rebuild; the counts never drift.
+                price = inReal[windowStart];
+                ret = 0.0;
+                if inReal[windowStart - 1] != 0.0 {
+                    ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+                }
+                periodTotal = windowTotal - ret;
+                absTotal = windowAbs - ret.abs();
+                downTotal = windowDown;
+                dev = ret - (optInMAR as f64);
+                if dev < 0.0 {
+                    downTotal -= dev * dev;
+                }
+            }
+            // No downside is the plain quotient (ruled on #572): the mean excess
+            // is then positive exactly when some return beats the MAR, giving
+            // +Inf, and zero when every return equals it, giving NaN. The count
+            // stands in for the mean so rounding cannot flip either case.
+            // Annualize the per-bar ratio last, so an annualization of 1 is that
+            // ratio bit for bit.
+            if windowBelow == 0 {
+                windowDown = 0.0;
+            }
+            outIdx += 1;
+            i += 1;
+        }
+        price = inReal[i];
+        ret = 0.0;
+        if prevPrice != 0.0 {
+            ret = (price - prevPrice) / prevPrice;
+        } else {
+            cold_arm();
+        }
+        prevPrice = price;
+        periodTotal += ret;
+        absTotal += ret.abs();
+        dev = ret - (optInMAR as f64);
+        if dev < 0.0 {
+            downTotal += dev * dev;
+            nbBelow += 1;
+        } else if dev > 0.0 {
+            nbAbove += 1;
+        }
+        peakDown = if downTotal > peakDown { downTotal } else { peakDown };
+        peakAbs = if absTotal > peakAbs { absTotal } else { peakAbs };
+        windowTotal = periodTotal;
+        windowDown = downTotal;
+        windowAbs = absTotal;
+        windowBelow = nbBelow;
+        windowAbove = nbAbove;
+        // inReal and outReal may be the same buffer, and the trailing prices
+        // sit in slots the output reaches: every read of the window happens
+        // before this bar's write.
+        trailingPrevPrice = inReal[trailingIdx];
+        trailingIdx += 1;
+        price = inReal[trailingIdx];
+        ret = 0.0;
+        if trailingPrevPrice != 0.0 {
+            ret = (price - trailingPrevPrice) / trailingPrevPrice;
+        } else {
+            cold_arm();
+        }
+        periodTotal -= ret;
+        absTotal -= ret.abs();
+        dev = ret - (optInMAR as f64);
+        if dev < 0.0 {
+            downTotal -= dev * dev;
+            nbBelow -= 1;
+        } else if dev > 0.0 {
+            nbAbove -= 1;
+        }
+        // Rebuild when the downside sum, or the sum of absolute returns, has
+        // shrunk below 1% of the largest one held since the last rebuild, or at
+        // least every 32 windows. The rounding a running sum carries scales
+        // with that peak, so once a large return leaves, the mean or the
+        // divisor can be all rounding.
+        barsSinceReseed -= 1;
+        if windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 {
+            barsSinceReseed = (32 * optInTimePeriod) as usize;
+            windowStart = i - (optInTimePeriod as usize) + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            windowTotal = 0.0;
+            windowDown = 0.0;
+            windowAbs = 0.0;
+            for j in windowStart..i + 1 {
+                price = inReal[j];
+                ret = 0.0;
+                if windowPrevPrice != 0.0 {
+                    ret = (price - windowPrevPrice) / windowPrevPrice;
+                } else {
+                    cold_arm();
+                }
+                windowPrevPrice = price;
+                windowTotal += ret;
+                windowAbs += ret.abs();
+                dev = ret - (optInMAR as f64);
+                if dev < 0.0 {
+                    windowDown += dev * dev;
+                }
+            }
+            j = i + 1;
+            peakDown = windowDown;
+            peakAbs = windowAbs;
+            // Re-remove the trailing return so the carried state matches the
+            // path without a rebuild; the counts never drift.
+            price = inReal[windowStart];
+            ret = 0.0;
+            if inReal[windowStart - 1] != 0.0 {
+                ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+            }
+            periodTotal = windowTotal - ret;
+            absTotal = windowAbs - ret.abs();
+            downTotal = windowDown;
+            dev = ret - (optInMAR as f64);
+            if dev < 0.0 {
+                downTotal -= dev * dev;
+            }
+        }
+        // No downside is the plain quotient (ruled on #572): the mean excess
+        // is then positive exactly when some return beats the MAR, giving
+        // +Inf, and zero when every return equals it, giving NaN. The count
+        // stands in for the mean so rounding cannot flip either case.
+        // Annualize the per-bar ratio last, so an annualization of 1 is that
+        // ratio bit for bit.
+        excess = windowTotal * invPeriod - (optInMAR as f64);
+        if windowBelow == 0 {
+            windowDown = 0.0;
+            excess = windowAbove as f64;
+        }
+        ratio = excess / (windowDown * invPeriod).sqrt();
+        outReal[0] = sqrtAnnual * ratio;
+        outIdx += 1;
+        i += 1;
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+
+        // Capture the live batch state into the handle.
+        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
+        if capX < 1 || capX > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        let mut physX: i64 = 1;
+        while physX < capX {
+            physX <<= 1;
+        }
+        let mut x_inReal: Vec<f64> = vec![0.0_f64; physX as usize];
+        {
+            let mut fillJ: usize = historyLen - capX as usize;
+            while fillJ < historyLen {
+                x_inReal[fillJ & (physX as usize - 1)] = inReal[fillJ];
+                fillJ += 1;
+            }
+        }
+        let state = SortinoStreamState {
+            optInTimePeriod,
+            optInMAR,
+            periodTotal,
+            downTotal,
+            absTotal,
+            peakDown,
+            peakAbs,
+            prevPrice,
+            invPeriod,
+            sqrtAnnual,
+            trailingIdx: trailingIdx as i32,
+            barsSinceReseed,
+            nbBelow,
+            nbAbove,
+            j: j as i32,
+            windowStart: windowStart as i32,
+            i: i as i32,
+            cur_outReal: outReal[0],
+            xMask: (physX - 1) as i32,
+            x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+        };
+        Ok(SortinoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+    #[inline(never)]
+    fn sortino_open_fill_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, optInMAR: f64, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<SortinoStream, RetCode> {
+        let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
@@ -861,7 +1222,8 @@ impl Core {
                 excess = windowAbove as f64;
             }
             ratio = excess / (windowDown * invPeriod).sqrt();
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = sqrtAnnual * ratio;
+            outReal[outIdx] = sqrtAnnual * ratio;
+            outIdx += 1;
             i += 1;
             if !(i <= endIdx) { break; }
         }
@@ -903,7 +1265,7 @@ impl Core {
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
-            cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal,
             #[cfg(target_arch = "aarch64")]

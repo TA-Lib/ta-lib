@@ -1311,6 +1311,367 @@
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
+   private RetCode sharpeOpenSinkFrame( SharpeStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice = 0;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double excess;
+      double sqrtAnnual;
+      double ratio;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int barsSinceReseed;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInRiskFreeRate == REAL_DEFAULT ) {
+         optInRiskFreeRate = 0e0;
+      } else if( !(optInRiskFreeRate >= REAL_MIN && optInRiskFreeRate <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.sqrt(optInAnnualization);
+      /* The window holds the returns of the bars after trailingIdx up to i; a
+       * bar's return reads the price before it.
+       *
+       * The variance of the excess returns is the variance of the returns, so
+       * the risk-free rate enters only the mean. That keeps the sums at return
+       * scale whatever the rate, and lets a flat price window reach an exact
+       * zero spread.
+       */
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      /* A return needs a non-zero base price and nothing more: the test is
+       * exact, never a band, since a price carries the quote unit. A zero base
+       * gives a zero return.
+       */
+      price = inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( prevPrice != 0.0 ) {
+         ret = (price - prevPrice) / prevPrice;
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( prevPrice != 0.0 ) {
+            ret = (price - prevPrice) / prevPrice;
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      while( i < endIdx ) {
+         price = inReal[i];
+         ret = 0.0;
+         if( prevPrice != 0.0 ) {
+            ret = (price - prevPrice) / prevPrice;
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         /* inReal and outReal may be the same buffer, and the trailing prices
+          * sit in slots the output reaches: every read of the window happens
+          * before this bar's write. The oldest price read is the trailing
+          * return's base, so the index stays on it.
+          */
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( trailingPrevPrice != 0.0 ) {
+            ret = (price - trailingPrevPrice) / trailingPrevPrice;
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         /* Rebuild against the window mean when the spread has shrunk below 1% of
+          * the largest sum of squares held since the last rebuild, or at least
+          * every 32 windows. The rounding the running sums carry scales with that
+          * peak, so once a large return leaves, the current sum can be all
+          * rounding; a flat run after a move must still come out exactly flat.
+          * The spread is a divisor, so its relative error reaches the ratio.
+          */
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( windowPrevPrice != 0.0 ) {
+                  ret = (price - windowPrevPrice) / windowPrevPrice;
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( windowPrevPrice != 0.0 ) {
+                  ret = (price - windowPrevPrice) / windowPrevPrice;
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            /* A window of equal returns can sit off this mean by rounding, which
+             * leaves a spread of rounding where the ratio must be the plain
+             * quotient, and fires the trigger again on every bar. Anchored on
+             * one of its own returns, its deviations are exactly zero.
+             */
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = inReal[j];
+                  ret = 0.0;
+                  if( windowPrevPrice != 0.0 ) {
+                     ret = (price - windowPrevPrice) / windowPrevPrice;
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            /* Re-remove the trailing return under the new shift so the carried
+             * state matches the path without a rebuild.
+             */
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( inReal[windowStart - 1] != 0.0 ) {
+               ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         /* No spread is the plain quotient: +/-Inf by the sign of the excess
+          * mean, NaN when it is exactly zero (ruled on #571). Annualize the
+          * per-bar ratio last, so an annualization of 1 is that ratio bit for
+          * bit.
+          */
+         excess = shift + meanDev - optInRiskFreeRate;
+         ratio = excess / Math.sqrt(moment2 / (dPeriod - 1.0));
+         outIdx += 1;
+         i += 1;
+      }
+      price = inReal[i];
+      ret = 0.0;
+      if( prevPrice != 0.0 ) {
+         ret = (price - prevPrice) / prevPrice;
+      }
+      prevPrice = price;
+      dev = ret - shift;
+      periodTotal1 += dev;
+      periodTotal2 += dev * dev;
+      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      meanDev = periodTotal1 * invPeriod;
+      moment2 = periodTotal2 - meanDev * periodTotal1;
+      /* inReal and outReal may be the same buffer, and the trailing prices
+       * sit in slots the output reaches: every read of the window happens
+       * before this bar's write. The oldest price read is the trailing
+       * return's base, so the index stays on it.
+       */
+      trailingPrevPrice = inReal[trailingIdx];
+      trailingIdx += 1;
+      price = inReal[trailingIdx];
+      ret = 0.0;
+      if( trailingPrevPrice != 0.0 ) {
+         ret = (price - trailingPrevPrice) / trailingPrevPrice;
+      }
+      dev = ret - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      /* Rebuild against the window mean when the spread has shrunk below 1% of
+       * the largest sum of squares held since the last rebuild, or at least
+       * every 32 windows. The rounding the running sums carry scales with that
+       * peak, so once a large return leaves, the current sum can be all
+       * rounding; a flat run after a move must still come out exactly flat.
+       * The spread is a divisor, so its relative error reaches the ratio.
+       */
+      barsSinceReseed -= 1;
+      if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+         barsSinceReseed = 32 * optInTimePeriod;
+         windowStart = i - optInTimePeriod + 1;
+         windowPrevPrice = inReal[windowStart - 1];
+         dev = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( windowPrevPrice != 0.0 ) {
+               ret = (price - windowPrevPrice) / windowPrevPrice;
+            }
+            windowPrevPrice = price;
+            dev += ret;
+         }
+         shift = dev * invPeriod;
+         windowPrevPrice = inReal[windowStart - 1];
+         periodTotal1 = 0.0;
+         periodTotal2 = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( windowPrevPrice != 0.0 ) {
+               ret = (price - windowPrevPrice) / windowPrevPrice;
+            }
+            windowPrevPrice = price;
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+         }
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         /* A window of equal returns can sit off this mean by rounding, which
+          * leaves a spread of rounding where the ratio must be the plain
+          * quotient, and fires the trigger again on every bar. Anchored on
+          * one of its own returns, its deviations are exactly zero.
+          */
+         if( moment2 < 0.000001 * periodTotal2 ) {
+            shift = ret;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( windowPrevPrice != 0.0 ) {
+                  ret = (price - windowPrevPrice) / windowPrevPrice;
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+         }
+         peakTotal2 = periodTotal2;
+         /* Re-remove the trailing return under the new shift so the carried
+          * state matches the path without a rebuild.
+          */
+         price = inReal[windowStart];
+         ret = 0.0;
+         if( inReal[windowStart - 1] != 0.0 ) {
+            ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+      }
+      /* No spread is the plain quotient: +/-Inf by the sign of the excess
+       * mean, NaN when it is exactly zero (ruled on #571). Annualize the
+       * per-bar ratio last, so an annualization of 1 is that ratio bit for
+       * bit.
+       */
+      excess = shift + meanDev - optInRiskFreeRate;
+      ratio = excess / Math.sqrt(moment2 / (dPeriod - 1.0));
+      outReal[0] = sqrtAnnual * ratio;
+      outIdx += 1;
+      i += 1;
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInRiskFreeRate = optInRiskFreeRate;
+      sp.optInAnnualization = optInAnnualization;
+      sp.shift = shift;
+      sp.periodTotal1 = periodTotal1;
+      sp.periodTotal2 = periodTotal2;
+      sp.peakTotal2 = peakTotal2;
+      sp.prevPrice = prevPrice;
+      sp.dPeriod = dPeriod;
+      sp.invPeriod = invPeriod;
+      sp.sqrtAnnual = sqrtAnnual;
+      sp.trailingIdx = trailingIdx;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.j = j;
+      sp.windowStart = windowStart;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[0];
+      return RetCode.SUCCESS;
+   }
    /* sharpeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SharpeStream sharpeOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
@@ -1333,7 +1694,7 @@
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
-      RetCode retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+      RetCode retCode = sharpeOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {

@@ -824,6 +824,275 @@ func (c *Core) kurtosisOpenImpl(sp *KURTOSISStream, inReal []float64, startIdx, 
 	return Success
 }
 
+func (c *Core) kurtosisOpenSinkFrame(sp *KURTOSISStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var tempReal float64
+	var shift float64
+	var total1 float64
+	var total2 float64
+	var total3 float64
+	var total4 float64
+	var dev float64
+	var dev2 float64
+	var residue float64
+	var residueSq float64
+	var moment2 float64
+	var moment4 float64
+	var sampleVar float64
+	var varSquared float64
+	var dPeriod float64
+	var coefA float64
+	var coefB float64
+	var invPeriod float64
+	var kurt float64
+	var peak2 float64
+	var peak4 float64
+	var i int32
+	var j int32
+	var outIdx int32
+	var trailingIdx int32
+	var windowStart int32
+	var nbInitialElementNeeded int32
+	var barsSinceReseed int32
+	var reseedPeriod int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 30
+	} else if optInTimePeriod < 4 || optInTimePeriod > 10000 {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	nbInitialElementNeeded = optInTimePeriod - 1
+	if startIdx < nbInitialElementNeeded {
+		startIdx = nbInitialElementNeeded
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	dPeriod = float64(optInTimePeriod)
+	coefA = float64(dPeriod*(dPeriod+1.0)) / float64(float64((dPeriod-1.0)*(dPeriod-2.0))*(dPeriod-3.0))
+	coefB = float64(float64(3.0*(dPeriod-1.0))*(dPeriod-1.0)) / float64((dPeriod-2.0)*(dPeriod-3.0))
+	invPeriod = 1.0 / dPeriod
+	reseedPeriod = 32 * optInTimePeriod
+	trailingIdx = startIdx - nbInitialElementNeeded
+	shift = inReal[trailingIdx]
+	total1 = 0.0
+	total2 = 0.0
+	total3 = 0.0
+	total4 = 0.0
+	for j = trailingIdx; j < startIdx; j += 1 {
+		dev = inReal[j] - shift
+		dev2 = float64(dev * dev)
+		total1 += dev
+		total2 += dev2
+		total3 += float64(dev2 * dev)
+		total4 += float64(dev2 * dev2)
+	}
+	i = startIdx
+	outIdx = 0
+	barsSinceReseed = reseedPeriod
+	peak2 = total2
+	peak4 = total4
+	for i < endIdx {
+		dev = inReal[i] - shift
+		dev2 = float64(dev * dev)
+		total1 += dev
+		total2 += dev2
+		total3 += float64(dev2 * dev)
+		total4 += float64(dev2 * dev2)
+		if total2 > peak2 {
+			peak2 = total2
+		}
+		if total4 > peak4 {
+			peak4 = total4
+		}
+		residue = float64(total1 * invPeriod)
+		residueSq = float64(residue * residue)
+		moment2 = total2 - float64(dPeriod*residueSq)
+		moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+		barsSinceReseed -= 1
+		if moment2 < float64(0.01*peak2) || moment4 < float64(0.01*peak4) || barsSinceReseed <= 0 {
+			barsSinceReseed = reseedPeriod
+			windowStart = i - nbInitialElementNeeded
+			tempReal = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				tempReal += inReal[j]
+			}
+			shift = float64(tempReal * invPeriod)
+			total1 = 0.0
+			total2 = 0.0
+			total3 = 0.0
+			total4 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				dev = inReal[j] - shift
+				dev2 = float64(dev * dev)
+				total1 += dev
+				total2 += dev2
+				total3 += float64(dev2 * dev)
+				total4 += float64(dev2 * dev2)
+			}
+			residue = float64(total1 * invPeriod)
+			residueSq = float64(residue * residue)
+			moment2 = total2 - float64(dPeriod*residueSq)
+			moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+			if moment2 < float64(0.01*total2) || moment4 < float64(0.01*total4) {
+				shift += residue
+				total1 = 0.0
+				total2 = 0.0
+				total3 = 0.0
+				total4 = 0.0
+				for j = windowStart; j <= i; j += 1 {
+					dev = inReal[j] - shift
+					dev2 = float64(dev * dev)
+					total1 += dev
+					total2 += dev2
+					total3 += float64(dev2 * dev)
+					total4 += float64(dev2 * dev2)
+				}
+				residue = float64(total1 * invPeriod)
+				residueSq = float64(residue * residue)
+				moment2 = total2 - float64(dPeriod*residueSq)
+				moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+			}
+			peak2 = total2
+			peak4 = total4
+		}
+		sampleVar = moment2 / (dPeriod - 1.0)
+		varSquared = float64(sampleVar * sampleVar)
+		kurt = float64(coefA*(moment4/varSquared)) - coefB
+		dev = inReal[trailingIdx] - shift
+		dev2 = float64(dev * dev)
+		total1 -= dev
+		total2 -= dev2
+		total3 -= float64(dev2 * dev)
+		total4 -= float64(dev2 * dev2)
+		trailingIdx += 1
+		outIdx += 1
+		i += 1
+	}
+	dev = inReal[i] - shift
+	dev2 = float64(dev * dev)
+	total1 += dev
+	total2 += dev2
+	total3 += float64(dev2 * dev)
+	total4 += float64(dev2 * dev2)
+	if total2 > peak2 {
+		peak2 = total2
+	}
+	if total4 > peak4 {
+		peak4 = total4
+	}
+	residue = float64(total1 * invPeriod)
+	residueSq = float64(residue * residue)
+	moment2 = total2 - float64(dPeriod*residueSq)
+	moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+	barsSinceReseed -= 1
+	if moment2 < float64(0.01*peak2) || moment4 < float64(0.01*peak4) || barsSinceReseed <= 0 {
+		barsSinceReseed = reseedPeriod
+		windowStart = i - nbInitialElementNeeded
+		tempReal = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			tempReal += inReal[j]
+		}
+		shift = float64(tempReal * invPeriod)
+		total1 = 0.0
+		total2 = 0.0
+		total3 = 0.0
+		total4 = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			dev = inReal[j] - shift
+			dev2 = float64(dev * dev)
+			total1 += dev
+			total2 += dev2
+			total3 += float64(dev2 * dev)
+			total4 += float64(dev2 * dev2)
+		}
+		residue = float64(total1 * invPeriod)
+		residueSq = float64(residue * residue)
+		moment2 = total2 - float64(dPeriod*residueSq)
+		moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+		if moment2 < float64(0.01*total2) || moment4 < float64(0.01*total4) {
+			shift += residue
+			total1 = 0.0
+			total2 = 0.0
+			total3 = 0.0
+			total4 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				dev = inReal[j] - shift
+				dev2 = float64(dev * dev)
+				total1 += dev
+				total2 += dev2
+				total3 += float64(dev2 * dev)
+				total4 += float64(dev2 * dev2)
+			}
+			residue = float64(total1 * invPeriod)
+			residueSq = float64(residue * residue)
+			moment2 = total2 - float64(dPeriod*residueSq)
+			moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*dPeriod)*residueSq)*residueSq)
+		}
+		peak2 = total2
+		peak4 = total4
+	}
+	sampleVar = moment2 / (dPeriod - 1.0)
+	varSquared = float64(sampleVar * sampleVar)
+	kurt = float64(coefA*(moment4/varSquared)) - coefB
+	dev = inReal[trailingIdx] - shift
+	dev2 = float64(dev * dev)
+	total1 -= dev
+	total2 -= dev2
+	total3 -= float64(dev2 * dev)
+	total4 -= float64(dev2 * dev2)
+	trailingIdx += 1
+	outReal[0] = kurt
+	outIdx += 1
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capX := i - trailingIdx + 1
+	if capX < 1 || capX > historyLen {
+		return InternalError
+	}
+	physX := int32(1)
+	for physX < capX {
+		physX <<= 1
+	}
+	capX_inReal := make([]float64, physX)
+	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
+		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.shift = shift
+	sp.total1 = total1
+	sp.total2 = total2
+	sp.total3 = total3
+	sp.total4 = total4
+	sp.dPeriod = dPeriod
+	sp.coefA = coefA
+	sp.coefB = coefB
+	sp.invPeriod = invPeriod
+	sp.peak2 = peak2
+	sp.peak4 = peak4
+	sp.trailingIdx = trailingIdx
+	sp.nbInitialElementNeeded = nbInitialElementNeeded
+	sp.barsSinceReseed = barsSinceReseed
+	sp.reseedPeriod = reseedPeriod
+	sp.j = j
+	sp.i = i
+	sp.xMask = physX - 1
+	sp.x_inReal = capX_inReal
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) kurtosisOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*KURTOSISStream, error) {
 	sp := &KURTOSISStream{core: c}
 	if retCode := c.kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -838,7 +1107,7 @@ func (c *Core) kurtosisOpenInternal(inReal []float64, startIdx, optInTimePeriod 
 	sp := &KURTOSISStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

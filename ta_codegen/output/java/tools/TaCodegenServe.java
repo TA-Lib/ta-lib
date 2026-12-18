@@ -138226,6 +138226,293 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode hvOpenSinkFrame( HvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double peakTotal2;
+          double price;
+          double prevPrice;
+          double trailingPrevPrice;
+          double windowPrevPrice = 0;
+          double ret;
+          double dev;
+          double dPeriod;
+          double invPeriod;
+          double meanDev;
+          double moment2;
+          double sqrtAnnual;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInAnnualization == REAL_DEFAULT ) {
+             optInAnnualization = 2.52e2;
+          } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( startIdx < optInTimePeriod ) {
+             startIdx = optInTimePeriod;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          dPeriod = (double)optInTimePeriod;
+          invPeriod = 1.0 / dPeriod;
+          sqrtAnnual = Math.sqrt(optInAnnualization);
+          trailingIdx = startIdx - optInTimePeriod;
+          prevPrice = inReal[trailingIdx];
+          price = inReal[trailingIdx + 1];
+          ret = 0.0;
+          if( price > 0.0 && prevPrice > 0.0 ) {
+             ret = Math.log(price / prevPrice);
+          }
+          shift = ret;
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+             price = inReal[j];
+             ret = 0.0;
+             if( price > 0.0 && prevPrice > 0.0 ) {
+                ret = Math.log(price / prevPrice);
+             }
+             prevPrice = price;
+             dev = ret - shift;
+             periodTotal1 += dev;
+             periodTotal2 += dev * dev;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          while( i < endIdx ) {
+             price = inReal[i];
+             ret = 0.0;
+             if( price > 0.0 && prevPrice > 0.0 ) {
+                ret = Math.log(price / prevPrice);
+             }
+             prevPrice = price;
+             dev = ret - shift;
+             periodTotal1 += dev;
+             periodTotal2 += dev * dev;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanDev = periodTotal1 * invPeriod;
+             moment2 = periodTotal2 - meanDev * periodTotal1;
+             trailingPrevPrice = inReal[trailingIdx];
+             trailingIdx += 1;
+             price = inReal[trailingIdx];
+             ret = 0.0;
+             if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+                ret = Math.log(price / trailingPrevPrice);
+             }
+             dev = ret - shift;
+             periodTotal1 -= dev;
+             periodTotal2 -= dev * dev;
+             barsSinceReseed -= 1;
+             if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - optInTimePeriod + 1;
+                windowPrevPrice = inReal[windowStart - 1];
+                dev = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                      ret = Math.log(price / windowPrevPrice);
+                   }
+                   windowPrevPrice = price;
+                   dev += ret;
+                }
+                shift = dev * invPeriod;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                      ret = Math.log(price / windowPrevPrice);
+                   }
+                   windowPrevPrice = price;
+                   dev = ret - shift;
+                   periodTotal1 += dev;
+                   periodTotal2 += dev * dev;
+                }
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+                if( moment2 < 0.000001 * periodTotal2 ) {
+                   shift = ret;
+                   windowPrevPrice = inReal[windowStart - 1];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      price = inReal[j];
+                      ret = 0.0;
+                      if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                         ret = Math.log(price / windowPrevPrice);
+                      }
+                      windowPrevPrice = price;
+                      dev = ret - shift;
+                      periodTotal1 += dev;
+                      periodTotal2 += dev * dev;
+                   }
+                   meanDev = periodTotal1 * invPeriod;
+                   moment2 = periodTotal2 - meanDev * periodTotal1;
+                }
+                peakTotal2 = periodTotal2;
+                price = inReal[windowStart];
+                ret = 0.0;
+                if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+                   ret = Math.log(price / inReal[windowStart - 1]);
+                }
+                dev = ret - shift;
+                periodTotal1 -= dev;
+                periodTotal2 -= dev * dev;
+             }
+             outIdx += 1;
+             i += 1;
+          }
+          price = inReal[i];
+          ret = 0.0;
+          if( price > 0.0 && prevPrice > 0.0 ) {
+             ret = Math.log(price / prevPrice);
+          }
+          prevPrice = price;
+          dev = ret - shift;
+          periodTotal1 += dev;
+          periodTotal2 += dev * dev;
+          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+          meanDev = periodTotal1 * invPeriod;
+          moment2 = periodTotal2 - meanDev * periodTotal1;
+          trailingPrevPrice = inReal[trailingIdx];
+          trailingIdx += 1;
+          price = inReal[trailingIdx];
+          ret = 0.0;
+          if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+             ret = Math.log(price / trailingPrevPrice);
+          }
+          dev = ret - shift;
+          periodTotal1 -= dev;
+          periodTotal2 -= dev * dev;
+          barsSinceReseed -= 1;
+          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+             barsSinceReseed = 32 * optInTimePeriod;
+             windowStart = i - optInTimePeriod + 1;
+             windowPrevPrice = inReal[windowStart - 1];
+             dev = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                price = inReal[j];
+                ret = 0.0;
+                if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                   ret = Math.log(price / windowPrevPrice);
+                }
+                windowPrevPrice = price;
+                dev += ret;
+             }
+             shift = dev * invPeriod;
+             windowPrevPrice = inReal[windowStart - 1];
+             periodTotal1 = 0.0;
+             periodTotal2 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                price = inReal[j];
+                ret = 0.0;
+                if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                   ret = Math.log(price / windowPrevPrice);
+                }
+                windowPrevPrice = price;
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
+             }
+             meanDev = periodTotal1 * invPeriod;
+             moment2 = periodTotal2 - meanDev * periodTotal1;
+             if( moment2 < 0.000001 * periodTotal2 ) {
+                shift = ret;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                      ret = Math.log(price / windowPrevPrice);
+                   }
+                   windowPrevPrice = price;
+                   dev = ret - shift;
+                   periodTotal1 += dev;
+                   periodTotal2 += dev * dev;
+                }
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+             }
+             peakTotal2 = periodTotal2;
+             price = inReal[windowStart];
+             ret = 0.0;
+             if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+                ret = Math.log(price / inReal[windowStart - 1]);
+             }
+             dev = ret - shift;
+             periodTotal1 -= dev;
+             periodTotal2 -= dev * dev;
+          }
+          outReal[0] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+          outIdx += 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInAnnualization = optInAnnualization;
+          sp.shift = shift;
+          sp.periodTotal1 = periodTotal1;
+          sp.periodTotal2 = periodTotal2;
+          sp.peakTotal2 = peakTotal2;
+          sp.prevPrice = prevPrice;
+          sp.dPeriod = dPeriod;
+          sp.invPeriod = invPeriod;
+          sp.sqrtAnnual = sqrtAnnual;
+          sp.trailingIdx = trailingIdx;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* hvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        HvStream hvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -138248,7 +138535,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = hvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -147992,6 +148279,334 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode kurtosisOpenSinkFrame( KurtosisStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double tempReal = 0;
+          double shift;
+          double total1;
+          double total2;
+          double total3;
+          double total4;
+          double dev;
+          double dev2;
+          double residue;
+          double residueSq;
+          double moment2;
+          double moment4;
+          double sampleVar;
+          double varSquared;
+          double dPeriod;
+          double coefA;
+          double coefB;
+          double invPeriod;
+          double kurt;
+          double peak2;
+          double peak4;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          int reseedPeriod;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 30;
+          } else if( optInTimePeriod < 4 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* G2, the sample-adjusted Fisher excess kurtosis. The coefficients are
+           * computed in double: at the top of the parameter range coefA's denominator
+           * (n-1)(n-2)(n-3) is ~1e12, far past what an int holds.
+           *
+           * The (n-2)(n-3) denominators are why the range starts at 4 rather than 1.
+           * The argument contract rejects anything below it, and the n-1 lookback
+           * guarantees a full window at the first emitted bar, so the estimator is
+           * never handed fewer than four points and needs no runtime branch for it.
+           */
+          dPeriod = (double)optInTimePeriod;
+          coefA = dPeriod * (dPeriod + 1.0) / ((dPeriod - 1.0) * (dPeriod - 2.0) * (dPeriod - 3.0));
+          coefB = 3.0 * (dPeriod - 1.0) * (dPeriod - 1.0) / ((dPeriod - 2.0) * (dPeriod - 3.0));
+          invPeriod = 1.0 / dPeriod;
+          /* Deviations are measured against a shift near the window, so the running
+           * sums stay at deviation scale instead of at price scale, and the central
+           * moments are recovered from them by the binomial expansion below. The
+           * period bounds the rounding the slide accumulates and is the only way out
+           * of a NaN or Inf input, on which every trigger comparison is false; a stale
+           * shift is caught by the triggers in the loop, not by this.
+           */
+          reseedPeriod = 32 * optInTimePeriod;
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          total1 = 0.0;
+          total2 = 0.0;
+          total3 = 0.0;
+          total4 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             dev = inReal[j] - shift;
+             dev2 = dev * dev;
+             total1 += dev;
+             total2 += dev2;
+             total3 += dev2 * dev;
+             total4 += dev2 * dev2;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = reseedPeriod;
+          peak2 = total2;
+          peak4 = total4;
+          while( i < endIdx ) {
+             dev = inReal[i] - shift;
+             dev2 = dev * dev;
+             total1 += dev;
+             total2 += dev2;
+             total3 += dev2 * dev;
+             total4 += dev2 * dev2;
+             if( total2 > peak2 ) {
+                peak2 = total2;
+             }
+             if( total4 > peak4 ) {
+                peak4 = total4;
+             }
+             residue = total1 * invPeriod;
+             residueSq = residue * residue;
+             moment2 = total2 - dPeriod * residueSq;
+             moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+             /* Rebuild once either central moment falls below 1% of the largest
+              * shifted sum of its power held since the last rebuild. That catches a
+              * shift several sigma stale, where the expansion above cancels as
+              * (u/sigma)^4, and a series decaying back onto the shift or an outlier
+              * leaving the window, which leave current sums made mostly of rounding
+              * that scales with the peaks.
+              */
+             barsSinceReseed -= 1;
+             if( moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0 ) {
+                barsSinceReseed = reseedPeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                total1 = 0.0;
+                total2 = 0.0;
+                total3 = 0.0;
+                total4 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   dev = inReal[j] - shift;
+                   dev2 = dev * dev;
+                   total1 += dev;
+                   total2 += dev2;
+                   total3 += dev2 * dev;
+                   total4 += dev2 * dev2;
+                }
+                residue = total1 * invPeriod;
+                residueSq = residue * residue;
+                moment2 = total2 - dPeriod * residueSq;
+                moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+                /* The left-to-right sum misses the mean by many ulps at a long
+                 * period, and a window whose spread is under that miss would fire a
+                 * trigger again on every bar. The residue just measured is the
+                 * miss: adding it back lands within about an ulp of the mean, where
+                 * a flat window's deviations are exactly 0.
+                 */
+                if( moment2 < 0.01 * total2 || moment4 < 0.01 * total4 ) {
+                   shift += residue;
+                   total1 = 0.0;
+                   total2 = 0.0;
+                   total3 = 0.0;
+                   total4 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      dev = inReal[j] - shift;
+                      dev2 = dev * dev;
+                      total1 += dev;
+                      total2 += dev2;
+                      total3 += dev2 * dev;
+                      total4 += dev2 * dev2;
+                   }
+                   residue = total1 * invPeriod;
+                   residueSq = residue * residue;
+                   moment2 = total2 - dPeriod * residueSq;
+                   moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+                }
+                peak2 = total2;
+                peak4 = total4;
+             }
+             /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
+              * A flat window reaches here with every deviation exactly 0, so this is
+              * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
+              * epsilon would be a cliff at a price level, not a noise floor (#243).
+              */
+             sampleVar = moment2 / (dPeriod - 1.0);
+             varSquared = sampleVar * sampleVar;
+             kurt = coefA * (moment4 / varSquared) - coefB;
+             /* inReal and outReal may be the same buffer: read the trailing value
+              * before the output write.
+              */
+             dev = inReal[trailingIdx] - shift;
+             dev2 = dev * dev;
+             total1 -= dev;
+             total2 -= dev2;
+             total3 -= dev2 * dev;
+             total4 -= dev2 * dev2;
+             trailingIdx += 1;
+             outIdx += 1;
+             i += 1;
+          }
+          dev = inReal[i] - shift;
+          dev2 = dev * dev;
+          total1 += dev;
+          total2 += dev2;
+          total3 += dev2 * dev;
+          total4 += dev2 * dev2;
+          if( total2 > peak2 ) {
+             peak2 = total2;
+          }
+          if( total4 > peak4 ) {
+             peak4 = total4;
+          }
+          residue = total1 * invPeriod;
+          residueSq = residue * residue;
+          moment2 = total2 - dPeriod * residueSq;
+          moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+          /* Rebuild once either central moment falls below 1% of the largest
+           * shifted sum of its power held since the last rebuild. That catches a
+           * shift several sigma stale, where the expansion above cancels as
+           * (u/sigma)^4, and a series decaying back onto the shift or an outlier
+           * leaving the window, which leave current sums made mostly of rounding
+           * that scales with the peaks.
+           */
+          barsSinceReseed -= 1;
+          if( moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0 ) {
+             barsSinceReseed = reseedPeriod;
+             windowStart = i - nbInitialElementNeeded;
+             tempReal = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal += inReal[j];
+             }
+             shift = tempReal * invPeriod;
+             total1 = 0.0;
+             total2 = 0.0;
+             total3 = 0.0;
+             total4 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                dev = inReal[j] - shift;
+                dev2 = dev * dev;
+                total1 += dev;
+                total2 += dev2;
+                total3 += dev2 * dev;
+                total4 += dev2 * dev2;
+             }
+             residue = total1 * invPeriod;
+             residueSq = residue * residue;
+             moment2 = total2 - dPeriod * residueSq;
+             moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+             /* The left-to-right sum misses the mean by many ulps at a long
+              * period, and a window whose spread is under that miss would fire a
+              * trigger again on every bar. The residue just measured is the
+              * miss: adding it back lands within about an ulp of the mean, where
+              * a flat window's deviations are exactly 0.
+              */
+             if( moment2 < 0.01 * total2 || moment4 < 0.01 * total4 ) {
+                shift += residue;
+                total1 = 0.0;
+                total2 = 0.0;
+                total3 = 0.0;
+                total4 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   dev = inReal[j] - shift;
+                   dev2 = dev * dev;
+                   total1 += dev;
+                   total2 += dev2;
+                   total3 += dev2 * dev;
+                   total4 += dev2 * dev2;
+                }
+                residue = total1 * invPeriod;
+                residueSq = residue * residue;
+                moment2 = total2 - dPeriod * residueSq;
+                moment4 = Math.fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+             }
+             peak2 = total2;
+             peak4 = total4;
+          }
+          /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
+           * A flat window reaches here with every deviation exactly 0, so this is
+           * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
+           * epsilon would be a cliff at a price level, not a noise floor (#243).
+           */
+          sampleVar = moment2 / (dPeriod - 1.0);
+          varSquared = sampleVar * sampleVar;
+          kurt = coefA * (moment4 / varSquared) - coefB;
+          /* inReal and outReal may be the same buffer: read the trailing value
+           * before the output write.
+           */
+          dev = inReal[trailingIdx] - shift;
+          dev2 = dev * dev;
+          total1 -= dev;
+          total2 -= dev2;
+          total3 -= dev2 * dev;
+          total4 -= dev2 * dev2;
+          trailingIdx += 1;
+          outReal[0] = kurt;
+          outIdx += 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.shift = shift;
+          sp.total1 = total1;
+          sp.total2 = total2;
+          sp.total3 = total3;
+          sp.total4 = total4;
+          sp.dPeriod = dPeriod;
+          sp.coefA = coefA;
+          sp.coefB = coefB;
+          sp.invPeriod = invPeriod;
+          sp.peak2 = peak2;
+          sp.peak4 = peak4;
+          sp.trailingIdx = trailingIdx;
+          sp.nbInitialElementNeeded = nbInitialElementNeeded;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.reseedPeriod = reseedPeriod;
+          sp.j = j;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* kurtosisOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        KurtosisStream kurtosisOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -148014,7 +148629,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -172124,6 +172739,322 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode medianOpenSinkFrame( MedianStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double newValue;
+          double oldValue;
+          double result;
+          double lower;
+          double upper;
+          int lookbackTotal;
+          int outIdx;
+          int i;
+          int j;
+          int pos;
+          int nbSorted;
+          int lowerIdx;
+          int upperIdx;
+          int lo = 0;
+          int hi = 0;
+          int mid = 0;
+          double[] ring;
+          int ring_Idx = 0;
+          int maxIdx_ring = 0;
+          double[] sorted;
+          int sorted_Idx = 0;
+          int maxIdx_sorted = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 30;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* The window is carried twice: "ring" by age, "sorted" by value. */
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          ring = new double[optInTimePeriod];
+          maxIdx_ring = (optInTimePeriod)-1;
+          ring_Idx = 0;
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          sorted = new double[optInTimePeriod];
+          maxIdx_sorted = (optInTimePeriod)-1;
+          sorted_Idx = 0;
+          /* Never read: set so two handles opened over the same bars hold the same
+           * state.
+           */
+          sorted[lookbackTotal] = 0.0;
+          /* The two central ordinals, zero-based; the same slot at odd n. */
+          lowerIdx = (optInTimePeriod - 1) / 2;
+          upperIdx = optInTimePeriod / 2;
+          nbSorted = 0;
+          i = startIdx - lookbackTotal;
+          while( i < startIdx ) {
+             newValue = inReal[i];
+             if( lookbackTotal < 128 ) {
+                j = nbSorted;
+                while( j > 0 && sorted[j - 1] > newValue ) {
+                   sorted[j] = sorted[j - 1];
+                   j -= 1;
+                }
+             } else {
+                lo = 0;
+                hi = nbSorted;
+                while( lo < hi ) {
+                   mid = (lo + hi) / 2;
+                   if( sorted[mid] <= newValue ) {
+                      lo = mid + 1;
+                   } else {
+                      hi = mid;
+                   }
+                }
+                j = nbSorted;
+                while( j > lo ) {
+                   sorted[j] = sorted[j - 1];
+                   j -= 1;
+                }
+             }
+             sorted[j] = newValue;
+             nbSorted += 1;
+             ring[ring_Idx] = newValue;
+             i += 1;
+             ring_Idx++;
+             if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+          }
+          /* Both scratch buffers hold copies and inReal is never read below i, so
+           * inReal and outReal may be the same buffer.
+           *
+           * Every buffer store sits BELOW the output store: deriving the whole answer
+           * read-only above it is what lets the streaming peek frame drop the state
+           * update.
+           *
+           * Below 128 values a linear scan beats a binary search: one mispredicted
+           * loop exit costs less than log2(n) unpredictable halvings.
+           */
+          outIdx = 0;
+          while( i < endIdx ) {
+             newValue = inReal[i];
+             /* pos counts the retained values <= newValue, so the full window is
+              * sorted[0..pos-1], newValue, sorted[pos..].
+              */
+             if( lookbackTotal < 128 ) {
+                pos = 0;
+                while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+                   pos += 1;
+                }
+             } else {
+                lo = 0;
+                hi = lookbackTotal;
+                while( lo < hi ) {
+                   mid = (lo + hi) / 2;
+                   if( sorted[mid] <= newValue ) {
+                      lo = mid + 1;
+                   } else {
+                      hi = mid;
+                   }
+                }
+                pos = lo;
+             }
+             if( lowerIdx < pos ) {
+                lower = sorted[lowerIdx];
+             } else if( lowerIdx == pos ) {
+                lower = newValue;
+             } else {
+                lower = sorted[lowerIdx - 1];
+             }
+             if( upperIdx < pos ) {
+                upper = sorted[upperIdx];
+             } else if( upperIdx == pos ) {
+                upper = newValue;
+             } else {
+                upper = sorted[upperIdx - 1];
+             }
+             /* At odd n both reads are one value; averaging it would overflow above
+              * DBL_MAX/2.
+              */
+             if( lowerIdx == upperIdx ) {
+                result = lower;
+             } else {
+                result = (lower + upper) / 2.0;
+             }
+             outIdx += 1;
+             ring[ring_Idx] = newValue;
+             ring_Idx++;
+             if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+             oldValue = ring[ring_Idx];
+             /* j is the first retained value >= oldValue. Keep every run of equal
+              * values in age order (newValue goes after its equals, as above): the
+              * oldest of a run is then the departing value bit for bit, which is what
+              * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+              * no value but flips the sign of some zero outputs.
+              */
+             if( lookbackTotal < 128 ) {
+                j = 0;
+                while( j < lookbackTotal && sorted[j] < oldValue ) {
+                   j += 1;
+                }
+             } else {
+                lo = 0;
+                hi = lookbackTotal;
+                while( lo < hi ) {
+                   mid = (lo + hi) / 2;
+                   if( sorted[mid] < oldValue ) {
+                      lo = mid + 1;
+                   } else {
+                      hi = mid;
+                   }
+                }
+                j = lo;
+             }
+             /* Evict oldValue and place newValue with one shift of the slots between
+              * them.
+              */
+             if( j < pos ) {
+                while( j < pos - 1 ) {
+                   sorted[j] = sorted[j + 1];
+                   j += 1;
+                }
+                sorted[pos - 1] = newValue;
+             } else {
+                while( j > pos ) {
+                   sorted[j] = sorted[j - 1];
+                   j -= 1;
+                }
+                sorted[pos] = newValue;
+             }
+             i += 1;
+          }
+          newValue = inReal[i];
+          /* pos counts the retained values <= newValue, so the full window is
+           * sorted[0..pos-1], newValue, sorted[pos..].
+           */
+          if( lookbackTotal < 128 ) {
+             pos = 0;
+             while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+                pos += 1;
+             }
+          } else {
+             lo = 0;
+             hi = lookbackTotal;
+             while( lo < hi ) {
+                mid = (lo + hi) / 2;
+                if( sorted[mid] <= newValue ) {
+                   lo = mid + 1;
+                } else {
+                   hi = mid;
+                }
+             }
+             pos = lo;
+          }
+          if( lowerIdx < pos ) {
+             lower = sorted[lowerIdx];
+          } else if( lowerIdx == pos ) {
+             lower = newValue;
+          } else {
+             lower = sorted[lowerIdx - 1];
+          }
+          if( upperIdx < pos ) {
+             upper = sorted[upperIdx];
+          } else if( upperIdx == pos ) {
+             upper = newValue;
+          } else {
+             upper = sorted[upperIdx - 1];
+          }
+          /* At odd n both reads are one value; averaging it would overflow above
+           * DBL_MAX/2.
+           */
+          if( lowerIdx == upperIdx ) {
+             result = lower;
+          } else {
+             result = (lower + upper) / 2.0;
+          }
+          outReal[0] = result;
+          outIdx += 1;
+          ring[ring_Idx] = newValue;
+          ring_Idx++;
+          if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+          oldValue = ring[ring_Idx];
+          /* j is the first retained value >= oldValue. Keep every run of equal
+           * values in age order (newValue goes after its equals, as above): the
+           * oldest of a run is then the departing value bit for bit, which is what
+           * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+           * no value but flips the sign of some zero outputs.
+           */
+          if( lookbackTotal < 128 ) {
+             j = 0;
+             while( j < lookbackTotal && sorted[j] < oldValue ) {
+                j += 1;
+             }
+          } else {
+             lo = 0;
+             hi = lookbackTotal;
+             while( lo < hi ) {
+                mid = (lo + hi) / 2;
+                if( sorted[mid] < oldValue ) {
+                   lo = mid + 1;
+                } else {
+                   hi = mid;
+                }
+             }
+             j = lo;
+          }
+          /* Evict oldValue and place newValue with one shift of the slots between
+           * them.
+           */
+          if( j < pos ) {
+             while( j < pos - 1 ) {
+                sorted[j] = sorted[j + 1];
+                j += 1;
+             }
+             sorted[pos - 1] = newValue;
+          } else {
+             while( j > pos ) {
+                sorted[j] = sorted[j - 1];
+                j -= 1;
+             }
+             sorted[pos] = newValue;
+          }
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capCb_ring = maxIdx_ring + 1;
+          if( capCb_ring > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int capCb_sorted = maxIdx_sorted + 1;
+          if( capCb_sorted > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.lookbackTotal = lookbackTotal;
+          sp.lowerIdx = lowerIdx;
+          sp.upperIdx = upperIdx;
+          sp.ring_Idx = ring_Idx;
+          sp.maxIdx_ring = maxIdx_ring;
+          sp.sorted_Idx = sorted_Idx;
+          sp.maxIdx_sorted = maxIdx_sorted;
+          sp.cb_ring = ring;
+          sp.cb_sorted = sorted;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* medianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        MedianStream medianOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -172146,7 +173077,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = medianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -188303,6 +189234,312 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode percentileOpenSinkFrame( PercentileStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double newValue;
+          double oldValue;
+          double result;
+          int lookbackTotal;
+          int outIdx;
+          int i;
+          int j;
+          int pos;
+          int nbSorted;
+          int rank;
+          int lo = 0;
+          int hi = 0;
+          int mid = 0;
+          double[] ring;
+          int ring_Idx = 0;
+          int maxIdx_ring = 0;
+          double[] sorted;
+          int sorted_Idx = 0;
+          int maxIdx_sorted = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 100;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInPercentile == REAL_DEFAULT ) {
+             optInPercentile = 5e1;
+          } else if( !(optInPercentile >= 0e0 && optInPercentile <= 1e2) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* The window is carried twice: "ring" by age, "sorted" by value. */
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          ring = new double[optInTimePeriod];
+          maxIdx_ring = (optInTimePeriod)-1;
+          ring_Idx = 0;
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          sorted = new double[optInTimePeriod];
+          maxIdx_sorted = (optInTimePeriod)-1;
+          sorted_Idx = 0;
+          /* Never read: set so two handles opened over the same bars hold the same
+           * state.
+           */
+          sorted[lookbackTotal] = 0.0;
+          /* Keep the multiply left of the divide. (P*n)/100 reproduces exact integer
+           * arithmetic; P/100 is inexact in binary64 and lands the product just above
+           * an integer, one order statistic too high, at exactly the round
+           * percentages a caller types.
+           */
+          rank = (int)Math.ceil(optInPercentile * (double)optInTimePeriod / 100.0);
+          if( rank < 1 ) {
+             rank = 1;
+          }
+          if( rank > optInTimePeriod ) {
+             rank = optInTimePeriod;
+          }
+          nbSorted = 0;
+          i = startIdx - lookbackTotal;
+          while( i < startIdx ) {
+             newValue = inReal[i];
+             j = nbSorted;
+             while( j > 0 && sorted[j - 1] > newValue ) {
+                sorted[j] = sorted[j - 1];
+                j -= 1;
+             }
+             sorted[j] = newValue;
+             nbSorted += 1;
+             ring[ring_Idx] = newValue;
+             i += 1;
+             ring_Idx++;
+             if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+          }
+          /* Both scratch buffers hold copies and inReal is never read below i, so
+           * inReal and outReal may be the same buffer.
+           *
+           * Every buffer store sits BELOW the output store: deriving the whole answer
+           * read-only above it is what lets the streaming peek frame drop the state
+           * update.
+           */
+          outIdx = 0;
+          while( i < endIdx ) {
+             newValue = inReal[i];
+             /* The full window is the retained values with newValue inserted after
+              * its equals, so its rank-th value is newValue clamped to
+              * [sorted[rank-2], sorted[rank-1]]: a tie with the upper bound yields
+              * sorted[rank-1], a tie with the lower bound yields newValue. Spelled as
+              * selects, not branches: which side wins is a coin flip.
+              */
+             result = newValue;
+             if( rank <= lookbackTotal ) {
+                result = (result < sorted[rank - 1]) ? result : sorted[rank - 1];
+             }
+             if( rank > 1 ) {
+                result = (result < sorted[rank - 2]) ? sorted[rank - 2] : result;
+             }
+             outIdx += 1;
+             /* pos counts the retained values <= newValue and j is the first retained
+              * value >= oldValue. Below 256 values a linear scan beats a binary
+              * search: one mispredicted loop exit costs less than log2(n)
+              * unpredictable halvings. From 64 values the scan steps 4 at a time
+              * first, which is what pays for that step's own mispredicted exit.
+              *
+              * Keep every run of equal values in age order (newValue goes after its
+              * equals): the oldest of a run is then the departing value bit for bit,
+              * which is what keeps -0.0 and 0.0 apart. Inserting before the equals
+              * instead changes no value but flips the sign of some zero outputs.
+              */
+             ring[ring_Idx] = newValue;
+             ring_Idx++;
+             if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+             oldValue = ring[ring_Idx];
+             if( lookbackTotal < 256 ) {
+                pos = 0;
+                if( lookbackTotal >= 64 ) {
+                   while( pos + 4 <= lookbackTotal && sorted[pos + 3] <= newValue ) {
+                      pos += 4;
+                   }
+                }
+                while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+                   pos += 1;
+                }
+                j = 0;
+                if( lookbackTotal >= 64 ) {
+                   while( j + 4 <= lookbackTotal && sorted[j + 3] < oldValue ) {
+                      j += 4;
+                   }
+                }
+                while( j < lookbackTotal && sorted[j] < oldValue ) {
+                   j += 1;
+                }
+             } else {
+                lo = 0;
+                hi = lookbackTotal;
+                while( lo < hi ) {
+                   mid = (lo + hi) / 2;
+                   if( sorted[mid] <= newValue ) {
+                      lo = mid + 1;
+                   } else {
+                      hi = mid;
+                   }
+                }
+                pos = lo;
+                lo = 0;
+                hi = lookbackTotal;
+                while( lo < hi ) {
+                   mid = (lo + hi) / 2;
+                   if( sorted[mid] < oldValue ) {
+                      lo = mid + 1;
+                   } else {
+                      hi = mid;
+                   }
+                }
+                j = lo;
+             }
+             /* Evict oldValue and place newValue with one shift of the slots between
+              * them.
+              */
+             if( j < pos ) {
+                while( j < pos - 1 ) {
+                   sorted[j] = sorted[j + 1];
+                   j += 1;
+                }
+                sorted[pos - 1] = newValue;
+             } else {
+                while( j > pos ) {
+                   sorted[j] = sorted[j - 1];
+                   j -= 1;
+                }
+                sorted[pos] = newValue;
+             }
+             i += 1;
+          }
+          newValue = inReal[i];
+          /* The full window is the retained values with newValue inserted after
+           * its equals, so its rank-th value is newValue clamped to
+           * [sorted[rank-2], sorted[rank-1]]: a tie with the upper bound yields
+           * sorted[rank-1], a tie with the lower bound yields newValue. Spelled as
+           * selects, not branches: which side wins is a coin flip.
+           */
+          result = newValue;
+          if( rank <= lookbackTotal ) {
+             result = (result < sorted[rank - 1]) ? result : sorted[rank - 1];
+          }
+          if( rank > 1 ) {
+             result = (result < sorted[rank - 2]) ? sorted[rank - 2] : result;
+          }
+          outReal[0] = result;
+          outIdx += 1;
+          /* pos counts the retained values <= newValue and j is the first retained
+           * value >= oldValue. Below 256 values a linear scan beats a binary
+           * search: one mispredicted loop exit costs less than log2(n)
+           * unpredictable halvings. From 64 values the scan steps 4 at a time
+           * first, which is what pays for that step's own mispredicted exit.
+           *
+           * Keep every run of equal values in age order (newValue goes after its
+           * equals): the oldest of a run is then the departing value bit for bit,
+           * which is what keeps -0.0 and 0.0 apart. Inserting before the equals
+           * instead changes no value but flips the sign of some zero outputs.
+           */
+          ring[ring_Idx] = newValue;
+          ring_Idx++;
+          if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+          oldValue = ring[ring_Idx];
+          if( lookbackTotal < 256 ) {
+             pos = 0;
+             if( lookbackTotal >= 64 ) {
+                while( pos + 4 <= lookbackTotal && sorted[pos + 3] <= newValue ) {
+                   pos += 4;
+                }
+             }
+             while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+                pos += 1;
+             }
+             j = 0;
+             if( lookbackTotal >= 64 ) {
+                while( j + 4 <= lookbackTotal && sorted[j + 3] < oldValue ) {
+                   j += 4;
+                }
+             }
+             while( j < lookbackTotal && sorted[j] < oldValue ) {
+                j += 1;
+             }
+          } else {
+             lo = 0;
+             hi = lookbackTotal;
+             while( lo < hi ) {
+                mid = (lo + hi) / 2;
+                if( sorted[mid] <= newValue ) {
+                   lo = mid + 1;
+                } else {
+                   hi = mid;
+                }
+             }
+             pos = lo;
+             lo = 0;
+             hi = lookbackTotal;
+             while( lo < hi ) {
+                mid = (lo + hi) / 2;
+                if( sorted[mid] < oldValue ) {
+                   lo = mid + 1;
+                } else {
+                   hi = mid;
+                }
+             }
+             j = lo;
+          }
+          /* Evict oldValue and place newValue with one shift of the slots between
+           * them.
+           */
+          if( j < pos ) {
+             while( j < pos - 1 ) {
+                sorted[j] = sorted[j + 1];
+                j += 1;
+             }
+             sorted[pos - 1] = newValue;
+          } else {
+             while( j > pos ) {
+                sorted[j] = sorted[j - 1];
+                j -= 1;
+             }
+             sorted[pos] = newValue;
+          }
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capCb_ring = maxIdx_ring + 1;
+          if( capCb_ring > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int capCb_sorted = maxIdx_sorted + 1;
+          if( capCb_sorted > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInPercentile = optInPercentile;
+          sp.lookbackTotal = lookbackTotal;
+          sp.rank = rank;
+          sp.ring_Idx = ring_Idx;
+          sp.maxIdx_ring = maxIdx_ring;
+          sp.sorted_Idx = sorted_Idx;
+          sp.maxIdx_sorted = maxIdx_sorted;
+          sp.cb_ring = ring;
+          sp.cb_sorted = sorted;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* percentileOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        PercentileStream percentileOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -188325,7 +189562,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -203305,6 +204542,248 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode rogerssatchellOpenSinkFrame( RogerssatchellStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double o;
+          double h;
+          double l;
+          double c;
+          double p1 = 0;
+          double p2 = 0;
+          double term;
+          double periodTotal;
+          double windowTotal;
+          double windowMagnitude;
+          double peakTotal;
+          double sqrtA;
+          int i;
+          int j;
+          int outIdx;
+          int nbInitialElementNeeded;
+          int barsSinceRebuild;
+          double[] termRing;
+          int termRing_Idx = 0;
+          int maxIdx_termRing = 0;
+          int historyLen = inOpen.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( inHigh.length != inOpen.length || inLow.length != inOpen.length || inClose.length != inOpen.length ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 10;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInAnnualization == REAL_DEFAULT ) {
+             optInAnnualization = 2.52e2;
+          } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* Each bar's term costs four logarithms, so it is computed once and kept
+           * until it leaves the window. That also makes outReal safe to alias any
+           * input: a bar is never read again once it has been consumed.
+           */
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          termRing = new double[optInTimePeriod];
+          maxIdx_termRing = (optInTimePeriod)-1;
+          termRing_Idx = 0;
+          /* Rogers and Satchell, The Annals of Applied Probability 1(4):504-512 (1991),
+           * eq. (2): with the log price measured from the bar's open, S1 = ln(H/O),
+           * I1 = ln(L/O) and X1 = ln(C/O), one bar's estimate of its variance is
+           * S1(S1 - X1) + I1(I1 - X1) = ln(H/C)ln(H/O) + ln(L/C)ln(L/O), unbiased
+           * whatever the drift. The window mean, the root and the annual scale are
+           * convention, not the paper's.
+           *
+           * Keep sqrt(A) a separate factor applied last: A = 1.0 is then an exact
+           * identity and the annualised output is exactly sqrt(A) times the per-bar
+           * one. Folding A under the root moves both by an ulp.
+           */
+          sqrtA = Math.sqrt(optInAnnualization);
+          periodTotal = 0.0;
+          for( j = startIdx - nbInitialElementNeeded; j < startIdx; j += 1 ) {
+             /* Keep the two products separate statements. As one expression the
+              * first product is fused into the add, which changes the values and
+              * breaks bit equality with the same estimator composed from LN, DIV,
+              * MULT, ADD and SUM.
+              *
+              * A bar with any price at or below zero contributes a 0.0 term and
+              * still counts toward the window. The test is exact, not a band, so a
+              * small-unit quote is not zeroed.
+              */
+             o = inOpen[j];
+             h = inHigh[j];
+             l = inLow[j];
+             c = inClose[j];
+             if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+                p1 = Math.log(h / c) * Math.log(h / o);
+                p2 = Math.log(l / c) * Math.log(l / o);
+                term = p1 + p2;
+             } else {
+                term = 0.0;
+             }
+             termRing[termRing_Idx] = term;
+             periodTotal += term;
+             termRing_Idx++;
+             if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceRebuild = 32 * optInTimePeriod;
+          peakTotal = Math.abs(periodTotal);
+          while( i < endIdx ) {
+             o = inOpen[i];
+             h = inHigh[i];
+             l = inLow[i];
+             c = inClose[i];
+             if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+                p1 = Math.log(h / c) * Math.log(h / o);
+                p2 = Math.log(l / c) * Math.log(l / o);
+                term = p1 + p2;
+             } else {
+                term = 0.0;
+             }
+             /* Add, publish, subtract: the slot written here was taken out of the
+              * sum at the end of the previous bar, and the advance lands on the
+              * oldest term, the one that leaves next.
+              */
+             termRing[termRing_Idx] = term;
+             periodTotal += term;
+             windowTotal = periodTotal;
+             windowMagnitude = Math.abs(windowTotal);
+             peakTotal = (windowMagnitude > peakTotal) ? windowMagnitude : peakTotal;
+             termRing_Idx++;
+             if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+             periodTotal -= termRing[termRing_Idx];
+             /* A running sum carries rounding at the scale of the largest window it
+              * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+              * that peak, and at least every 32 windows. Compare against the peak,
+              * not the current sum: after a quiet stretch arrives the current sum
+              * can be nothing but that rounding, of either sign, where a fresh sum
+              * of an all-flat window is exactly 0.0.
+              *
+              * Compare magnitudes. A window holding a bar whose high or low sits
+              * inside its open and close can sum below zero, and a signed test
+              * would then rebuild on every bar for as long as it does.
+              *
+              * Sum oldest first, so the rebuilt value is the one a fresh pass over
+              * the bars gives.
+              */
+             barsSinceRebuild -= 1;
+             if( windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 ) {
+                barsSinceRebuild = 32 * optInTimePeriod;
+                windowTotal = 0.0;
+                for( j = termRing_Idx; j < optInTimePeriod; j += 1 ) {
+                   windowTotal += termRing[j];
+                }
+                for( j = 0; j < termRing_Idx; j += 1 ) {
+                   windowTotal += termRing[j];
+                }
+                peakTotal = Math.abs(windowTotal);
+                periodTotal = windowTotal;
+                periodTotal -= termRing[termRing_Idx];
+             }
+             outIdx += 1;
+             i += 1;
+          }
+          o = inOpen[i];
+          h = inHigh[i];
+          l = inLow[i];
+          c = inClose[i];
+          if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+             p1 = Math.log(h / c) * Math.log(h / o);
+             p2 = Math.log(l / c) * Math.log(l / o);
+             term = p1 + p2;
+          } else {
+             term = 0.0;
+          }
+          /* Add, publish, subtract: the slot written here was taken out of the
+           * sum at the end of the previous bar, and the advance lands on the
+           * oldest term, the one that leaves next.
+           */
+          termRing[termRing_Idx] = term;
+          periodTotal += term;
+          windowTotal = periodTotal;
+          windowMagnitude = Math.abs(windowTotal);
+          peakTotal = (windowMagnitude > peakTotal) ? windowMagnitude : peakTotal;
+          termRing_Idx++;
+          if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+          periodTotal -= termRing[termRing_Idx];
+          /* A running sum carries rounding at the scale of the largest window it
+           * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+           * that peak, and at least every 32 windows. Compare against the peak,
+           * not the current sum: after a quiet stretch arrives the current sum
+           * can be nothing but that rounding, of either sign, where a fresh sum
+           * of an all-flat window is exactly 0.0.
+           *
+           * Compare magnitudes. A window holding a bar whose high or low sits
+           * inside its open and close can sum below zero, and a signed test
+           * would then rebuild on every bar for as long as it does.
+           *
+           * Sum oldest first, so the rebuilt value is the one a fresh pass over
+           * the bars gives.
+           */
+          barsSinceRebuild -= 1;
+          if( windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 ) {
+             barsSinceRebuild = 32 * optInTimePeriod;
+             windowTotal = 0.0;
+             for( j = termRing_Idx; j < optInTimePeriod; j += 1 ) {
+                windowTotal += termRing[j];
+             }
+             for( j = 0; j < termRing_Idx; j += 1 ) {
+                windowTotal += termRing[j];
+             }
+             peakTotal = Math.abs(windowTotal);
+             periodTotal = windowTotal;
+             periodTotal -= termRing[termRing_Idx];
+          }
+          /* Divide, then root, then scale. A sum at or below zero answers 0.0
+           * instead of reaching the root: only a bar whose high or low sits
+           * strictly inside its open and close can make a fresh sum negative,
+           * and the estimator is not defined on such a bar.
+           */
+          if( windowTotal > 0.0 ) {
+             outReal[0] = sqrtA * Math.sqrt(windowTotal / (double)optInTimePeriod);
+          } else {
+             outReal[0] = 0.0;
+          }
+          outIdx = outIdx + 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capCb_termRing = maxIdx_termRing + 1;
+          if( capCb_termRing > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInAnnualization = optInAnnualization;
+          sp.periodTotal = periodTotal;
+          sp.peakTotal = peakTotal;
+          sp.sqrtA = sqrtA;
+          sp.barsSinceRebuild = barsSinceRebuild;
+          sp.termRing_Idx = termRing_Idx;
+          sp.maxIdx_termRing = maxIdx_termRing;
+          sp.cb_termRing = termRing;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* rogerssatchellOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        RogerssatchellStream rogerssatchellOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -203327,7 +204806,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = rogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -211652,6 +213131,367 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode sharpeOpenSinkFrame( SharpeStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double peakTotal2;
+          double price;
+          double prevPrice;
+          double trailingPrevPrice;
+          double windowPrevPrice = 0;
+          double ret;
+          double dev;
+          double dPeriod;
+          double invPeriod;
+          double meanDev;
+          double moment2;
+          double excess;
+          double sqrtAnnual;
+          double ratio;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInRiskFreeRate == REAL_DEFAULT ) {
+             optInRiskFreeRate = 0e0;
+          } else if( !(optInRiskFreeRate >= REAL_MIN && optInRiskFreeRate <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInAnnualization == REAL_DEFAULT ) {
+             optInAnnualization = 2.52e2;
+          } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( startIdx < optInTimePeriod ) {
+             startIdx = optInTimePeriod;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          dPeriod = (double)optInTimePeriod;
+          invPeriod = 1.0 / dPeriod;
+          sqrtAnnual = Math.sqrt(optInAnnualization);
+          /* The window holds the returns of the bars after trailingIdx up to i; a
+           * bar's return reads the price before it.
+           *
+           * The variance of the excess returns is the variance of the returns, so
+           * the risk-free rate enters only the mean. That keeps the sums at return
+           * scale whatever the rate, and lets a flat price window reach an exact
+           * zero spread.
+           */
+          trailingIdx = startIdx - optInTimePeriod;
+          prevPrice = inReal[trailingIdx];
+          /* A return needs a non-zero base price and nothing more: the test is
+           * exact, never a band, since a price carries the quote unit. A zero base
+           * gives a zero return.
+           */
+          price = inReal[trailingIdx + 1];
+          ret = 0.0;
+          if( prevPrice != 0.0 ) {
+             ret = (price - prevPrice) / prevPrice;
+          }
+          shift = ret;
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+             price = inReal[j];
+             ret = 0.0;
+             if( prevPrice != 0.0 ) {
+                ret = (price - prevPrice) / prevPrice;
+             }
+             prevPrice = price;
+             dev = ret - shift;
+             periodTotal1 += dev;
+             periodTotal2 += dev * dev;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          while( i < endIdx ) {
+             price = inReal[i];
+             ret = 0.0;
+             if( prevPrice != 0.0 ) {
+                ret = (price - prevPrice) / prevPrice;
+             }
+             prevPrice = price;
+             dev = ret - shift;
+             periodTotal1 += dev;
+             periodTotal2 += dev * dev;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanDev = periodTotal1 * invPeriod;
+             moment2 = periodTotal2 - meanDev * periodTotal1;
+             /* inReal and outReal may be the same buffer, and the trailing prices
+              * sit in slots the output reaches: every read of the window happens
+              * before this bar's write. The oldest price read is the trailing
+              * return's base, so the index stays on it.
+              */
+             trailingPrevPrice = inReal[trailingIdx];
+             trailingIdx += 1;
+             price = inReal[trailingIdx];
+             ret = 0.0;
+             if( trailingPrevPrice != 0.0 ) {
+                ret = (price - trailingPrevPrice) / trailingPrevPrice;
+             }
+             dev = ret - shift;
+             periodTotal1 -= dev;
+             periodTotal2 -= dev * dev;
+             /* Rebuild against the window mean when the spread has shrunk below 1% of
+              * the largest sum of squares held since the last rebuild, or at least
+              * every 32 windows. The rounding the running sums carry scales with that
+              * peak, so once a large return leaves, the current sum can be all
+              * rounding; a flat run after a move must still come out exactly flat.
+              * The spread is a divisor, so its relative error reaches the ratio.
+              */
+             barsSinceReseed -= 1;
+             if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - optInTimePeriod + 1;
+                windowPrevPrice = inReal[windowStart - 1];
+                dev = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( windowPrevPrice != 0.0 ) {
+                      ret = (price - windowPrevPrice) / windowPrevPrice;
+                   }
+                   windowPrevPrice = price;
+                   dev += ret;
+                }
+                shift = dev * invPeriod;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( windowPrevPrice != 0.0 ) {
+                      ret = (price - windowPrevPrice) / windowPrevPrice;
+                   }
+                   windowPrevPrice = price;
+                   dev = ret - shift;
+                   periodTotal1 += dev;
+                   periodTotal2 += dev * dev;
+                }
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+                /* A window of equal returns can sit off this mean by rounding, which
+                 * leaves a spread of rounding where the ratio must be the plain
+                 * quotient, and fires the trigger again on every bar. Anchored on
+                 * one of its own returns, its deviations are exactly zero.
+                 */
+                if( moment2 < 0.000001 * periodTotal2 ) {
+                   shift = ret;
+                   windowPrevPrice = inReal[windowStart - 1];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      price = inReal[j];
+                      ret = 0.0;
+                      if( windowPrevPrice != 0.0 ) {
+                         ret = (price - windowPrevPrice) / windowPrevPrice;
+                      }
+                      windowPrevPrice = price;
+                      dev = ret - shift;
+                      periodTotal1 += dev;
+                      periodTotal2 += dev * dev;
+                   }
+                   meanDev = periodTotal1 * invPeriod;
+                   moment2 = periodTotal2 - meanDev * periodTotal1;
+                }
+                peakTotal2 = periodTotal2;
+                /* Re-remove the trailing return under the new shift so the carried
+                 * state matches the path without a rebuild.
+                 */
+                price = inReal[windowStart];
+                ret = 0.0;
+                if( inReal[windowStart - 1] != 0.0 ) {
+                   ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+                }
+                dev = ret - shift;
+                periodTotal1 -= dev;
+                periodTotal2 -= dev * dev;
+             }
+             /* No spread is the plain quotient: +/-Inf by the sign of the excess
+              * mean, NaN when it is exactly zero (ruled on #571). Annualize the
+              * per-bar ratio last, so an annualization of 1 is that ratio bit for
+              * bit.
+              */
+             excess = shift + meanDev - optInRiskFreeRate;
+             ratio = excess / Math.sqrt(moment2 / (dPeriod - 1.0));
+             outIdx += 1;
+             i += 1;
+          }
+          price = inReal[i];
+          ret = 0.0;
+          if( prevPrice != 0.0 ) {
+             ret = (price - prevPrice) / prevPrice;
+          }
+          prevPrice = price;
+          dev = ret - shift;
+          periodTotal1 += dev;
+          periodTotal2 += dev * dev;
+          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+          meanDev = periodTotal1 * invPeriod;
+          moment2 = periodTotal2 - meanDev * periodTotal1;
+          /* inReal and outReal may be the same buffer, and the trailing prices
+           * sit in slots the output reaches: every read of the window happens
+           * before this bar's write. The oldest price read is the trailing
+           * return's base, so the index stays on it.
+           */
+          trailingPrevPrice = inReal[trailingIdx];
+          trailingIdx += 1;
+          price = inReal[trailingIdx];
+          ret = 0.0;
+          if( trailingPrevPrice != 0.0 ) {
+             ret = (price - trailingPrevPrice) / trailingPrevPrice;
+          }
+          dev = ret - shift;
+          periodTotal1 -= dev;
+          periodTotal2 -= dev * dev;
+          /* Rebuild against the window mean when the spread has shrunk below 1% of
+           * the largest sum of squares held since the last rebuild, or at least
+           * every 32 windows. The rounding the running sums carry scales with that
+           * peak, so once a large return leaves, the current sum can be all
+           * rounding; a flat run after a move must still come out exactly flat.
+           * The spread is a divisor, so its relative error reaches the ratio.
+           */
+          barsSinceReseed -= 1;
+          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+             barsSinceReseed = 32 * optInTimePeriod;
+             windowStart = i - optInTimePeriod + 1;
+             windowPrevPrice = inReal[windowStart - 1];
+             dev = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                price = inReal[j];
+                ret = 0.0;
+                if( windowPrevPrice != 0.0 ) {
+                   ret = (price - windowPrevPrice) / windowPrevPrice;
+                }
+                windowPrevPrice = price;
+                dev += ret;
+             }
+             shift = dev * invPeriod;
+             windowPrevPrice = inReal[windowStart - 1];
+             periodTotal1 = 0.0;
+             periodTotal2 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                price = inReal[j];
+                ret = 0.0;
+                if( windowPrevPrice != 0.0 ) {
+                   ret = (price - windowPrevPrice) / windowPrevPrice;
+                }
+                windowPrevPrice = price;
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
+             }
+             meanDev = periodTotal1 * invPeriod;
+             moment2 = periodTotal2 - meanDev * periodTotal1;
+             /* A window of equal returns can sit off this mean by rounding, which
+              * leaves a spread of rounding where the ratio must be the plain
+              * quotient, and fires the trigger again on every bar. Anchored on
+              * one of its own returns, its deviations are exactly zero.
+              */
+             if( moment2 < 0.000001 * periodTotal2 ) {
+                shift = ret;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( windowPrevPrice != 0.0 ) {
+                      ret = (price - windowPrevPrice) / windowPrevPrice;
+                   }
+                   windowPrevPrice = price;
+                   dev = ret - shift;
+                   periodTotal1 += dev;
+                   periodTotal2 += dev * dev;
+                }
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+             }
+             peakTotal2 = periodTotal2;
+             /* Re-remove the trailing return under the new shift so the carried
+              * state matches the path without a rebuild.
+              */
+             price = inReal[windowStart];
+             ret = 0.0;
+             if( inReal[windowStart - 1] != 0.0 ) {
+                ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+             }
+             dev = ret - shift;
+             periodTotal1 -= dev;
+             periodTotal2 -= dev * dev;
+          }
+          /* No spread is the plain quotient: +/-Inf by the sign of the excess
+           * mean, NaN when it is exactly zero (ruled on #571). Annualize the
+           * per-bar ratio last, so an annualization of 1 is that ratio bit for
+           * bit.
+           */
+          excess = shift + meanDev - optInRiskFreeRate;
+          ratio = excess / Math.sqrt(moment2 / (dPeriod - 1.0));
+          outReal[0] = sqrtAnnual * ratio;
+          outIdx += 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInRiskFreeRate = optInRiskFreeRate;
+          sp.optInAnnualization = optInAnnualization;
+          sp.shift = shift;
+          sp.periodTotal1 = periodTotal1;
+          sp.periodTotal2 = periodTotal2;
+          sp.peakTotal2 = peakTotal2;
+          sp.prevPrice = prevPrice;
+          sp.dPeriod = dPeriod;
+          sp.invPeriod = invPeriod;
+          sp.sqrtAnnual = sqrtAnnual;
+          sp.trailingIdx = trailingIdx;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* sharpeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        SharpeStream sharpeOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -211674,7 +213514,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = sharpeOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -214468,6 +216308,296 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode skewOpenSinkFrame( SkewStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double tempReal = 0;
+          double shift;
+          double total1;
+          double total2;
+          double total3;
+          double dev;
+          double dev2;
+          double residue;
+          double residueSq;
+          double moment2;
+          double moment3;
+          double dPeriod;
+          double coef;
+          double invPeriod;
+          double skewness;
+          double peak2;
+          double denominator;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          int reseedPeriod;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 30;
+          } else if( optInTimePeriod < 3 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* G1 = n*sqrt(n-1)/(n-2) * M3 / M2^(3/2), over the central sums M2 and
+           * M3. The n-2 is why the range starts at 3, and the n-1 lookback hands the
+           * estimator a full window at the first emitted bar.
+           */
+          dPeriod = (double)optInTimePeriod;
+          coef = dPeriod * Math.sqrt(dPeriod - 1.0) / (dPeriod - 2.0);
+          invPeriod = 1.0 / dPeriod;
+          /* Deviations are measured against a shift near the window, and the
+           * central sums are recovered from them below. The periodic rebuild bounds
+           * the rounding the slide accumulates, and is the only way out of a NaN or
+           * Inf input, on which every trigger comparison is false.
+           */
+          reseedPeriod = 32 * optInTimePeriod;
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          total1 = 0.0;
+          total2 = 0.0;
+          total3 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             dev = inReal[j] - shift;
+             dev2 = dev * dev;
+             total1 += dev;
+             total2 += dev2;
+             total3 += dev2 * dev;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = reseedPeriod;
+          peak2 = total2;
+          while( i < endIdx ) {
+             dev = inReal[i] - shift;
+             dev2 = dev * dev;
+             total1 += dev;
+             total2 += dev2;
+             total3 += dev2 * dev;
+             if( total2 > peak2 ) {
+                peak2 = total2;
+             }
+             residue = total1 * invPeriod;
+             residueSq = residue * residue;
+             moment2 = total2 - dPeriod * residueSq;
+             moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+             /* Each bar rounds the cubic sum by at most eps times the peak second
+              * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+              * 1000x before the rebuild at 1% of the peak.
+              */
+             barsSinceReseed -= 1;
+             if( moment2 < 0.01 * peak2 || barsSinceReseed <= 0 ) {
+                barsSinceReseed = reseedPeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                total1 = 0.0;
+                total2 = 0.0;
+                total3 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   dev = inReal[j] - shift;
+                   dev2 = dev * dev;
+                   total1 += dev;
+                   total2 += dev2;
+                   total3 += dev2 * dev;
+                }
+                residue = total1 * invPeriod;
+                residueSq = residue * residue;
+                moment2 = total2 - dPeriod * residueSq;
+                moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+                /* The left-to-right sum can miss the mean by more than the window's
+                 * spread, and the trigger would then fire again on every bar. Adding
+                 * the measured miss back lands within about an ulp of the mean, where
+                 * a flat window's deviations are exactly 0. Keep this threshold the
+                 * trigger's.
+                 */
+                if( moment2 < 0.01 * total2 ) {
+                   shift += residue;
+                   total1 = 0.0;
+                   total2 = 0.0;
+                   total3 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      dev = inReal[j] - shift;
+                      dev2 = dev * dev;
+                      total1 += dev;
+                      total2 += dev2;
+                      total3 += dev2 * dev;
+                   }
+                   residue = total1 * invPeriod;
+                   residueSq = residue * residue;
+                   moment2 = total2 - dPeriod * residueSq;
+                   moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+                }
+                peak2 = total2;
+             }
+             /* A window of equal values is symmetric, and reaches here with every
+              * deviation exactly 0. The bound is the smallest normal double, not a
+              * scale: a denominator under it comes with cubed deviations that have
+              * lost their precision in the subnormals.
+              */
+             denominator = moment2 * Math.sqrt(moment2);
+             if( denominator < 2.2250738585072014e-308 ) {
+                skewness = 0.0;
+             } else {
+                skewness = coef * moment3 / denominator;
+             }
+             /* inReal and outReal may be the same buffer: read the trailing value
+              * before the output write.
+              */
+             dev = inReal[trailingIdx] - shift;
+             dev2 = dev * dev;
+             total1 -= dev;
+             total2 -= dev2;
+             total3 -= dev2 * dev;
+             trailingIdx += 1;
+             outIdx += 1;
+             i += 1;
+          }
+          dev = inReal[i] - shift;
+          dev2 = dev * dev;
+          total1 += dev;
+          total2 += dev2;
+          total3 += dev2 * dev;
+          if( total2 > peak2 ) {
+             peak2 = total2;
+          }
+          residue = total1 * invPeriod;
+          residueSq = residue * residue;
+          moment2 = total2 - dPeriod * residueSq;
+          moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+          /* Each bar rounds the cubic sum by at most eps times the peak second
+           * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+           * 1000x before the rebuild at 1% of the peak.
+           */
+          barsSinceReseed -= 1;
+          if( moment2 < 0.01 * peak2 || barsSinceReseed <= 0 ) {
+             barsSinceReseed = reseedPeriod;
+             windowStart = i - nbInitialElementNeeded;
+             tempReal = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal += inReal[j];
+             }
+             shift = tempReal * invPeriod;
+             total1 = 0.0;
+             total2 = 0.0;
+             total3 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                dev = inReal[j] - shift;
+                dev2 = dev * dev;
+                total1 += dev;
+                total2 += dev2;
+                total3 += dev2 * dev;
+             }
+             residue = total1 * invPeriod;
+             residueSq = residue * residue;
+             moment2 = total2 - dPeriod * residueSq;
+             moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+             /* The left-to-right sum can miss the mean by more than the window's
+              * spread, and the trigger would then fire again on every bar. Adding
+              * the measured miss back lands within about an ulp of the mean, where
+              * a flat window's deviations are exactly 0. Keep this threshold the
+              * trigger's.
+              */
+             if( moment2 < 0.01 * total2 ) {
+                shift += residue;
+                total1 = 0.0;
+                total2 = 0.0;
+                total3 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   dev = inReal[j] - shift;
+                   dev2 = dev * dev;
+                   total1 += dev;
+                   total2 += dev2;
+                   total3 += dev2 * dev;
+                }
+                residue = total1 * invPeriod;
+                residueSq = residue * residue;
+                moment2 = total2 - dPeriod * residueSq;
+                moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+             }
+             peak2 = total2;
+          }
+          /* A window of equal values is symmetric, and reaches here with every
+           * deviation exactly 0. The bound is the smallest normal double, not a
+           * scale: a denominator under it comes with cubed deviations that have
+           * lost their precision in the subnormals.
+           */
+          denominator = moment2 * Math.sqrt(moment2);
+          if( denominator < 2.2250738585072014e-308 ) {
+             skewness = 0.0;
+          } else {
+             skewness = coef * moment3 / denominator;
+          }
+          /* inReal and outReal may be the same buffer: read the trailing value
+           * before the output write.
+           */
+          dev = inReal[trailingIdx] - shift;
+          dev2 = dev * dev;
+          total1 -= dev;
+          total2 -= dev2;
+          total3 -= dev2 * dev;
+          trailingIdx += 1;
+          outReal[0] = skewness;
+          outIdx += 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.shift = shift;
+          sp.total1 = total1;
+          sp.total2 = total2;
+          sp.total3 = total3;
+          sp.dPeriod = dPeriod;
+          sp.coef = coef;
+          sp.invPeriod = invPeriod;
+          sp.peak2 = peak2;
+          sp.trailingIdx = trailingIdx;
+          sp.nbInitialElementNeeded = nbInitialElementNeeded;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.reseedPeriod = reseedPeriod;
+          sp.j = j;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* skewOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        SkewStream skewOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -214490,7 +216620,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = skewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -218418,6 +220548,354 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode sortinoOpenSinkFrame( SortinoStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double periodTotal;
+          double downTotal;
+          double absTotal;
+          double peakDown;
+          double peakAbs;
+          double windowTotal;
+          double windowDown;
+          double windowAbs;
+          double price;
+          double prevPrice;
+          double trailingPrevPrice;
+          double windowPrevPrice = 0;
+          double ret;
+          double dev;
+          double invPeriod;
+          double sqrtAnnual;
+          double excess;
+          double ratio;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int barsSinceReseed;
+          int nbBelow;
+          int nbAbove;
+          int windowBelow;
+          int windowAbove;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInMAR == REAL_DEFAULT ) {
+             optInMAR = 0e0;
+          } else if( !(optInMAR >= REAL_MIN && optInMAR <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInAnnualization == REAL_DEFAULT ) {
+             optInAnnualization = 2.52e2;
+          } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( startIdx < optInTimePeriod ) {
+             startIdx = optInTimePeriod;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          sqrtAnnual = Math.sqrt(optInAnnualization);
+          /* The window holds the returns of the bars after trailingIdx up to i; a
+           * bar's return reads the price before it. A return needs a non-zero base
+           * price and nothing more: a zero base gives a zero return.
+           *
+           * The counts of returns below and above the MAR are exact, so they, not
+           * the running sums, decide when the window has no downside.
+           */
+          trailingIdx = startIdx - optInTimePeriod;
+          prevPrice = inReal[trailingIdx];
+          periodTotal = 0.0;
+          downTotal = 0.0;
+          absTotal = 0.0;
+          nbBelow = 0;
+          nbAbove = 0;
+          for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+             price = inReal[j];
+             ret = 0.0;
+             if( prevPrice != 0.0 ) {
+                ret = (price - prevPrice) / prevPrice;
+             }
+             prevPrice = price;
+             periodTotal += ret;
+             absTotal += Math.abs(ret);
+             dev = ret - optInMAR;
+             if( dev < 0.0 ) {
+                downTotal += dev * dev;
+                nbBelow += 1;
+             } else if( dev > 0.0 ) {
+                nbAbove += 1;
+             }
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakDown = downTotal;
+          peakAbs = absTotal;
+          while( i < endIdx ) {
+             price = inReal[i];
+             ret = 0.0;
+             if( prevPrice != 0.0 ) {
+                ret = (price - prevPrice) / prevPrice;
+             }
+             prevPrice = price;
+             periodTotal += ret;
+             absTotal += Math.abs(ret);
+             dev = ret - optInMAR;
+             if( dev < 0.0 ) {
+                downTotal += dev * dev;
+                nbBelow += 1;
+             } else if( dev > 0.0 ) {
+                nbAbove += 1;
+             }
+             peakDown = (downTotal > peakDown) ? downTotal : peakDown;
+             peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+             windowTotal = periodTotal;
+             windowDown = downTotal;
+             windowAbs = absTotal;
+             windowBelow = nbBelow;
+             windowAbove = nbAbove;
+             /* inReal and outReal may be the same buffer, and the trailing prices
+              * sit in slots the output reaches: every read of the window happens
+              * before this bar's write.
+              */
+             trailingPrevPrice = inReal[trailingIdx];
+             trailingIdx += 1;
+             price = inReal[trailingIdx];
+             ret = 0.0;
+             if( trailingPrevPrice != 0.0 ) {
+                ret = (price - trailingPrevPrice) / trailingPrevPrice;
+             }
+             periodTotal -= ret;
+             absTotal -= Math.abs(ret);
+             dev = ret - optInMAR;
+             if( dev < 0.0 ) {
+                downTotal -= dev * dev;
+                nbBelow -= 1;
+             } else if( dev > 0.0 ) {
+                nbAbove -= 1;
+             }
+             /* Rebuild when the downside sum, or the sum of absolute returns, has
+              * shrunk below 1% of the largest one held since the last rebuild, or at
+              * least every 32 windows. The rounding a running sum carries scales
+              * with that peak, so once a large return leaves, the mean or the
+              * divisor can be all rounding.
+              */
+             barsSinceReseed -= 1;
+             if( windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - optInTimePeriod + 1;
+                windowPrevPrice = inReal[windowStart - 1];
+                windowTotal = 0.0;
+                windowDown = 0.0;
+                windowAbs = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   price = inReal[j];
+                   ret = 0.0;
+                   if( windowPrevPrice != 0.0 ) {
+                      ret = (price - windowPrevPrice) / windowPrevPrice;
+                   }
+                   windowPrevPrice = price;
+                   windowTotal += ret;
+                   windowAbs += Math.abs(ret);
+                   dev = ret - optInMAR;
+                   if( dev < 0.0 ) {
+                      windowDown += dev * dev;
+                   }
+                }
+                peakDown = windowDown;
+                peakAbs = windowAbs;
+                /* Re-remove the trailing return so the carried state matches the
+                 * path without a rebuild; the counts never drift.
+                 */
+                price = inReal[windowStart];
+                ret = 0.0;
+                if( inReal[windowStart - 1] != 0.0 ) {
+                   ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+                }
+                periodTotal = windowTotal - ret;
+                absTotal = windowAbs - Math.abs(ret);
+                downTotal = windowDown;
+                dev = ret - optInMAR;
+                if( dev < 0.0 ) {
+                   downTotal -= dev * dev;
+                }
+             }
+             /* No downside is the plain quotient (ruled on #572): the mean excess
+              * is then positive exactly when some return beats the MAR, giving
+              * +Inf, and zero when every return equals it, giving NaN. The count
+              * stands in for the mean so rounding cannot flip either case.
+              * Annualize the per-bar ratio last, so an annualization of 1 is that
+              * ratio bit for bit.
+              */
+             excess = windowTotal * invPeriod - optInMAR;
+             if( windowBelow == 0 ) {
+                windowDown = 0.0;
+                excess = (double)windowAbove;
+             }
+             ratio = excess / Math.sqrt(windowDown * invPeriod);
+             outIdx += 1;
+             i += 1;
+          }
+          price = inReal[i];
+          ret = 0.0;
+          if( prevPrice != 0.0 ) {
+             ret = (price - prevPrice) / prevPrice;
+          }
+          prevPrice = price;
+          periodTotal += ret;
+          absTotal += Math.abs(ret);
+          dev = ret - optInMAR;
+          if( dev < 0.0 ) {
+             downTotal += dev * dev;
+             nbBelow += 1;
+          } else if( dev > 0.0 ) {
+             nbAbove += 1;
+          }
+          peakDown = (downTotal > peakDown) ? downTotal : peakDown;
+          peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+          windowTotal = periodTotal;
+          windowDown = downTotal;
+          windowAbs = absTotal;
+          windowBelow = nbBelow;
+          windowAbove = nbAbove;
+          /* inReal and outReal may be the same buffer, and the trailing prices
+           * sit in slots the output reaches: every read of the window happens
+           * before this bar's write.
+           */
+          trailingPrevPrice = inReal[trailingIdx];
+          trailingIdx += 1;
+          price = inReal[trailingIdx];
+          ret = 0.0;
+          if( trailingPrevPrice != 0.0 ) {
+             ret = (price - trailingPrevPrice) / trailingPrevPrice;
+          }
+          periodTotal -= ret;
+          absTotal -= Math.abs(ret);
+          dev = ret - optInMAR;
+          if( dev < 0.0 ) {
+             downTotal -= dev * dev;
+             nbBelow -= 1;
+          } else if( dev > 0.0 ) {
+             nbAbove -= 1;
+          }
+          /* Rebuild when the downside sum, or the sum of absolute returns, has
+           * shrunk below 1% of the largest one held since the last rebuild, or at
+           * least every 32 windows. The rounding a running sum carries scales
+           * with that peak, so once a large return leaves, the mean or the
+           * divisor can be all rounding.
+           */
+          barsSinceReseed -= 1;
+          if( windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 ) {
+             barsSinceReseed = 32 * optInTimePeriod;
+             windowStart = i - optInTimePeriod + 1;
+             windowPrevPrice = inReal[windowStart - 1];
+             windowTotal = 0.0;
+             windowDown = 0.0;
+             windowAbs = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                price = inReal[j];
+                ret = 0.0;
+                if( windowPrevPrice != 0.0 ) {
+                   ret = (price - windowPrevPrice) / windowPrevPrice;
+                }
+                windowPrevPrice = price;
+                windowTotal += ret;
+                windowAbs += Math.abs(ret);
+                dev = ret - optInMAR;
+                if( dev < 0.0 ) {
+                   windowDown += dev * dev;
+                }
+             }
+             peakDown = windowDown;
+             peakAbs = windowAbs;
+             /* Re-remove the trailing return so the carried state matches the
+              * path without a rebuild; the counts never drift.
+              */
+             price = inReal[windowStart];
+             ret = 0.0;
+             if( inReal[windowStart - 1] != 0.0 ) {
+                ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+             }
+             periodTotal = windowTotal - ret;
+             absTotal = windowAbs - Math.abs(ret);
+             downTotal = windowDown;
+             dev = ret - optInMAR;
+             if( dev < 0.0 ) {
+                downTotal -= dev * dev;
+             }
+          }
+          /* No downside is the plain quotient (ruled on #572): the mean excess
+           * is then positive exactly when some return beats the MAR, giving
+           * +Inf, and zero when every return equals it, giving NaN. The count
+           * stands in for the mean so rounding cannot flip either case.
+           * Annualize the per-bar ratio last, so an annualization of 1 is that
+           * ratio bit for bit.
+           */
+          excess = windowTotal * invPeriod - optInMAR;
+          if( windowBelow == 0 ) {
+             windowDown = 0.0;
+             excess = (double)windowAbove;
+          }
+          ratio = excess / Math.sqrt(windowDown * invPeriod);
+          outReal[0] = sqrtAnnual * ratio;
+          outIdx += 1;
+          i += 1;
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInMAR = optInMAR;
+          sp.optInAnnualization = optInAnnualization;
+          sp.periodTotal = periodTotal;
+          sp.downTotal = downTotal;
+          sp.absTotal = absTotal;
+          sp.peakDown = peakDown;
+          sp.peakAbs = peakAbs;
+          sp.prevPrice = prevPrice;
+          sp.invPeriod = invPeriod;
+          sp.sqrtAnnual = sqrtAnnual;
+          sp.trailingIdx = trailingIdx;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.nbBelow = nbBelow;
+          sp.nbAbove = nbAbove;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* sortinoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        SortinoStream sortinoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -218440,7 +220918,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = sortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -247021,6 +249499,280 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode varOpenSinkFrame( VarStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double tempReal;
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double peakTotal2;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 5;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDev == REAL_DEFAULT ) {
+             optInNbDev = 1e0;
+          } else if( !(optInNbDev >= REAL_MIN && optInNbDev <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* Identify the minimum number of price bar needed to calculate
+           * at least one output.
+           */
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          /* Move up the start index if there is not enough initial data. */
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          /* Measure deviations against a shift near the window: the running sums
+           * periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
+           * stay at variance scale, so variance = periodTotal2/period - mean^2 no longer
+           * subtracts two ~mean^2 quantities. Anchor the shift to the first window value
+           * (also gives an exact 0 for period 1, with no division by period-1).
+           */
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             tempReal = inReal[j] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+          }
+          /* inReal and outReal may be the same buffer: each trailing value is consumed
+           * before its slot is overwritten by the output.
+           */
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          while( i < endIdx ) {
+             /* Add the incoming value, measured against the shift. */
+             tempReal = inReal[i] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* Remove the trailing value (prepares the next window). */
+             tempReal = inReal[trailingIdx] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+              * of the LARGEST mean squared deviation held since the last rebuild, or at
+              * least every 32 windows. Measure against that peak, not the current sum:
+              * the rounding the running sums carry scales with the peak, so once a
+              * series settles back near the shift, or an outlier leaves the window,
+              * the current sum holds nothing but that rounding. The collapse is seen
+              * on the first bar whose sums carry it, and the rebuild recomputes that
+              * bar.
+              */
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                /* A window flat to within the rounding of its own mean leaves the
+                 * variance at that rounding, which would fire the trigger again on
+                 * every bar. Anchored on one of its own values it cannot: the variance
+                 * is then at least 1/(2n) of the mean square it is extracted from.
+                 */
+                if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * invPeriod;
+                   variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                /* Before the re-remove below: the peak must hold the whole window. */
+                peakTotal2 = periodTotal2;
+                /* After the re-anchor a window with any spread sits orders above this
+                 * floor, so it catches only a variance that rounding left at or below
+                 * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+                 * square-root it unconditionally (#243). A negative variance always
+                 * gets here: the peak is never negative, so the trigger fires on it.
+                 */
+                if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                /* Re-remove the trailing value under the new shift so the carried state
+                 * matches the non-reseed path.
+                 */
+                tempReal = inReal[windowStart] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             outIdx += 1;
+             i += 1;
+          }
+          /* Add the incoming value, measured against the shift. */
+          tempReal = inReal[i] - shift;
+          periodTotal1 += tempReal;
+          tempReal *= tempReal;
+          periodTotal2 += tempReal;
+          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+          meanValue1 = periodTotal1 * invPeriod;
+          variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+          /* Remove the trailing value (prepares the next window). */
+          tempReal = inReal[trailingIdx] - shift;
+          periodTotal1 -= tempReal;
+          tempReal *= tempReal;
+          periodTotal2 -= tempReal;
+          trailingIdx += 1;
+          /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+           * of the LARGEST mean squared deviation held since the last rebuild, or at
+           * least every 32 windows. Measure against that peak, not the current sum:
+           * the rounding the running sums carry scales with the peak, so once a
+           * series settles back near the shift, or an outlier leaves the window,
+           * the current sum holds nothing but that rounding. The collapse is seen
+           * on the first bar whose sums carry it, and the rebuild recomputes that
+           * bar.
+           */
+          barsSinceReseed -= 1;
+          if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+             barsSinceReseed = 32 * optInTimePeriod;
+             windowStart = i - nbInitialElementNeeded;
+             tempReal = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal += inReal[j];
+             }
+             shift = tempReal * invPeriod;
+             periodTotal1 = 0.0;
+             periodTotal2 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal = inReal[j] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+             }
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* A window flat to within the rounding of its own mean leaves the
+              * variance at that rounding, which would fire the trigger again on
+              * every bar. Anchored on one of its own values it cannot: the variance
+              * is then at least 1/(2n) of the mean square it is extracted from.
+              */
+             if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                shift = inReal[i];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             }
+             /* Before the re-remove below: the peak must hold the whole window. */
+             peakTotal2 = periodTotal2;
+             /* After the re-anchor a window with any spread sits orders above this
+              * floor, so it catches only a variance that rounding left at or below
+              * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+              * square-root it unconditionally (#243). A negative variance always
+              * gets here: the peak is never negative, so the trigger fires on it.
+              */
+             if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                variance = 0.0;
+             }
+             /* Re-remove the trailing value under the new shift so the carried state
+              * matches the non-reseed path.
+              */
+             tempReal = inReal[windowStart] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+          }
+          outReal[0] = variance;
+          outIdx += 1;
+          i += 1;
+          /* All done. Indicate the output limits and return. */
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInNbDev = optInNbDev;
+          sp.shift = shift;
+          sp.periodTotal1 = periodTotal1;
+          sp.periodTotal2 = periodTotal2;
+          sp.invPeriod = invPeriod;
+          sp.peakTotal2 = peakTotal2;
+          sp.trailingIdx = trailingIdx;
+          sp.nbInitialElementNeeded = nbInitialElementNeeded;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* varOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        VarStream varOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -247043,7 +249795,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = varOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -260298,6 +263050,293 @@ class Core {
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
+       private RetCode zscoreOpenSinkFrame( ZscoreStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          double x;
+          double numer;
+          double tempReal;
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double peakTotal2;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* Identify the minimum number of price bar needed to calculate
+           * at least one output.
+           */
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          /* Move up the start index if there is not enough initial data. */
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          /* Measure deviations against a shift near the window: the running sums
+           * periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
+           * stay at variance scale, so variance = periodTotal2/period - mean^2 no longer
+           * subtracts two ~mean^2 quantities. Anchor the shift to the first window value.
+           */
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             tempReal = inReal[j] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+          }
+          /* inReal and outReal may be the same buffer: each trailing value is consumed
+           * before its slot is overwritten by the output.
+           */
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          while( i < endIdx ) {
+             /* Add the incoming value, measured against the shift. */
+             x = inReal[i];
+             tempReal = x - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* Form the numerator from the shifted value, as the sums are: x minus
+              * a rounded mean loses the digits a low-spread series has, and dividing
+              * by a small deviation turns that loss into the result's relative error.
+              */
+             numer = x - shift - meanValue1;
+             /* Remove the trailing value (prepares the next window). */
+             tempReal = inReal[trailingIdx] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+              * of the LARGEST mean squared deviation held since the last rebuild, or at
+              * least every 32 windows. Measure against that peak, not the current sum:
+              * the rounding the running sums carry scales with the peak, so once a
+              * series settles back near the shift, or an outlier leaves the window,
+              * the current sum holds nothing but that rounding. The collapse is seen
+              * on the first bar whose sums carry it, and the rebuild recomputes that
+              * bar.
+              */
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                /* A window flat to within the rounding of its own mean leaves the
+                 * variance at that rounding, which would fire the trigger again on
+                 * every bar. Anchored on one of its own values it cannot: the variance
+                 * is then at least 1/(2n) of the mean square it is extracted from.
+                 */
+                if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * invPeriod;
+                   variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                /* Before the re-remove below: the peak must hold the whole window. */
+                peakTotal2 = periodTotal2;
+                /* After the re-anchor a window with any spread sits orders above this
+                 * floor, so it catches only a variance that rounding left at or below
+                 * 0. That keeps the variance non-negative, so the square root below
+                 * needs no guard (#243). A negative variance always gets here: the
+                 * peak is never negative, so the trigger fires on it.
+                 */
+                if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                numer = x - shift - meanValue1;
+                /* Re-remove the trailing value under the new shift so the carried state
+                 * matches the non-reseed path.
+                 */
+                tempReal = inReal[windowStart] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             outIdx += 1;
+             i += 1;
+          }
+          /* Add the incoming value, measured against the shift. */
+          x = inReal[i];
+          tempReal = x - shift;
+          periodTotal1 += tempReal;
+          tempReal *= tempReal;
+          periodTotal2 += tempReal;
+          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+          meanValue1 = periodTotal1 * invPeriod;
+          variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+          /* Form the numerator from the shifted value, as the sums are: x minus
+           * a rounded mean loses the digits a low-spread series has, and dividing
+           * by a small deviation turns that loss into the result's relative error.
+           */
+          numer = x - shift - meanValue1;
+          /* Remove the trailing value (prepares the next window). */
+          tempReal = inReal[trailingIdx] - shift;
+          periodTotal1 -= tempReal;
+          tempReal *= tempReal;
+          periodTotal2 -= tempReal;
+          trailingIdx += 1;
+          /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+           * of the LARGEST mean squared deviation held since the last rebuild, or at
+           * least every 32 windows. Measure against that peak, not the current sum:
+           * the rounding the running sums carry scales with the peak, so once a
+           * series settles back near the shift, or an outlier leaves the window,
+           * the current sum holds nothing but that rounding. The collapse is seen
+           * on the first bar whose sums carry it, and the rebuild recomputes that
+           * bar.
+           */
+          barsSinceReseed -= 1;
+          if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+             barsSinceReseed = 32 * optInTimePeriod;
+             windowStart = i - nbInitialElementNeeded;
+             tempReal = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal += inReal[j];
+             }
+             shift = tempReal * invPeriod;
+             periodTotal1 = 0.0;
+             periodTotal2 = 0.0;
+             for( j = windowStart; j <= i; j += 1 ) {
+                tempReal = inReal[j] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+             }
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* A window flat to within the rounding of its own mean leaves the
+              * variance at that rounding, which would fire the trigger again on
+              * every bar. Anchored on one of its own values it cannot: the variance
+              * is then at least 1/(2n) of the mean square it is extracted from.
+              */
+             if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                shift = inReal[i];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             }
+             /* Before the re-remove below: the peak must hold the whole window. */
+             peakTotal2 = periodTotal2;
+             /* After the re-anchor a window with any spread sits orders above this
+              * floor, so it catches only a variance that rounding left at or below
+              * 0. That keeps the variance non-negative, so the square root below
+              * needs no guard (#243). A negative variance always gets here: the
+              * peak is never negative, so the trigger fires on it.
+              */
+             if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                variance = 0.0;
+             }
+             numer = x - shift - meanValue1;
+             /* Re-remove the trailing value under the new shift so the carried state
+              * matches the non-reseed path.
+              */
+             tempReal = inReal[windowStart] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+          }
+          /* Test the computed variance exactly, never against an epsilon band: an
+           * absolute band zeroes the windows of a low-priced or low-spread series
+           * that fall below it.
+           */
+          outReal[0] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+          outIdx += 1;
+          i += 1;
+          /* All done. Indicate the output limits and return. */
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.shift = shift;
+          sp.periodTotal1 = periodTotal1;
+          sp.periodTotal2 = periodTotal2;
+          sp.invPeriod = invPeriod;
+          sp.peakTotal2 = peakTotal2;
+          sp.trailingIdx = trailingIdx;
+          sp.nbInitialElementNeeded = nbInitialElementNeeded;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[0];
+          return RetCode.SUCCESS;
+       }
        /* zscoreOpenAndFill anchored at startIdx — the composed-open fusion seam. */
        ZscoreStream zscoreOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
        {
@@ -260320,7 +263359,7 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           double[] sink_outReal = new double[1];
-          RetCode retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          RetCode retCode = zscoreOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
           sp.outRangeBegIdx = outBegIdx.value;
           sp.outRangeCount = outNBElement.value;
           if( retCode == RetCode.SUCCESS ) {
@@ -260376,7 +263415,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "dd51ee6346803547";
+    static final String SPLICED_GENCODE_DIGEST = "31b255c1ca95e7b6";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

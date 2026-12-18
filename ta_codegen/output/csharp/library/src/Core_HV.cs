@@ -1174,6 +1174,296 @@ public partial class Core
       return RetCode.Success;
    }
 
+   private RetCode HvOpenSinkFrame( HvStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
+   {
+      outBegIdx = 0;
+      outNBElement = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice = 0;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double sqrtAnnual;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int barsSinceReseed;
+      int historyLen = inReal.Length;
+      int endIdx = historyLen - 1;
+      if( historyLen > IndexMax + 1 ) {
+         return RetCode.OutOfRangeEndIndex;
+      }
+      if( optInTimePeriod == int.MinValue ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BadParam;
+      }
+      if( optInAnnualization == RealDefault ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= RealMax) ) {
+         return RetCode.BadParam;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.Sqrt(optInAnnualization);
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      price = inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.Log(price / prevPrice);
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.Log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      while( i < endIdx ) {
+         price = inReal[i];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.Log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = MaxGt(periodTotal2, peakTotal2);
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.Log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.Log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.Log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = inReal[j];
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.Log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+               ret = Math.Log(price / inReal[windowStart - 1]);
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         outIdx += 1;
+         i += 1;
+      }
+      price = inReal[i];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.Log(price / prevPrice);
+      }
+      prevPrice = price;
+      dev = ret - shift;
+      periodTotal1 += dev;
+      periodTotal2 += dev * dev;
+      peakTotal2 = MaxGt(periodTotal2, peakTotal2);
+      meanDev = periodTotal1 * invPeriod;
+      moment2 = periodTotal2 - meanDev * periodTotal1;
+      trailingPrevPrice = inReal[trailingIdx];
+      trailingIdx += 1;
+      price = inReal[trailingIdx];
+      ret = 0.0;
+      if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+         ret = Math.Log(price / trailingPrevPrice);
+      }
+      dev = ret - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      barsSinceReseed -= 1;
+      if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+         barsSinceReseed = 32 * optInTimePeriod;
+         windowStart = i - optInTimePeriod + 1;
+         windowPrevPrice = inReal[windowStart - 1];
+         dev = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.Log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev += ret;
+         }
+         shift = dev * invPeriod;
+         windowPrevPrice = inReal[windowStart - 1];
+         periodTotal1 = 0.0;
+         periodTotal2 = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.Log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+         }
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         if( moment2 < 0.000001 * periodTotal2 ) {
+            shift = ret;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.Log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+         }
+         peakTotal2 = periodTotal2;
+         price = inReal[windowStart];
+         ret = 0.0;
+         if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+            ret = Math.Log(price / inReal[windowStart - 1]);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+      }
+      outReal[0] = (moment2 > 0.0) ? sqrtAnnual * Math.Sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+      outIdx += 1;
+      i += 1;
+      outNBElement = outIdx;
+      outBegIdx = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.InternalError;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInAnnualization = optInAnnualization;
+      sp.shift = shift;
+      sp.periodTotal1 = periodTotal1;
+      sp.periodTotal2 = periodTotal2;
+      sp.peakTotal2 = peakTotal2;
+      sp.prevPrice = prevPrice;
+      sp.dPeriod = dPeriod;
+      sp.invPeriod = invPeriod;
+      sp.sqrtAnnual = sqrtAnnual;
+      sp.trailingIdx = trailingIdx;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.j = j;
+      sp.windowStart = windowStart;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[0];
+      return RetCode.Success;
+   }
+
    /* HvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HvStream HvOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
@@ -1195,7 +1485,7 @@ public partial class Core
    {
       HvStream sp = new HvStream(this);
       double[] sink_outReal = new double[1];
-      RetCode retCode = HvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal, 0);
+      RetCode retCode = HvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
       if( retCode == RetCode.Success ) {

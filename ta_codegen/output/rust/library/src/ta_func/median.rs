@@ -547,8 +547,9 @@ impl Core {
         *outReal
     }
 
-    /// The single whole-history transcription behind [`Core::median_open_internal`]
+    /// The checks behind [`Core::median_open_internal`]
     /// (stride 0, scalar sink) and [`Core::median_open_and_fill`] (stride 1, caller slices).
+    /// Each stride then runs in a frame of its own.
     pub(crate) fn median_open_impl(
         &self, inReal: &[f64], startIdx: usize, mut optInTimePeriod: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
     ) -> Result<MedianStream, RetCode> {
@@ -566,6 +567,300 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        if outStride == 0 {
+            self.median_open_sink_frame(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.median_open_fill_frame(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
+
+    /// Every bar but the last carries the state alone; the last is decided once.
+    #[inline(never)]
+    fn median_open_sink_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<MedianStream, RetCode> {
+        let historyLen: usize = inReal.len();
+        let endIdx: usize = historyLen - 1;
+        let mut startIdx = startIdx;
+        let mut newValue: f64 = 0.0_f64;
+        let mut oldValue: f64 = 0.0_f64;
+        let mut result: f64 = 0.0_f64;
+        let mut lower: f64 = 0.0_f64;
+        let mut upper: f64 = 0.0_f64;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut pos: usize = 0_usize;
+        let mut nbSorted: usize = 0_usize;
+        let mut lowerIdx: usize = 0_usize;
+        let mut upperIdx: usize = 0_usize;
+        let mut lo: usize = 0_usize;
+        let mut hi: usize = 0_usize;
+        let mut mid: usize = 0_usize;
+        let mut ring: Vec<f64> = Vec::new();
+        let mut ring_Idx: usize = 0;
+        let mut maxIdx_ring: usize = 29;
+        let mut sorted: Vec<f64> = Vec::new();
+        let mut maxIdx_sorted: usize = 29;
+        // The window is carried twice: "ring" by age, "sorted" by value.
+        lookbackTotal = (optInTimePeriod - 1) as usize;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        ring = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_ring = (optInTimePeriod as usize) - 1;
+        ring_Idx = 0;
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        sorted = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_sorted = (optInTimePeriod as usize) - 1;
+        // Never read: set so two handles opened over the same bars hold the same
+        // state.
+        sorted[lookbackTotal] = 0.0;
+        // The two central ordinals, zero-based; the same slot at odd n.
+        lowerIdx = ((optInTimePeriod - 1) / 2) as usize;
+        upperIdx = (optInTimePeriod / 2) as usize;
+        nbSorted = 0;
+        i = startIdx - lookbackTotal;
+        while i < startIdx {
+            newValue = inReal[i];
+            if lookbackTotal < 128 {
+                j = nbSorted;
+                while j > 0 && sorted[j - 1] > newValue {
+                    sorted[j] = sorted[j - 1];
+                    j -= 1;
+                }
+            } else {
+                lo = 0;
+                hi = nbSorted;
+                while lo < hi {
+                    mid = (lo + hi) / 2;
+                    if sorted[mid] <= newValue {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                j = nbSorted;
+                if j > lo {
+                    sorted.copy_within(lo..j, lo + 1);
+                    j = lo;
+                }
+            }
+            sorted[j] = newValue;
+            nbSorted += 1;
+            ring[ring_Idx] = newValue;
+            i += 1;
+            ring_Idx += 1;
+            if ring_Idx > maxIdx_ring { ring_Idx = 0; }
+        }
+        // Both scratch buffers hold copies and inReal is never read below i, so
+        // inReal and outReal may be the same buffer.
+        //
+        // Every buffer store sits BELOW the output store: deriving the whole answer
+        // read-only above it is what lets the streaming peek frame drop the state
+        // update.
+        //
+        // Below 128 values a linear scan beats a binary search: one mispredicted
+        // loop exit costs less than log2(n) unpredictable halvings.
+        outIdx = 0;
+        while i < endIdx {
+            newValue = inReal[i];
+            // pos counts the retained values <= newValue, so the full window is
+            // sorted[0..pos-1], newValue, sorted[pos..].
+            if lookbackTotal < 128 {
+                pos = 0;
+                while pos < lookbackTotal && sorted[pos] <= newValue {
+                    pos += 1;
+                }
+            } else {
+                lo = 0;
+                hi = lookbackTotal;
+                while lo < hi {
+                    mid = (lo + hi) / 2;
+                    if sorted[mid] <= newValue {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                pos = lo;
+            }
+            if lowerIdx < pos {
+            } else if lowerIdx == pos {
+            }
+            if upperIdx < pos {
+            } else if upperIdx == pos {
+            }
+            // At odd n both reads are one value; averaging it would overflow above
+            // DBL_MAX/2.
+            outIdx += 1;
+            ring[ring_Idx] = newValue;
+            ring_Idx += 1;
+            if ring_Idx > maxIdx_ring { ring_Idx = 0; }
+            oldValue = ring[ring_Idx];
+            // j is the first retained value >= oldValue. Keep every run of equal
+            // values in age order (newValue goes after its equals, as above): the
+            // oldest of a run is then the departing value bit for bit, which is what
+            // keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+            // no value but flips the sign of some zero outputs.
+            if lookbackTotal < 128 {
+                j = 0;
+                while j < lookbackTotal && sorted[j] < oldValue {
+                    j += 1;
+                }
+            } else {
+                lo = 0;
+                hi = lookbackTotal;
+                while lo < hi {
+                    mid = (lo + hi) / 2;
+                    if sorted[mid] < oldValue {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                j = lo;
+            }
+            // Evict oldValue and place newValue with one shift of the slots between
+            // them.
+            if j < pos {
+                if j < pos - 1 {
+                    sorted.copy_within(j + 1..=pos - 1, j);
+                    j = pos - 1;
+                }
+                sorted[pos - 1] = newValue;
+            } else {
+                if j > pos {
+                    sorted.copy_within(pos..j, pos + 1);
+                    j = pos;
+                }
+                sorted[pos] = newValue;
+            }
+            i += 1;
+        }
+        newValue = inReal[i];
+        // pos counts the retained values <= newValue, so the full window is
+        // sorted[0..pos-1], newValue, sorted[pos..].
+        if lookbackTotal < 128 {
+            pos = 0;
+            while pos < lookbackTotal && sorted[pos] <= newValue {
+                pos += 1;
+            }
+        } else {
+            lo = 0;
+            hi = lookbackTotal;
+            while lo < hi {
+                mid = (lo + hi) / 2;
+                if sorted[mid] <= newValue {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            pos = lo;
+        }
+        if lowerIdx < pos {
+            lower = sorted[lowerIdx];
+        } else if lowerIdx == pos {
+            lower = newValue;
+        } else {
+            lower = sorted[lowerIdx - 1];
+        }
+        if upperIdx < pos {
+            upper = sorted[upperIdx];
+        } else if upperIdx == pos {
+            upper = newValue;
+        } else {
+            upper = sorted[upperIdx - 1];
+        }
+        // At odd n both reads are one value; averaging it would overflow above
+        // DBL_MAX/2.
+        if lowerIdx == upperIdx {
+            result = lower;
+        } else {
+            result = (lower + upper) / 2.0;
+        }
+        outReal[0] = result;
+        outIdx += 1;
+        ring[ring_Idx] = newValue;
+        ring_Idx += 1;
+        if ring_Idx > maxIdx_ring { ring_Idx = 0; }
+        oldValue = ring[ring_Idx];
+        // j is the first retained value >= oldValue. Keep every run of equal
+        // values in age order (newValue goes after its equals, as above): the
+        // oldest of a run is then the departing value bit for bit, which is what
+        // keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+        // no value but flips the sign of some zero outputs.
+        if lookbackTotal < 128 {
+            j = 0;
+            while j < lookbackTotal && sorted[j] < oldValue {
+                j += 1;
+            }
+        } else {
+            lo = 0;
+            hi = lookbackTotal;
+            while lo < hi {
+                mid = (lo + hi) / 2;
+                if sorted[mid] < oldValue {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            j = lo;
+        }
+        // Evict oldValue and place newValue with one shift of the slots between
+        // them.
+        if j < pos {
+            if j < pos - 1 {
+                sorted.copy_within(j + 1..=pos - 1, j);
+            }
+            sorted[pos - 1] = newValue;
+        } else {
+            if j > pos {
+                sorted.copy_within(pos..j, pos + 1);
+            }
+            sorted[pos] = newValue;
+        }
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+
+        // Capture the live batch state into the handle.
+        let cbSize_ring: usize = maxIdx_ring + 1;
+        if cbSize_ring > historyLen + 1 {
+            return Err(RetCode::InternalError);
+        }
+        let cbSize_sorted: usize = maxIdx_sorted + 1;
+        if cbSize_sorted > historyLen + 1 {
+            return Err(RetCode::InternalError);
+        }
+        let state = MedianStreamState {
+            scalars: MedianStreamScalars {
+                lookbackTotal,
+                lowerIdx,
+                upperIdx,
+                ring_Idx,
+                maxIdx_ring,
+                cur_outReal: outReal[0],
+            },
+            cb_ring: ring,
+            cb_sorted: sorted,
+        };
+        Ok(MedianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+    #[inline(never)]
+    fn median_open_fill_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<MedianStream, RetCode> {
+        let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut newValue: f64 = 0.0_f64;
@@ -699,7 +994,7 @@ impl Core {
             } else {
                 result = (lower + upper) / 2.0;
             }
-            outReal[outIdx * outStride] = result;
+            outReal[outIdx] = result;
             outIdx += 1;
             ring[ring_Idx] = newValue;
             ring_Idx += 1;
@@ -765,7 +1060,7 @@ impl Core {
                 upperIdx,
                 ring_Idx,
                 maxIdx_ring,
-                cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                cur_outReal: outReal[*outNBElement - 1],
             },
             cb_ring: ring,
             cb_sorted: sorted,

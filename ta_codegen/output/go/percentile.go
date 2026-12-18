@@ -3133,6 +3133,1747 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	return Success
 }
 
+func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, startIdx, optInTimePeriod int32, optInPercentile float64, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var newValue float64
+	var oldValue float64
+	var result float64
+	var loV float64
+	var hiV float64
+	var last float64
+	var pendNew float64
+	var pendOld float64
+	var held float64
+	var cur float64
+	var nxt float64
+	var nx2 float64
+	var ins float64
+	var in2 float64
+	var res float64
+	var prv float64
+	var lookbackTotal int32
+	var outIdx int32
+	var i int32
+	var j int32
+	var k int32
+	var e int32
+	var nbSorted int32
+	var rank int32
+	var hiRank int32
+	var loRank int32
+	var s int32
+	var t int32
+	var w int32
+	var lo int32
+	var mid int32
+	var hi int32
+	var a int32
+	var b int32
+	var tail int32
+	var lim int32
+	var run int32
+	var dnStep int32
+	var same int32
+	var dPrev int32
+	var trend int32
+	var jh int32
+	var jl int32
+	var layout int32
+	var head int32
+	var pendPos int32
+	var pendDel int32
+	var runLen int32
+	var saving int32
+	var gain int32
+	var pp int32
+	var hiSlot int32
+	var loSlot int32
+	var pos int32
+	var del int32
+	var dp int32
+	var dq int32
+	var len_ int32
+	var half int32
+	var o2 int32
+	var o3 int32
+	var t1 int32
+	var t2 int32
+	var t3 int32
+	var u1 int32
+	var u2 int32
+	var u3 int32
+	var freeSlot int32
+	var maxSlot int32
+	var nextSlot int32
+	var bp int32
+	var bq int32
+	var q1 int32
+	var q2 int32
+	var q3 int32
+	var p1 int32
+	var p2 int32
+	var p3 int32
+	var sP int32
+	var sQ int32
+	var slot int32
+	var cnt int32
+	var dn int32
+	var seg int32
+	var room int32
+	var ring []float64
+	var ring_Idx int32
+	var maxIdx_ring int32
+	var sorted []float64
+	var sorted_Idx int32
+	var maxIdx_sorted int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 100
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
+		return BadParam
+	}
+	if optInPercentile == RealDefault {
+		optInPercentile = 50.0
+	} else if !(optInPercentile >= 0e0 && optInPercentile <= 1e2) {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	lookbackTotal = optInTimePeriod - 1
+	if startIdx < lookbackTotal {
+		startIdx = lookbackTotal
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	ring = make([]float64, optInTimePeriod)
+	maxIdx_ring = optInTimePeriod - 1
+	ring_Idx = 0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	sorted = make([]float64, optInTimePeriod)
+	maxIdx_sorted = optInTimePeriod - 1
+	sorted_Idx = 0
+	sorted[lookbackTotal] = 0.0
+	rank = f2i(math.Ceil(float64(optInPercentile*float64(optInTimePeriod)) / 100.0))
+	if rank < 1 {
+		rank = 1
+	}
+	if rank > optInTimePeriod {
+		rank = optInTimePeriod
+	}
+	hiRank = rank - 1
+	var _T114 int32
+	if hiRank > 0 {
+		_T114 = hiRank - 1
+	} else {
+		_T114 = 0
+	}
+	loRank = _T114
+	i = startIdx - lookbackTotal
+	if lookbackTotal < 100 {
+		nbSorted = 0
+		for i < startIdx {
+			newValue = inReal[i]
+			j = nbSorted
+			for j > 0 && sorted[j-1] > newValue {
+				sorted[j] = sorted[j-1]
+				j -= 1
+			}
+			sorted[j] = newValue
+			nbSorted += 1
+			ring[ring_Idx] = newValue
+			i += 1
+			ring_Idx++
+			if ring_Idx > maxIdx_ring {
+				ring_Idx = 0
+			}
+		}
+	} else {
+		sorted[0] = inReal[i]
+		j = 1
+		for j < lookbackTotal && inReal[i+j-1] <= inReal[i+j] {
+			sorted[j] = inReal[i+j]
+			j += 1
+		}
+		if j < lookbackTotal {
+			s = 0
+			for s < lookbackTotal {
+				e = s + 16
+				if e > lookbackTotal {
+					e = lookbackTotal
+				}
+				t = s
+				for t < e {
+					newValue = inReal[i+t]
+					j = t
+					for j > s && sorted[j-1] > newValue {
+						sorted[j] = sorted[j-1]
+						j -= 1
+					}
+					sorted[j] = newValue
+					t += 1
+				}
+				s = e
+			}
+			w = 16
+			for w < lookbackTotal {
+				lo = 0
+				for lo < lookbackTotal {
+					mid = lo + w
+					if mid > lookbackTotal {
+						mid = lookbackTotal
+					}
+					hi = mid + w
+					if hi > lookbackTotal {
+						hi = lookbackTotal
+					}
+					a = lo
+					b = mid
+					t = lo
+					if mid < hi && sorted[mid-1] > sorted[mid] {
+						for a < mid && b < hi {
+							if sorted[b] < sorted[a] {
+								ring[t] = sorted[b]
+								b += 1
+							} else {
+								ring[t] = sorted[a]
+								a += 1
+							}
+							t += 1
+						}
+					}
+					for a < mid {
+						ring[t] = sorted[a]
+						a += 1
+						t += 1
+					}
+					for b < hi {
+						ring[t] = sorted[b]
+						b += 1
+						t += 1
+					}
+					lo = hi
+				}
+				w += w
+				if w < lookbackTotal {
+					lo = 0
+					for lo < lookbackTotal {
+						mid = lo + w
+						if mid > lookbackTotal {
+							mid = lookbackTotal
+						}
+						hi = mid + w
+						if hi > lookbackTotal {
+							hi = lookbackTotal
+						}
+						a = lo
+						b = mid
+						t = lo
+						if mid < hi && ring[mid-1] > ring[mid] {
+							for a < mid && b < hi {
+								if ring[b] < ring[a] {
+									sorted[t] = ring[b]
+									b += 1
+								} else {
+									sorted[t] = ring[a]
+									a += 1
+								}
+								t += 1
+							}
+						}
+						for a < mid {
+							sorted[t] = ring[a]
+							a += 1
+							t += 1
+						}
+						for b < hi {
+							sorted[t] = ring[b]
+							b += 1
+							t += 1
+						}
+						lo = hi
+					}
+					w += w
+				} else {
+					t = 0
+					for t < lookbackTotal {
+						sorted[t] = ring[t]
+						t += 1
+					}
+				}
+			}
+		}
+		t = 0
+		for t < lookbackTotal {
+			ring[t] = inReal[i+t]
+			t += 1
+		}
+		ring_Idx = lookbackTotal
+		i = startIdx
+	}
+	tail = lookbackTotal - lookbackTotal%2
+	var _T115 int32
+	if lookbackTotal > 13 {
+		_T115 = lookbackTotal - 2
+	} else {
+		_T115 = 11
+	}
+	lim = _T115
+	run = -1
+	dPrev = 0
+	trend = 0
+	last = inReal[startIdx-1]
+	layout = b2i(lookbackTotal >= 2048)
+	head = 0
+	runLen = 0
+	saving = 0
+	pendNew = sorted[0]
+	pendOld = pendNew
+	pendDel = 0
+	pendPos = 1
+	var _T116 float64
+	if rank <= lookbackTotal {
+		_T116 = sorted[hiRank]
+	} else {
+		_T116 = 0.0
+	}
+	hiV = _T116
+	var _T117 float64
+	if rank > 1 {
+		_T117 = sorted[loRank]
+	} else {
+		_T117 = 0.0
+	}
+	loV = _T117
+	outIdx = 0
+	for i < endIdx {
+		newValue = inReal[i]
+		result = newValue
+		if rank <= lookbackTotal {
+			result = selF(result < hiV, result, hiV)
+		}
+		if rank > 1 {
+			result = selF(result < loV, loV, result)
+		}
+		outIdx += 1
+		ring[ring_Idx] = newValue
+		ring_Idx++
+		if ring_Idx > maxIdx_ring {
+			ring_Idx = 0
+		}
+		oldValue = ring[ring_Idx]
+		if lookbackTotal < 32 {
+			if lookbackTotal == 1 {
+				sorted[0] = newValue
+				hiV = newValue
+				loV = newValue
+			} else {
+				dnStep = b2i(newValue < last)
+				same = b2i(dnStep == dPrev)
+				run = (run + 1) * same
+				dPrev = dnStep
+				last = newValue
+				if run >= lim {
+					run = lim
+					if dnStep == 0 {
+						trend = 1
+						jh = ring_Idx + rank
+						if jh >= optInTimePeriod {
+							jh -= optInTimePeriod
+						}
+						var _T118 int32
+						if jh == 0 {
+							_T118 = lookbackTotal
+						} else {
+							_T118 = jh - 1
+						}
+						jl = _T118
+					} else {
+						trend = 2
+						jh = ring_Idx + (optInTimePeriod - rank)
+						if jh >= optInTimePeriod {
+							jh -= optInTimePeriod
+						}
+						var _T119 int32
+						if jh == lookbackTotal {
+							_T119 = 0
+						} else {
+							_T119 = jh + 1
+						}
+						jl = _T119
+					}
+					if rank <= lookbackTotal {
+						hiV = ring[jh]
+					}
+					if rank > 1 {
+						loV = ring[jl]
+					}
+				} else {
+					if trend != 0 {
+						if trend == 1 {
+							j = ring_Idx
+							k = 0
+							for k < lookbackTotal {
+								sorted[k] = ring[j]
+								var _T120 int32
+								if j == lookbackTotal {
+									_T120 = 0
+								} else {
+									_T120 = j + 1
+								}
+								j = _T120
+								k += 1
+							}
+						} else {
+							j = ring_Idx + lookbackTotal - 1
+							if j >= optInTimePeriod {
+								j -= optInTimePeriod
+							}
+							k = 0
+							for k < lookbackTotal {
+								sorted[k] = ring[j]
+								var _T121 int32
+								if j == 0 {
+									_T121 = lookbackTotal
+								} else {
+									_T121 = j - 1
+								}
+								j = _T121
+								k += 1
+							}
+						}
+						trend = 0
+					}
+					sorted[lookbackTotal] = newValue
+					cur = sorted[0]
+					prv = selF(newValue < cur, newValue, cur)
+					k = 0
+					for {
+						nxt = sorted[k+1]
+						nx2 = sorted[k+2]
+						var _T122 float64
+						if cur < oldValue {
+							_T122 = cur
+						} else {
+							_T122 = nxt
+						}
+						ins = _T122
+						var _T123 float64
+						if nxt < oldValue {
+							_T123 = nxt
+						} else {
+							_T123 = nx2
+						}
+						in2 = _T123
+						var _T124 float64
+						if newValue < ins {
+							_T124 = newValue
+						} else {
+							_T124 = ins
+						}
+						res = _T124
+						var _T125 float64
+						if prv > res {
+							_T125 = prv
+						} else {
+							_T125 = res
+						}
+						sorted[k] = _T125
+						var _T126 float64
+						if newValue < in2 {
+							_T126 = newValue
+						} else {
+							_T126 = in2
+						}
+						res = _T126
+						var _T127 float64
+						if ins > res {
+							_T127 = ins
+						} else {
+							_T127 = res
+						}
+						sorted[k+1] = _T127
+						prv = in2
+						cur = nx2
+						k += 2
+						if !(k < tail) {
+							break
+						}
+					}
+					sorted[tail] = selF(prv > newValue, prv, newValue)
+					if rank <= lookbackTotal {
+						hiV = sorted[hiRank]
+					}
+					if rank > 1 {
+						loV = sorted[loRank]
+					}
+				}
+			}
+		} else {
+			if layout != 0 {
+				if layout == 2 {
+					if pendDel < pendPos {
+						k = pendDel
+						if k < pendPos-1 {
+							copy(sorted[k:pendPos-1], sorted[k+1:pendPos-1+1])
+							k = pendPos - 1
+						}
+						sorted[pendPos-1] = pendNew
+					} else {
+						k = pendDel
+						if k > pendPos {
+							copy(sorted[pendPos+1:k+1], sorted[pendPos:k])
+							k = pendPos
+						}
+						sorted[pendPos] = pendNew
+					}
+					layout = 1
+				}
+				var _T128 int32
+				if head == 0 {
+					_T128 = lookbackTotal
+				} else {
+					_T128 = head - 1
+				}
+				freeSlot = _T128
+				var _T129 int32
+				if freeSlot == 0 {
+					_T129 = lookbackTotal
+				} else {
+					_T129 = freeSlot - 1
+				}
+				maxSlot = _T129
+				var _T130 int32
+				if maxSlot == 0 {
+					_T130 = lookbackTotal
+				} else {
+					_T130 = maxSlot - 1
+				}
+				nextSlot = _T130
+				if newValue >= sorted[maxSlot] && oldValue <= sorted[head] {
+					sorted[freeSlot] = newValue
+					var _T131 int32
+					if head == lookbackTotal {
+						_T131 = 0
+					} else {
+						_T131 = head + 1
+					}
+					head = _T131
+				} else if newValue < sorted[head] && oldValue > sorted[nextSlot] {
+					sorted[freeSlot] = newValue
+					head = freeSlot
+				} else if saving > 0 || lookbackTotal >= 2048 {
+					bp = freeSlot
+					bq = bp
+					len_ = optInTimePeriod
+					for len_ > 2 {
+						half = (len_ + 3) / 4
+						o3 = len_ - half
+						o2 = half + half
+						var _T132 int32
+						if bp < optInTimePeriod-half {
+							_T132 = bp + half
+						} else {
+							_T132 = bp + half - optInTimePeriod
+						}
+						q1 = _T132
+						var _T133 int32
+						if bp < optInTimePeriod-o2 {
+							_T133 = bp + o2
+						} else {
+							_T133 = bp + o2 - optInTimePeriod
+						}
+						q2 = _T133
+						var _T134 int32
+						if bp < optInTimePeriod-o3 {
+							_T134 = bp + o3
+						} else {
+							_T134 = bp + o3 - optInTimePeriod
+						}
+						q3 = _T134
+						var _T135 int32
+						if bq < optInTimePeriod-half {
+							_T135 = bq + half
+						} else {
+							_T135 = bq + half - optInTimePeriod
+						}
+						p1 = _T135
+						var _T136 int32
+						if bq < optInTimePeriod-o2 {
+							_T136 = bq + o2
+						} else {
+							_T136 = bq + o2 - optInTimePeriod
+						}
+						p2 = _T136
+						var _T137 int32
+						if bq < optInTimePeriod-o3 {
+							_T137 = bq + o3
+						} else {
+							_T137 = bq + o3 - optInTimePeriod
+						}
+						p3 = _T137
+						var _T138 int32
+						if sorted[q1] <= newValue {
+							_T138 = q1
+						} else {
+							_T138 = bp
+						}
+						bp = _T138
+						var _T139 int32
+						if sorted[q2] <= newValue {
+							_T139 = q2
+						} else {
+							_T139 = bp
+						}
+						bp = _T139
+						var _T140 int32
+						if sorted[q3] <= newValue {
+							_T140 = q3
+						} else {
+							_T140 = bp
+						}
+						bp = _T140
+						var _T141 int32
+						if sorted[p1] < oldValue {
+							_T141 = p1
+						} else {
+							_T141 = bq
+						}
+						bq = _T141
+						var _T142 int32
+						if sorted[p2] < oldValue {
+							_T142 = p2
+						} else {
+							_T142 = bq
+						}
+						bq = _T142
+						var _T143 int32
+						if sorted[p3] < oldValue {
+							_T143 = p3
+						} else {
+							_T143 = bq
+						}
+						bq = _T143
+						len_ = half
+					}
+					if len_ > 1 {
+						var _T144 int32
+						if bp < lookbackTotal {
+							_T144 = bp + 1
+						} else {
+							_T144 = 0
+						}
+						sP = _T144
+						var _T145 int32
+						if bq < lookbackTotal {
+							_T145 = bq + 1
+						} else {
+							_T145 = 0
+						}
+						sQ = _T145
+						var _T146 int32
+						if sorted[sP] <= newValue {
+							_T146 = sP
+						} else {
+							_T146 = bp
+						}
+						bp = _T146
+						var _T147 int32
+						if sorted[sQ] < oldValue {
+							_T147 = sQ
+						} else {
+							_T147 = bq
+						}
+						bq = _T147
+					}
+					var _T148 int32
+					if bp >= freeSlot {
+						_T148 = bp - freeSlot
+					} else {
+						_T148 = bp + optInTimePeriod - freeSlot
+					}
+					pos = _T148
+					var _T149 int32
+					if bq >= freeSlot {
+						_T149 = bq - freeSlot
+					} else {
+						_T149 = bq + optInTimePeriod - freeSlot
+					}
+					del = _T149
+					var _T150 int32
+					if del < pos {
+						_T150 = pos - 1 - del
+					} else {
+						_T150 = del - pos
+					}
+					gain = _T150
+					seg = lookbackTotal + lookbackTotal/4*3
+					var _T151 int32
+					if saving+gain+gain > seg {
+						_T151 = saving + gain + gain - seg
+					} else {
+						_T151 = 0
+					}
+					saving = _T151
+					var _T152 int32
+					if saving < lookbackTotal*16 {
+						_T152 = saving
+					} else {
+						_T152 = lookbackTotal * 16
+					}
+					saving = _T152
+					slot = head + del
+					if slot >= optInTimePeriod {
+						slot -= optInTimePeriod
+					}
+					if del < pos {
+						cnt = pos - 1 - del
+						dn = 1
+					} else {
+						cnt = del - pos
+						dn = 0
+					}
+					if cnt+cnt > lookbackTotal {
+						cnt = lookbackTotal - cnt
+						dn = 1 - dn
+						if dn == 1 {
+							head = freeSlot
+						} else {
+							var _T153 int32
+							if head == lookbackTotal {
+								_T153 = 0
+							} else {
+								_T153 = head + 1
+							}
+							head = _T153
+						}
+					}
+					if dn == 1 {
+						room = lookbackTotal - slot
+						if cnt <= room {
+							e = slot + cnt
+							k = slot
+							if k < e {
+								copy(sorted[k:e], sorted[k+1:e+1])
+								k = e
+							}
+							slot = e
+						} else {
+							k = slot
+							if k < lookbackTotal {
+								copy(sorted[k:lookbackTotal], sorted[k+1:lookbackTotal+1])
+								k = lookbackTotal
+							}
+							sorted[lookbackTotal] = sorted[0]
+							e = cnt - room - 1
+							k = 0
+							if k < e {
+								copy(sorted[k:e], sorted[k+1:e+1])
+								k = e
+							}
+							slot = e
+						}
+					} else if cnt <= slot {
+						e = slot - cnt
+						k = slot
+						if k > e {
+							copy(sorted[e+1:k+1], sorted[e:k])
+							k = e
+						}
+						slot = e
+					} else {
+						k = slot
+						if k > 0 {
+							copy(sorted[0+1:k+1], sorted[0:k])
+							k = 0
+						}
+						sorted[0] = sorted[lookbackTotal]
+						e = lookbackTotal - (cnt - slot - 1)
+						k = lookbackTotal
+						if k > e {
+							copy(sorted[e+1:k+1], sorted[e:k])
+							k = e
+						}
+						slot = e
+					}
+					sorted[slot] = newValue
+				} else {
+					if head != 0 {
+						k = 0
+						e = head - 1
+						for k < e {
+							held = sorted[k]
+							sorted[k] = sorted[e]
+							sorted[e] = held
+							k += 1
+							e -= 1
+						}
+						k = head
+						e = lookbackTotal
+						for k < e {
+							held = sorted[k]
+							sorted[k] = sorted[e]
+							sorted[e] = held
+							k += 1
+							e -= 1
+						}
+						k = 0
+						e = lookbackTotal
+						for k < e {
+							held = sorted[k]
+							sorted[k] = sorted[e]
+							sorted[e] = held
+							k += 1
+							e -= 1
+						}
+						head = 0
+					}
+					pendNew = sorted[0]
+					pendOld = pendNew
+					pendDel = 0
+					pendPos = 1
+					sorted[lookbackTotal] = pendNew
+					layout = 0
+					runLen = 0
+				}
+			}
+			if layout == 0 {
+				pos = 0
+				del = 0
+				len_ = optInTimePeriod
+				for len_ > 2 {
+					half = (len_ + 3) / 4
+					o3 = len_ - half
+					o2 = half + half
+					t1 = pos + half
+					t2 = pos + o2
+					t3 = pos + o3
+					u1 = del + half
+					u2 = del + o2
+					u3 = del + o3
+					var _T154 int32
+					if sorted[t1-1] <= newValue {
+						_T154 = t1
+					} else {
+						_T154 = pos
+					}
+					pos = _T154
+					var _T155 int32
+					if sorted[t2-1] <= newValue {
+						_T155 = t2
+					} else {
+						_T155 = pos
+					}
+					pos = _T155
+					var _T156 int32
+					if sorted[t3-1] <= newValue {
+						_T156 = t3
+					} else {
+						_T156 = pos
+					}
+					pos = _T156
+					var _T157 int32
+					if sorted[u1-1] < oldValue {
+						_T157 = u1
+					} else {
+						_T157 = del
+					}
+					del = _T157
+					var _T158 int32
+					if sorted[u2-1] < oldValue {
+						_T158 = u2
+					} else {
+						_T158 = del
+					}
+					del = _T158
+					var _T159 int32
+					if sorted[u3-1] < oldValue {
+						_T159 = u3
+					} else {
+						_T159 = del
+					}
+					del = _T159
+					len_ = half
+				}
+				if len_ > 1 {
+					pos += b2i(sorted[pos] <= newValue)
+					del += b2i(sorted[del] < oldValue)
+				}
+				pos += b2i(pendNew <= newValue)
+				del += b2i(pendNew < oldValue)
+				dp = b2i(pendOld <= newValue)
+				dq = b2i(pendOld < oldValue)
+				var _T160 int32
+				if pos > dp {
+					_T160 = pos - dp
+				} else {
+					_T160 = 0
+				}
+				pos = _T160
+				var _T161 int32
+				if del > dq {
+					_T161 = del - dq
+				} else {
+					_T161 = 0
+				}
+				del = _T161
+				var _T162 int32
+				if pos < lookbackTotal {
+					_T162 = pos
+				} else {
+					_T162 = lookbackTotal
+				}
+				pos = _T162
+				var _T163 int32
+				if del < lookbackTotal {
+					_T163 = del
+				} else {
+					_T163 = lookbackTotal
+				}
+				del = _T163
+				if pendDel < pendPos {
+					k = pendDel
+					if k < pendPos-1 {
+						copy(sorted[k:pendPos-1], sorted[k+1:pendPos-1+1])
+						k = pendPos - 1
+					}
+					sorted[pendPos-1] = pendNew
+				} else {
+					k = pendDel
+					if k > pendPos {
+						copy(sorted[pendPos+1:k+1], sorted[pendPos:k])
+						k = pendPos
+					}
+					sorted[pendPos] = pendNew
+				}
+				sorted[lookbackTotal] = newValue
+				pendPos = pos
+				pendDel = del
+				pendNew = newValue
+				pendOld = oldValue
+				var _T164 int32
+				if pos == del+lookbackTotal || del == pos+lookbackTotal-1 {
+					_T164 = runLen + 1
+				} else {
+					_T164 = 0
+				}
+				runLen = _T164
+				if lookbackTotal >= 300 {
+					var _T165 int32
+					if del < pos {
+						_T165 = pos - 1 - del
+					} else {
+						_T165 = del - pos
+					}
+					gain = _T165
+					seg = lookbackTotal + lookbackTotal/4*3
+					var _T166 int32
+					if saving+gain+gain > seg {
+						_T166 = saving + gain + gain - seg
+					} else {
+						_T166 = 0
+					}
+					saving = _T166
+				}
+				if runLen >= 4 || saving > lookbackTotal*8 {
+					layout = 2
+				}
+			}
+			if layout != 1 {
+				var _T167 int32
+				if pendDel < pendPos {
+					_T167 = pendPos - 1
+				} else {
+					_T167 = pendPos
+				}
+				pp = _T167
+				var _T168 int32
+				if hiRank > pp {
+					_T168 = hiRank - 1
+				} else {
+					_T168 = hiRank
+				}
+				hiSlot = _T168
+				hiSlot += b2i(hiSlot >= pendDel)
+				var _T169 int32
+				if hiRank == pp {
+					_T169 = lookbackTotal
+				} else {
+					_T169 = hiSlot
+				}
+				hiSlot = _T169
+				var _T170 int32
+				if loRank > pp {
+					_T170 = loRank - 1
+				} else {
+					_T170 = loRank
+				}
+				loSlot = _T170
+				loSlot += b2i(loSlot >= pendDel)
+				var _T171 int32
+				if loRank == pp {
+					_T171 = lookbackTotal
+				} else {
+					_T171 = loSlot
+				}
+				loSlot = _T171
+			} else {
+				hiSlot = head + hiRank
+				if hiSlot >= optInTimePeriod {
+					hiSlot -= optInTimePeriod
+				}
+				var _T172 int32
+				if hiSlot == 0 {
+					_T172 = lookbackTotal
+				} else {
+					_T172 = hiSlot - 1
+				}
+				loSlot = _T172
+			}
+			if rank <= lookbackTotal {
+				hiV = sorted[hiSlot]
+			}
+			if rank > 1 {
+				loV = sorted[loSlot]
+			}
+		}
+		i += 1
+	}
+	newValue = inReal[i]
+	result = newValue
+	if rank <= lookbackTotal {
+		var _T173 float64
+		if result < hiV {
+			_T173 = result
+		} else {
+			_T173 = hiV
+		}
+		result = _T173
+	}
+	if rank > 1 {
+		var _T174 float64
+		if result < loV {
+			_T174 = loV
+		} else {
+			_T174 = result
+		}
+		result = _T174
+	}
+	outReal[0] = result
+	outIdx += 1
+	ring[ring_Idx] = newValue
+	ring_Idx++
+	if ring_Idx > maxIdx_ring {
+		ring_Idx = 0
+	}
+	oldValue = ring[ring_Idx]
+	if lookbackTotal < 32 {
+		if lookbackTotal == 1 {
+			sorted[0] = newValue
+			hiV = newValue
+			loV = newValue
+		} else {
+			dnStep = b2i(newValue < last)
+			same = b2i(dnStep == dPrev)
+			run = (run + 1) * same
+			dPrev = dnStep
+			last = newValue
+			if run >= lim {
+				run = lim
+				if dnStep == 0 {
+					trend = 1
+					jh = ring_Idx + rank
+					if jh >= optInTimePeriod {
+						jh -= optInTimePeriod
+					}
+					var _T175 int32
+					if jh == 0 {
+						_T175 = lookbackTotal
+					} else {
+						_T175 = jh - 1
+					}
+					jl = _T175
+				} else {
+					trend = 2
+					jh = ring_Idx + (optInTimePeriod - rank)
+					if jh >= optInTimePeriod {
+						jh -= optInTimePeriod
+					}
+					var _T176 int32
+					if jh == lookbackTotal {
+						_T176 = 0
+					} else {
+						_T176 = jh + 1
+					}
+					jl = _T176
+				}
+				if rank <= lookbackTotal {
+					hiV = ring[jh]
+				}
+				if rank > 1 {
+					loV = ring[jl]
+				}
+			} else {
+				if trend != 0 {
+					if trend == 1 {
+						j = ring_Idx
+						k = 0
+						for k < lookbackTotal {
+							sorted[k] = ring[j]
+							var _T177 int32
+							if j == lookbackTotal {
+								_T177 = 0
+							} else {
+								_T177 = j + 1
+							}
+							j = _T177
+							k += 1
+						}
+					} else {
+						j = ring_Idx + lookbackTotal - 1
+						if j >= optInTimePeriod {
+							j -= optInTimePeriod
+						}
+						k = 0
+						for k < lookbackTotal {
+							sorted[k] = ring[j]
+							var _T178 int32
+							if j == 0 {
+								_T178 = lookbackTotal
+							} else {
+								_T178 = j - 1
+							}
+							j = _T178
+							k += 1
+						}
+					}
+					trend = 0
+				}
+				sorted[lookbackTotal] = newValue
+				cur = sorted[0]
+				var _T179 float64
+				if newValue < cur {
+					_T179 = newValue
+				} else {
+					_T179 = cur
+				}
+				prv = _T179
+				k = 0
+				for {
+					nxt = sorted[k+1]
+					nx2 = sorted[k+2]
+					ins = selF(cur < oldValue, cur, nxt)
+					in2 = selF(nxt < oldValue, nxt, nx2)
+					res = selF(newValue < ins, newValue, ins)
+					sorted[k] = selF(prv > res, prv, res)
+					res = selF(newValue < in2, newValue, in2)
+					sorted[k+1] = selF(ins > res, ins, res)
+					prv = in2
+					cur = nx2
+					k += 2
+					if !(k < tail) {
+						break
+					}
+				}
+				var _T180 float64
+				if prv > newValue {
+					_T180 = prv
+				} else {
+					_T180 = newValue
+				}
+				sorted[tail] = _T180
+				if rank <= lookbackTotal {
+					hiV = sorted[hiRank]
+				}
+				if rank > 1 {
+					loV = sorted[loRank]
+				}
+			}
+		}
+	} else {
+		if layout != 0 {
+			if layout == 2 {
+				if pendDel < pendPos {
+					k = pendDel
+					if k < pendPos-1 {
+						copy(sorted[k:pendPos-1], sorted[k+1:pendPos-1+1])
+						k = pendPos - 1
+					}
+					sorted[pendPos-1] = pendNew
+				} else {
+					k = pendDel
+					if k > pendPos {
+						copy(sorted[pendPos+1:k+1], sorted[pendPos:k])
+						k = pendPos
+					}
+					sorted[pendPos] = pendNew
+				}
+				layout = 1
+			}
+			var _T181 int32
+			if head == 0 {
+				_T181 = lookbackTotal
+			} else {
+				_T181 = head - 1
+			}
+			freeSlot = _T181
+			var _T182 int32
+			if freeSlot == 0 {
+				_T182 = lookbackTotal
+			} else {
+				_T182 = freeSlot - 1
+			}
+			maxSlot = _T182
+			var _T183 int32
+			if maxSlot == 0 {
+				_T183 = lookbackTotal
+			} else {
+				_T183 = maxSlot - 1
+			}
+			nextSlot = _T183
+			if newValue >= sorted[maxSlot] && oldValue <= sorted[head] {
+				sorted[freeSlot] = newValue
+				var _T184 int32
+				if head == lookbackTotal {
+					_T184 = 0
+				} else {
+					_T184 = head + 1
+				}
+				head = _T184
+			} else if newValue < sorted[head] && oldValue > sorted[nextSlot] {
+				sorted[freeSlot] = newValue
+				head = freeSlot
+			} else if saving > 0 || lookbackTotal >= 2048 {
+				bp = freeSlot
+				bq = bp
+				len_ = optInTimePeriod
+				for len_ > 2 {
+					half = (len_ + 3) / 4
+					o3 = len_ - half
+					o2 = half + half
+					var _T185 int32
+					if bp < optInTimePeriod-half {
+						_T185 = bp + half
+					} else {
+						_T185 = bp + half - optInTimePeriod
+					}
+					q1 = _T185
+					var _T186 int32
+					if bp < optInTimePeriod-o2 {
+						_T186 = bp + o2
+					} else {
+						_T186 = bp + o2 - optInTimePeriod
+					}
+					q2 = _T186
+					var _T187 int32
+					if bp < optInTimePeriod-o3 {
+						_T187 = bp + o3
+					} else {
+						_T187 = bp + o3 - optInTimePeriod
+					}
+					q3 = _T187
+					var _T188 int32
+					if bq < optInTimePeriod-half {
+						_T188 = bq + half
+					} else {
+						_T188 = bq + half - optInTimePeriod
+					}
+					p1 = _T188
+					var _T189 int32
+					if bq < optInTimePeriod-o2 {
+						_T189 = bq + o2
+					} else {
+						_T189 = bq + o2 - optInTimePeriod
+					}
+					p2 = _T189
+					var _T190 int32
+					if bq < optInTimePeriod-o3 {
+						_T190 = bq + o3
+					} else {
+						_T190 = bq + o3 - optInTimePeriod
+					}
+					p3 = _T190
+					var _T191 int32
+					if sorted[q1] <= newValue {
+						_T191 = q1
+					} else {
+						_T191 = bp
+					}
+					bp = _T191
+					var _T192 int32
+					if sorted[q2] <= newValue {
+						_T192 = q2
+					} else {
+						_T192 = bp
+					}
+					bp = _T192
+					var _T193 int32
+					if sorted[q3] <= newValue {
+						_T193 = q3
+					} else {
+						_T193 = bp
+					}
+					bp = _T193
+					var _T194 int32
+					if sorted[p1] < oldValue {
+						_T194 = p1
+					} else {
+						_T194 = bq
+					}
+					bq = _T194
+					var _T195 int32
+					if sorted[p2] < oldValue {
+						_T195 = p2
+					} else {
+						_T195 = bq
+					}
+					bq = _T195
+					var _T196 int32
+					if sorted[p3] < oldValue {
+						_T196 = p3
+					} else {
+						_T196 = bq
+					}
+					bq = _T196
+					len_ = half
+				}
+				if len_ > 1 {
+					var _T197 int32
+					if bp < lookbackTotal {
+						_T197 = bp + 1
+					} else {
+						_T197 = 0
+					}
+					sP = _T197
+					var _T198 int32
+					if bq < lookbackTotal {
+						_T198 = bq + 1
+					} else {
+						_T198 = 0
+					}
+					sQ = _T198
+					var _T199 int32
+					if sorted[sP] <= newValue {
+						_T199 = sP
+					} else {
+						_T199 = bp
+					}
+					bp = _T199
+					var _T200 int32
+					if sorted[sQ] < oldValue {
+						_T200 = sQ
+					} else {
+						_T200 = bq
+					}
+					bq = _T200
+				}
+				var _T201 int32
+				if bp >= freeSlot {
+					_T201 = bp - freeSlot
+				} else {
+					_T201 = bp + optInTimePeriod - freeSlot
+				}
+				pos = _T201
+				var _T202 int32
+				if bq >= freeSlot {
+					_T202 = bq - freeSlot
+				} else {
+					_T202 = bq + optInTimePeriod - freeSlot
+				}
+				del = _T202
+				var _T203 int32
+				if del < pos {
+					_T203 = pos - 1 - del
+				} else {
+					_T203 = del - pos
+				}
+				gain = _T203
+				seg = lookbackTotal + lookbackTotal/4*3
+				var _T204 int32
+				if saving+gain+gain > seg {
+					_T204 = saving + gain + gain - seg
+				} else {
+					_T204 = 0
+				}
+				saving = _T204
+				var _T205 int32
+				if saving < lookbackTotal*16 {
+					_T205 = saving
+				} else {
+					_T205 = lookbackTotal * 16
+				}
+				saving = _T205
+				slot = head + del
+				if slot >= optInTimePeriod {
+					slot -= optInTimePeriod
+				}
+				if del < pos {
+					cnt = pos - 1 - del
+					dn = 1
+				} else {
+					cnt = del - pos
+					dn = 0
+				}
+				if cnt+cnt > lookbackTotal {
+					cnt = lookbackTotal - cnt
+					dn = 1 - dn
+					if dn == 1 {
+						head = freeSlot
+					} else {
+						var _T206 int32
+						if head == lookbackTotal {
+							_T206 = 0
+						} else {
+							_T206 = head + 1
+						}
+						head = _T206
+					}
+				}
+				if dn == 1 {
+					room = lookbackTotal - slot
+					if cnt <= room {
+						e = slot + cnt
+						k = slot
+						if k < e {
+							copy(sorted[k:e], sorted[k+1:e+1])
+							k = e
+						}
+						slot = e
+					} else {
+						k = slot
+						if k < lookbackTotal {
+							copy(sorted[k:lookbackTotal], sorted[k+1:lookbackTotal+1])
+							k = lookbackTotal
+						}
+						sorted[lookbackTotal] = sorted[0]
+						e = cnt - room - 1
+						k = 0
+						if k < e {
+							copy(sorted[k:e], sorted[k+1:e+1])
+							k = e
+						}
+						slot = e
+					}
+				} else if cnt <= slot {
+					e = slot - cnt
+					k = slot
+					if k > e {
+						copy(sorted[e+1:k+1], sorted[e:k])
+						k = e
+					}
+					slot = e
+				} else {
+					k = slot
+					if k > 0 {
+						copy(sorted[0+1:k+1], sorted[0:k])
+						k = 0
+					}
+					sorted[0] = sorted[lookbackTotal]
+					e = lookbackTotal - (cnt - slot - 1)
+					k = lookbackTotal
+					if k > e {
+						copy(sorted[e+1:k+1], sorted[e:k])
+						k = e
+					}
+					slot = e
+				}
+				sorted[slot] = newValue
+			} else {
+				if head != 0 {
+					k = 0
+					e = head - 1
+					for k < e {
+						held = sorted[k]
+						sorted[k] = sorted[e]
+						sorted[e] = held
+						k += 1
+						e -= 1
+					}
+					k = head
+					e = lookbackTotal
+					for k < e {
+						held = sorted[k]
+						sorted[k] = sorted[e]
+						sorted[e] = held
+						k += 1
+						e -= 1
+					}
+					k = 0
+					e = lookbackTotal
+					for k < e {
+						held = sorted[k]
+						sorted[k] = sorted[e]
+						sorted[e] = held
+						k += 1
+						e -= 1
+					}
+					head = 0
+				}
+				pendNew = sorted[0]
+				pendOld = pendNew
+				pendDel = 0
+				pendPos = 1
+				sorted[lookbackTotal] = pendNew
+				layout = 0
+				runLen = 0
+			}
+		}
+		if layout == 0 {
+			pos = 0
+			del = 0
+			len_ = optInTimePeriod
+			for len_ > 2 {
+				half = (len_ + 3) / 4
+				o3 = len_ - half
+				o2 = half + half
+				t1 = pos + half
+				t2 = pos + o2
+				t3 = pos + o3
+				u1 = del + half
+				u2 = del + o2
+				u3 = del + o3
+				var _T207 int32
+				if sorted[t1-1] <= newValue {
+					_T207 = t1
+				} else {
+					_T207 = pos
+				}
+				pos = _T207
+				var _T208 int32
+				if sorted[t2-1] <= newValue {
+					_T208 = t2
+				} else {
+					_T208 = pos
+				}
+				pos = _T208
+				var _T209 int32
+				if sorted[t3-1] <= newValue {
+					_T209 = t3
+				} else {
+					_T209 = pos
+				}
+				pos = _T209
+				var _T210 int32
+				if sorted[u1-1] < oldValue {
+					_T210 = u1
+				} else {
+					_T210 = del
+				}
+				del = _T210
+				var _T211 int32
+				if sorted[u2-1] < oldValue {
+					_T211 = u2
+				} else {
+					_T211 = del
+				}
+				del = _T211
+				var _T212 int32
+				if sorted[u3-1] < oldValue {
+					_T212 = u3
+				} else {
+					_T212 = del
+				}
+				del = _T212
+				len_ = half
+			}
+			if len_ > 1 {
+				pos += b2i(sorted[pos] <= newValue)
+				del += b2i(sorted[del] < oldValue)
+			}
+			pos += b2i(pendNew <= newValue)
+			del += b2i(pendNew < oldValue)
+			dp = b2i(pendOld <= newValue)
+			dq = b2i(pendOld < oldValue)
+			var _T213 int32
+			if pos > dp {
+				_T213 = pos - dp
+			} else {
+				_T213 = 0
+			}
+			pos = _T213
+			var _T214 int32
+			if del > dq {
+				_T214 = del - dq
+			} else {
+				_T214 = 0
+			}
+			del = _T214
+			var _T215 int32
+			if pos < lookbackTotal {
+				_T215 = pos
+			} else {
+				_T215 = lookbackTotal
+			}
+			pos = _T215
+			var _T216 int32
+			if del < lookbackTotal {
+				_T216 = del
+			} else {
+				_T216 = lookbackTotal
+			}
+			del = _T216
+			if pendDel < pendPos {
+				k = pendDel
+				if k < pendPos-1 {
+					copy(sorted[k:pendPos-1], sorted[k+1:pendPos-1+1])
+					k = pendPos - 1
+				}
+				sorted[pendPos-1] = pendNew
+			} else {
+				k = pendDel
+				if k > pendPos {
+					copy(sorted[pendPos+1:k+1], sorted[pendPos:k])
+					k = pendPos
+				}
+				sorted[pendPos] = pendNew
+			}
+			sorted[lookbackTotal] = newValue
+			pendPos = pos
+			pendDel = del
+			pendNew = newValue
+			pendOld = oldValue
+			var _T217 int32
+			if pos == del+lookbackTotal || del == pos+lookbackTotal-1 {
+				_T217 = runLen + 1
+			} else {
+				_T217 = 0
+			}
+			runLen = _T217
+			if lookbackTotal >= 300 {
+				var _T218 int32
+				if del < pos {
+					_T218 = pos - 1 - del
+				} else {
+					_T218 = del - pos
+				}
+				gain = _T218
+				seg = lookbackTotal + lookbackTotal/4*3
+				var _T219 int32
+				if saving+gain+gain > seg {
+					_T219 = saving + gain + gain - seg
+				} else {
+					_T219 = 0
+				}
+				saving = _T219
+			}
+			if runLen >= 4 || saving > lookbackTotal*8 {
+				layout = 2
+			}
+		}
+		if layout != 1 {
+			var _T220 int32
+			if pendDel < pendPos {
+				_T220 = pendPos - 1
+			} else {
+				_T220 = pendPos
+			}
+			pp = _T220
+			var _T221 int32
+			if hiRank > pp {
+				_T221 = hiRank - 1
+			} else {
+				_T221 = hiRank
+			}
+			hiSlot = _T221
+			hiSlot += b2i(hiSlot >= pendDel)
+			var _T222 int32
+			if hiRank == pp {
+				_T222 = lookbackTotal
+			} else {
+				_T222 = hiSlot
+			}
+			hiSlot = _T222
+			var _T223 int32
+			if loRank > pp {
+				_T223 = loRank - 1
+			} else {
+				_T223 = loRank
+			}
+			loSlot = _T223
+			loSlot += b2i(loSlot >= pendDel)
+			var _T224 int32
+			if loRank == pp {
+				_T224 = lookbackTotal
+			} else {
+				_T224 = loSlot
+			}
+			loSlot = _T224
+		} else {
+			hiSlot = head + hiRank
+			if hiSlot >= optInTimePeriod {
+				hiSlot -= optInTimePeriod
+			}
+			var _T225 int32
+			if hiSlot == 0 {
+				_T225 = lookbackTotal
+			} else {
+				_T225 = hiSlot - 1
+			}
+			loSlot = _T225
+		}
+		if rank <= lookbackTotal {
+			hiV = sorted[hiSlot]
+		}
+		if rank > 1 {
+			loV = sorted[loSlot]
+		}
+	}
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capCb_ring := maxIdx_ring + 1
+	if capCb_ring > historyLen+1 {
+		return InternalError
+	}
+	capCb_sorted := maxIdx_sorted + 1
+	if capCb_sorted > historyLen+1 {
+		return InternalError
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.optInPercentile = optInPercentile
+	sp.loV = loV
+	sp.hiV = hiV
+	sp.last = last
+	sp.pendNew = pendNew
+	sp.pendOld = pendOld
+	sp.lookbackTotal = lookbackTotal
+	sp.rank = rank
+	sp.hiRank = hiRank
+	sp.loRank = loRank
+	sp.tail = tail
+	sp.lim = lim
+	sp.run = run
+	sp.dPrev = dPrev
+	sp.trend = trend
+	sp.layout = layout
+	sp.head = head
+	sp.pendPos = pendPos
+	sp.pendDel = pendDel
+	sp.runLen = runLen
+	sp.saving = saving
+	sp.ring_Idx = ring_Idx
+	sp.maxIdx_ring = maxIdx_ring
+	sp.sorted_Idx = sorted_Idx
+	sp.maxIdx_sorted = maxIdx_sorted
+	sp.cb_ring = ring
+	sp.cb_sorted = sorted
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) percentileOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInPercentile float64, outBegIdx, outNBElement *int32, outReal []float64) (*PERCENTILEStream, error) {
 	sp := &PERCENTILEStream{core: c}
 	if retCode := c.percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -3147,7 +4888,7 @@ func (c *Core) percentileOpenInternal(inReal []float64, startIdx, optInTimePerio
 	sp := &PERCENTILEStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

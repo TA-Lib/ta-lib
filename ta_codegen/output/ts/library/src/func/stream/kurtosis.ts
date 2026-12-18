@@ -4,7 +4,7 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
+import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, kurtosisLookbackPositional, kurtosisOptionsOf } from '../shared/kurtosis.ts';
@@ -793,6 +793,389 @@ function kurtosisOpenImpl(
   return RetCode.SUCCESS;
 }
 
+function kurtosisOpenSinkFrame(
+  sp: KurtosisStream,
+  inReal: Float64Array,
+  startIdx: number,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let tempReal = 0;
+  let shift = 0;
+  let total1 = 0;
+  let total2 = 0;
+  let total3 = 0;
+  let total4 = 0;
+  let dev = 0;
+  let dev2 = 0;
+  let residue = 0;
+  let residueSq = 0;
+  let moment2 = 0;
+  let moment4 = 0;
+  let sampleVar = 0;
+  let varSquared = 0;
+  let dPeriod = 0;
+  let coefA = 0;
+  let coefB = 0;
+  let invPeriod = 0;
+  let kurt = 0;
+  let peak2 = 0;
+  let peak4 = 0;
+  let i = 0;
+  let j = 0;
+  let outIdx = 0;
+  let trailingIdx = 0;
+  let windowStart = 0;
+  let nbInitialElementNeeded = 0;
+  let barsSinceReseed = 0;
+  let reseedPeriod = 0;
+  const historyLen = inReal.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 30;
+  } else if (optInTimePeriod < 4 || optInTimePeriod > 10000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  nbInitialElementNeeded = optInTimePeriod - 1;
+  if (startIdx < nbInitialElementNeeded) {
+    startIdx = nbInitialElementNeeded;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* G2, the sample-adjusted Fisher excess kurtosis. The coefficients are
+   * computed in double: at the top of the parameter range coefA's denominator
+   * (n-1)(n-2)(n-3) is ~1e12, far past what an int holds.
+   *
+   * The (n-2)(n-3) denominators are why the range starts at 4 rather than 1.
+   * The argument contract rejects anything below it, and the n-1 lookback
+   * guarantees a full window at the first emitted bar, so the estimator is
+   * never handed fewer than four points and needs no runtime branch for it.
+   */
+  dPeriod = optInTimePeriod;
+  coefA = dPeriod * (dPeriod + 1.0) / ((dPeriod - 1.0) * (dPeriod - 2.0) * (dPeriod - 3.0));
+  coefB = 3.0 * (dPeriod - 1.0) * (dPeriod - 1.0) / ((dPeriod - 2.0) * (dPeriod - 3.0));
+  invPeriod = 1.0 / dPeriod;
+  /* Deviations are measured against a shift near the window, so the running
+   * sums stay at deviation scale instead of at price scale, and the central
+   * moments are recovered from them by the binomial expansion below. The
+   * period bounds the rounding the slide accumulates and is the only way out
+   * of a NaN or Inf input, on which every trigger comparison is false; a stale
+   * shift is caught by the triggers in the loop, not by this.
+   */
+  reseedPeriod = ((32 * optInTimePeriod) | 0);
+  trailingIdx = startIdx - nbInitialElementNeeded;
+  shift = inReal[trailingIdx];
+  total1 = 0.0;
+  total2 = 0.0;
+  total3 = 0.0;
+  total4 = 0.0;
+  for (j = trailingIdx; j < startIdx; j += 1) {
+    dev = inReal[j] - shift;
+    dev2 = dev * dev;
+    total1 += dev;
+    total2 += dev2;
+    total3 += dev2 * dev;
+    total4 += dev2 * dev2;
+  }
+  i = startIdx;
+  outIdx = 0;
+  barsSinceReseed = reseedPeriod;
+  peak2 = total2;
+  peak4 = total4;
+  while (i < endIdx) {
+    dev = inReal[i] - shift;
+    dev2 = dev * dev;
+    total1 += dev;
+    total2 += dev2;
+    total3 += dev2 * dev;
+    total4 += dev2 * dev2;
+    if (total2 > peak2) {
+      peak2 = total2;
+    }
+    if (total4 > peak4) {
+      peak4 = total4;
+    }
+    residue = total1 * invPeriod;
+    residueSq = residue * residue;
+    moment2 = total2 - dPeriod * residueSq;
+    let _fma9: number;
+    {
+      const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      _fma9 = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    moment4 = _fma9 - 3.0 * dPeriod * residueSq * residueSq;
+    /* Rebuild once either central moment falls below 1% of the largest
+     * shifted sum of its power held since the last rebuild. That catches a
+     * shift several sigma stale, where the expansion above cancels as
+     * (u/sigma)^4, and a series decaying back onto the shift or an outlier
+     * leaving the window, which leave current sums made mostly of rounding
+     * that scales with the peaks.
+     */
+    barsSinceReseed -= 1;
+    if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0) {
+      barsSinceReseed = reseedPeriod;
+      windowStart = i - nbInitialElementNeeded;
+      tempReal = 0.0;
+      for (j = windowStart; j <= i; j += 1) {
+        tempReal += inReal[j];
+      }
+      shift = tempReal * invPeriod;
+      total1 = 0.0;
+      total2 = 0.0;
+      total3 = 0.0;
+      total4 = 0.0;
+      for (j = windowStart; j <= i; j += 1) {
+        dev = inReal[j] - shift;
+        dev2 = dev * dev;
+        total1 += dev;
+        total2 += dev2;
+        total3 += dev2 * dev;
+        total4 += dev2 * dev2;
+      }
+      residue = total1 * invPeriod;
+      residueSq = residue * residue;
+      moment2 = total2 - dPeriod * residueSq;
+      let _fma10: number;
+      {
+        const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        _fma10 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      moment4 = _fma10 - 3.0 * dPeriod * residueSq * residueSq;
+      /* The left-to-right sum misses the mean by many ulps at a long
+       * period, and a window whose spread is under that miss would fire a
+       * trigger again on every bar. The residue just measured is the
+       * miss: adding it back lands within about an ulp of the mean, where
+       * a flat window's deviations are exactly 0.
+       */
+      if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
+        shift += residue;
+        total1 = 0.0;
+        total2 = 0.0;
+        total3 = 0.0;
+        total4 = 0.0;
+        for (j = windowStart; j <= i; j += 1) {
+          dev = inReal[j] - shift;
+          dev2 = dev * dev;
+          total1 += dev;
+          total2 += dev2;
+          total3 += dev2 * dev;
+          total4 += dev2 * dev2;
+        }
+        residue = total1 * invPeriod;
+        residueSq = residue * residue;
+        moment2 = total2 - dPeriod * residueSq;
+        let _fma11: number;
+        {
+          const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          _fma11 = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        moment4 = _fma11 - 3.0 * dPeriod * residueSq * residueSq;
+      }
+      peak2 = total2;
+      peak4 = total4;
+    }
+    /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
+     * A flat window reaches here with every deviation exactly 0, so this is
+     * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
+     * epsilon would be a cliff at a price level, not a noise floor (#243).
+     */
+    sampleVar = moment2 / (dPeriod - 1.0);
+    varSquared = sampleVar * sampleVar;
+    kurt = coefA * (moment4 / varSquared) - coefB;
+    /* inReal and outReal may be the same buffer: read the trailing value
+     * before the output write.
+     */
+    dev = inReal[trailingIdx] - shift;
+    dev2 = dev * dev;
+    total1 -= dev;
+    total2 -= dev2;
+    total3 -= dev2 * dev;
+    total4 -= dev2 * dev2;
+    trailingIdx += 1;
+    outIdx += 1;
+    i += 1;
+  }
+  dev = inReal[i] - shift;
+  dev2 = dev * dev;
+  total1 += dev;
+  total2 += dev2;
+  total3 += dev2 * dev;
+  total4 += dev2 * dev2;
+  if (total2 > peak2) {
+    peak2 = total2;
+  }
+  if (total4 > peak4) {
+    peak4 = total4;
+  }
+  residue = total1 * invPeriod;
+  residueSq = residue * residue;
+  moment2 = total2 - dPeriod * residueSq;
+  moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+  /* Rebuild once either central moment falls below 1% of the largest
+   * shifted sum of its power held since the last rebuild. That catches a
+   * shift several sigma stale, where the expansion above cancels as
+   * (u/sigma)^4, and a series decaying back onto the shift or an outlier
+   * leaving the window, which leave current sums made mostly of rounding
+   * that scales with the peaks.
+   */
+  barsSinceReseed -= 1;
+  if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0) {
+    barsSinceReseed = reseedPeriod;
+    windowStart = i - nbInitialElementNeeded;
+    tempReal = 0.0;
+    for (j = windowStart; j <= i; j += 1) {
+      tempReal += inReal[j];
+    }
+    shift = tempReal * invPeriod;
+    total1 = 0.0;
+    total2 = 0.0;
+    total3 = 0.0;
+    total4 = 0.0;
+    for (j = windowStart; j <= i; j += 1) {
+      dev = inReal[j] - shift;
+      dev2 = dev * dev;
+      total1 += dev;
+      total2 += dev2;
+      total3 += dev2 * dev;
+      total4 += dev2 * dev2;
+    }
+    residue = total1 * invPeriod;
+    residueSq = residue * residue;
+    moment2 = total2 - dPeriod * residueSq;
+    moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+    /* The left-to-right sum misses the mean by many ulps at a long
+     * period, and a window whose spread is under that miss would fire a
+     * trigger again on every bar. The residue just measured is the
+     * miss: adding it back lands within about an ulp of the mean, where
+     * a flat window's deviations are exactly 0.
+     */
+    if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
+      shift += residue;
+      total1 = 0.0;
+      total2 = 0.0;
+      total3 = 0.0;
+      total4 = 0.0;
+      for (j = windowStart; j <= i; j += 1) {
+        dev = inReal[j] - shift;
+        dev2 = dev * dev;
+        total1 += dev;
+        total2 += dev2;
+        total3 += dev2 * dev;
+        total4 += dev2 * dev2;
+      }
+      residue = total1 * invPeriod;
+      residueSq = residue * residue;
+      moment2 = total2 - dPeriod * residueSq;
+      moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+    }
+    peak2 = total2;
+    peak4 = total4;
+  }
+  /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
+   * A flat window reaches here with every deviation exactly 0, so this is
+   * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
+   * epsilon would be a cliff at a price level, not a noise floor (#243).
+   */
+  sampleVar = moment2 / (dPeriod - 1.0);
+  varSquared = sampleVar * sampleVar;
+  kurt = coefA * (moment4 / varSquared) - coefB;
+  /* inReal and outReal may be the same buffer: read the trailing value
+   * before the output write.
+   */
+  dev = inReal[trailingIdx] - shift;
+  dev2 = dev * dev;
+  total1 -= dev;
+  total2 -= dev2;
+  total3 -= dev2 * dev;
+  total4 -= dev2 * dev2;
+  trailingIdx += 1;
+  outReal[0] = kurt;
+  outIdx += 1;
+  i += 1;
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  const capX = i - trailingIdx + 1;
+  if (capX < 1 || capX > historyLen) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  let physX = 1;
+  while (physX < capX) {
+    physX <<= 1;
+  }
+  const capX_inReal = new Float64Array(physX);
+  for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
+    capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+  }
+  sp.optInTimePeriod = optInTimePeriod;
+  sp.shift = shift;
+  sp.total1 = total1;
+  sp.total2 = total2;
+  sp.total3 = total3;
+  sp.total4 = total4;
+  sp.dPeriod = dPeriod;
+  sp.coefA = coefA;
+  sp.coefB = coefB;
+  sp.invPeriod = invPeriod;
+  sp.peak2 = peak2;
+  sp.peak4 = peak4;
+  sp.trailingIdx = trailingIdx;
+  sp.nbInitialElementNeeded = nbInitialElementNeeded;
+  sp.barsSinceReseed = barsSinceReseed;
+  sp.reseedPeriod = reseedPeriod;
+  sp.j = j;
+  sp.i = i;
+  sp.xMask = physX - 1;
+  sp.x_inReal = capX_inReal;
+  sp.cur_outReal = outReal[0];
+  return RetCode.SUCCESS;
+}
+
 /** @internal */
 export function kurtosisOpenAndFillInternal(
   core: Core,
@@ -830,7 +1213,7 @@ export function kurtosisOpenInternal(
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -1071,6 +1071,312 @@
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
+   private RetCode percentileOpenSinkFrame( PercentileStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      double newValue;
+      double oldValue;
+      double result;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int rank;
+      int lo = 0;
+      int hi = 0;
+      int mid = 0;
+      double[] ring;
+      int ring_Idx = 0;
+      int maxIdx_ring = 0;
+      double[] sorted;
+      int sorted_Idx = 0;
+      int maxIdx_sorted = 0;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 100;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInPercentile == REAL_DEFAULT ) {
+         optInPercentile = 5e1;
+      } else if( !(optInPercentile >= 0e0 && optInPercentile <= 1e2) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      /* The window is carried twice: "ring" by age, "sorted" by value. */
+      lookbackTotal = optInTimePeriod - 1;
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      ring = new double[optInTimePeriod];
+      maxIdx_ring = (optInTimePeriod)-1;
+      ring_Idx = 0;
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      sorted = new double[optInTimePeriod];
+      maxIdx_sorted = (optInTimePeriod)-1;
+      sorted_Idx = 0;
+      /* Never read: set so two handles opened over the same bars hold the same
+       * state.
+       */
+      sorted[lookbackTotal] = 0.0;
+      /* Keep the multiply left of the divide. (P*n)/100 reproduces exact integer
+       * arithmetic; P/100 is inexact in binary64 and lands the product just above
+       * an integer, one order statistic too high, at exactly the round
+       * percentages a caller types.
+       */
+      rank = (int)Math.ceil(optInPercentile * (double)optInTimePeriod / 100.0);
+      if( rank < 1 ) {
+         rank = 1;
+      }
+      if( rank > optInTimePeriod ) {
+         rank = optInTimePeriod;
+      }
+      nbSorted = 0;
+      i = startIdx - lookbackTotal;
+      while( i < startIdx ) {
+         newValue = inReal[i];
+         j = nbSorted;
+         while( j > 0 && sorted[j - 1] > newValue ) {
+            sorted[j] = sorted[j - 1];
+            j -= 1;
+         }
+         sorted[j] = newValue;
+         nbSorted += 1;
+         ring[ring_Idx] = newValue;
+         i += 1;
+         ring_Idx++;
+         if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+      }
+      /* Both scratch buffers hold copies and inReal is never read below i, so
+       * inReal and outReal may be the same buffer.
+       *
+       * Every buffer store sits BELOW the output store: deriving the whole answer
+       * read-only above it is what lets the streaming peek frame drop the state
+       * update.
+       */
+      outIdx = 0;
+      while( i < endIdx ) {
+         newValue = inReal[i];
+         /* The full window is the retained values with newValue inserted after
+          * its equals, so its rank-th value is newValue clamped to
+          * [sorted[rank-2], sorted[rank-1]]: a tie with the upper bound yields
+          * sorted[rank-1], a tie with the lower bound yields newValue. Spelled as
+          * selects, not branches: which side wins is a coin flip.
+          */
+         result = newValue;
+         if( rank <= lookbackTotal ) {
+            result = (result < sorted[rank - 1]) ? result : sorted[rank - 1];
+         }
+         if( rank > 1 ) {
+            result = (result < sorted[rank - 2]) ? sorted[rank - 2] : result;
+         }
+         outIdx += 1;
+         /* pos counts the retained values <= newValue and j is the first retained
+          * value >= oldValue. Below 256 values a linear scan beats a binary
+          * search: one mispredicted loop exit costs less than log2(n)
+          * unpredictable halvings. From 64 values the scan steps 4 at a time
+          * first, which is what pays for that step's own mispredicted exit.
+          *
+          * Keep every run of equal values in age order (newValue goes after its
+          * equals): the oldest of a run is then the departing value bit for bit,
+          * which is what keeps -0.0 and 0.0 apart. Inserting before the equals
+          * instead changes no value but flips the sign of some zero outputs.
+          */
+         ring[ring_Idx] = newValue;
+         ring_Idx++;
+         if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+         oldValue = ring[ring_Idx];
+         if( lookbackTotal < 256 ) {
+            pos = 0;
+            if( lookbackTotal >= 64 ) {
+               while( pos + 4 <= lookbackTotal && sorted[pos + 3] <= newValue ) {
+                  pos += 4;
+               }
+            }
+            while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+               pos += 1;
+            }
+            j = 0;
+            if( lookbackTotal >= 64 ) {
+               while( j + 4 <= lookbackTotal && sorted[j + 3] < oldValue ) {
+                  j += 4;
+               }
+            }
+            while( j < lookbackTotal && sorted[j] < oldValue ) {
+               j += 1;
+            }
+         } else {
+            lo = 0;
+            hi = lookbackTotal;
+            while( lo < hi ) {
+               mid = (lo + hi) / 2;
+               if( sorted[mid] <= newValue ) {
+                  lo = mid + 1;
+               } else {
+                  hi = mid;
+               }
+            }
+            pos = lo;
+            lo = 0;
+            hi = lookbackTotal;
+            while( lo < hi ) {
+               mid = (lo + hi) / 2;
+               if( sorted[mid] < oldValue ) {
+                  lo = mid + 1;
+               } else {
+                  hi = mid;
+               }
+            }
+            j = lo;
+         }
+         /* Evict oldValue and place newValue with one shift of the slots between
+          * them.
+          */
+         if( j < pos ) {
+            while( j < pos - 1 ) {
+               sorted[j] = sorted[j + 1];
+               j += 1;
+            }
+            sorted[pos - 1] = newValue;
+         } else {
+            while( j > pos ) {
+               sorted[j] = sorted[j - 1];
+               j -= 1;
+            }
+            sorted[pos] = newValue;
+         }
+         i += 1;
+      }
+      newValue = inReal[i];
+      /* The full window is the retained values with newValue inserted after
+       * its equals, so its rank-th value is newValue clamped to
+       * [sorted[rank-2], sorted[rank-1]]: a tie with the upper bound yields
+       * sorted[rank-1], a tie with the lower bound yields newValue. Spelled as
+       * selects, not branches: which side wins is a coin flip.
+       */
+      result = newValue;
+      if( rank <= lookbackTotal ) {
+         result = (result < sorted[rank - 1]) ? result : sorted[rank - 1];
+      }
+      if( rank > 1 ) {
+         result = (result < sorted[rank - 2]) ? sorted[rank - 2] : result;
+      }
+      outReal[0] = result;
+      outIdx += 1;
+      /* pos counts the retained values <= newValue and j is the first retained
+       * value >= oldValue. Below 256 values a linear scan beats a binary
+       * search: one mispredicted loop exit costs less than log2(n)
+       * unpredictable halvings. From 64 values the scan steps 4 at a time
+       * first, which is what pays for that step's own mispredicted exit.
+       *
+       * Keep every run of equal values in age order (newValue goes after its
+       * equals): the oldest of a run is then the departing value bit for bit,
+       * which is what keeps -0.0 and 0.0 apart. Inserting before the equals
+       * instead changes no value but flips the sign of some zero outputs.
+       */
+      ring[ring_Idx] = newValue;
+      ring_Idx++;
+      if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+      oldValue = ring[ring_Idx];
+      if( lookbackTotal < 256 ) {
+         pos = 0;
+         if( lookbackTotal >= 64 ) {
+            while( pos + 4 <= lookbackTotal && sorted[pos + 3] <= newValue ) {
+               pos += 4;
+            }
+         }
+         while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+            pos += 1;
+         }
+         j = 0;
+         if( lookbackTotal >= 64 ) {
+            while( j + 4 <= lookbackTotal && sorted[j + 3] < oldValue ) {
+               j += 4;
+            }
+         }
+         while( j < lookbackTotal && sorted[j] < oldValue ) {
+            j += 1;
+         }
+      } else {
+         lo = 0;
+         hi = lookbackTotal;
+         while( lo < hi ) {
+            mid = (lo + hi) / 2;
+            if( sorted[mid] <= newValue ) {
+               lo = mid + 1;
+            } else {
+               hi = mid;
+            }
+         }
+         pos = lo;
+         lo = 0;
+         hi = lookbackTotal;
+         while( lo < hi ) {
+            mid = (lo + hi) / 2;
+            if( sorted[mid] < oldValue ) {
+               lo = mid + 1;
+            } else {
+               hi = mid;
+            }
+         }
+         j = lo;
+      }
+      /* Evict oldValue and place newValue with one shift of the slots between
+       * them.
+       */
+      if( j < pos ) {
+         while( j < pos - 1 ) {
+            sorted[j] = sorted[j + 1];
+            j += 1;
+         }
+         sorted[pos - 1] = newValue;
+      } else {
+         while( j > pos ) {
+            sorted[j] = sorted[j - 1];
+            j -= 1;
+         }
+         sorted[pos] = newValue;
+      }
+      i += 1;
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capCb_ring = maxIdx_ring + 1;
+      if( capCb_ring > historyLen + 1 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int capCb_sorted = maxIdx_sorted + 1;
+      if( capCb_sorted > historyLen + 1 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInPercentile = optInPercentile;
+      sp.lookbackTotal = lookbackTotal;
+      sp.rank = rank;
+      sp.ring_Idx = ring_Idx;
+      sp.maxIdx_ring = maxIdx_ring;
+      sp.sorted_Idx = sorted_Idx;
+      sp.maxIdx_sorted = maxIdx_sorted;
+      sp.cb_ring = ring;
+      sp.cb_sorted = sorted;
+      sp.cur_outReal = outReal[0];
+      return RetCode.SUCCESS;
+   }
    /* percentileOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentileStream percentileOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
@@ -1093,7 +1399,7 @@
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
-      RetCode retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, sink_outReal, 0);
+      RetCode retCode = percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {

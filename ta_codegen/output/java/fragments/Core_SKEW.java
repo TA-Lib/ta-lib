@@ -1092,6 +1092,296 @@
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
+   private RetCode skewOpenSinkFrame( SkewStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      double tempReal = 0;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment3;
+      double dPeriod;
+      double coef;
+      double invPeriod;
+      double skewness;
+      double peak2;
+      double denominator;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 30;
+      } else if( optInTimePeriod < 3 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      /* G1 = n*sqrt(n-1)/(n-2) * M3 / M2^(3/2), over the central sums M2 and
+       * M3. The n-2 is why the range starts at 3, and the n-1 lookback hands the
+       * estimator a full window at the first emitted bar.
+       */
+      dPeriod = (double)optInTimePeriod;
+      coef = dPeriod * Math.sqrt(dPeriod - 1.0) / (dPeriod - 2.0);
+      invPeriod = 1.0 / dPeriod;
+      /* Deviations are measured against a shift near the window, and the
+       * central sums are recovered from them below. The periodic rebuild bounds
+       * the rounding the slide accumulates, and is the only way out of a NaN or
+       * Inf input, on which every trigger comparison is false.
+       */
+      reseedPeriod = 32 * optInTimePeriod;
+      trailingIdx = startIdx - nbInitialElementNeeded;
+      shift = inReal[trailingIdx];
+      total1 = 0.0;
+      total2 = 0.0;
+      total3 = 0.0;
+      for( j = trailingIdx; j < startIdx; j += 1 ) {
+         dev = inReal[j] - shift;
+         dev2 = dev * dev;
+         total1 += dev;
+         total2 += dev2;
+         total3 += dev2 * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = reseedPeriod;
+      peak2 = total2;
+      while( i < endIdx ) {
+         dev = inReal[i] - shift;
+         dev2 = dev * dev;
+         total1 += dev;
+         total2 += dev2;
+         total3 += dev2 * dev;
+         if( total2 > peak2 ) {
+            peak2 = total2;
+         }
+         residue = total1 * invPeriod;
+         residueSq = residue * residue;
+         moment2 = total2 - dPeriod * residueSq;
+         moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+         /* Each bar rounds the cubic sum by at most eps times the peak second
+          * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+          * 1000x before the rebuild at 1% of the peak.
+          */
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peak2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = reseedPeriod;
+            windowStart = i - nbInitialElementNeeded;
+            tempReal = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               tempReal += inReal[j];
+            }
+            shift = tempReal * invPeriod;
+            total1 = 0.0;
+            total2 = 0.0;
+            total3 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               dev = inReal[j] - shift;
+               dev2 = dev * dev;
+               total1 += dev;
+               total2 += dev2;
+               total3 += dev2 * dev;
+            }
+            residue = total1 * invPeriod;
+            residueSq = residue * residue;
+            moment2 = total2 - dPeriod * residueSq;
+            moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+            /* The left-to-right sum can miss the mean by more than the window's
+             * spread, and the trigger would then fire again on every bar. Adding
+             * the measured miss back lands within about an ulp of the mean, where
+             * a flat window's deviations are exactly 0. Keep this threshold the
+             * trigger's.
+             */
+            if( moment2 < 0.01 * total2 ) {
+               shift += residue;
+               total1 = 0.0;
+               total2 = 0.0;
+               total3 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  dev = inReal[j] - shift;
+                  dev2 = dev * dev;
+                  total1 += dev;
+                  total2 += dev2;
+                  total3 += dev2 * dev;
+               }
+               residue = total1 * invPeriod;
+               residueSq = residue * residue;
+               moment2 = total2 - dPeriod * residueSq;
+               moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+            }
+            peak2 = total2;
+         }
+         /* A window of equal values is symmetric, and reaches here with every
+          * deviation exactly 0. The bound is the smallest normal double, not a
+          * scale: a denominator under it comes with cubed deviations that have
+          * lost their precision in the subnormals.
+          */
+         denominator = moment2 * Math.sqrt(moment2);
+         if( denominator < 2.2250738585072014e-308 ) {
+            skewness = 0.0;
+         } else {
+            skewness = coef * moment3 / denominator;
+         }
+         /* inReal and outReal may be the same buffer: read the trailing value
+          * before the output write.
+          */
+         dev = inReal[trailingIdx] - shift;
+         dev2 = dev * dev;
+         total1 -= dev;
+         total2 -= dev2;
+         total3 -= dev2 * dev;
+         trailingIdx += 1;
+         outIdx += 1;
+         i += 1;
+      }
+      dev = inReal[i] - shift;
+      dev2 = dev * dev;
+      total1 += dev;
+      total2 += dev2;
+      total3 += dev2 * dev;
+      if( total2 > peak2 ) {
+         peak2 = total2;
+      }
+      residue = total1 * invPeriod;
+      residueSq = residue * residue;
+      moment2 = total2 - dPeriod * residueSq;
+      moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+      /* Each bar rounds the cubic sum by at most eps times the peak second
+       * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+       * 1000x before the rebuild at 1% of the peak.
+       */
+      barsSinceReseed -= 1;
+      if( moment2 < 0.01 * peak2 || barsSinceReseed <= 0 ) {
+         barsSinceReseed = reseedPeriod;
+         windowStart = i - nbInitialElementNeeded;
+         tempReal = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            tempReal += inReal[j];
+         }
+         shift = tempReal * invPeriod;
+         total1 = 0.0;
+         total2 = 0.0;
+         total3 = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            dev = inReal[j] - shift;
+            dev2 = dev * dev;
+            total1 += dev;
+            total2 += dev2;
+            total3 += dev2 * dev;
+         }
+         residue = total1 * invPeriod;
+         residueSq = residue * residue;
+         moment2 = total2 - dPeriod * residueSq;
+         moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+         /* The left-to-right sum can miss the mean by more than the window's
+          * spread, and the trigger would then fire again on every bar. Adding
+          * the measured miss back lands within about an ulp of the mean, where
+          * a flat window's deviations are exactly 0. Keep this threshold the
+          * trigger's.
+          */
+         if( moment2 < 0.01 * total2 ) {
+            shift += residue;
+            total1 = 0.0;
+            total2 = 0.0;
+            total3 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               dev = inReal[j] - shift;
+               dev2 = dev * dev;
+               total1 += dev;
+               total2 += dev2;
+               total3 += dev2 * dev;
+            }
+            residue = total1 * invPeriod;
+            residueSq = residue * residue;
+            moment2 = total2 - dPeriod * residueSq;
+            moment3 = Math.fma(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+         }
+         peak2 = total2;
+      }
+      /* A window of equal values is symmetric, and reaches here with every
+       * deviation exactly 0. The bound is the smallest normal double, not a
+       * scale: a denominator under it comes with cubed deviations that have
+       * lost their precision in the subnormals.
+       */
+      denominator = moment2 * Math.sqrt(moment2);
+      if( denominator < 2.2250738585072014e-308 ) {
+         skewness = 0.0;
+      } else {
+         skewness = coef * moment3 / denominator;
+      }
+      /* inReal and outReal may be the same buffer: read the trailing value
+       * before the output write.
+       */
+      dev = inReal[trailingIdx] - shift;
+      dev2 = dev * dev;
+      total1 -= dev;
+      total2 -= dev2;
+      total3 -= dev2 * dev;
+      trailingIdx += 1;
+      outReal[0] = skewness;
+      outIdx += 1;
+      i += 1;
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.shift = shift;
+      sp.total1 = total1;
+      sp.total2 = total2;
+      sp.total3 = total3;
+      sp.dPeriod = dPeriod;
+      sp.coef = coef;
+      sp.invPeriod = invPeriod;
+      sp.peak2 = peak2;
+      sp.trailingIdx = trailingIdx;
+      sp.nbInitialElementNeeded = nbInitialElementNeeded;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.reseedPeriod = reseedPeriod;
+      sp.j = j;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[0];
+      return RetCode.SUCCESS;
+   }
    /* skewOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SkewStream skewOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
@@ -1114,7 +1404,7 @@
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
-      RetCode retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+      RetCode retCode = skewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {

@@ -2455,7 +2455,7 @@ fn emit_open_internal(
     let _ = writeln!(o, "    }}\n");
 }
 
-/// A candlestick opener's two frames, each a whole cleaned region: stride 1's,
+/// An opener's two frames, each a whole cleaned region: stride 1's,
 /// and stride 0's from [`super::open_frames::sink_body`]. `None` keeps the
 /// single strided body.
 fn open_frames(
@@ -2466,7 +2466,7 @@ fn open_frames(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> Option<(Vec<Statement>, Vec<Statement>)> {
-    if !super::open_frames::is_framed(func, model) {
+    if !super::open_frames::is_framed(model) {
         return None;
     }
     let fill = fold_open_region(func, typing, &build_open_body_rust(model, selected, false), registry, helpers);

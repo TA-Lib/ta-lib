@@ -1185,10 +1185,10 @@ fn emit_open_body(
     true
 }
 
-/// A candlestick opener's stride-0 region, from [`super::open_frames::sink_body`]
+/// An opener's stride-0 region, from [`super::open_frames::sink_body`]
 /// over its unstrided region. `None` leaves stride 0 to the strided body.
 fn sink_frame_body(em: &Em, model: &StreamModel, strided: &[Statement]) -> Option<Vec<Statement>> {
-    if !super::open_frames::is_framed(em.func, model) {
+    if !super::open_frames::is_framed(model) {
         return None;
     }
     let outputs = &model.outputs;

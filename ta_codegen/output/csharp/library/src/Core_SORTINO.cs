@@ -1357,6 +1357,357 @@ public partial class Core
       return RetCode.Success;
    }
 
+   private RetCode SortinoOpenSinkFrame( SortinoStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
+   {
+      outBegIdx = 0;
+      outNBElement = 0;
+      double periodTotal;
+      double downTotal;
+      double absTotal;
+      double peakDown;
+      double peakAbs;
+      double windowTotal;
+      double windowDown;
+      double windowAbs;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice = 0;
+      double ret;
+      double dev;
+      double invPeriod;
+      double sqrtAnnual;
+      double excess;
+      double ratio;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int barsSinceReseed;
+      int nbBelow;
+      int nbAbove;
+      int windowBelow;
+      int windowAbove;
+      int historyLen = inReal.Length;
+      int endIdx = historyLen - 1;
+      if( historyLen > IndexMax + 1 ) {
+         return RetCode.OutOfRangeEndIndex;
+      }
+      if( optInTimePeriod == int.MinValue ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BadParam;
+      }
+      if( optInMAR == RealDefault ) {
+         optInMAR = 0e0;
+      } else if( !(optInMAR >= RealMin && optInMAR <= RealMax) ) {
+         return RetCode.BadParam;
+      }
+      if( optInAnnualization == RealDefault ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= RealMax) ) {
+         return RetCode.BadParam;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory ;
+      }
+      invPeriod = 1.0 / (double)optInTimePeriod;
+      sqrtAnnual = Math.Sqrt(optInAnnualization);
+      /* The window holds the returns of the bars after trailingIdx up to i; a
+       * bar's return reads the price before it. A return needs a non-zero base
+       * price and nothing more: a zero base gives a zero return.
+       *
+       * The counts of returns below and above the MAR are exact, so they, not
+       * the running sums, decide when the window has no downside.
+       */
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      periodTotal = 0.0;
+      downTotal = 0.0;
+      absTotal = 0.0;
+      nbBelow = 0;
+      nbAbove = 0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( prevPrice != 0.0 ) {
+            ret = (price - prevPrice) / prevPrice;
+         }
+         prevPrice = price;
+         periodTotal += ret;
+         absTotal += Math.Abs(ret);
+         dev = ret - optInMAR;
+         if( dev < 0.0 ) {
+            downTotal += dev * dev;
+            nbBelow += 1;
+         } else {
+            nbAbove += (dev > 0.0) ? 1 : 0;
+         }
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakDown = downTotal;
+      peakAbs = absTotal;
+      while( i < endIdx ) {
+         price = inReal[i];
+         ret = 0.0;
+         if( prevPrice != 0.0 ) {
+            ret = (price - prevPrice) / prevPrice;
+         }
+         prevPrice = price;
+         periodTotal += ret;
+         absTotal += Math.Abs(ret);
+         dev = ret - optInMAR;
+         if( dev < 0.0 ) {
+            downTotal += dev * dev;
+            nbBelow += 1;
+         } else {
+            nbAbove += (dev > 0.0) ? 1 : 0;
+         }
+         peakDown = MaxGt(downTotal, peakDown);
+         peakAbs = MaxGt(absTotal, peakAbs);
+         windowTotal = periodTotal;
+         windowDown = downTotal;
+         windowAbs = absTotal;
+         windowBelow = nbBelow;
+         windowAbove = nbAbove;
+         /* inReal and outReal may be the same buffer, and the trailing prices
+          * sit in slots the output reaches: every read of the window happens
+          * before this bar's write.
+          */
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( trailingPrevPrice != 0.0 ) {
+            ret = (price - trailingPrevPrice) / trailingPrevPrice;
+         }
+         periodTotal -= ret;
+         absTotal -= Math.Abs(ret);
+         dev = ret - optInMAR;
+         if( dev < 0.0 ) {
+            downTotal -= dev * dev;
+            nbBelow -= 1;
+         } else {
+            nbAbove -= (dev > 0.0) ? 1 : 0;
+         }
+         /* Rebuild when the downside sum, or the sum of absolute returns, has
+          * shrunk below 1% of the largest one held since the last rebuild, or at
+          * least every 32 windows. The rounding a running sum carries scales
+          * with that peak, so once a large return leaves, the mean or the
+          * divisor can be all rounding.
+          */
+         barsSinceReseed -= 1;
+         if( windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            windowTotal = 0.0;
+            windowDown = 0.0;
+            windowAbs = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( windowPrevPrice != 0.0 ) {
+                  ret = (price - windowPrevPrice) / windowPrevPrice;
+               }
+               windowPrevPrice = price;
+               windowTotal += ret;
+               windowAbs += Math.Abs(ret);
+               dev = ret - optInMAR;
+               if( dev < 0.0 ) {
+                  windowDown += dev * dev;
+               }
+            }
+            peakDown = windowDown;
+            peakAbs = windowAbs;
+            /* Re-remove the trailing return so the carried state matches the
+             * path without a rebuild; the counts never drift.
+             */
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( inReal[windowStart - 1] != 0.0 ) {
+               ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+            }
+            periodTotal = windowTotal - ret;
+            absTotal = windowAbs - Math.Abs(ret);
+            downTotal = windowDown;
+            dev = ret - optInMAR;
+            if( dev < 0.0 ) {
+               downTotal -= dev * dev;
+            }
+         }
+         /* No downside is the plain quotient (ruled on #572): the mean excess
+          * is then positive exactly when some return beats the MAR, giving
+          * +Inf, and zero when every return equals it, giving NaN. The count
+          * stands in for the mean so rounding cannot flip either case.
+          * Annualize the per-bar ratio last, so an annualization of 1 is that
+          * ratio bit for bit.
+          */
+         excess = windowTotal * invPeriod - optInMAR;
+         if( windowBelow == 0 ) {
+            windowDown = 0.0;
+            excess = (double)windowAbove;
+         }
+         ratio = excess / Math.Sqrt(windowDown * invPeriod);
+         outIdx += 1;
+         i += 1;
+      }
+      price = inReal[i];
+      ret = 0.0;
+      if( prevPrice != 0.0 ) {
+         ret = (price - prevPrice) / prevPrice;
+      }
+      prevPrice = price;
+      periodTotal += ret;
+      absTotal += Math.Abs(ret);
+      dev = ret - optInMAR;
+      if( dev < 0.0 ) {
+         downTotal += dev * dev;
+         nbBelow += 1;
+      } else {
+         nbAbove += (dev > 0.0) ? 1 : 0;
+      }
+      peakDown = MaxGt(downTotal, peakDown);
+      peakAbs = MaxGt(absTotal, peakAbs);
+      windowTotal = periodTotal;
+      windowDown = downTotal;
+      windowAbs = absTotal;
+      windowBelow = nbBelow;
+      windowAbove = nbAbove;
+      /* inReal and outReal may be the same buffer, and the trailing prices
+       * sit in slots the output reaches: every read of the window happens
+       * before this bar's write.
+       */
+      trailingPrevPrice = inReal[trailingIdx];
+      trailingIdx += 1;
+      price = inReal[trailingIdx];
+      ret = 0.0;
+      if( trailingPrevPrice != 0.0 ) {
+         ret = (price - trailingPrevPrice) / trailingPrevPrice;
+      }
+      periodTotal -= ret;
+      absTotal -= Math.Abs(ret);
+      dev = ret - optInMAR;
+      if( dev < 0.0 ) {
+         downTotal -= dev * dev;
+         nbBelow -= 1;
+      } else {
+         nbAbove -= (dev > 0.0) ? 1 : 0;
+      }
+      /* Rebuild when the downside sum, or the sum of absolute returns, has
+       * shrunk below 1% of the largest one held since the last rebuild, or at
+       * least every 32 windows. The rounding a running sum carries scales
+       * with that peak, so once a large return leaves, the mean or the
+       * divisor can be all rounding.
+       */
+      barsSinceReseed -= 1;
+      if( windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0 ) {
+         barsSinceReseed = 32 * optInTimePeriod;
+         windowStart = i - optInTimePeriod + 1;
+         windowPrevPrice = inReal[windowStart - 1];
+         windowTotal = 0.0;
+         windowDown = 0.0;
+         windowAbs = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( windowPrevPrice != 0.0 ) {
+               ret = (price - windowPrevPrice) / windowPrevPrice;
+            }
+            windowPrevPrice = price;
+            windowTotal += ret;
+            windowAbs += Math.Abs(ret);
+            dev = ret - optInMAR;
+            if( dev < 0.0 ) {
+               windowDown += dev * dev;
+            }
+         }
+         peakDown = windowDown;
+         peakAbs = windowAbs;
+         /* Re-remove the trailing return so the carried state matches the
+          * path without a rebuild; the counts never drift.
+          */
+         price = inReal[windowStart];
+         ret = 0.0;
+         if( inReal[windowStart - 1] != 0.0 ) {
+            ret = (price - inReal[windowStart - 1]) / inReal[windowStart - 1];
+         }
+         periodTotal = windowTotal - ret;
+         absTotal = windowAbs - Math.Abs(ret);
+         downTotal = windowDown;
+         dev = ret - optInMAR;
+         if( dev < 0.0 ) {
+            downTotal -= dev * dev;
+         }
+      }
+      /* No downside is the plain quotient (ruled on #572): the mean excess
+       * is then positive exactly when some return beats the MAR, giving
+       * +Inf, and zero when every return equals it, giving NaN. The count
+       * stands in for the mean so rounding cannot flip either case.
+       * Annualize the per-bar ratio last, so an annualization of 1 is that
+       * ratio bit for bit.
+       */
+      excess = windowTotal * invPeriod - optInMAR;
+      if( windowBelow == 0 ) {
+         windowDown = 0.0;
+         excess = (double)windowAbove;
+      }
+      ratio = excess / Math.Sqrt(windowDown * invPeriod);
+      outReal[0] = sqrtAnnual * ratio;
+      outIdx += 1;
+      i += 1;
+      outNBElement = outIdx;
+      outBegIdx = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.InternalError;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInMAR = optInMAR;
+      sp.optInAnnualization = optInAnnualization;
+      sp.periodTotal = periodTotal;
+      sp.downTotal = downTotal;
+      sp.absTotal = absTotal;
+      sp.peakDown = peakDown;
+      sp.peakAbs = peakAbs;
+      sp.prevPrice = prevPrice;
+      sp.invPeriod = invPeriod;
+      sp.sqrtAnnual = sqrtAnnual;
+      sp.trailingIdx = trailingIdx;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.nbBelow = nbBelow;
+      sp.nbAbove = nbAbove;
+      sp.j = j;
+      sp.windowStart = windowStart;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[0];
+      return RetCode.Success;
+   }
+
    /* SortinoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SortinoStream SortinoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
@@ -1378,7 +1729,7 @@ public partial class Core
    {
       SortinoStream sp = new SortinoStream(this);
       double[] sink_outReal = new double[1];
-      RetCode retCode = SortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal, 0);
+      RetCode retCode = SortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
       if( retCode == RetCode.Success ) {

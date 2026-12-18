@@ -1973,7 +1973,7 @@ fn emit_open_body(
     true
 }
 
-/// A candlestick opener's stride-0 region, from [`super::open_frames::sink_body`]
+/// An opener's stride-0 region, from [`super::open_frames::sink_body`]
 /// over its unstrided region. `None` leaves stride 0 to the strided body.
 fn sink_frame_body(
     func: &FuncDef,
@@ -1982,7 +1982,7 @@ fn sink_frame_body(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> Option<Vec<Statement>> {
-    if !super::open_frames::is_framed(func, model) {
+    if !super::open_frames::is_framed(model) {
         return None;
     }
     let fill = cleanup_open_body(&build_open_body_cs(model, body, false), registry);

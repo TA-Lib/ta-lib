@@ -622,10 +622,11 @@ impl Core {
         *outReal
     }
 
-    /// The single whole-history transcription behind [`Core::var_open_internal`]
+    /// The checks behind [`Core::var_open_internal`]
     /// (stride 0, scalar sink) and [`Core::var_open_and_fill`] (stride 1, caller slices).
+    /// Each stride then runs in a frame of its own.
     pub(crate) fn var_open_impl(
-        &self, inReal: &[f64], startIdx: usize, mut optInTimePeriod: i32, optInNbDev: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
+        &self, inReal: &[f64], startIdx: usize, mut optInTimePeriod: i32, mut optInNbDev: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
     ) -> Result<VarStream, RetCode> {
         if inReal.len() > Self::INDEX_MAX + 1 {
             return Err(RetCode::OutOfRangeEndIndex);
@@ -635,7 +636,9 @@ impl Core {
         } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
             return Err(RetCode::BadParam);
         }
-        if optInNbDev != Self::REAL_DEFAULT && !((optInNbDev >= Self::REAL_MIN) && (optInNbDev <= Self::REAL_MAX)) {
+        if optInNbDev == Self::REAL_DEFAULT {
+            optInNbDev = 1e0;
+        } else if !((optInNbDev >= Self::REAL_MIN) && (optInNbDev <= Self::REAL_MAX)) {
             return Err(RetCode::BadParam);
         }
         let historyLen: usize = inReal.len();
@@ -644,6 +647,19 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        if outStride == 0 {
+            self.var_open_sink_frame(inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal)
+        } else {
+            self.var_open_fill_frame(inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal)
+        }
+    }
+
+    /// Every bar but the last carries the state alone; the last is decided once.
+    #[inline(never)]
+    fn var_open_sink_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, _optInNbDev: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<VarStream, RetCode> {
+        let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut tempReal: f64 = 0.0_f64;
@@ -699,55 +715,43 @@ impl Core {
         outIdx = 0;
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         peakTotal2 = periodTotal2;
-        loop {
-            // Add the incoming value, measured against the shift.
-            tempReal = inReal[i] - shift;
-            periodTotal1 += tempReal;
-            tempReal *= tempReal;
-            periodTotal2 += tempReal;
-            peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
-            meanValue1 = periodTotal1 * invPeriod;
-            variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-            // Remove the trailing value (prepares the next window).
-            tempReal = inReal[trailingIdx] - shift;
-            periodTotal1 -= tempReal;
-            tempReal *= tempReal;
-            periodTotal2 -= tempReal;
-            trailingIdx += 1;
-            // Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
-            // of the LARGEST mean squared deviation held since the last rebuild, or at
-            // least every 32 windows. Measure against that peak, not the current sum:
-            // the rounding the running sums carry scales with the peak, so once a
-            // series settles back near the shift, or an outlier leaves the window,
-            // the current sum holds nothing but that rounding. The collapse is seen
-            // on the first bar whose sums carry it, and the rebuild recomputes that
-            // bar.
-            barsSinceReseed -= 1;
-            if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
-                barsSinceReseed = (32 * optInTimePeriod) as usize;
-                windowStart = i - nbInitialElementNeeded;
-                tempReal = 0.0;
-                for j in windowStart..i + 1 {
-                    tempReal += inReal[j];
-                }
-                shift = tempReal * invPeriod;
-                periodTotal1 = 0.0;
-                periodTotal2 = 0.0;
-                for j in windowStart..i + 1 {
-                    tempReal = inReal[j] - shift;
-                    periodTotal1 += tempReal;
-                    tempReal *= tempReal;
-                    periodTotal2 += tempReal;
-                }
-                j = i + 1;
+        if i < endIdx {
+            let _wn: usize = endIdx - i;
+            let _w0 = &inReal[i..][.._wn];
+            let _w1 = &inReal[trailingIdx..][.._wn];
+            for _wk in 0.._wn {
+                // Add the incoming value, measured against the shift.
+                tempReal = _w0[_wk] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+                peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
                 meanValue1 = periodTotal1 * invPeriod;
                 variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-                // A window flat to within the rounding of its own mean leaves the
-                // variance at that rounding, which would fire the trigger again on
-                // every bar. Anchored on one of its own values it cannot: the variance
-                // is then at least 1/(2n) of the mean square it is extracted from.
-                if variance < 0.000001 * (periodTotal2 * invPeriod) {
-                    shift = inReal[i];
+                // Remove the trailing value (prepares the next window).
+                tempReal = _w1[_wk] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+                trailingIdx += 1;
+                // Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+                // of the LARGEST mean squared deviation held since the last rebuild, or at
+                // least every 32 windows. Measure against that peak, not the current sum:
+                // the rounding the running sums carry scales with the peak, so once a
+                // series settles back near the shift, or an outlier leaves the window,
+                // the current sum holds nothing but that rounding. The collapse is seen
+                // on the first bar whose sums carry it, and the rebuild recomputes that
+                // bar.
+                barsSinceReseed -= 1;
+                if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+                    i = core::hint::black_box(i);
+                    barsSinceReseed = (32 * optInTimePeriod) as usize;
+                    windowStart = i - nbInitialElementNeeded;
+                    tempReal = 0.0;
+                    for j in windowStart..i + 1 {
+                        tempReal += inReal[j];
+                    }
+                    shift = tempReal * invPeriod;
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     for j in windowStart..i + 1 {
@@ -759,27 +763,410 @@ impl Core {
                     j = i + 1;
                     meanValue1 = periodTotal1 * invPeriod;
                     variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    // A window flat to within the rounding of its own mean leaves the
+                    // variance at that rounding, which would fire the trigger again on
+                    // every bar. Anchored on one of its own values it cannot: the variance
+                    // is then at least 1/(2n) of the mean square it is extracted from.
+                    if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                        shift = inReal[i];
+                        periodTotal1 = 0.0;
+                        periodTotal2 = 0.0;
+                        for j in windowStart..i + 1 {
+                            tempReal = inReal[j] - shift;
+                            periodTotal1 += tempReal;
+                            tempReal *= tempReal;
+                            periodTotal2 += tempReal;
+                        }
+                        j = i + 1;
+                        meanValue1 = periodTotal1 * invPeriod;
+                        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    }
+                    // Before the re-remove below: the peak must hold the whole window.
+                    peakTotal2 = periodTotal2;
+                    // After the re-anchor a window with any spread sits orders above this
+                    // floor, so it catches only a variance that rounding left at or below
+                    // 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+                    // square-root it unconditionally (#243). A negative variance always
+                    // gets here: the peak is never negative, so the trigger fires on it.
+                    if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                        variance = 0.0;
+                    }
+                    // Re-remove the trailing value under the new shift so the carried state
+                    // matches the non-reseed path.
+                    tempReal = inReal[windowStart] - shift;
+                    periodTotal1 -= tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 -= tempReal;
                 }
-                // Before the re-remove below: the peak must hold the whole window.
-                peakTotal2 = periodTotal2;
-                // After the re-anchor a window with any spread sits orders above this
-                // floor, so it catches only a variance that rounding left at or below
-                // 0. That keeps the output non-negative, which lets STDDEV and BBANDS
-                // square-root it unconditionally (#243). A negative variance always
-                // gets here: the peak is never negative, so the trigger fires on it.
-                if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
-                    variance = 0.0;
+                outIdx += 1;
+                i += 1;
+            }
+        }
+        // Add the incoming value, measured against the shift.
+        tempReal = inReal[i] - shift;
+        periodTotal1 += tempReal;
+        tempReal *= tempReal;
+        periodTotal2 += tempReal;
+        peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
+        meanValue1 = periodTotal1 * invPeriod;
+        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+        // Remove the trailing value (prepares the next window).
+        tempReal = inReal[trailingIdx] - shift;
+        periodTotal1 -= tempReal;
+        tempReal *= tempReal;
+        periodTotal2 -= tempReal;
+        trailingIdx += 1;
+        // Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+        // of the LARGEST mean squared deviation held since the last rebuild, or at
+        // least every 32 windows. Measure against that peak, not the current sum:
+        // the rounding the running sums carry scales with the peak, so once a
+        // series settles back near the shift, or an outlier leaves the window,
+        // the current sum holds nothing but that rounding. The collapse is seen
+        // on the first bar whose sums carry it, and the rebuild recomputes that
+        // bar.
+        barsSinceReseed -= 1;
+        if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+            barsSinceReseed = (32 * optInTimePeriod) as usize;
+            windowStart = i - nbInitialElementNeeded;
+            tempReal = 0.0;
+            for j in windowStart..i + 1 {
+                tempReal += inReal[j];
+            }
+            shift = tempReal * invPeriod;
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for j in windowStart..i + 1 {
+                tempReal = inReal[j] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+            }
+            j = i + 1;
+            meanValue1 = periodTotal1 * invPeriod;
+            variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+            // A window flat to within the rounding of its own mean leaves the
+            // variance at that rounding, which would fire the trigger again on
+            // every bar. Anchored on one of its own values it cannot: the variance
+            // is then at least 1/(2n) of the mean square it is extracted from.
+            if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                shift = inReal[i];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for j in windowStart..i + 1 {
+                    tempReal = inReal[j] - shift;
+                    periodTotal1 += tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 += tempReal;
                 }
-                // Re-remove the trailing value under the new shift so the carried state
-                // matches the non-reseed path.
-                tempReal = inReal[windowStart] - shift;
+                j = i + 1;
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+            }
+            // Before the re-remove below: the peak must hold the whole window.
+            peakTotal2 = periodTotal2;
+            // After the re-anchor a window with any spread sits orders above this
+            // floor, so it catches only a variance that rounding left at or below
+            // 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+            // square-root it unconditionally (#243). A negative variance always
+            // gets here: the peak is never negative, so the trigger fires on it.
+            if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                guard_arm!();
+                variance = 0.0;
+            }
+            // Re-remove the trailing value under the new shift so the carried state
+            // matches the non-reseed path.
+            tempReal = inReal[windowStart] - shift;
+            periodTotal1 -= tempReal;
+            tempReal *= tempReal;
+            periodTotal2 -= tempReal;
+        }
+        outReal[0] = variance;
+        outIdx += 1;
+        i += 1;
+        // All done. Indicate the output limits and return.
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+
+        // Capture the live batch state into the handle.
+        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
+        if capX < 1 || capX > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        let mut physX: i64 = 1;
+        while physX < capX {
+            physX <<= 1;
+        }
+        let mut x_inReal: Vec<f64> = vec![0.0_f64; physX as usize];
+        {
+            let mut fillJ: usize = historyLen - capX as usize;
+            while fillJ < historyLen {
+                x_inReal[fillJ & (physX as usize - 1)] = inReal[fillJ];
+                fillJ += 1;
+            }
+        }
+        let state = VarStreamState {
+            optInTimePeriod,
+            shift,
+            periodTotal1,
+            periodTotal2,
+            invPeriod,
+            peakTotal2,
+            trailingIdx: trailingIdx as i32,
+            nbInitialElementNeeded,
+            barsSinceReseed,
+            j: j as i32,
+            windowStart: windowStart as i32,
+            i: i as i32,
+            cur_outReal: outReal[0],
+            xMask: (physX - 1) as i32,
+            x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+        };
+        Ok(VarStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+    #[inline(never)]
+    fn var_open_fill_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, _optInNbDev: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<VarStream, RetCode> {
+        let historyLen: usize = inReal.len();
+        let endIdx: usize = historyLen - 1;
+        let mut startIdx = startIdx;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut shift: f64 = 0.0_f64;
+        let mut periodTotal1: f64 = 0.0_f64;
+        let mut periodTotal2: f64 = 0.0_f64;
+        let mut meanValue1: f64 = 0.0_f64;
+        let mut variance: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut peakTotal2: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut windowStart: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut barsSinceReseed: usize = 0_usize;
+        // Identify the minimum number of price bar needed to calculate
+        // at least one output.
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        // Move up the start index if there is not enough initial data.
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        invPeriod = 1.0 / (optInTimePeriod as f64);
+        // Measure deviations against a shift near the window: the running sums
+        // periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
+        // stay at variance scale, so variance = periodTotal2/period - mean^2 no longer
+        // subtracts two ~mean^2 quantities. Anchor the shift to the first window value
+        // (also gives an exact 0 for period 1, with no division by period-1).
+        trailingIdx = startIdx - nbInitialElementNeeded;
+        shift = inReal[trailingIdx];
+        periodTotal1 = 0.0;
+        periodTotal2 = 0.0;
+        // for( j = trailingIdx; j < startIdx; j += 1 )
+        j = trailingIdx;
+        while j < startIdx {
+            tempReal = inReal[j] - shift;
+            periodTotal1 += tempReal;
+            tempReal *= tempReal;
+            periodTotal2 += tempReal;
+            j += 1;
+        }
+        // inReal and outReal may be the same buffer: each trailing value is consumed
+        // before its slot is overwritten by the output.
+        i = startIdx;
+        outIdx = 0;
+        barsSinceReseed = (32 * optInTimePeriod) as usize;
+        peakTotal2 = periodTotal2;
+        if i <= endIdx {
+            let _wn: usize = endIdx - i + 1;
+            let _w0 = &inReal[i..][.._wn];
+            let _w1 = &inReal[trailingIdx..][.._wn];
+            let _w2 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                // Add the incoming value, measured against the shift.
+                tempReal = _w0[_wk] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+                peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                // Remove the trailing value (prepares the next window).
+                tempReal = _w1[_wk] - shift;
                 periodTotal1 -= tempReal;
                 tempReal *= tempReal;
                 periodTotal2 -= tempReal;
+                trailingIdx += 1;
+                // Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+                // of the LARGEST mean squared deviation held since the last rebuild, or at
+                // least every 32 windows. Measure against that peak, not the current sum:
+                // the rounding the running sums carry scales with the peak, so once a
+                // series settles back near the shift, or an outlier leaves the window,
+                // the current sum holds nothing but that rounding. The collapse is seen
+                // on the first bar whose sums carry it, and the rebuild recomputes that
+                // bar.
+                barsSinceReseed -= 1;
+                if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+                    i = core::hint::black_box(i);
+                    barsSinceReseed = (32 * optInTimePeriod) as usize;
+                    windowStart = i - nbInitialElementNeeded;
+                    tempReal = 0.0;
+                    for j in windowStart..i + 1 {
+                        tempReal += inReal[j];
+                    }
+                    shift = tempReal * invPeriod;
+                    periodTotal1 = 0.0;
+                    periodTotal2 = 0.0;
+                    for j in windowStart..i + 1 {
+                        tempReal = inReal[j] - shift;
+                        periodTotal1 += tempReal;
+                        tempReal *= tempReal;
+                        periodTotal2 += tempReal;
+                    }
+                    j = i + 1;
+                    meanValue1 = periodTotal1 * invPeriod;
+                    variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    // A window flat to within the rounding of its own mean leaves the
+                    // variance at that rounding, which would fire the trigger again on
+                    // every bar. Anchored on one of its own values it cannot: the variance
+                    // is then at least 1/(2n) of the mean square it is extracted from.
+                    if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                        shift = inReal[i];
+                        periodTotal1 = 0.0;
+                        periodTotal2 = 0.0;
+                        for j in windowStart..i + 1 {
+                            tempReal = inReal[j] - shift;
+                            periodTotal1 += tempReal;
+                            tempReal *= tempReal;
+                            periodTotal2 += tempReal;
+                        }
+                        j = i + 1;
+                        meanValue1 = periodTotal1 * invPeriod;
+                        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    }
+                    // Before the re-remove below: the peak must hold the whole window.
+                    peakTotal2 = periodTotal2;
+                    // After the re-anchor a window with any spread sits orders above this
+                    // floor, so it catches only a variance that rounding left at or below
+                    // 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+                    // square-root it unconditionally (#243). A negative variance always
+                    // gets here: the peak is never negative, so the trigger fires on it.
+                    if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                        variance = 0.0;
+                    }
+                    // Re-remove the trailing value under the new shift so the carried state
+                    // matches the non-reseed path.
+                    tempReal = inReal[windowStart] - shift;
+                    periodTotal1 -= tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 -= tempReal;
+                }
+                _w2[_wk] = variance;
+                outIdx += 1;
+                i += 1;
             }
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = variance;
-            i += 1;
-            if !(i <= endIdx) { break; }
+        } else {
+            loop {
+                // Add the incoming value, measured against the shift.
+                tempReal = inReal[i] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+                peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                // Remove the trailing value (prepares the next window).
+                tempReal = inReal[trailingIdx] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+                trailingIdx += 1;
+                // Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+                // of the LARGEST mean squared deviation held since the last rebuild, or at
+                // least every 32 windows. Measure against that peak, not the current sum:
+                // the rounding the running sums carry scales with the peak, so once a
+                // series settles back near the shift, or an outlier leaves the window,
+                // the current sum holds nothing but that rounding. The collapse is seen
+                // on the first bar whose sums carry it, and the rebuild recomputes that
+                // bar.
+                barsSinceReseed -= 1;
+                if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+                    barsSinceReseed = (32 * optInTimePeriod) as usize;
+                    windowStart = i - nbInitialElementNeeded;
+                    tempReal = 0.0;
+                    // for( j = windowStart; j <= i; j += 1 )
+                    j = windowStart;
+                    while j <= i {
+                        tempReal += inReal[j];
+                        j += 1;
+                    }
+                    shift = tempReal * invPeriod;
+                    periodTotal1 = 0.0;
+                    periodTotal2 = 0.0;
+                    // for( j = windowStart; j <= i; j += 1 )
+                    j = windowStart;
+                    while j <= i {
+                        tempReal = inReal[j] - shift;
+                        periodTotal1 += tempReal;
+                        tempReal *= tempReal;
+                        periodTotal2 += tempReal;
+                        j += 1;
+                    }
+                    meanValue1 = periodTotal1 * invPeriod;
+                    variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    // A window flat to within the rounding of its own mean leaves the
+                    // variance at that rounding, which would fire the trigger again on
+                    // every bar. Anchored on one of its own values it cannot: the variance
+                    // is then at least 1/(2n) of the mean square it is extracted from.
+                    if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                        shift = inReal[i];
+                        periodTotal1 = 0.0;
+                        periodTotal2 = 0.0;
+                        // for( j = windowStart; j <= i; j += 1 )
+                        j = windowStart;
+                        while j <= i {
+                            tempReal = inReal[j] - shift;
+                            periodTotal1 += tempReal;
+                            tempReal *= tempReal;
+                            periodTotal2 += tempReal;
+                            j += 1;
+                        }
+                        meanValue1 = periodTotal1 * invPeriod;
+                        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    }
+                    // Before the re-remove below: the peak must hold the whole window.
+                    peakTotal2 = periodTotal2;
+                    // After the re-anchor a window with any spread sits orders above this
+                    // floor, so it catches only a variance that rounding left at or below
+                    // 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+                    // square-root it unconditionally (#243). A negative variance always
+                    // gets here: the peak is never negative, so the trigger fires on it.
+                    if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                        variance = 0.0;
+                    }
+                    // Re-remove the trailing value under the new shift so the carried state
+                    // matches the non-reseed path.
+                    tempReal = inReal[windowStart] - shift;
+                    periodTotal1 -= tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 -= tempReal;
+                }
+                outReal[outIdx] = variance;
+                outIdx += 1;
+                i += 1;
+                if !(i <= endIdx) { break; }
+            }
         }
         // All done. Indicate the output limits and return.
         *outNBElement = outIdx;
@@ -815,7 +1202,7 @@ impl Core {
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
-            cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal,
             #[cfg(target_arch = "aarch64")]

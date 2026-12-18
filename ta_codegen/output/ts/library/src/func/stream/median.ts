@@ -550,6 +550,339 @@ function medianOpenImpl(
   return RetCode.SUCCESS;
 }
 
+function medianOpenSinkFrame(
+  sp: MedianStream,
+  inReal: Float64Array,
+  startIdx: number,
+  optInTimePeriod: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+): RetCode {
+  let newValue = 0;
+  let oldValue = 0;
+  let result = 0;
+  let lower = 0;
+  let upper = 0;
+  let lookbackTotal = 0;
+  let outIdx = 0;
+  let i = 0;
+  let j = 0;
+  let pos = 0;
+  let nbSorted = 0;
+  let lowerIdx = 0;
+  let upperIdx = 0;
+  let lo = 0;
+  let hi = 0;
+  let mid = 0;
+  let ring!: Float64Array;
+  let ring_Idx = 0;
+  let maxIdx_ring = 0;
+  let sorted!: Float64Array;
+  let sorted_Idx = 0;
+  let maxIdx_sorted = 0;
+  const historyLen = inReal.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInTimePeriod === Core.INTEGER_DEFAULT) {
+    optInTimePeriod = 30;
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* The window is carried twice: "ring" by age, "sorted" by value. */
+  lookbackTotal = optInTimePeriod - 1;
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
+  if (startIdx > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  ring = new Float64Array(optInTimePeriod);
+  maxIdx_ring = optInTimePeriod - 1;
+  ring_Idx = 0;
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  sorted = new Float64Array(optInTimePeriod);
+  maxIdx_sorted = optInTimePeriod - 1;
+  sorted_Idx = 0;
+  /* Never read: set so two handles opened over the same bars hold the same
+   * state.
+   */
+  sorted[lookbackTotal] = 0.0;
+  /* The two central ordinals, zero-based; the same slot at odd n. */
+  lowerIdx = (((optInTimePeriod - 1) / 2) | 0);
+  upperIdx = ((optInTimePeriod / 2) | 0);
+  nbSorted = 0;
+  i = startIdx - lookbackTotal;
+  while (i < startIdx) {
+    newValue = inReal[i];
+    if (lookbackTotal < 128) {
+      j = nbSorted;
+      while (j > 0 && sorted[j - 1] > newValue) {
+        sorted[j] = sorted[j - 1];
+        j -= 1;
+      }
+    } else {
+      lo = 0;
+      hi = nbSorted;
+      while (lo < hi) {
+        mid = (((lo + hi) / 2) | 0);
+        if (sorted[mid] <= newValue) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      j = nbSorted;
+      while (j > lo) {
+        sorted[j] = sorted[j - 1];
+        j -= 1;
+      }
+    }
+    sorted[j] = newValue;
+    nbSorted += 1;
+    ring[ring_Idx] = newValue;
+    i += 1;
+    ring_Idx++;
+    if (ring_Idx > maxIdx_ring) {
+      ring_Idx = 0;
+    }
+  }
+  /* Both scratch buffers hold copies and inReal is never read below i, so
+   * inReal and outReal may be the same buffer.
+   *
+   * Every buffer store sits BELOW the output store: deriving the whole answer
+   * read-only above it is what lets the streaming peek frame drop the state
+   * update.
+   *
+   * Below 128 values a linear scan beats a binary search: one mispredicted
+   * loop exit costs less than log2(n) unpredictable halvings.
+   */
+  outIdx = 0;
+  while (i < endIdx) {
+    newValue = inReal[i];
+    /* pos counts the retained values <= newValue, so the full window is
+     * sorted[0..pos-1], newValue, sorted[pos..].
+     */
+    if (lookbackTotal < 128) {
+      pos = 0;
+      while (pos < lookbackTotal && sorted[pos] <= newValue) {
+        pos += 1;
+      }
+    } else {
+      lo = 0;
+      hi = lookbackTotal;
+      while (lo < hi) {
+        mid = (((lo + hi) / 2) | 0);
+        if (sorted[mid] <= newValue) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      pos = lo;
+    }
+    if (lowerIdx < pos) {
+      lower = sorted[lowerIdx];
+    } else if (lowerIdx === pos) {
+      lower = newValue;
+    } else {
+      lower = sorted[lowerIdx - 1];
+    }
+    if (upperIdx < pos) {
+      upper = sorted[upperIdx];
+    } else if (upperIdx === pos) {
+      upper = newValue;
+    } else {
+      upper = sorted[upperIdx - 1];
+    }
+    /* At odd n both reads are one value; averaging it would overflow above
+     * DBL_MAX/2.
+     */
+    if (lowerIdx === upperIdx) {
+      result = lower;
+    } else {
+      result = (lower + upper) / 2.0;
+    }
+    outIdx += 1;
+    ring[ring_Idx] = newValue;
+    ring_Idx++;
+    if (ring_Idx > maxIdx_ring) {
+      ring_Idx = 0;
+    }
+    oldValue = ring[ring_Idx];
+    /* j is the first retained value >= oldValue. Keep every run of equal
+     * values in age order (newValue goes after its equals, as above): the
+     * oldest of a run is then the departing value bit for bit, which is what
+     * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+     * no value but flips the sign of some zero outputs.
+     */
+    if (lookbackTotal < 128) {
+      j = 0;
+      while (j < lookbackTotal && sorted[j] < oldValue) {
+        j += 1;
+      }
+    } else {
+      lo = 0;
+      hi = lookbackTotal;
+      while (lo < hi) {
+        mid = (((lo + hi) / 2) | 0);
+        if (sorted[mid] < oldValue) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      j = lo;
+    }
+    /* Evict oldValue and place newValue with one shift of the slots between
+     * them.
+     */
+    if (j < pos) {
+      while (j < pos - 1) {
+        sorted[j] = sorted[j + 1];
+        j += 1;
+      }
+      sorted[pos - 1] = newValue;
+    } else {
+      while (j > pos) {
+        sorted[j] = sorted[j - 1];
+        j -= 1;
+      }
+      sorted[pos] = newValue;
+    }
+    i += 1;
+  }
+  newValue = inReal[i];
+  /* pos counts the retained values <= newValue, so the full window is
+   * sorted[0..pos-1], newValue, sorted[pos..].
+   */
+  if (lookbackTotal < 128) {
+    pos = 0;
+    while (pos < lookbackTotal && sorted[pos] <= newValue) {
+      pos += 1;
+    }
+  } else {
+    lo = 0;
+    hi = lookbackTotal;
+    while (lo < hi) {
+      mid = (((lo + hi) / 2) | 0);
+      if (sorted[mid] <= newValue) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    pos = lo;
+  }
+  if (lowerIdx < pos) {
+    lower = sorted[lowerIdx];
+  } else if (lowerIdx === pos) {
+    lower = newValue;
+  } else {
+    lower = sorted[lowerIdx - 1];
+  }
+  if (upperIdx < pos) {
+    upper = sorted[upperIdx];
+  } else if (upperIdx === pos) {
+    upper = newValue;
+  } else {
+    upper = sorted[upperIdx - 1];
+  }
+  /* At odd n both reads are one value; averaging it would overflow above
+   * DBL_MAX/2.
+   */
+  if (lowerIdx === upperIdx) {
+    result = lower;
+  } else {
+    result = (lower + upper) / 2.0;
+  }
+  outReal[0] = result;
+  outIdx += 1;
+  ring[ring_Idx] = newValue;
+  ring_Idx++;
+  if (ring_Idx > maxIdx_ring) {
+    ring_Idx = 0;
+  }
+  oldValue = ring[ring_Idx];
+  /* j is the first retained value >= oldValue. Keep every run of equal
+   * values in age order (newValue goes after its equals, as above): the
+   * oldest of a run is then the departing value bit for bit, which is what
+   * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+   * no value but flips the sign of some zero outputs.
+   */
+  if (lookbackTotal < 128) {
+    j = 0;
+    while (j < lookbackTotal && sorted[j] < oldValue) {
+      j += 1;
+    }
+  } else {
+    lo = 0;
+    hi = lookbackTotal;
+    while (lo < hi) {
+      mid = (((lo + hi) / 2) | 0);
+      if (sorted[mid] < oldValue) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    j = lo;
+  }
+  /* Evict oldValue and place newValue with one shift of the slots between
+   * them.
+   */
+  if (j < pos) {
+    while (j < pos - 1) {
+      sorted[j] = sorted[j + 1];
+      j += 1;
+    }
+    sorted[pos - 1] = newValue;
+  } else {
+    while (j > pos) {
+      sorted[j] = sorted[j - 1];
+      j -= 1;
+    }
+    sorted[pos] = newValue;
+  }
+  i += 1;
+  outNBElement.value = outIdx;
+  outBegIdx.value = startIdx;
+  const capCb_ring = maxIdx_ring + 1;
+  if (capCb_ring > historyLen + 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  const capCb_sorted = maxIdx_sorted + 1;
+  if (capCb_sorted > historyLen + 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  sp.optInTimePeriod = optInTimePeriod;
+  sp.lookbackTotal = lookbackTotal;
+  sp.lowerIdx = lowerIdx;
+  sp.upperIdx = upperIdx;
+  sp.ring_Idx = ring_Idx;
+  sp.maxIdx_ring = maxIdx_ring;
+  sp.sorted_Idx = sorted_Idx;
+  sp.maxIdx_sorted = maxIdx_sorted;
+  sp.cb_ring = ring;
+  sp.cb_sorted = sorted;
+  sp.cur_outReal = outReal[0];
+  return RetCode.SUCCESS;
+}
+
 /** @internal */
 export function medianOpenAndFillInternal(
   core: Core,
@@ -587,7 +920,7 @@ export function medianOpenInternal(
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = medianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

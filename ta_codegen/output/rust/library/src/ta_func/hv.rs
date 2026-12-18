@@ -561,8 +561,9 @@ impl Core {
         *outReal
     }
 
-    /// The single whole-history transcription behind [`Core::hv_open_internal`]
+    /// The checks behind [`Core::hv_open_internal`]
     /// (stride 0, scalar sink) and [`Core::hv_open_and_fill`] (stride 1, caller slices).
+    /// Each stride then runs in a frame of its own.
     pub(crate) fn hv_open_impl(
         &self, inReal: &[f64], startIdx: usize, mut optInTimePeriod: i32, mut optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
     ) -> Result<HvStream, RetCode> {
@@ -585,6 +586,313 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        if outStride == 0 {
+            self.hv_open_sink_frame(inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal)
+        } else {
+            self.hv_open_fill_frame(inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal)
+        }
+    }
+
+    /// Every bar but the last carries the state alone; the last is decided once.
+    #[inline(never)]
+    fn hv_open_sink_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<HvStream, RetCode> {
+        let historyLen: usize = inReal.len();
+        let endIdx: usize = historyLen - 1;
+        let mut startIdx = startIdx;
+        let mut shift: f64 = 0.0_f64;
+        let mut periodTotal1: f64 = 0.0_f64;
+        let mut periodTotal2: f64 = 0.0_f64;
+        let mut peakTotal2: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut prevPrice: f64 = 0.0_f64;
+        let mut trailingPrevPrice: f64 = 0.0_f64;
+        let mut windowPrevPrice: f64 = 0.0_f64;
+        let mut ret: f64 = 0.0_f64;
+        let mut dev: f64 = 0.0_f64;
+        let mut dPeriod: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut meanDev: f64 = 0.0_f64;
+        let mut moment2: f64 = 0.0_f64;
+        let mut sqrtAnnual: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut windowStart: usize = 0_usize;
+        let mut barsSinceReseed: usize = 0_usize;
+        if startIdx < (optInTimePeriod as usize) {
+            startIdx = optInTimePeriod as usize;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        dPeriod = optInTimePeriod as f64;
+        invPeriod = 1.0 / dPeriod;
+        sqrtAnnual = optInAnnualization.sqrt();
+        trailingIdx = startIdx - (optInTimePeriod as usize);
+        prevPrice = inReal[trailingIdx];
+        price = inReal[trailingIdx + 1];
+        ret = 0.0;
+        if price > 0.0 && prevPrice > 0.0 {
+            ret = (price / prevPrice).ln();
+        }
+        shift = ret;
+        periodTotal1 = 0.0;
+        periodTotal2 = 0.0;
+        // for( j = trailingIdx + 1; j < startIdx; j += 1 )
+        j = trailingIdx + 1;
+        while j < startIdx {
+            price = inReal[j];
+            ret = 0.0;
+            if price > 0.0 && prevPrice > 0.0 {
+                ret = (price / prevPrice).ln();
+            }
+            prevPrice = price;
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+            j += 1;
+        }
+        i = startIdx;
+        outIdx = 0;
+        barsSinceReseed = (32 * optInTimePeriod) as usize;
+        peakTotal2 = periodTotal2;
+        while i < endIdx {
+            price = inReal[i];
+            ret = 0.0;
+            if price > 0.0 && prevPrice > 0.0 {
+                ret = (price / prevPrice).ln();
+            }
+            prevPrice = price;
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+            peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            trailingPrevPrice = inReal[trailingIdx];
+            trailingIdx += 1;
+            price = inReal[trailingIdx];
+            ret = 0.0;
+            if price > 0.0 && trailingPrevPrice > 0.0 {
+                ret = (price / trailingPrevPrice).ln();
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+            barsSinceReseed -= 1;
+            if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
+                barsSinceReseed = (32 * optInTimePeriod) as usize;
+                windowStart = i - (optInTimePeriod as usize) + 1;
+                windowPrevPrice = inReal[windowStart - 1];
+                dev = 0.0;
+                for j in windowStart..i + 1 {
+                    price = inReal[j];
+                    ret = 0.0;
+                    if price > 0.0 && windowPrevPrice > 0.0 {
+                        ret = (price / windowPrevPrice).ln();
+                    }
+                    windowPrevPrice = price;
+                    dev += ret;
+                }
+                shift = dev * invPeriod;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for j in windowStart..i + 1 {
+                    price = inReal[j];
+                    ret = 0.0;
+                    if price > 0.0 && windowPrevPrice > 0.0 {
+                        ret = (price / windowPrevPrice).ln();
+                    }
+                    windowPrevPrice = price;
+                    dev = ret - shift;
+                    periodTotal1 += dev;
+                    periodTotal2 += dev * dev;
+                }
+                j = i + 1;
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+                if moment2 < 0.000001 * periodTotal2 {
+                    shift = ret;
+                    windowPrevPrice = inReal[windowStart - 1];
+                    periodTotal1 = 0.0;
+                    periodTotal2 = 0.0;
+                    for j in windowStart..i + 1 {
+                        price = inReal[j];
+                        ret = 0.0;
+                        if price > 0.0 && windowPrevPrice > 0.0 {
+                            ret = (price / windowPrevPrice).ln();
+                        }
+                        windowPrevPrice = price;
+                        dev = ret - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
+                    }
+                    j = i + 1;
+                    meanDev = periodTotal1 * invPeriod;
+                    moment2 = periodTotal2 - meanDev * periodTotal1;
+                }
+                peakTotal2 = periodTotal2;
+                price = inReal[windowStart];
+                ret = 0.0;
+                if price > 0.0 && inReal[windowStart - 1] > 0.0 {
+                    ret = (price / inReal[windowStart - 1]).ln();
+                }
+                dev = ret - shift;
+                periodTotal1 -= dev;
+                periodTotal2 -= dev * dev;
+            }
+            outIdx += 1;
+            i += 1;
+        }
+        price = inReal[i];
+        ret = 0.0;
+        if price > 0.0 && prevPrice > 0.0 {
+            ret = (price / prevPrice).ln();
+        }
+        prevPrice = price;
+        dev = ret - shift;
+        periodTotal1 += dev;
+        periodTotal2 += dev * dev;
+        peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
+        meanDev = periodTotal1 * invPeriod;
+        moment2 = periodTotal2 - meanDev * periodTotal1;
+        trailingPrevPrice = inReal[trailingIdx];
+        trailingIdx += 1;
+        price = inReal[trailingIdx];
+        ret = 0.0;
+        if price > 0.0 && trailingPrevPrice > 0.0 {
+            ret = (price / trailingPrevPrice).ln();
+        }
+        dev = ret - shift;
+        periodTotal1 -= dev;
+        periodTotal2 -= dev * dev;
+        barsSinceReseed -= 1;
+        if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
+            barsSinceReseed = (32 * optInTimePeriod) as usize;
+            windowStart = i - (optInTimePeriod as usize) + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for j in windowStart..i + 1 {
+                price = inReal[j];
+                ret = 0.0;
+                if price > 0.0 && windowPrevPrice > 0.0 {
+                    ret = (price / windowPrevPrice).ln();
+                }
+                windowPrevPrice = price;
+                dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for j in windowStart..i + 1 {
+                price = inReal[j];
+                ret = 0.0;
+                if price > 0.0 && windowPrevPrice > 0.0 {
+                    ret = (price / windowPrevPrice).ln();
+                }
+                windowPrevPrice = price;
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
+            }
+            j = i + 1;
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if moment2 < 0.000001 * periodTotal2 {
+                shift = ret;
+                windowPrevPrice = inReal[windowStart - 1];
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for j in windowStart..i + 1 {
+                    price = inReal[j];
+                    ret = 0.0;
+                    if price > 0.0 && windowPrevPrice > 0.0 {
+                        ret = (price / windowPrevPrice).ln();
+                    }
+                    windowPrevPrice = price;
+                    dev = ret - shift;
+                    periodTotal1 += dev;
+                    periodTotal2 += dev * dev;
+                }
+                j = i + 1;
+                meanDev = periodTotal1 * invPeriod;
+                moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = inReal[windowStart];
+            ret = 0.0;
+            if price > 0.0 && inReal[windowStart - 1] > 0.0 {
+                ret = (price / inReal[windowStart - 1]).ln();
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+        }
+        outReal[0] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
+        outIdx += 1;
+        i += 1;
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+
+        // Capture the live batch state into the handle.
+        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
+        if capX < 1 || capX > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        let mut physX: i64 = 1;
+        while physX < capX {
+            physX <<= 1;
+        }
+        let mut x_inReal: Vec<f64> = vec![0.0_f64; physX as usize];
+        {
+            let mut fillJ: usize = historyLen - capX as usize;
+            while fillJ < historyLen {
+                x_inReal[fillJ & (physX as usize - 1)] = inReal[fillJ];
+                fillJ += 1;
+            }
+        }
+        let state = HvStreamState {
+            optInTimePeriod,
+            shift,
+            periodTotal1,
+            periodTotal2,
+            peakTotal2,
+            prevPrice,
+            dPeriod,
+            invPeriod,
+            sqrtAnnual,
+            trailingIdx: trailingIdx as i32,
+            barsSinceReseed,
+            j: j as i32,
+            windowStart: windowStart as i32,
+            i: i as i32,
+            cur_outReal: outReal[0],
+            xMask: (physX - 1) as i32,
+            x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+        };
+        Ok(HvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+    #[inline(never)]
+    fn hv_open_fill_frame(
+        &self, inReal: &[f64], startIdx: usize, optInTimePeriod: i32, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<HvStream, RetCode> {
+        let historyLen: usize = inReal.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut shift: f64 = 0.0_f64;
@@ -733,7 +1041,8 @@ impl Core {
                 periodTotal1 -= dev;
                 periodTotal2 -= dev * dev;
             }
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
+            outReal[outIdx] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
+            outIdx += 1;
             i += 1;
             if !(i <= endIdx) { break; }
         }
@@ -772,7 +1081,7 @@ impl Core {
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
-            cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal,
             #[cfg(target_arch = "aarch64")]

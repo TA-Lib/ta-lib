@@ -110,54 +110,56 @@ fn csharp_output_writes_are_stride_scaled() {
 }
 
 // ---------------------------------------------------------------------------
-// Split candlestick openers
+// Split openers
 // ---------------------------------------------------------------------------
 
-/// Every streaming candlestick: its C# base name and stream section.
-fn candlestick_sections() -> Vec<(String, String)> {
-    let mut names: Vec<String> = common::discover_indicators()
+/// Every streaming function `keep` takes: its C# base name and stream section.
+fn stream_sections(keep: impl Fn(&ir::FuncDef) -> bool) -> Vec<(ir::FuncDef, String, String)> {
+    common::discover_indicators()
         .into_iter()
-        .filter(|n| {
-            let (func, _) = load(n);
-            func.streaming && func.is_candlestick()
-        })
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .map(|n| {
-            let s = section(&n);
-            let at = s.find("private RetCode ").expect("an opener") + "private RetCode ".len();
-            let base = s[at..at + s[at..].find("OpenImpl(").expect("the opener is OpenImpl")].to_string();
-            (base, s)
+        .filter_map(|n| {
+            let (func, _) = load(&n);
+            (func.streaming && keep(&func)).then(|| {
+                let s = section(&n);
+                (func, backends::common::pascal_words(&n.to_uppercase()), s)
+            })
         })
         .collect()
 }
 
+/// Every streaming candlestick: its C# base name and stream section.
+fn candlestick_sections() -> Vec<(String, String)> {
+    stream_sections(ir::FuncDef::is_candlestick).into_iter().map(|(_, base, s)| (base, s)).collect()
+}
+
+/// Every streaming function whose opener splits.
+fn framed_sections() -> Vec<common::Framed> {
+    stream_sections(|_| true)
+        .into_iter()
+        .filter(|(_, base, s)| s.contains(&format!("private RetCode {base}OpenSinkFrame(")))
+        .map(|(func, base, s)| common::Framed::new(&func, base, s))
+        .collect()
+}
+
 #[test]
-fn a_csharp_candlestick_open_internal_calls_its_sink_frame() {
+fn a_csharp_split_open_internal_calls_its_sink_frame() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut single) = (0usize, 0usize);
-    for (base, s) in candlestick_sections() {
-        let open = common::strip_block_comments(&body_of(&s, &format!("private RetCode {base}OpenImpl(")));
+    let framed = framed_sections();
+    for common::Framed { base, section: s, .. } in &framed {
+        let open = common::strip_block_comments(&body_of(s, &format!("private RetCode {base}OpenImpl(")));
         let sink = format!("private RetCode {base}OpenSinkFrame(");
         assert!(!s.contains(&format!("{base}OpenFillFrame(")), "{base}: stride 1 runs the strided body, not a frame");
         assert!(open.contains("* outStride] = "), "{base}: the opener keeps its strided body");
-        if !s.contains(&sink) {
-            single += 1;
-            continue;
-        }
-        framed += 1;
-        let internal = body_of(&s, &format!("Stream {base}OpenInternal("));
+        let internal = body_of(s, &format!("Stream {base}OpenInternal("));
         assert!(
             internal.contains(&format!("{base}OpenSinkFrame(")) && !internal.contains(&format!("{base}OpenImpl(")),
             "{base}OpenInternal opens through the sink frame:\n{internal}"
         );
-        assert!(!common::calls_an_opener(&open, &base), "{base}OpenImpl calls another opener:\n{open}");
+        assert!(!common::calls_an_opener(&open, base), "{base}OpenImpl calls another opener:\n{open}");
         assert!(common::stride_only_scales(&open), "{base}OpenImpl branches on its stride:\n{open}");
-        let frame = common::strip_block_comments(&body_of(&s, &sink));
+        let frame = common::strip_block_comments(&body_of(s, &sink));
         let guard = frame.find("if( startIdx >= historyLen ) {").unwrap_or_else(|| panic!("{base}: no anchor guard:\n{frame}"));
         let head = &frame[..guard];
         assert!(
@@ -170,9 +172,19 @@ fn a_csharp_candlestick_open_internal_calls_its_sink_frame() {
         assert!(frame.contains(checks), "{base}: the sink frame runs other checks than OpenImpl:\n{checks}");
         assert!(!frame.contains("outStride"), "{sink}: the frame has its stride built in");
     }
+    common::assert_split_floor(&framed);
+    let mut single = 0usize;
+    for (base, s) in candlestick_sections() {
+        if s.contains(&format!("private RetCode {base}OpenSinkFrame(")) {
+            continue;
+        }
+        assert!(!s.contains(&format!("{base}OpenFillFrame(")), "{base}: stride 1 runs the strided body, not a frame");
+        let open = common::strip_block_comments(&body_of(&s, &format!("private RetCode {base}OpenImpl(")));
+        assert!(open.contains("* outStride] = "), "{base}: the opener keeps its strided body");
+        single += 1;
+    }
     // The misfits by construction: their decisions assign pattern state.
     assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
-    assert!(framed >= 50, "only {framed} candlestick openers split");
 }
 
 /// The sink frame's history loop is the strided opener's pass with only its
@@ -183,17 +195,13 @@ fn a_csharp_sink_frame_decides_only_the_last_bar() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut loops, mut carried) = (0usize, 0usize, 0usize);
-    for (base, s) in candlestick_sections() {
-        let sink = format!("private RetCode {base}OpenSinkFrame(");
-        if !s.contains(&sink) {
-            continue;
-        }
-        framed += 1;
-        let sink = body_of(&s, &sink);
-        let fill = body_of(&s, &format!("private RetCode {base}OpenImpl("));
+    let framed = framed_sections();
+    let (mut loops, mut carried) = (0usize, 0usize);
+    for common::Framed { base, section: s, out, .. } in &framed {
+        let sink = body_of(s, &format!("private RetCode {base}OpenSinkFrame("));
+        let fill = body_of(s, &format!("private RetCode {base}OpenImpl("));
         let found = common::history_loops(&common::squeezed_lines(&sink));
-        let passes = common::fill_carried(&common::squeezed_lines(&fill), "outInteger");
+        let passes = common::fill_carried(&common::squeezed_lines(&fill), out);
         assert_eq!(
             found.len(),
             sink.matches("outNBElement = outIdx;").count(),
@@ -205,21 +213,29 @@ fn a_csharp_sink_frame_decides_only_the_last_bar() {
             carried += pass.len();
             assert!(history.iter().any(|l| l == "outIdx+=1;"), "{base}: the history loop drops the output count:\n{history:#?}");
             assert_eq!(&common::without_cursor_steps(history), pass, "{base}: the history loop is not the opener's carried pass");
-            common::assert_last_pass(&base, after, pass, "outInteger");
+            common::assert_last_pass(base, after, pass, out);
         }
         assert_eq!(
-            sink.matches("sp.cur_outInteger = outInteger[0];").count(),
+            sink.matches(&format!("sp.cur_{out} = {out}[0];")).count(),
             found.len(),
             "{base}: every region's capture reads the sink"
         );
         assert_eq!(
-            fill.matches("sp.cur_outInteger = outInteger[(outNBElement - 1) * outStride];").count(),
+            fill.matches(&format!("sp.cur_{out} = {out}[(outNBElement - 1) * outStride];")).count(),
             found.len(),
             "{base}: every region's capture reads the caller's last element"
         );
-        assert!(fill.contains("outInteger[outIdx++ * outStride] = "), "{base}: the opener stores at the strided index");
+        assert!(
+            fill.contains(&format!("{out}[outIdx++ * outStride] = ")) || fill.contains(&format!("{out}[outIdx * outStride] = ")),
+            "{base}: the opener stores at the strided index"
+        );
     }
-    assert!(framed >= 50 && loops >= framed && carried >= 2 * loops, "{framed} sink frames, {loops} history loops, {carried} carried lines");
+    common::assert_split_floor(&framed);
+    assert!(
+        loops >= framed.len() && carried >= 2 * loops,
+        "{} sink frames, {loops} history loops, {carried} carried lines",
+        framed.len()
+    );
 }
 
 #[test]

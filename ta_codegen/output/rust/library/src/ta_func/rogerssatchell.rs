@@ -577,8 +577,9 @@ impl Core {
         *outReal
     }
 
-    /// The single whole-history transcription behind [`Core::rogerssatchell_open_internal`]
+    /// The checks behind [`Core::rogerssatchell_open_internal`]
     /// (stride 0, scalar sink) and [`Core::rogerssatchell_open_and_fill`] (stride 1, caller slices).
+    /// Each stride then runs in a frame of its own.
     pub(crate) fn rogerssatchell_open_impl(
         &self, inOpen: &[f64], inHigh: &[f64], inLow: &[f64], inClose: &[f64], startIdx: usize, mut optInTimePeriod: i32, mut optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
     ) -> Result<RogerssatchellStream, RetCode> {
@@ -604,6 +605,261 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        if outStride == 0 {
+            self.rogerssatchell_open_sink_frame(inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal)
+        } else {
+            self.rogerssatchell_open_fill_frame(inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal)
+        }
+    }
+
+    /// Every bar but the last carries the state alone; the last is decided once.
+    #[inline(never)]
+    fn rogerssatchell_open_sink_frame(
+        &self, inOpen: &[f64], inHigh: &[f64], inLow: &[f64], inClose: &[f64], startIdx: usize, optInTimePeriod: i32, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<RogerssatchellStream, RetCode> {
+        let historyLen: usize = inOpen.len();
+        let endIdx: usize = historyLen - 1;
+        let mut startIdx = startIdx;
+        let mut o: f64 = 0.0_f64;
+        let mut h: f64 = 0.0_f64;
+        let mut l: f64 = 0.0_f64;
+        let mut c: f64 = 0.0_f64;
+        let mut p1: f64 = 0.0_f64;
+        let mut p2: f64 = 0.0_f64;
+        let mut term: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut windowTotal: f64 = 0.0_f64;
+        let mut windowMagnitude: f64 = 0.0_f64;
+        let mut peakTotal: f64 = 0.0_f64;
+        let mut sqrtA: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut barsSinceRebuild: usize = 0_usize;
+        let mut termRing: Vec<f64> = Vec::new();
+        let mut termRing_Idx: usize = 0;
+        let mut maxIdx_termRing: usize = 31;
+        // Each bar's term costs four logarithms, so it is computed once and kept
+        // until it leaves the window. That also makes outReal safe to alias any
+        // input: a bar is never read again once it has been consumed.
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        termRing = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_termRing = (optInTimePeriod as usize) - 1;
+        termRing_Idx = 0;
+        // Rogers and Satchell, The Annals of Applied Probability 1(4):504-512 (1991),
+        // eq. (2): with the log price measured from the bar's open, S1 = ln(H/O),
+        // I1 = ln(L/O) and X1 = ln(C/O), one bar's estimate of its variance is
+        // S1(S1 - X1) + I1(I1 - X1) = ln(H/C)ln(H/O) + ln(L/C)ln(L/O), unbiased
+        // whatever the drift. The window mean, the root and the annual scale are
+        // convention, not the paper's.
+        //
+        // Keep sqrt(A) a separate factor applied last: A = 1.0 is then an exact
+        // identity and the annualised output is exactly sqrt(A) times the per-bar
+        // one. Folding A under the root moves both by an ulp.
+        sqrtA = optInAnnualization.sqrt();
+        periodTotal = 0.0;
+        // for( j = startIdx - nbInitialElementNeeded; j < startIdx; j += 1 )
+        j = startIdx - nbInitialElementNeeded;
+        while j < startIdx {
+            // Keep the two products separate statements. As one expression the
+            // first product is fused into the add, which changes the values and
+            // breaks bit equality with the same estimator composed from LN, DIV,
+            // MULT, ADD and SUM.
+            //
+            // A bar with any price at or below zero contributes a 0.0 term and
+            // still counts toward the window. The test is exact, not a band, so a
+            // small-unit quote is not zeroed.
+            o = inOpen[j];
+            h = inHigh[j];
+            l = inLow[j];
+            c = inClose[j];
+            if o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 {
+                p1 = (h / c).ln() * (h / o).ln();
+                p2 = (l / c).ln() * (l / o).ln();
+                term = p1 + p2;
+            } else {
+                term = 0.0;
+            }
+            termRing[termRing_Idx] = term;
+            periodTotal += term;
+            termRing_Idx += 1;
+            if termRing_Idx > maxIdx_termRing { termRing_Idx = 0; }
+            j += 1;
+        }
+        i = startIdx;
+        outIdx = 0;
+        barsSinceRebuild = (32 * optInTimePeriod) as usize;
+        peakTotal = periodTotal.abs();
+        while i < endIdx {
+            o = inOpen[i];
+            h = inHigh[i];
+            l = inLow[i];
+            c = inClose[i];
+            if o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 {
+                p1 = (h / c).ln() * (h / o).ln();
+                p2 = (l / c).ln() * (l / o).ln();
+                term = p1 + p2;
+            } else {
+                term = 0.0;
+            }
+            // Add, publish, subtract: the slot written here was taken out of the
+            // sum at the end of the previous bar, and the advance lands on the
+            // oldest term, the one that leaves next.
+            termRing[termRing_Idx] = term;
+            periodTotal += term;
+            windowTotal = periodTotal;
+            windowMagnitude = windowTotal.abs();
+            peakTotal = if windowMagnitude > peakTotal { windowMagnitude } else { peakTotal };
+            termRing_Idx += 1;
+            if termRing_Idx > maxIdx_termRing { termRing_Idx = 0; }
+            periodTotal -= termRing[termRing_Idx];
+            // A running sum carries rounding at the scale of the largest window it
+            // has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+            // that peak, and at least every 32 windows. Compare against the peak,
+            // not the current sum: after a quiet stretch arrives the current sum
+            // can be nothing but that rounding, of either sign, where a fresh sum
+            // of an all-flat window is exactly 0.0.
+            //
+            // Compare magnitudes. A window holding a bar whose high or low sits
+            // inside its open and close can sum below zero, and a signed test
+            // would then rebuild on every bar for as long as it does.
+            //
+            // Sum oldest first, so the rebuilt value is the one a fresh pass over
+            // the bars gives.
+            barsSinceRebuild -= 1;
+            if windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 {
+                barsSinceRebuild = (32 * optInTimePeriod) as usize;
+                windowTotal = 0.0;
+                j = termRing_Idx;
+                if j < (optInTimePeriod as usize) {
+                    let _wn: usize = (optInTimePeriod as usize) - j;
+                    let _w0 = &termRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        windowTotal += _w0[_wk];
+                    }
+                }
+                j = 0;
+                if j < termRing_Idx {
+                    let _wn: usize = termRing_Idx - j;
+                    let _w0 = &termRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        windowTotal += _w0[_wk];
+                        j += 1;
+                    }
+                }
+                peakTotal = windowTotal.abs();
+                periodTotal = windowTotal;
+                periodTotal -= termRing[termRing_Idx];
+            }
+            outIdx += 1;
+            i += 1;
+        }
+        o = inOpen[i];
+        h = inHigh[i];
+        l = inLow[i];
+        c = inClose[i];
+        if o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 {
+            p1 = (h / c).ln() * (h / o).ln();
+            p2 = (l / c).ln() * (l / o).ln();
+            term = p1 + p2;
+        } else {
+            term = 0.0;
+        }
+        // Add, publish, subtract: the slot written here was taken out of the
+        // sum at the end of the previous bar, and the advance lands on the
+        // oldest term, the one that leaves next.
+        termRing[termRing_Idx] = term;
+        periodTotal += term;
+        windowTotal = periodTotal;
+        windowMagnitude = windowTotal.abs();
+        peakTotal = if windowMagnitude > peakTotal { windowMagnitude } else { peakTotal };
+        termRing_Idx += 1;
+        if termRing_Idx > maxIdx_termRing { termRing_Idx = 0; }
+        periodTotal -= termRing[termRing_Idx];
+        // A running sum carries rounding at the scale of the largest window it
+        // has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+        // that peak, and at least every 32 windows. Compare against the peak,
+        // not the current sum: after a quiet stretch arrives the current sum
+        // can be nothing but that rounding, of either sign, where a fresh sum
+        // of an all-flat window is exactly 0.0.
+        //
+        // Compare magnitudes. A window holding a bar whose high or low sits
+        // inside its open and close can sum below zero, and a signed test
+        // would then rebuild on every bar for as long as it does.
+        //
+        // Sum oldest first, so the rebuilt value is the one a fresh pass over
+        // the bars gives.
+        barsSinceRebuild -= 1;
+        if windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 {
+            barsSinceRebuild = (32 * optInTimePeriod) as usize;
+            windowTotal = 0.0;
+            j = termRing_Idx;
+            if j < (optInTimePeriod as usize) {
+                let _wn: usize = (optInTimePeriod as usize) - j;
+                let _w0 = &termRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    windowTotal += _w0[_wk];
+                }
+            }
+            j = 0;
+            if j < termRing_Idx {
+                let _wn: usize = termRing_Idx - j;
+                let _w0 = &termRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    windowTotal += _w0[_wk];
+                }
+            }
+            peakTotal = windowTotal.abs();
+            periodTotal = windowTotal;
+            periodTotal -= termRing[termRing_Idx];
+        }
+        // Divide, then root, then scale. A sum at or below zero answers 0.0
+        // instead of reaching the root: only a bar whose high or low sits
+        // strictly inside its open and close can make a fresh sum negative,
+        // and the estimator is not defined on such a bar.
+        if windowTotal > 0.0 {
+            outReal[0] = sqrtA * (windowTotal / (optInTimePeriod as f64)).sqrt();
+        } else {
+            outReal[0] = 0.0;
+        }
+        outIdx = outIdx + 1;
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+
+        // Capture the live batch state into the handle.
+        let cbSize_termRing: usize = maxIdx_termRing + 1;
+        if cbSize_termRing > historyLen + 1 {
+            return Err(RetCode::InternalError);
+        }
+        let state = RogerssatchellStreamState {
+            optInTimePeriod,
+            periodTotal,
+            peakTotal,
+            sqrtA,
+            barsSinceRebuild,
+            termRing_Idx,
+            maxIdx_termRing,
+            cur_outReal: outReal[0],
+            cb_termRing: termRing,
+        };
+        Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+    #[inline(never)]
+    fn rogerssatchell_open_fill_frame(
+        &self, inOpen: &[f64], inHigh: &[f64], inLow: &[f64], inClose: &[f64], startIdx: usize, optInTimePeriod: i32, optInAnnualization: f64, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64],
+    ) -> Result<RogerssatchellStream, RetCode> {
+        let historyLen: usize = inOpen.len();
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut o: f64 = 0.0_f64;
@@ -726,17 +982,22 @@ impl Core {
             if windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 {
                 barsSinceRebuild = (32 * optInTimePeriod) as usize;
                 windowTotal = 0.0;
-                // for( j = termRing_Idx; j < ((optInTimePeriod) as usize); j += 1 )
                 j = termRing_Idx;
-                while j < (optInTimePeriod as usize) {
-                    windowTotal += termRing[j];
-                    j += 1;
+                if j < (optInTimePeriod as usize) {
+                    let _wn: usize = (optInTimePeriod as usize) - j;
+                    let _w0 = &termRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        windowTotal += _w0[_wk];
+                    }
                 }
-                // for( j = 0; j < termRing_Idx; j += 1 )
                 j = 0;
-                while j < termRing_Idx {
-                    windowTotal += termRing[j];
-                    j += 1;
+                if j < termRing_Idx {
+                    let _wn: usize = termRing_Idx - j;
+                    let _w0 = &termRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        windowTotal += _w0[_wk];
+                        j += 1;
+                    }
                 }
                 peakTotal = windowTotal.abs();
                 periodTotal = windowTotal;
@@ -747,9 +1008,9 @@ impl Core {
             // strictly inside its open and close can make a fresh sum negative,
             // and the estimator is not defined on such a bar.
             if windowTotal > 0.0 {
-                outReal[outIdx * outStride] = sqrtA * (windowTotal / (optInTimePeriod as f64)).sqrt();
+                outReal[outIdx] = sqrtA * (windowTotal / (optInTimePeriod as f64)).sqrt();
             } else {
-                outReal[outIdx * outStride] = 0.0;
+                outReal[outIdx] = 0.0;
             }
             outIdx = outIdx + 1;
             i += 1;
@@ -771,7 +1032,7 @@ impl Core {
             barsSinceRebuild,
             termRing_Idx,
             maxIdx_termRing,
-            cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            cur_outReal: outReal[*outNBElement - 1],
             cb_termRing: termRing,
         };
         Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })

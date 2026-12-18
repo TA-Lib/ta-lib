@@ -129,7 +129,7 @@ fn ts_output_writes_are_stride_scaled() {
 }
 
 // ---------------------------------------------------------------------------
-// Split candlestick openers
+// Split openers
 // ---------------------------------------------------------------------------
 
 /// Every streaming candlestick: its module's camelCase base and stream section.
@@ -144,35 +144,43 @@ fn candlestick_sections() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every streaming function whose opener splits, by its camelCase base.
+fn framed_sections() -> Vec<common::Framed> {
+    streaming_funcs()
+        .into_iter()
+        .filter_map(|name| {
+            let base = backends::common::camel_words(&name.to_uppercase());
+            let s = section(&name);
+            s.contains(&format!("\nfunction {base}OpenSinkFrame("))
+                .then(|| common::Framed::new(&load(&name).0, base, s))
+        })
+        .collect()
+}
+
 fn opens_a_loop(line: &str) -> bool {
     let t = line.trim_start();
     t.starts_with("while (") || t.starts_with("for (") || t == "do {"
 }
 
 #[test]
-fn a_ts_candlestick_open_internal_calls_its_sink_frame() {
+fn a_ts_split_open_internal_calls_its_sink_frame() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut single) = (0usize, 0usize);
-    for (name, s) in candlestick_sections() {
+    let framed = framed_sections();
+    for common::Framed { base: name, section: s, out, .. } in &framed {
         let sink = format!("\nfunction {name}OpenSinkFrame(");
-        let open = body_of(&s, &format!("\nfunction {name}OpenImpl("));
+        let open = body_of(s, &format!("\nfunction {name}OpenImpl("));
         assert!(!s.contains(&format!("{name}OpenFillFrame(")), "{name}: stride 1 runs the strided body, not a frame");
         assert!(open.contains(" * outStride) | 0)] = "), "{name}: the opener keeps its strided body");
-        if !s.contains(&sink) {
-            single += 1;
-            continue;
-        }
-        framed += 1;
-        let internal = body_of(&s, &format!("export function {name}OpenInternal("));
+        let internal = body_of(s, &format!("export function {name}OpenInternal("));
         assert!(
             internal.contains(&format!("{name}OpenSinkFrame(")) && !internal.contains(&format!("{name}OpenImpl(")),
             "{name}OpenInternal opens through the sink frame:\n{internal}"
         );
-        assert!(!common::calls_an_opener(&open, &name), "{name}OpenImpl calls another opener:\n{open}");
+        assert!(!common::calls_an_opener(&open, name), "{name}OpenImpl calls another opener:\n{open}");
         assert!(common::stride_only_scales(&open), "{name}OpenImpl branches on its stride:\n{open}");
-        let frame = body_of(&s, &sink);
+        let frame = body_of(s, &sink);
         let guard = frame.find("if (startIdx >= historyLen) {").unwrap_or_else(|| panic!("{name}: no anchor guard:\n{frame}"));
         assert!(!frame[..guard].lines().any(opens_a_loop), "{name}: the sink frame loops before its anchor guard:\n{frame}");
         let from = open.find("const historyLen").expect("history length");
@@ -180,19 +188,64 @@ fn a_ts_candlestick_open_internal_calls_its_sink_frame() {
         let checks = &open[from..at + open[at..].find("}\n").expect("guard closes") + 2];
         assert!(frame.contains(checks), "{name}: the sink frame runs other checks than OpenImpl:\n{checks}");
         assert!(!s.contains(&format!("export function {name}OpenSinkFrame(")), "{name}: the sink frame is exported");
-        assert!(!signature_of(&s, &sink).contains("outStride"), "{name}: the sink frame takes a stride");
+        assert!(!signature_of(s, &sink).contains("outStride"), "{name}: the sink frame takes a stride");
         assert!(!frame.contains("outStride"), "{name}: the sink frame has its stride built in");
         let regions = open.matches("outNBElement.value = outIdx;").count();
         assert!(regions > 0, "{name}: the opener has no region");
         assert_eq!(
-            open.matches("sp.cur_outInteger = outInteger[(outNBElement.value - 1) * outStride];").count(),
+            open.matches(&format!("sp.cur_{out} = {out}[(outNBElement.value - 1) * outStride];")).count(),
             regions,
             "{name}: every region's capture reads the caller's last element:\n{open}"
         );
     }
+    common::assert_split_floor(&framed);
+    let mut single = 0usize;
+    for (name, s) in candlestick_sections() {
+        if s.contains(&format!("\nfunction {name}OpenSinkFrame(")) {
+            continue;
+        }
+        assert!(!s.contains(&format!("{name}OpenFillFrame(")), "{name}: stride 1 runs the strided body, not a frame");
+        let open = body_of(&s, &format!("\nfunction {name}OpenImpl("));
+        assert!(open.contains(" * outStride) | 0)] = "), "{name}: the opener keeps its strided body");
+        single += 1;
+    }
     // The misfits by construction: their decisions assign pattern state.
     assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
-    assert!(framed >= 50, "only {framed} candlestick openers split");
+}
+
+/// Squeezed lines of `body` with each inlined fused site written as its
+/// `fma(a,b,c)` call: a site inside a loop is inlined, outside every loop a
+/// call, so a sink frame's last pass spells its opener's loop sites as calls.
+fn fma_sites_as_calls(body: &str) -> Vec<String> {
+    let temp = regex::Regex::new(r"^let(_fma\d+):number;$").unwrap();
+    let mut out: Vec<String> = Vec::new();
+    let mut sites: Vec<(regex::Regex, String)> = Vec::new();
+    let mut lines = common::squeezed_lines(body).into_iter();
+    while let Some(line) = lines.next() {
+        let Some(rest) = line.strip_prefix("const_a:number=") else {
+            out.push(sites.iter().fold(line, |l, (name, call)| name.replace_all(&l, call.as_str()).into_owned()));
+            continue;
+        };
+        assert_eq!(out.pop().as_deref(), Some("{"), "an inlined site opens a block");
+        let (a, rest) = rest.strip_suffix(';').and_then(|r| r.split_once(",_b:number=")).expect("_b follows _a");
+        let (b, c) = rest.split_once(",_c:number=").expect("_c follows _b");
+        let call = format!("fma({a},{b},{c})");
+        let (mut depth, mut target) = (1isize, None);
+        while depth > 0 {
+            let l = lines.next().expect("an inlined site's block closes");
+            depth += l.matches('{').count().cast_signed() - l.matches('}').count().cast_signed();
+            target = target.or_else(|| l.split_once("=_w&&").map(|(t, _)| t.to_string()));
+        }
+        let target = target.expect("an inlined site assigns its result");
+        match out.last().and_then(|l| temp.captures(l)).map(|t| t[1].to_string()) {
+            Some(name) if name == target => {
+                out.pop();
+                sites.push((regex::Regex::new(&format!(r"{name}\b")).unwrap(), call));
+            }
+            _ => out.push(format!("{target}={call};")),
+        }
+    }
+    out
 }
 
 /// The sink frame's history loop is the strided opener's pass with only its
@@ -203,33 +256,38 @@ fn a_ts_sink_frame_decides_only_the_last_bar() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut loops, mut carried) = (0usize, 0usize, 0usize);
-    for (name, s) in candlestick_sections() {
-        let head = format!("\nfunction {name}OpenSinkFrame(");
-        if !s.contains(&head) {
-            continue;
-        }
-        framed += 1;
-        let sink = body_of(&s, &head);
-        let fill = body_of(&s, &format!("\nfunction {name}OpenImpl("));
-        let found = common::history_loops(&common::squeezed_lines(&sink));
-        let passes = common::fill_carried(&common::squeezed_lines(&fill), "outInteger");
-        assert_eq!(found.len(), sink.matches("/* All done.").count(), "{name}: one loop over the history per region:\n{sink}");
+    let framed = framed_sections();
+    let (mut loops, mut carried) = (0usize, 0usize);
+    for common::Framed { base: name, section: s, out, .. } in &framed {
+        let sink = body_of(s, &format!("\nfunction {name}OpenSinkFrame("));
+        let fill = body_of(s, &format!("\nfunction {name}OpenImpl("));
+        let found = common::history_loops(&fma_sites_as_calls(&sink));
+        let passes = common::fill_carried(&fma_sites_as_calls(&fill), out);
+        assert_eq!(
+            found.len(),
+            sink.matches("outNBElement.value = outIdx;").count(),
+            "{name}: one loop over the history per region:\n{sink}"
+        );
         assert_eq!(found.len(), passes.len(), "{name}: a history loop per storing loop of the opener");
         for ((history, after), pass) in found.iter().zip(&passes) {
             loops += 1;
             carried += pass.len();
             assert!(history.iter().any(|l| l == "outIdx+=1;"), "{name}: the history loop drops the output count:\n{history:#?}");
             assert_eq!(&common::without_cursor_steps(history), pass, "{name}: the history loop is not the opener's carried pass");
-            common::assert_last_pass(&name, after, pass, "outInteger");
+            common::assert_last_pass(name, after, pass, out);
         }
         assert_eq!(
-            sink.matches("sp.cur_outInteger = outInteger[0];").count(),
+            sink.matches(&format!("sp.cur_{out} = {out}[0];")).count(),
             found.len(),
             "{name}: every region's capture reads the sink"
         );
     }
-    assert!(framed >= 50 && loops >= framed && carried >= 2 * loops, "{framed} sink frames, {loops} history loops, {carried} carried lines");
+    common::assert_split_floor(&framed);
+    assert!(
+        loops >= framed.len() && carried >= 2 * loops,
+        "{} sink frames, {loops} history loops, {carried} carried lines",
+        framed.len()
+    );
 }
 
 #[test]
@@ -368,26 +426,33 @@ fn the_stream_fuses_where_java_s_does() {
         format!("{}{}", &s[..start], &s[end..])
     };
     // A sink frame repeats its opener's sites, some of them twice: it is held
-    // to the opener's set of fused expressions and left out of the count.
+    // to the opener's set of fused expressions and left out of the count. A
+    // site outside every loop is a call, inside one an inlined fast path: both
+    // count as `fma(a, b, c)`.
     let fused_set = |s: &str| -> BTreeSet<String> {
         let mut out = BTreeSet::new();
-        for needle in ["fma(", "fmaSlow("] {
-            for (i, _) in s.match_indices(needle) {
-                if s[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
-                    continue;
-                }
-                let mut depth = 0usize;
-                let end = s[i..]
-                    .char_indices()
-                    .find(|&(_, c)| {
-                        depth += usize::from(c == '(');
-                        depth -= usize::from(c == ')');
-                        c == ')' && depth == 0
-                    })
-                    .expect("a call closes")
-                    .0;
-                out.insert(s[i..=i + end].to_string());
+        for line in s.lines() {
+            let Some(rest) = line.trim_start().strip_prefix("const _a: number = ") else { continue };
+            let rest = rest.strip_suffix(';').expect("an inlined site's operands end its line");
+            let (a, rest) = rest.split_once(", _b: number = ").expect("_b follows _a");
+            let (b, c) = rest.split_once(", _c: number = ").expect("_c follows _b");
+            out.insert(format!("fma({a}, {b}, {c})"));
+        }
+        for (i, _) in s.match_indices("fma(") {
+            if s[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                continue;
             }
+            let mut depth = 0usize;
+            let end = s[i..]
+                .char_indices()
+                .find(|&(_, c)| {
+                    depth += usize::from(c == '(');
+                    depth -= usize::from(c == ')');
+                    c == ')' && depth == 0
+                })
+                .expect("a call closes")
+                .0;
+            out.insert(s[i..=i + end].to_string());
         }
         out
     };

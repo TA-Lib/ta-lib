@@ -1210,6 +1210,325 @@ public partial class Core
       return RetCode.Success;
    }
 
+   private RetCode MedianOpenSinkFrame( MedianStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
+   {
+      outBegIdx = 0;
+      outNBElement = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
+      int lo = 0;
+      int hi = 0;
+      int mid = 0;
+      double[] ring = [];
+      int ring_Idx = 0;
+      int maxIdx_ring = 0;
+      double[] sorted = [];
+      int sorted_Idx = 0;
+      int maxIdx_sorted = 0;
+      int historyLen = inReal.Length;
+      int endIdx = historyLen - 1;
+      if( historyLen > IndexMax + 1 ) {
+         return RetCode.OutOfRangeEndIndex;
+      }
+      if( optInTimePeriod == int.MinValue ) {
+         optInTimePeriod = 30;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BadParam;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory;
+      }
+      /* The window is carried twice: "ring" by age, "sorted" by value. */
+      lookbackTotal = optInTimePeriod - 1;
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      ring = new double[optInTimePeriod];
+      maxIdx_ring = (optInTimePeriod)-1;
+      ring_Idx = 0;
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      sorted = new double[optInTimePeriod];
+      maxIdx_sorted = (optInTimePeriod)-1;
+      sorted_Idx = 0;
+      /* Never read: set so two handles opened over the same bars hold the same
+       * state.
+       */
+      sorted[lookbackTotal] = 0.0;
+      /* The two central ordinals, zero-based; the same slot at odd n. */
+      lowerIdx = (optInTimePeriod - 1) / 2;
+      upperIdx = optInTimePeriod / 2;
+      nbSorted = 0;
+      i = startIdx - lookbackTotal;
+      while( i < startIdx ) {
+         newValue = inReal[i];
+         if( lookbackTotal < 128 ) {
+            j = nbSorted;
+            while( j > 0 && sorted[j - 1] > newValue ) {
+               sorted[j] = sorted[j - 1];
+               j -= 1;
+            }
+         } else {
+            lo = 0;
+            hi = nbSorted;
+            while( lo < hi ) {
+               mid = (lo + hi) / 2;
+               if( sorted[mid] <= newValue ) {
+                  lo = mid + 1;
+               } else {
+                  hi = mid;
+               }
+            }
+            j = nbSorted;
+            while( j > lo ) {
+               sorted[j] = sorted[j - 1];
+               j -= 1;
+            }
+         }
+         sorted[j] = newValue;
+         nbSorted += 1;
+         ring[ring_Idx] = newValue;
+         i += 1;
+         ring_Idx++;
+         if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+      }
+      /* Both scratch buffers hold copies and inReal is never read below i, so
+       * inReal and outReal may be the same buffer.
+       *
+       * Every buffer store sits BELOW the output store: deriving the whole answer
+       * read-only above it is what lets the streaming peek frame drop the state
+       * update.
+       *
+       * Below 128 values a linear scan beats a binary search: one mispredicted
+       * loop exit costs less than log2(n) unpredictable halvings.
+       */
+      outIdx = 0;
+      while( i < endIdx ) {
+         newValue = inReal[i];
+         /* pos counts the retained values <= newValue, so the full window is
+          * sorted[0..pos-1], newValue, sorted[pos..].
+          */
+         if( lookbackTotal < 128 ) {
+            pos = 0;
+            while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+               pos += 1;
+            }
+         } else {
+            lo = 0;
+            hi = lookbackTotal;
+            while( lo < hi ) {
+               mid = (lo + hi) / 2;
+               if( sorted[mid] <= newValue ) {
+                  lo = mid + 1;
+               } else {
+                  hi = mid;
+               }
+            }
+            pos = lo;
+         }
+         if( lowerIdx < pos ) {
+            lower = sorted[lowerIdx];
+         } else if( lowerIdx == pos ) {
+            lower = newValue;
+         } else {
+            lower = sorted[lowerIdx - 1];
+         }
+         if( upperIdx < pos ) {
+            upper = sorted[upperIdx];
+         } else if( upperIdx == pos ) {
+            upper = newValue;
+         } else {
+            upper = sorted[upperIdx - 1];
+         }
+         /* At odd n both reads are one value; averaging it would overflow above
+          * DBL_MAX/2.
+          */
+         if( lowerIdx == upperIdx ) {
+            result = lower;
+         } else {
+            result = (lower + upper) / 2.0;
+         }
+         outIdx += 1;
+         ring[ring_Idx] = newValue;
+         ring_Idx++;
+         if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+         oldValue = ring[ring_Idx];
+         /* j is the first retained value >= oldValue. Keep every run of equal
+          * values in age order (newValue goes after its equals, as above): the
+          * oldest of a run is then the departing value bit for bit, which is what
+          * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+          * no value but flips the sign of some zero outputs.
+          */
+         if( lookbackTotal < 128 ) {
+            j = 0;
+            while( j < lookbackTotal && sorted[j] < oldValue ) {
+               j += 1;
+            }
+         } else {
+            lo = 0;
+            hi = lookbackTotal;
+            while( lo < hi ) {
+               mid = (lo + hi) / 2;
+               if( sorted[mid] < oldValue ) {
+                  lo = mid + 1;
+               } else {
+                  hi = mid;
+               }
+            }
+            j = lo;
+         }
+         /* Evict oldValue and place newValue with one shift of the slots between
+          * them.
+          */
+         if( j < pos ) {
+            while( j < pos - 1 ) {
+               sorted[j] = sorted[j + 1];
+               j += 1;
+            }
+            sorted[pos - 1] = newValue;
+         } else {
+            while( j > pos ) {
+               sorted[j] = sorted[j - 1];
+               j -= 1;
+            }
+            sorted[pos] = newValue;
+         }
+         i += 1;
+      }
+      newValue = inReal[i];
+      /* pos counts the retained values <= newValue, so the full window is
+       * sorted[0..pos-1], newValue, sorted[pos..].
+       */
+      if( lookbackTotal < 128 ) {
+         pos = 0;
+         while( pos < lookbackTotal && sorted[pos] <= newValue ) {
+            pos += 1;
+         }
+      } else {
+         lo = 0;
+         hi = lookbackTotal;
+         while( lo < hi ) {
+            mid = (lo + hi) / 2;
+            if( sorted[mid] <= newValue ) {
+               lo = mid + 1;
+            } else {
+               hi = mid;
+            }
+         }
+         pos = lo;
+      }
+      if( lowerIdx < pos ) {
+         lower = sorted[lowerIdx];
+      } else if( lowerIdx == pos ) {
+         lower = newValue;
+      } else {
+         lower = sorted[lowerIdx - 1];
+      }
+      if( upperIdx < pos ) {
+         upper = sorted[upperIdx];
+      } else if( upperIdx == pos ) {
+         upper = newValue;
+      } else {
+         upper = sorted[upperIdx - 1];
+      }
+      /* At odd n both reads are one value; averaging it would overflow above
+       * DBL_MAX/2.
+       */
+      if( lowerIdx == upperIdx ) {
+         result = lower;
+      } else {
+         result = (lower + upper) / 2.0;
+      }
+      outReal[0] = result;
+      outIdx += 1;
+      ring[ring_Idx] = newValue;
+      ring_Idx++;
+      if( ring_Idx > maxIdx_ring ) { ring_Idx = 0; }
+      oldValue = ring[ring_Idx];
+      /* j is the first retained value >= oldValue. Keep every run of equal
+       * values in age order (newValue goes after its equals, as above): the
+       * oldest of a run is then the departing value bit for bit, which is what
+       * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+       * no value but flips the sign of some zero outputs.
+       */
+      if( lookbackTotal < 128 ) {
+         j = 0;
+         while( j < lookbackTotal && sorted[j] < oldValue ) {
+            j += 1;
+         }
+      } else {
+         lo = 0;
+         hi = lookbackTotal;
+         while( lo < hi ) {
+            mid = (lo + hi) / 2;
+            if( sorted[mid] < oldValue ) {
+               lo = mid + 1;
+            } else {
+               hi = mid;
+            }
+         }
+         j = lo;
+      }
+      /* Evict oldValue and place newValue with one shift of the slots between
+       * them.
+       */
+      if( j < pos ) {
+         while( j < pos - 1 ) {
+            sorted[j] = sorted[j + 1];
+            j += 1;
+         }
+         sorted[pos - 1] = newValue;
+      } else {
+         while( j > pos ) {
+            sorted[j] = sorted[j - 1];
+            j -= 1;
+         }
+         sorted[pos] = newValue;
+      }
+      i += 1;
+      outNBElement = outIdx;
+      outBegIdx = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capCb_ring = maxIdx_ring + 1;
+      if( capCb_ring > historyLen + 1 ) {
+         return RetCode.InternalError;
+      }
+      int capCb_sorted = maxIdx_sorted + 1;
+      if( capCb_sorted > historyLen + 1 ) {
+         return RetCode.InternalError;
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.lookbackTotal = lookbackTotal;
+      sp.lowerIdx = lowerIdx;
+      sp.upperIdx = upperIdx;
+      sp.ring_Idx = ring_Idx;
+      sp.maxIdx_ring = maxIdx_ring;
+      sp.sorted_Idx = sorted_Idx;
+      sp.maxIdx_sorted = maxIdx_sorted;
+      sp.cb_ring = ring;
+      sp.cb_sorted = sorted;
+      sp.cur_outReal = outReal[0];
+      return RetCode.Success;
+   }
+
    /* MedianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MedianStream MedianOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
@@ -1231,7 +1550,7 @@ public partial class Core
    {
       MedianStream sp = new MedianStream(this);
       double[] sink_outReal = new double[1];
-      RetCode retCode = MedianOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
+      RetCode retCode = MedianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
       if( retCode == RetCode.Success ) {

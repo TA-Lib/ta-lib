@@ -907,6 +907,330 @@ func (c *Core) sortinoOpenImpl(sp *SORTINOStream, inReal []float64, startIdx, op
 	return Success
 }
 
+func (c *Core) sortinoOpenSinkFrame(sp *SORTINOStream, inReal []float64, startIdx, optInTimePeriod int32, optInMAR, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var periodTotal float64
+	var downTotal float64
+	var absTotal float64
+	var peakDown float64
+	var peakAbs float64
+	var windowTotal float64
+	var windowDown float64
+	var windowAbs float64
+	var price float64
+	var prevPrice float64
+	var trailingPrevPrice float64
+	var windowPrevPrice float64
+	var ret float64
+	var dev float64
+	var invPeriod float64
+	var sqrtAnnual float64
+	var excess float64
+	var ratio float64
+	var i int32
+	var j int32
+	var outIdx int32
+	var trailingIdx int32
+	var windowStart int32
+	var barsSinceReseed int32
+	var nbBelow int32
+	var nbAbove int32
+	var windowBelow int32
+	var windowAbove int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 20
+	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+		return BadParam
+	}
+	if optInMAR == RealDefault {
+		optInMAR = 0.0
+	} else if !(optInMAR >= RealMin && optInMAR <= RealMax) {
+		return BadParam
+	}
+	if optInAnnualization == RealDefault {
+		optInAnnualization = 252.0
+	} else if !(optInAnnualization >= 0e0 && optInAnnualization <= RealMax) {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if startIdx < optInTimePeriod {
+		startIdx = optInTimePeriod
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	invPeriod = 1.0 / float64(optInTimePeriod)
+	sqrtAnnual = math.Sqrt(optInAnnualization)
+	trailingIdx = startIdx - optInTimePeriod
+	prevPrice = inReal[trailingIdx]
+	periodTotal = 0.0
+	downTotal = 0.0
+	absTotal = 0.0
+	nbBelow = 0
+	nbAbove = 0
+	for j = trailingIdx + 1; j < startIdx; j += 1 {
+		price = inReal[j]
+		ret = 0.0
+		if prevPrice != 0.0 {
+			ret = (price - prevPrice) / prevPrice
+		}
+		prevPrice = price
+		periodTotal += ret
+		absTotal += math.Abs(ret)
+		dev = ret - optInMAR
+		if dev < 0.0 {
+			downTotal += float64(dev * dev)
+			nbBelow += 1
+		} else if dev > 0.0 {
+			nbAbove += 1
+		}
+	}
+	i = startIdx
+	outIdx = 0
+	barsSinceReseed = 32 * optInTimePeriod
+	peakDown = downTotal
+	peakAbs = absTotal
+	for i < endIdx {
+		price = inReal[i]
+		ret = 0.0
+		if prevPrice != 0.0 {
+			ret = (price - prevPrice) / prevPrice
+		}
+		prevPrice = price
+		periodTotal += ret
+		absTotal += math.Abs(ret)
+		dev = ret - optInMAR
+		if dev < 0.0 {
+			downTotal += float64(dev * dev)
+			nbBelow += 1
+		} else if dev > 0.0 {
+			nbAbove += 1
+		}
+		var _T9 float64
+		if downTotal > peakDown {
+			_T9 = downTotal
+		} else {
+			_T9 = peakDown
+		}
+		peakDown = _T9
+		var _T10 float64
+		if absTotal > peakAbs {
+			_T10 = absTotal
+		} else {
+			_T10 = peakAbs
+		}
+		peakAbs = _T10
+		windowTotal = periodTotal
+		windowDown = downTotal
+		windowAbs = absTotal
+		windowBelow = nbBelow
+		windowAbove = nbAbove
+		trailingPrevPrice = inReal[trailingIdx]
+		trailingIdx += 1
+		price = inReal[trailingIdx]
+		ret = 0.0
+		if trailingPrevPrice != 0.0 {
+			ret = (price - trailingPrevPrice) / trailingPrevPrice
+		}
+		periodTotal -= ret
+		absTotal -= math.Abs(ret)
+		dev = ret - optInMAR
+		if dev < 0.0 {
+			downTotal -= float64(dev * dev)
+			nbBelow -= 1
+		} else if dev > 0.0 {
+			nbAbove -= 1
+		}
+		barsSinceReseed -= 1
+		if windowDown < float64(0.01*peakDown) || windowAbs < float64(0.01*peakAbs) || barsSinceReseed <= 0 {
+			barsSinceReseed = 32 * optInTimePeriod
+			windowStart = i - optInTimePeriod + 1
+			windowPrevPrice = inReal[windowStart-1]
+			windowTotal = 0.0
+			windowDown = 0.0
+			windowAbs = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				price = inReal[j]
+				ret = 0.0
+				if windowPrevPrice != 0.0 {
+					ret = (price - windowPrevPrice) / windowPrevPrice
+				}
+				windowPrevPrice = price
+				windowTotal += ret
+				windowAbs += math.Abs(ret)
+				dev = ret - optInMAR
+				if dev < 0.0 {
+					windowDown += float64(dev * dev)
+				}
+			}
+			peakDown = windowDown
+			peakAbs = windowAbs
+			price = inReal[windowStart]
+			ret = 0.0
+			if inReal[windowStart-1] != 0.0 {
+				ret = (price - inReal[windowStart-1]) / inReal[windowStart-1]
+			}
+			periodTotal = windowTotal - ret
+			absTotal = windowAbs - math.Abs(ret)
+			downTotal = windowDown
+			dev = ret - optInMAR
+			if dev < 0.0 {
+				downTotal -= float64(dev * dev)
+			}
+		}
+		excess = float64(windowTotal*invPeriod) - optInMAR
+		if windowBelow == 0 {
+			windowDown = 0.0
+			excess = float64(windowAbove)
+		}
+		ratio = excess / math.Sqrt(float64(windowDown*invPeriod))
+		outIdx += 1
+		i += 1
+	}
+	price = inReal[i]
+	ret = 0.0
+	if prevPrice != 0.0 {
+		ret = (price - prevPrice) / prevPrice
+	}
+	prevPrice = price
+	periodTotal += ret
+	absTotal += math.Abs(ret)
+	dev = ret - optInMAR
+	if dev < 0.0 {
+		downTotal += float64(dev * dev)
+		nbBelow += 1
+	} else if dev > 0.0 {
+		nbAbove += 1
+	}
+	var _T11 float64
+	if downTotal > peakDown {
+		_T11 = downTotal
+	} else {
+		_T11 = peakDown
+	}
+	peakDown = _T11
+	var _T12 float64
+	if absTotal > peakAbs {
+		_T12 = absTotal
+	} else {
+		_T12 = peakAbs
+	}
+	peakAbs = _T12
+	windowTotal = periodTotal
+	windowDown = downTotal
+	windowAbs = absTotal
+	windowBelow = nbBelow
+	windowAbove = nbAbove
+	trailingPrevPrice = inReal[trailingIdx]
+	trailingIdx += 1
+	price = inReal[trailingIdx]
+	ret = 0.0
+	if trailingPrevPrice != 0.0 {
+		ret = (price - trailingPrevPrice) / trailingPrevPrice
+	}
+	periodTotal -= ret
+	absTotal -= math.Abs(ret)
+	dev = ret - optInMAR
+	if dev < 0.0 {
+		downTotal -= float64(dev * dev)
+		nbBelow -= 1
+	} else if dev > 0.0 {
+		nbAbove -= 1
+	}
+	barsSinceReseed -= 1
+	if windowDown < float64(0.01*peakDown) || windowAbs < float64(0.01*peakAbs) || barsSinceReseed <= 0 {
+		barsSinceReseed = 32 * optInTimePeriod
+		windowStart = i - optInTimePeriod + 1
+		windowPrevPrice = inReal[windowStart-1]
+		windowTotal = 0.0
+		windowDown = 0.0
+		windowAbs = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			price = inReal[j]
+			ret = 0.0
+			if windowPrevPrice != 0.0 {
+				ret = (price - windowPrevPrice) / windowPrevPrice
+			}
+			windowPrevPrice = price
+			windowTotal += ret
+			windowAbs += math.Abs(ret)
+			dev = ret - optInMAR
+			if dev < 0.0 {
+				windowDown += float64(dev * dev)
+			}
+		}
+		peakDown = windowDown
+		peakAbs = windowAbs
+		price = inReal[windowStart]
+		ret = 0.0
+		if inReal[windowStart-1] != 0.0 {
+			ret = (price - inReal[windowStart-1]) / inReal[windowStart-1]
+		}
+		periodTotal = windowTotal - ret
+		absTotal = windowAbs - math.Abs(ret)
+		downTotal = windowDown
+		dev = ret - optInMAR
+		if dev < 0.0 {
+			downTotal -= float64(dev * dev)
+		}
+	}
+	excess = float64(windowTotal*invPeriod) - optInMAR
+	if windowBelow == 0 {
+		windowDown = 0.0
+		excess = float64(windowAbove)
+	}
+	ratio = excess / math.Sqrt(float64(windowDown*invPeriod))
+	outReal[0] = float64(sqrtAnnual * ratio)
+	outIdx += 1
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capX := i - trailingIdx + 1
+	if capX < 1 || capX > historyLen {
+		return InternalError
+	}
+	physX := int32(1)
+	for physX < capX {
+		physX <<= 1
+	}
+	capX_inReal := make([]float64, physX)
+	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
+		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.optInMAR = optInMAR
+	sp.optInAnnualization = optInAnnualization
+	sp.periodTotal = periodTotal
+	sp.downTotal = downTotal
+	sp.absTotal = absTotal
+	sp.peakDown = peakDown
+	sp.peakAbs = peakAbs
+	sp.prevPrice = prevPrice
+	sp.invPeriod = invPeriod
+	sp.sqrtAnnual = sqrtAnnual
+	sp.trailingIdx = trailingIdx
+	sp.barsSinceReseed = barsSinceReseed
+	sp.nbBelow = nbBelow
+	sp.nbAbove = nbAbove
+	sp.j = j
+	sp.windowStart = windowStart
+	sp.i = i
+	sp.xMask = physX - 1
+	sp.x_inReal = capX_inReal
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) sortinoOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInMAR, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*SORTINOStream, error) {
 	sp := &SORTINOStream{core: c}
 	if retCode := c.sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -921,7 +1245,7 @@ func (c *Core) sortinoOpenInternal(inReal []float64, startIdx, optInTimePeriod i
 	sp := &SORTINOStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.sortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

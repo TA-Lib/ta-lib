@@ -1109,6 +1109,251 @@ public partial class Core
       return RetCode.Success;
    }
 
+   private RetCode RogerssatchellOpenSinkFrame( RogerssatchellStream sp, ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
+   {
+      outBegIdx = 0;
+      outNBElement = 0;
+      double o;
+      double h;
+      double l;
+      double c;
+      double p1 = 0;
+      double p2 = 0;
+      double term;
+      double periodTotal;
+      double windowTotal;
+      double windowMagnitude;
+      double peakTotal;
+      double sqrtA;
+      int i;
+      int j;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int barsSinceRebuild;
+      double[] termRing = [];
+      int termRing_Idx = 0;
+      int maxIdx_termRing = 0;
+      int historyLen = inOpen.Length;
+      int endIdx = historyLen - 1;
+      if( historyLen > IndexMax + 1 ) {
+         return RetCode.OutOfRangeEndIndex;
+      }
+      if( inHigh.Length != inOpen.Length || inLow.Length != inOpen.Length || inClose.Length != inOpen.Length ) {
+         return RetCode.BadParam;
+      }
+      if( optInTimePeriod == int.MinValue ) {
+         optInTimePeriod = 10;
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+         return RetCode.BadParam;
+      }
+      if( optInAnnualization == RealDefault ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= RealMax) ) {
+         return RetCode.BadParam;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory;
+      }
+      /* Each bar's term costs four logarithms, so it is computed once and kept
+       * until it leaves the window. That also makes outReal safe to alias any
+       * input: a bar is never read again once it has been consumed.
+       */
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      termRing = new double[optInTimePeriod];
+      maxIdx_termRing = (optInTimePeriod)-1;
+      termRing_Idx = 0;
+      /* Rogers and Satchell, The Annals of Applied Probability 1(4):504-512 (1991),
+       * eq. (2): with the log price measured from the bar's open, S1 = ln(H/O),
+       * I1 = ln(L/O) and X1 = ln(C/O), one bar's estimate of its variance is
+       * S1(S1 - X1) + I1(I1 - X1) = ln(H/C)ln(H/O) + ln(L/C)ln(L/O), unbiased
+       * whatever the drift. The window mean, the root and the annual scale are
+       * convention, not the paper's.
+       *
+       * Keep sqrt(A) a separate factor applied last: A = 1.0 is then an exact
+       * identity and the annualised output is exactly sqrt(A) times the per-bar
+       * one. Folding A under the root moves both by an ulp.
+       */
+      sqrtA = Math.Sqrt(optInAnnualization);
+      periodTotal = 0.0;
+      for( j = startIdx - nbInitialElementNeeded; j < startIdx; j += 1 ) {
+         /* Keep the two products separate statements. As one expression the
+          * first product is fused into the add, which changes the values and
+          * breaks bit equality with the same estimator composed from LN, DIV,
+          * MULT, ADD and SUM.
+          *
+          * A bar with any price at or below zero contributes a 0.0 term and
+          * still counts toward the window. The test is exact, not a band, so a
+          * small-unit quote is not zeroed.
+          */
+         o = inOpen[j];
+         h = inHigh[j];
+         l = inLow[j];
+         c = inClose[j];
+         if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+            p1 = Math.Log(h / c) * Math.Log(h / o);
+            p2 = Math.Log(l / c) * Math.Log(l / o);
+            term = p1 + p2;
+         } else {
+            term = 0.0;
+         }
+         termRing[termRing_Idx] = term;
+         periodTotal += term;
+         termRing_Idx++;
+         if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceRebuild = 32 * optInTimePeriod;
+      peakTotal = Math.Abs(periodTotal);
+      while( i < endIdx ) {
+         o = inOpen[i];
+         h = inHigh[i];
+         l = inLow[i];
+         c = inClose[i];
+         if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+            p1 = Math.Log(h / c) * Math.Log(h / o);
+            p2 = Math.Log(l / c) * Math.Log(l / o);
+            term = p1 + p2;
+         } else {
+            term = 0.0;
+         }
+         /* Add, publish, subtract: the slot written here was taken out of the
+          * sum at the end of the previous bar, and the advance lands on the
+          * oldest term, the one that leaves next.
+          */
+         termRing[termRing_Idx] = term;
+         periodTotal += term;
+         windowTotal = periodTotal;
+         windowMagnitude = Math.Abs(windowTotal);
+         peakTotal = MaxGt(windowMagnitude, peakTotal);
+         termRing_Idx++;
+         if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+         periodTotal -= termRing[termRing_Idx];
+         /* A running sum carries rounding at the scale of the largest window it
+          * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+          * that peak, and at least every 32 windows. Compare against the peak,
+          * not the current sum: after a quiet stretch arrives the current sum
+          * can be nothing but that rounding, of either sign, where a fresh sum
+          * of an all-flat window is exactly 0.0.
+          *
+          * Compare magnitudes. A window holding a bar whose high or low sits
+          * inside its open and close can sum below zero, and a signed test
+          * would then rebuild on every bar for as long as it does.
+          *
+          * Sum oldest first, so the rebuilt value is the one a fresh pass over
+          * the bars gives.
+          */
+         barsSinceRebuild -= 1;
+         if( windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 ) {
+            barsSinceRebuild = 32 * optInTimePeriod;
+            windowTotal = 0.0;
+            for( j = termRing_Idx; j < optInTimePeriod; j += 1 ) {
+               windowTotal += termRing[j];
+            }
+            for( j = 0; j < termRing_Idx; j += 1 ) {
+               windowTotal += termRing[j];
+            }
+            peakTotal = Math.Abs(windowTotal);
+            periodTotal = windowTotal;
+            periodTotal -= termRing[termRing_Idx];
+         }
+         outIdx += 1;
+         i += 1;
+      }
+      o = inOpen[i];
+      h = inHigh[i];
+      l = inLow[i];
+      c = inClose[i];
+      if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 ) {
+         p1 = Math.Log(h / c) * Math.Log(h / o);
+         p2 = Math.Log(l / c) * Math.Log(l / o);
+         term = p1 + p2;
+      } else {
+         term = 0.0;
+      }
+      /* Add, publish, subtract: the slot written here was taken out of the
+       * sum at the end of the previous bar, and the advance lands on the
+       * oldest term, the one that leaves next.
+       */
+      termRing[termRing_Idx] = term;
+      periodTotal += term;
+      windowTotal = periodTotal;
+      windowMagnitude = Math.Abs(windowTotal);
+      peakTotal = MaxGt(windowMagnitude, peakTotal);
+      termRing_Idx++;
+      if( termRing_Idx > maxIdx_termRing ) { termRing_Idx = 0; }
+      periodTotal -= termRing[termRing_Idx];
+      /* A running sum carries rounding at the scale of the largest window it
+       * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+       * that peak, and at least every 32 windows. Compare against the peak,
+       * not the current sum: after a quiet stretch arrives the current sum
+       * can be nothing but that rounding, of either sign, where a fresh sum
+       * of an all-flat window is exactly 0.0.
+       *
+       * Compare magnitudes. A window holding a bar whose high or low sits
+       * inside its open and close can sum below zero, and a signed test
+       * would then rebuild on every bar for as long as it does.
+       *
+       * Sum oldest first, so the rebuilt value is the one a fresh pass over
+       * the bars gives.
+       */
+      barsSinceRebuild -= 1;
+      if( windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 ) {
+         barsSinceRebuild = 32 * optInTimePeriod;
+         windowTotal = 0.0;
+         for( j = termRing_Idx; j < optInTimePeriod; j += 1 ) {
+            windowTotal += termRing[j];
+         }
+         for( j = 0; j < termRing_Idx; j += 1 ) {
+            windowTotal += termRing[j];
+         }
+         peakTotal = Math.Abs(windowTotal);
+         periodTotal = windowTotal;
+         periodTotal -= termRing[termRing_Idx];
+      }
+      /* Divide, then root, then scale. A sum at or below zero answers 0.0
+       * instead of reaching the root: only a bar whose high or low sits
+       * strictly inside its open and close can make a fresh sum negative,
+       * and the estimator is not defined on such a bar.
+       */
+      if( windowTotal > 0.0 ) {
+         outReal[0] = sqrtA * Math.Sqrt(windowTotal / (double)optInTimePeriod);
+      } else {
+         outReal[0] = 0.0;
+      }
+      outIdx = outIdx + 1;
+      i += 1;
+      outNBElement = outIdx;
+      outBegIdx = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capCb_termRing = maxIdx_termRing + 1;
+      if( capCb_termRing > historyLen + 1 ) {
+         return RetCode.InternalError;
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInAnnualization = optInAnnualization;
+      sp.periodTotal = periodTotal;
+      sp.peakTotal = peakTotal;
+      sp.sqrtA = sqrtA;
+      sp.barsSinceRebuild = barsSinceRebuild;
+      sp.termRing_Idx = termRing_Idx;
+      sp.maxIdx_termRing = maxIdx_termRing;
+      sp.cb_termRing = termRing;
+      sp.cur_outReal = outReal[0];
+      return RetCode.Success;
+   }
+
    /* RogerssatchellOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RogerssatchellStream RogerssatchellOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
@@ -1130,7 +1375,7 @@ public partial class Core
    {
       RogerssatchellStream sp = new RogerssatchellStream(this);
       double[] sink_outReal = new double[1];
-      RetCode retCode = RogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal, 0);
+      RetCode retCode = RogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
       if( retCode == RetCode.Success ) {

@@ -332,7 +332,7 @@ fn rust_output_writes_are_stride_scaled() {
 }
 
 // ---------------------------------------------------------------------------
-// Split candlestick openers: one never-inlined frame per stride
+// Split openers: one never-inlined frame per stride
 // ---------------------------------------------------------------------------
 
 /// Every streaming candlestick, with its stream section.
@@ -347,11 +347,25 @@ fn candlestick_sections() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every streaming function whose opener splits.
+fn framed_sections() -> Vec<common::Framed> {
+    streaming_indicators()
+        .into_iter()
+        .filter_map(|name| {
+            let s = rust_stream_section(&name);
+            s.contains(&format!("fn {name}_open_sink_frame("))
+                .then(|| common::Framed::new(&load_indicator(&name).0, name, s))
+        })
+        .collect()
+}
+
 /// The body a frame's numerics sit in: its `_scalar` when FMA-dispatched.
 fn frame_body(s: &str, verb: &str) -> String {
     let scalar = format!("    fn {verb}_scalar(");
     body_of(s, &if s.contains(&scalar) { scalar } else { format!("    fn {verb}(") })
 }
+
+const REGION_END: &str = "*outNBElement = outIdx;";
 
 /// Each loop over the bars before the last, and what follows it up to the
 /// region's end: `(loop, after)`.
@@ -364,7 +378,7 @@ fn history_loops(sink: &str) -> Vec<(String, String)> {
         if (t.starts_with("if ") || t.starts_with("while ")) && t.ends_with(" < endIdx {") {
             let pad = &lines[k][..lines[k].len() - t.len()];
             let close = (k + 1..lines.len()).find(|&j| lines[j] == format!("{pad}}}")).expect("a loop closes");
-            let end = (close..lines.len()).find(|&j| lines[j].contains("// All done.")).expect("a region ends");
+            let end = (close..lines.len()).find(|&j| lines[j].trim() == REGION_END).expect("a region ends");
             out.push((lines[k..=close].join("\n"), lines[close + 1..end].join("\n")));
             k = end;
         }
@@ -373,14 +387,15 @@ fn history_loops(sink: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Output stores nested in a loop of `code`; a carried loop of the last bar
-/// holds none.
-fn stores_in_a_loop(code: &str) -> usize {
+/// Stores into `out` nested in a loop of `code`; a carried loop of the last
+/// bar holds none.
+fn stores_in_a_loop(code: &str, out: &str) -> usize {
+    let store = format!("{out}[");
     let mut open: Vec<bool> = Vec::new();
     let mut found = 0;
     for line in code.lines() {
         let t = line.split("//").next().unwrap_or("").trim();
-        if t.contains("outInteger[") && open.iter().any(|&is_loop| is_loop) {
+        if t.contains(&store) && open.iter().any(|&is_loop| is_loop) {
             found += 1;
         }
         let is_loop = t.starts_with("while ") || t.starts_with("for ") || t == "loop {";
@@ -396,25 +411,13 @@ fn stores_in_a_loop(code: &str) -> usize {
 }
 
 #[test]
-fn a_candlestick_open_branches_to_one_frame_per_stride() {
+fn a_split_open_branches_to_one_frame_per_stride() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut single) = (0usize, 0usize);
-    for (name, s) in candlestick_sections() {
-        let sink = format!("fn {name}_open_sink_frame(");
-        let fill = format!("fn {name}_open_fill_frame(");
-        if !s.contains(&sink) {
-            assert!(!s.contains(&fill), "{name}: a fill frame without its sink frame");
-            assert!(
-                body_of(&s, &format!("fn {name}_open_impl")).contains("* outStride] = "),
-                "{name}: an opener without frames keeps its strided body"
-            );
-            single += 1;
-            continue;
-        }
-        framed += 1;
-        let open = body_of(&s, &format!("pub(crate) fn {name}_open_impl("));
+    let framed = framed_sections();
+    for common::Framed { base: name, section: s, .. } in &framed {
+        let open = body_of(s, &format!("pub(crate) fn {name}_open_impl("));
         for needle in [
             "if startIdx >= historyLen {".to_string(),
             "if outStride == 0 {".to_string(),
@@ -435,14 +438,26 @@ fn a_candlestick_open_branches_to_one_frame_per_stride() {
             let sig = format!("    #[inline(never)]\n    fn {name}_open_{verb}_frame(");
             assert!(s.contains(&sig), "{name}: the {verb} frame must stay out of line");
             assert!(
-                !frame_body(&s, &format!("{name}_open_{verb}_frame")).contains("outStride"),
+                !frame_body(s, &format!("{name}_open_{verb}_frame")).contains("outStride"),
                 "{name}: the {verb} frame has its stride built in"
             );
         }
     }
+    common::assert_split_floor(&framed);
+    let mut single = 0usize;
+    for (name, s) in candlestick_sections() {
+        if s.contains(&format!("fn {name}_open_sink_frame(")) {
+            continue;
+        }
+        assert!(!s.contains(&format!("fn {name}_open_fill_frame(")), "{name}: a fill frame without its sink frame");
+        assert!(
+            body_of(&s, &format!("fn {name}_open_impl")).contains("* outStride] = "),
+            "{name}: an opener without frames keeps its strided body"
+        );
+        single += 1;
+    }
     // The misfits by construction: their decisions assign pattern state.
     assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
-    assert!(framed >= 50, "only {framed} candlestick openers split");
 }
 
 /// The fill frame's loops are the batch body's: windowed where batch's are.
@@ -451,18 +466,15 @@ fn a_fill_frame_windows_its_loops_where_batch_does() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut windows) = (0usize, 0usize);
+    let framed = framed_sections();
+    let mut windows = 0usize;
     let mut drifted = Vec::new();
-    for (name, s) in candlestick_sections() {
-        if !s.contains(&format!("fn {name}_open_sink_frame(")) {
-            continue;
-        }
-        framed += 1;
-        let (func, enums) = load_indicator(&name);
+    for common::Framed { base: name, section: s, .. } in &framed {
+        let (func, enums) = load_indicator(name);
         let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
         let scalar = format!("    fn {name}_impl_scalar(");
         let batch = body_of(&full, &if full.contains(&scalar) { scalar } else { format!("    pub(crate) fn {name}_impl(") });
-        let fill = frame_body(&s, &format!("{name}_open_fill_frame"));
+        let fill = frame_body(s, &format!("{name}_open_fill_frame"));
         let lowered = |b: &str| b.matches("for _wk in ").count();
         if lowered(&fill) != lowered(&batch) {
             drifted.push(format!("{name}: fill frame windows {} loops, batch {}", lowered(&fill), lowered(&batch)));
@@ -470,7 +482,8 @@ fn a_fill_frame_windows_its_loops_where_batch_does() {
         windows += lowered(&fill);
     }
     assert!(drifted.is_empty(), "fill frame and batch body lower differently:\n{}", drifted.join("\n"));
-    assert!(framed >= 50 && windows >= framed, "{framed} fill frames, {windows} windowed loops");
+    common::assert_split_floor(&framed);
+    assert!(windows >= framed.len(), "{} fill frames, {windows} windowed loops", framed.len());
 }
 
 #[test]
@@ -478,37 +491,33 @@ fn a_sink_frame_decides_only_the_last_bar() {
     if common::sweep_filtered() {
         return;
     }
-    let (mut framed, mut loops, mut windowed) = (0usize, 0usize, 0usize);
-    for (name, s) in candlestick_sections() {
-        if !s.contains(&format!("fn {name}_open_sink_frame(")) {
-            continue;
-        }
-        framed += 1;
-        let sink = frame_body(&s, &format!("{name}_open_sink_frame"));
+    let framed = framed_sections();
+    let (mut loops, mut windowed) = (0usize, 0usize);
+    for common::Framed { base: name, section: s, out, .. } in &framed {
+        let sink = frame_body(s, &format!("{name}_open_sink_frame"));
         let found = history_loops(&sink);
         assert_eq!(
             found.len(),
-            sink.matches("// All done.").count(),
+            sink.lines().filter(|l| l.trim() == REGION_END).count(),
             "{name}: one loop over the history per region:\n{sink}"
         );
+        let store = format!("{out}[");
         for (history, after) in &found {
             loops += 1;
             windowed += usize::from(history.contains("for _wk in 0.._wn {"));
-            assert!(
-                !history.contains("outInteger["),
-                "{name}: the history loop decides a bar:\n{history}"
-            );
+            assert!(!history.contains(&store), "{name}: the history loop decides a bar:\n{history}");
             assert!(history.contains("outIdx += 1;"), "{name}: the history loop drops the output count:\n{history}");
-            assert_eq!(stores_in_a_loop(after), 0, "{name}: the last bar is decided in a loop:\n{after}");
-            let stores = after.matches("outInteger[").count();
+            assert_eq!(stores_in_a_loop(after, out), 0, "{name}: the last bar is decided in a loop:\n{after}");
+            let stores = after.matches(&store).count();
             assert!(
-                stores > 0 && stores == after.matches("outInteger[0] = ").count(),
+                stores > 0 && stores == after.matches(&format!("{out}[0] = ")).count(),
                 "{name}: the last bar must be decided once, into slot 0:\n{after}"
             );
         }
-        assert!(sink.contains("cur_outInteger: outInteger[0],"), "{name}: the capture reads the sink");
+        assert!(sink.contains(&format!("cur_{out}: {out}[0],")), "{name}: the capture reads the sink");
     }
-    assert!(framed >= 50 && loops >= framed, "{framed} sink frames, {loops} history loops");
+    common::assert_split_floor(&framed);
+    assert!(loops >= framed.len(), "{} sink frames, {loops} history loops", framed.len());
     assert!(windowed > 0, "no history loop is windowed");
 }
 

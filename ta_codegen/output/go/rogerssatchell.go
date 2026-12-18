@@ -647,6 +647,202 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 	return Success
 }
 
+func (c *Core) rogerssatchellOpenSinkFrame(sp *ROGERSSATCHELLStream, inOpen, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var o float64
+	var h float64
+	var l float64
+	var c_ float64
+	var p1 float64
+	var p2 float64
+	var term float64
+	var periodTotal float64
+	var windowTotal float64
+	var windowMagnitude float64
+	var peakTotal float64
+	var sqrtA float64
+	var i int32
+	var j int32
+	var outIdx int32
+	var nbInitialElementNeeded int32
+	var barsSinceRebuild int32
+	var termRing []float64
+	var termRing_Idx int32
+	var maxIdx_termRing int32
+	if len(inOpen) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inOpen))
+	endIdx := historyLen - 1
+	if len(inHigh) != len(inOpen) || len(inLow) != len(inOpen) || len(inClose) != len(inOpen) {
+		return BadParam
+	}
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 10
+	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+		return BadParam
+	}
+	if optInAnnualization == RealDefault {
+		optInAnnualization = 252.0
+	} else if !(optInAnnualization >= 0e0 && optInAnnualization <= RealMax) {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	nbInitialElementNeeded = optInTimePeriod - 1
+	if startIdx < nbInitialElementNeeded {
+		startIdx = nbInitialElementNeeded
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	termRing = make([]float64, optInTimePeriod)
+	maxIdx_termRing = optInTimePeriod - 1
+	termRing_Idx = 0
+	sqrtA = math.Sqrt(optInAnnualization)
+	periodTotal = 0.0
+	for j = startIdx - nbInitialElementNeeded; j < startIdx; j += 1 {
+		o = inOpen[j]
+		h = inHigh[j]
+		l = inLow[j]
+		c_ = inClose[j]
+		if o > 0.0 && h > 0.0 && l > 0.0 && c_ > 0.0 {
+			p1 = float64(math.Log(h/c_) * math.Log(h/o))
+			p2 = float64(math.Log(l/c_) * math.Log(l/o))
+			term = p1 + p2
+		} else {
+			term = 0.0
+		}
+		termRing[termRing_Idx] = term
+		periodTotal += term
+		termRing_Idx++
+		if termRing_Idx > maxIdx_termRing {
+			termRing_Idx = 0
+		}
+	}
+	i = startIdx
+	outIdx = 0
+	barsSinceRebuild = 32 * optInTimePeriod
+	peakTotal = math.Abs(periodTotal)
+	for i < endIdx {
+		o = inOpen[i]
+		h = inHigh[i]
+		l = inLow[i]
+		c_ = inClose[i]
+		if o > 0.0 && h > 0.0 && l > 0.0 && c_ > 0.0 {
+			p1 = float64(math.Log(h/c_) * math.Log(h/o))
+			p2 = float64(math.Log(l/c_) * math.Log(l/o))
+			term = p1 + p2
+		} else {
+			term = 0.0
+		}
+		termRing[termRing_Idx] = term
+		periodTotal += term
+		windowTotal = periodTotal
+		windowMagnitude = math.Abs(windowTotal)
+		var _T4 float64
+		if windowMagnitude > peakTotal {
+			_T4 = windowMagnitude
+		} else {
+			_T4 = peakTotal
+		}
+		peakTotal = _T4
+		termRing_Idx++
+		if termRing_Idx > maxIdx_termRing {
+			termRing_Idx = 0
+		}
+		periodTotal -= termRing[termRing_Idx]
+		barsSinceRebuild -= 1
+		if windowMagnitude < float64(1e-6*peakTotal) || barsSinceRebuild <= 0 {
+			barsSinceRebuild = 32 * optInTimePeriod
+			windowTotal = 0.0
+			for j = termRing_Idx; j < optInTimePeriod; j += 1 {
+				windowTotal += termRing[j]
+			}
+			for j = 0; j < termRing_Idx; j += 1 {
+				windowTotal += termRing[j]
+			}
+			peakTotal = math.Abs(windowTotal)
+			periodTotal = windowTotal
+			periodTotal -= termRing[termRing_Idx]
+		}
+		outIdx += 1
+		i += 1
+	}
+	o = inOpen[i]
+	h = inHigh[i]
+	l = inLow[i]
+	c_ = inClose[i]
+	if o > 0.0 && h > 0.0 && l > 0.0 && c_ > 0.0 {
+		p1 = float64(math.Log(h/c_) * math.Log(h/o))
+		p2 = float64(math.Log(l/c_) * math.Log(l/o))
+		term = p1 + p2
+	} else {
+		term = 0.0
+	}
+	termRing[termRing_Idx] = term
+	periodTotal += term
+	windowTotal = periodTotal
+	windowMagnitude = math.Abs(windowTotal)
+	var _T5 float64
+	if windowMagnitude > peakTotal {
+		_T5 = windowMagnitude
+	} else {
+		_T5 = peakTotal
+	}
+	peakTotal = _T5
+	termRing_Idx++
+	if termRing_Idx > maxIdx_termRing {
+		termRing_Idx = 0
+	}
+	periodTotal -= termRing[termRing_Idx]
+	barsSinceRebuild -= 1
+	if windowMagnitude < float64(1e-6*peakTotal) || barsSinceRebuild <= 0 {
+		barsSinceRebuild = 32 * optInTimePeriod
+		windowTotal = 0.0
+		for j = termRing_Idx; j < optInTimePeriod; j += 1 {
+			windowTotal += termRing[j]
+		}
+		for j = 0; j < termRing_Idx; j += 1 {
+			windowTotal += termRing[j]
+		}
+		peakTotal = math.Abs(windowTotal)
+		periodTotal = windowTotal
+		periodTotal -= termRing[termRing_Idx]
+	}
+	if windowTotal > 0.0 {
+		outReal[0] = float64(sqrtA * math.Sqrt(windowTotal/float64(optInTimePeriod)))
+	} else {
+		outReal[0] = 0.0
+	}
+	outIdx = outIdx + 1
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capCb_termRing := maxIdx_termRing + 1
+	if capCb_termRing > historyLen+1 {
+		return InternalError
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.optInAnnualization = optInAnnualization
+	sp.periodTotal = periodTotal
+	sp.peakTotal = peakTotal
+	sp.sqrtA = sqrtA
+	sp.barsSinceRebuild = barsSinceRebuild
+	sp.termRing_Idx = termRing_Idx
+	sp.maxIdx_termRing = maxIdx_termRing
+	sp.cb_termRing = termRing
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) rogerssatchellOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*ROGERSSATCHELLStream, error) {
 	sp := &ROGERSSATCHELLStream{core: c}
 	if retCode := c.rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -661,7 +857,7 @@ func (c *Core) rogerssatchellOpenInternal(inOpen, inHigh, inLow, inClose []float
 	sp := &ROGERSSATCHELLStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.rogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

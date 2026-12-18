@@ -692,6 +692,222 @@ func (c *Core) varOpenImpl(sp *VARStream, inReal []float64, startIdx, optInTimeP
 	return Success
 }
 
+func (c *Core) varOpenSinkFrame(sp *VARStream, inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var tempReal float64
+	var shift float64
+	var periodTotal1 float64
+	var periodTotal2 float64
+	var meanValue1 float64
+	var variance float64
+	var invPeriod float64
+	var peakTotal2 float64
+	var i int32
+	var j int32
+	var outIdx int32
+	var trailingIdx int32
+	var windowStart int32
+	var nbInitialElementNeeded int32
+	var barsSinceReseed int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 5
+	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+		return BadParam
+	}
+	if optInNbDev == RealDefault {
+		optInNbDev = 1.0
+	} else if !(optInNbDev >= RealMin && optInNbDev <= RealMax) {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	nbInitialElementNeeded = optInTimePeriod - 1
+	if startIdx < nbInitialElementNeeded {
+		startIdx = nbInitialElementNeeded
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	invPeriod = 1.0 / float64(optInTimePeriod)
+	trailingIdx = startIdx - nbInitialElementNeeded
+	shift = inReal[trailingIdx]
+	periodTotal1 = 0.0
+	periodTotal2 = 0.0
+	for j = trailingIdx; j < startIdx; j += 1 {
+		tempReal = inReal[j] - shift
+		periodTotal1 += tempReal
+		tempReal = float64(tempReal * tempReal)
+		periodTotal2 += tempReal
+	}
+	i = startIdx
+	outIdx = 0
+	barsSinceReseed = 32 * optInTimePeriod
+	peakTotal2 = periodTotal2
+	for i < endIdx {
+		tempReal = inReal[i] - shift
+		periodTotal1 += tempReal
+		tempReal = float64(tempReal * tempReal)
+		periodTotal2 += tempReal
+		var _T7 float64
+		if periodTotal2 > peakTotal2 {
+			_T7 = periodTotal2
+		} else {
+			_T7 = peakTotal2
+		}
+		peakTotal2 = _T7
+		meanValue1 = float64(periodTotal1 * invPeriod)
+		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+		tempReal = inReal[trailingIdx] - shift
+		periodTotal1 -= tempReal
+		tempReal = float64(tempReal * tempReal)
+		periodTotal2 -= tempReal
+		trailingIdx += 1
+		barsSinceReseed -= 1
+		if variance < float64(1e-6*float64(peakTotal2*invPeriod)) || barsSinceReseed <= 0 {
+			barsSinceReseed = 32 * optInTimePeriod
+			windowStart = i - nbInitialElementNeeded
+			tempReal = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				tempReal += inReal[j]
+			}
+			shift = float64(tempReal * invPeriod)
+			periodTotal1 = 0.0
+			periodTotal2 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				tempReal = inReal[j] - shift
+				periodTotal1 += tempReal
+				tempReal = float64(tempReal * tempReal)
+				periodTotal2 += tempReal
+			}
+			meanValue1 = float64(periodTotal1 * invPeriod)
+			variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+			if variance < float64(1e-6*float64(periodTotal2*invPeriod)) {
+				shift = inReal[i]
+				periodTotal1 = 0.0
+				periodTotal2 = 0.0
+				for j = windowStart; j <= i; j += 1 {
+					tempReal = inReal[j] - shift
+					periodTotal1 += tempReal
+					tempReal = float64(tempReal * tempReal)
+					periodTotal2 += tempReal
+				}
+				meanValue1 = float64(periodTotal1 * invPeriod)
+				variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+			}
+			peakTotal2 = periodTotal2
+			variance = selF(variance < float64(1e-12*float64(periodTotal2*invPeriod)), 0.0, variance)
+			tempReal = inReal[windowStart] - shift
+			periodTotal1 -= tempReal
+			tempReal = float64(tempReal * tempReal)
+			periodTotal2 -= tempReal
+		}
+		outIdx += 1
+		i += 1
+	}
+	tempReal = inReal[i] - shift
+	periodTotal1 += tempReal
+	tempReal = float64(tempReal * tempReal)
+	periodTotal2 += tempReal
+	var _T8 float64
+	if periodTotal2 > peakTotal2 {
+		_T8 = periodTotal2
+	} else {
+		_T8 = peakTotal2
+	}
+	peakTotal2 = _T8
+	meanValue1 = float64(periodTotal1 * invPeriod)
+	variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+	tempReal = inReal[trailingIdx] - shift
+	periodTotal1 -= tempReal
+	tempReal = float64(tempReal * tempReal)
+	periodTotal2 -= tempReal
+	trailingIdx += 1
+	barsSinceReseed -= 1
+	if variance < float64(1e-6*float64(peakTotal2*invPeriod)) || barsSinceReseed <= 0 {
+		barsSinceReseed = 32 * optInTimePeriod
+		windowStart = i - nbInitialElementNeeded
+		tempReal = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			tempReal += inReal[j]
+		}
+		shift = float64(tempReal * invPeriod)
+		periodTotal1 = 0.0
+		periodTotal2 = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			tempReal = inReal[j] - shift
+			periodTotal1 += tempReal
+			tempReal = float64(tempReal * tempReal)
+			periodTotal2 += tempReal
+		}
+		meanValue1 = float64(periodTotal1 * invPeriod)
+		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+		if variance < float64(1e-6*float64(periodTotal2*invPeriod)) {
+			shift = inReal[i]
+			periodTotal1 = 0.0
+			periodTotal2 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				tempReal = inReal[j] - shift
+				periodTotal1 += tempReal
+				tempReal = float64(tempReal * tempReal)
+				periodTotal2 += tempReal
+			}
+			meanValue1 = float64(periodTotal1 * invPeriod)
+			variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
+		}
+		peakTotal2 = periodTotal2
+		if variance < float64(1e-12*float64(periodTotal2*invPeriod)) {
+			variance = 0.0
+		}
+		tempReal = inReal[windowStart] - shift
+		periodTotal1 -= tempReal
+		tempReal = float64(tempReal * tempReal)
+		periodTotal2 -= tempReal
+	}
+	outReal[0] = variance
+	outIdx += 1
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capX := i - trailingIdx + 1
+	if capX < 1 || capX > historyLen {
+		return InternalError
+	}
+	physX := int32(1)
+	for physX < capX {
+		physX <<= 1
+	}
+	capX_inReal := make([]float64, physX)
+	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
+		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.optInNbDev = optInNbDev
+	sp.shift = shift
+	sp.periodTotal1 = periodTotal1
+	sp.periodTotal2 = periodTotal2
+	sp.invPeriod = invPeriod
+	sp.peakTotal2 = peakTotal2
+	sp.trailingIdx = trailingIdx
+	sp.nbInitialElementNeeded = nbInitialElementNeeded
+	sp.barsSinceReseed = barsSinceReseed
+	sp.j = j
+	sp.windowStart = windowStart
+	sp.i = i
+	sp.xMask = physX - 1
+	sp.x_inReal = capX_inReal
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) varOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outReal []float64) (*VARStream, error) {
 	sp := &VARStream{core: c}
 	if retCode := c.varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -706,7 +922,7 @@ func (c *Core) varOpenInternal(inReal []float64, startIdx, optInTimePeriod int32
 	sp := &VARStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.varOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInNbDev, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

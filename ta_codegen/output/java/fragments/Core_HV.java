@@ -1111,6 +1111,293 @@
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
+   private RetCode hvOpenSinkFrame( HvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice = 0;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double sqrtAnnual;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int barsSinceReseed;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.sqrt(optInAnnualization);
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      price = inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.log(price / prevPrice);
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      while( i < endIdx ) {
+         price = inReal[i];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = inReal[j];
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+               ret = Math.log(price / inReal[windowStart - 1]);
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         outIdx += 1;
+         i += 1;
+      }
+      price = inReal[i];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.log(price / prevPrice);
+      }
+      prevPrice = price;
+      dev = ret - shift;
+      periodTotal1 += dev;
+      periodTotal2 += dev * dev;
+      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      meanDev = periodTotal1 * invPeriod;
+      moment2 = periodTotal2 - meanDev * periodTotal1;
+      trailingPrevPrice = inReal[trailingIdx];
+      trailingIdx += 1;
+      price = inReal[trailingIdx];
+      ret = 0.0;
+      if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+         ret = Math.log(price / trailingPrevPrice);
+      }
+      dev = ret - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      barsSinceReseed -= 1;
+      if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+         barsSinceReseed = 32 * optInTimePeriod;
+         windowStart = i - optInTimePeriod + 1;
+         windowPrevPrice = inReal[windowStart - 1];
+         dev = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev += ret;
+         }
+         shift = dev * invPeriod;
+         windowPrevPrice = inReal[windowStart - 1];
+         periodTotal1 = 0.0;
+         periodTotal2 = 0.0;
+         for( j = windowStart; j <= i; j += 1 ) {
+            price = inReal[j];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+         }
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         if( moment2 < 0.000001 * periodTotal2 ) {
+            shift = ret;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+         }
+         peakTotal2 = periodTotal2;
+         price = inReal[windowStart];
+         ret = 0.0;
+         if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+            ret = Math.log(price / inReal[windowStart - 1]);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+      }
+      outReal[0] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+      outIdx += 1;
+      i += 1;
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInAnnualization = optInAnnualization;
+      sp.shift = shift;
+      sp.periodTotal1 = periodTotal1;
+      sp.periodTotal2 = periodTotal2;
+      sp.peakTotal2 = peakTotal2;
+      sp.prevPrice = prevPrice;
+      sp.dPeriod = dPeriod;
+      sp.invPeriod = invPeriod;
+      sp.sqrtAnnual = sqrtAnnual;
+      sp.trailingIdx = trailingIdx;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.j = j;
+      sp.windowStart = windowStart;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[0];
+      return RetCode.SUCCESS;
+   }
    /* hvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HvStream hvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
@@ -1133,7 +1420,7 @@
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
-      RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+      RetCode retCode = hvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {

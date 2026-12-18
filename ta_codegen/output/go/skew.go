@@ -770,6 +770,250 @@ func (c *Core) skewOpenImpl(sp *SKEWStream, inReal []float64, startIdx, optInTim
 	return Success
 }
 
+func (c *Core) skewOpenSinkFrame(sp *SKEWStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var tempReal float64
+	var shift float64
+	var total1 float64
+	var total2 float64
+	var total3 float64
+	var dev float64
+	var dev2 float64
+	var residue float64
+	var residueSq float64
+	var moment2 float64
+	var moment3 float64
+	var dPeriod float64
+	var coef float64
+	var invPeriod float64
+	var skewness float64
+	var peak2 float64
+	var denominator float64
+	var i int32
+	var j int32
+	var outIdx int32
+	var trailingIdx int32
+	var windowStart int32
+	var nbInitialElementNeeded int32
+	var barsSinceReseed int32
+	var reseedPeriod int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 30
+	} else if optInTimePeriod < 3 || optInTimePeriod > 100000 {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	nbInitialElementNeeded = optInTimePeriod - 1
+	if startIdx < nbInitialElementNeeded {
+		startIdx = nbInitialElementNeeded
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	dPeriod = float64(optInTimePeriod)
+	coef = float64(dPeriod*math.Sqrt(dPeriod-1.0)) / (dPeriod - 2.0)
+	invPeriod = 1.0 / dPeriod
+	reseedPeriod = 32 * optInTimePeriod
+	trailingIdx = startIdx - nbInitialElementNeeded
+	shift = inReal[trailingIdx]
+	total1 = 0.0
+	total2 = 0.0
+	total3 = 0.0
+	for j = trailingIdx; j < startIdx; j += 1 {
+		dev = inReal[j] - shift
+		dev2 = float64(dev * dev)
+		total1 += dev
+		total2 += dev2
+		total3 += float64(dev2 * dev)
+	}
+	i = startIdx
+	outIdx = 0
+	barsSinceReseed = reseedPeriod
+	peak2 = total2
+	for i < endIdx {
+		dev = inReal[i] - shift
+		dev2 = float64(dev * dev)
+		total1 += dev
+		total2 += dev2
+		total3 += float64(dev2 * dev)
+		if total2 > peak2 {
+			peak2 = total2
+		}
+		residue = float64(total1 * invPeriod)
+		residueSq = float64(residue * residue)
+		moment2 = total2 - float64(dPeriod*residueSq)
+		moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+		barsSinceReseed -= 1
+		if moment2 < float64(0.01*peak2) || barsSinceReseed <= 0 {
+			barsSinceReseed = reseedPeriod
+			windowStart = i - nbInitialElementNeeded
+			tempReal = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				tempReal += inReal[j]
+			}
+			shift = float64(tempReal * invPeriod)
+			total1 = 0.0
+			total2 = 0.0
+			total3 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				dev = inReal[j] - shift
+				dev2 = float64(dev * dev)
+				total1 += dev
+				total2 += dev2
+				total3 += float64(dev2 * dev)
+			}
+			residue = float64(total1 * invPeriod)
+			residueSq = float64(residue * residue)
+			moment2 = total2 - float64(dPeriod*residueSq)
+			moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+			if moment2 < float64(0.01*total2) {
+				shift += residue
+				total1 = 0.0
+				total2 = 0.0
+				total3 = 0.0
+				for j = windowStart; j <= i; j += 1 {
+					dev = inReal[j] - shift
+					dev2 = float64(dev * dev)
+					total1 += dev
+					total2 += dev2
+					total3 += float64(dev2 * dev)
+				}
+				residue = float64(total1 * invPeriod)
+				residueSq = float64(residue * residue)
+				moment2 = total2 - float64(dPeriod*residueSq)
+				moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+			}
+			peak2 = total2
+		}
+		denominator = float64(moment2 * math.Sqrt(moment2))
+		if denominator < 2.2250738585072014e-308 {
+			skewness = 0.0
+		} else {
+			skewness = float64(coef*moment3) / denominator
+		}
+		dev = inReal[trailingIdx] - shift
+		dev2 = float64(dev * dev)
+		total1 -= dev
+		total2 -= dev2
+		total3 -= float64(dev2 * dev)
+		trailingIdx += 1
+		outIdx += 1
+		i += 1
+	}
+	dev = inReal[i] - shift
+	dev2 = float64(dev * dev)
+	total1 += dev
+	total2 += dev2
+	total3 += float64(dev2 * dev)
+	if total2 > peak2 {
+		peak2 = total2
+	}
+	residue = float64(total1 * invPeriod)
+	residueSq = float64(residue * residue)
+	moment2 = total2 - float64(dPeriod*residueSq)
+	moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+	barsSinceReseed -= 1
+	if moment2 < float64(0.01*peak2) || barsSinceReseed <= 0 {
+		barsSinceReseed = reseedPeriod
+		windowStart = i - nbInitialElementNeeded
+		tempReal = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			tempReal += inReal[j]
+		}
+		shift = float64(tempReal * invPeriod)
+		total1 = 0.0
+		total2 = 0.0
+		total3 = 0.0
+		for j = windowStart; j <= i; j += 1 {
+			dev = inReal[j] - shift
+			dev2 = float64(dev * dev)
+			total1 += dev
+			total2 += dev2
+			total3 += float64(dev2 * dev)
+		}
+		residue = float64(total1 * invPeriod)
+		residueSq = float64(residue * residue)
+		moment2 = total2 - float64(dPeriod*residueSq)
+		moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+		if moment2 < float64(0.01*total2) {
+			shift += residue
+			total1 = 0.0
+			total2 = 0.0
+			total3 = 0.0
+			for j = windowStart; j <= i; j += 1 {
+				dev = inReal[j] - shift
+				dev2 = float64(dev * dev)
+				total1 += dev
+				total2 += dev2
+				total3 += float64(dev2 * dev)
+			}
+			residue = float64(total1 * invPeriod)
+			residueSq = float64(residue * residue)
+			moment2 = total2 - float64(dPeriod*residueSq)
+			moment3 = math.FMA(float64(float64(2.0*dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
+		}
+		peak2 = total2
+	}
+	denominator = float64(moment2 * math.Sqrt(moment2))
+	if denominator < 2.2250738585072014e-308 {
+		skewness = 0.0
+	} else {
+		skewness = float64(coef*moment3) / denominator
+	}
+	dev = inReal[trailingIdx] - shift
+	dev2 = float64(dev * dev)
+	total1 -= dev
+	total2 -= dev2
+	total3 -= float64(dev2 * dev)
+	trailingIdx += 1
+	outReal[0] = skewness
+	outIdx += 1
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capX := i - trailingIdx + 1
+	if capX < 1 || capX > historyLen {
+		return InternalError
+	}
+	physX := int32(1)
+	for physX < capX {
+		physX <<= 1
+	}
+	capX_inReal := make([]float64, physX)
+	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
+		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.shift = shift
+	sp.total1 = total1
+	sp.total2 = total2
+	sp.total3 = total3
+	sp.dPeriod = dPeriod
+	sp.coef = coef
+	sp.invPeriod = invPeriod
+	sp.peak2 = peak2
+	sp.trailingIdx = trailingIdx
+	sp.nbInitialElementNeeded = nbInitialElementNeeded
+	sp.barsSinceReseed = barsSinceReseed
+	sp.reseedPeriod = reseedPeriod
+	sp.j = j
+	sp.i = i
+	sp.xMask = physX - 1
+	sp.x_inReal = capX_inReal
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) skewOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SKEWStream, error) {
 	sp := &SKEWStream{core: c}
 	if retCode := c.skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -784,7 +1028,7 @@ func (c *Core) skewOpenInternal(inReal []float64, startIdx, optInTimePeriod int3
 	sp := &SKEWStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.skewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

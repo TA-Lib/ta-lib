@@ -742,6 +742,286 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	return Success
 }
 
+func (c *Core) medianOpenSinkFrame(sp *MEDIANStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var newValue float64
+	var oldValue float64
+	var result float64
+	var lower float64
+	var upper float64
+	var lookbackTotal int32
+	var outIdx int32
+	var i int32
+	var j int32
+	var pos int32
+	var nbSorted int32
+	var lowerIdx int32
+	var upperIdx int32
+	var lo int32
+	var hi int32
+	var mid int32
+	var ring []float64
+	var ring_Idx int32
+	var maxIdx_ring int32
+	var sorted []float64
+	var sorted_Idx int32
+	var maxIdx_sorted int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInTimePeriod == IntegerDefault {
+		optInTimePeriod = 30
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	lookbackTotal = optInTimePeriod - 1
+	if startIdx < lookbackTotal {
+		startIdx = lookbackTotal
+	}
+	if startIdx > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	ring = make([]float64, optInTimePeriod)
+	maxIdx_ring = optInTimePeriod - 1
+	ring_Idx = 0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	sorted = make([]float64, optInTimePeriod)
+	maxIdx_sorted = optInTimePeriod - 1
+	sorted_Idx = 0
+	sorted[lookbackTotal] = 0.0
+	lowerIdx = (optInTimePeriod - 1) / 2
+	upperIdx = optInTimePeriod / 2
+	nbSorted = 0
+	i = startIdx - lookbackTotal
+	for i < startIdx {
+		newValue = inReal[i]
+		if lookbackTotal < 128 {
+			j = nbSorted
+			for j > 0 && sorted[j-1] > newValue {
+				sorted[j] = sorted[j-1]
+				j -= 1
+			}
+		} else {
+			lo = 0
+			hi = nbSorted
+			for lo < hi {
+				mid = (lo + hi) / 2
+				if sorted[mid] <= newValue {
+					lo = mid + 1
+				} else {
+					hi = mid
+				}
+			}
+			j = nbSorted
+			for j > lo {
+				sorted[j] = sorted[j-1]
+				j -= 1
+			}
+		}
+		sorted[j] = newValue
+		nbSorted += 1
+		ring[ring_Idx] = newValue
+		i += 1
+		ring_Idx++
+		if ring_Idx > maxIdx_ring {
+			ring_Idx = 0
+		}
+	}
+	outIdx = 0
+	for i < endIdx {
+		newValue = inReal[i]
+		if lookbackTotal < 128 {
+			pos = 0
+			for pos < lookbackTotal && sorted[pos] <= newValue {
+				pos += 1
+			}
+		} else {
+			lo = 0
+			hi = lookbackTotal
+			for lo < hi {
+				mid = (lo + hi) / 2
+				if sorted[mid] <= newValue {
+					lo = mid + 1
+				} else {
+					hi = mid
+				}
+			}
+			pos = lo
+		}
+		if lowerIdx < pos {
+			lower = sorted[lowerIdx]
+		} else if lowerIdx == pos {
+			lower = newValue
+		} else {
+			lower = sorted[lowerIdx-1]
+		}
+		if upperIdx < pos {
+			upper = sorted[upperIdx]
+		} else if upperIdx == pos {
+			upper = newValue
+		} else {
+			upper = sorted[upperIdx-1]
+		}
+		if lowerIdx == upperIdx {
+			result = lower
+		} else {
+			result = (lower + upper) / 2.0
+		}
+		outIdx += 1
+		ring[ring_Idx] = newValue
+		ring_Idx++
+		if ring_Idx > maxIdx_ring {
+			ring_Idx = 0
+		}
+		oldValue = ring[ring_Idx]
+		if lookbackTotal < 128 {
+			j = 0
+			for j < lookbackTotal && sorted[j] < oldValue {
+				j += 1
+			}
+		} else {
+			lo = 0
+			hi = lookbackTotal
+			for lo < hi {
+				mid = (lo + hi) / 2
+				if sorted[mid] < oldValue {
+					lo = mid + 1
+				} else {
+					hi = mid
+				}
+			}
+			j = lo
+		}
+		if j < pos {
+			for j < pos-1 {
+				sorted[j] = sorted[j+1]
+				j += 1
+			}
+			sorted[pos-1] = newValue
+		} else {
+			for j > pos {
+				sorted[j] = sorted[j-1]
+				j -= 1
+			}
+			sorted[pos] = newValue
+		}
+		i += 1
+	}
+	newValue = inReal[i]
+	if lookbackTotal < 128 {
+		pos = 0
+		for pos < lookbackTotal && sorted[pos] <= newValue {
+			pos += 1
+		}
+	} else {
+		lo = 0
+		hi = lookbackTotal
+		for lo < hi {
+			mid = (lo + hi) / 2
+			if sorted[mid] <= newValue {
+				lo = mid + 1
+			} else {
+				hi = mid
+			}
+		}
+		pos = lo
+	}
+	if lowerIdx < pos {
+		lower = sorted[lowerIdx]
+	} else if lowerIdx == pos {
+		lower = newValue
+	} else {
+		lower = sorted[lowerIdx-1]
+	}
+	if upperIdx < pos {
+		upper = sorted[upperIdx]
+	} else if upperIdx == pos {
+		upper = newValue
+	} else {
+		upper = sorted[upperIdx-1]
+	}
+	if lowerIdx == upperIdx {
+		result = lower
+	} else {
+		result = (lower + upper) / 2.0
+	}
+	outReal[0] = result
+	outIdx += 1
+	ring[ring_Idx] = newValue
+	ring_Idx++
+	if ring_Idx > maxIdx_ring {
+		ring_Idx = 0
+	}
+	oldValue = ring[ring_Idx]
+	if lookbackTotal < 128 {
+		j = 0
+		for j < lookbackTotal && sorted[j] < oldValue {
+			j += 1
+		}
+	} else {
+		lo = 0
+		hi = lookbackTotal
+		for lo < hi {
+			mid = (lo + hi) / 2
+			if sorted[mid] < oldValue {
+				lo = mid + 1
+			} else {
+				hi = mid
+			}
+		}
+		j = lo
+	}
+	if j < pos {
+		for j < pos-1 {
+			sorted[j] = sorted[j+1]
+			j += 1
+		}
+		sorted[pos-1] = newValue
+	} else {
+		for j > pos {
+			sorted[j] = sorted[j-1]
+			j -= 1
+		}
+		sorted[pos] = newValue
+	}
+	i += 1
+	*outNBElement = outIdx
+	*outBegIdx = startIdx
+	capCb_ring := maxIdx_ring + 1
+	if capCb_ring > historyLen+1 {
+		return InternalError
+	}
+	capCb_sorted := maxIdx_sorted + 1
+	if capCb_sorted > historyLen+1 {
+		return InternalError
+	}
+	sp.optInTimePeriod = optInTimePeriod
+	sp.lookbackTotal = lookbackTotal
+	sp.lowerIdx = lowerIdx
+	sp.upperIdx = upperIdx
+	sp.ring_Idx = ring_Idx
+	sp.maxIdx_ring = maxIdx_ring
+	sp.sorted_Idx = sorted_Idx
+	sp.maxIdx_sorted = maxIdx_sorted
+	sp.cb_ring = ring
+	sp.cb_sorted = sorted
+	sp.cur_outReal = outReal[0]
+	return Success
+}
+
 func (c *Core) medianOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MEDIANStream, error) {
 	sp := &MEDIANStream{core: c}
 	if retCode := c.medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
@@ -756,7 +1036,7 @@ func (c *Core) medianOpenInternal(inReal []float64, startIdx, optInTimePeriod in
 	sp := &MEDIANStream{core: c}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
-	if retCode := c.medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+	if retCode := c.medianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
 	sp.outRangeBegIdx = int(outBegIdx)

@@ -67,6 +67,24 @@ fn candlestick_sources() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each streaming function whose opener splits, with its generated Go file.
+fn framed_sources() -> Vec<common::Framed> {
+    let registry = common::make_registry();
+    let helpers = common::make_helpers();
+    common::discover_indicators()
+        .into_iter()
+        .filter_map(|n| {
+            let (func, enums) = common::load_indicator(&n);
+            if !func.streaming {
+                return None;
+            }
+            let base = backends::common::camel_words(&n.to_uppercase());
+            let src = backends::go::generate(&func, &enums, registry, helpers);
+            src.contains(&format!("func (c *Core) {base}OpenSinkFrame(")).then(|| common::Framed::new(&func, base, src))
+        })
+        .collect()
+}
+
 fn go_body<'a>(src: &'a str, decl: &str) -> &'a str {
     let at = src.find(decl).unwrap_or_else(|| panic!("no `{decl}`"));
     &src[at..at + src[at..].find("\n}\n").expect("a closing brace")]
@@ -75,26 +93,31 @@ fn go_body<'a>(src: &'a str, decl: &str) -> &'a str {
 /// The plain open decides only the last bar: its seam opens through the sink
 /// frame, whose stride is built in.
 #[test]
-fn a_go_candlestick_open_internal_calls_its_sink_frame() {
-    let (mut framed, mut single) = (0usize, 0usize);
-    for (name, src) in candlestick_sources() {
-        let frame = format!("func (c *Core) {name}OpenSinkFrame(");
-        let internal = go_body(&src, &format!("func (c *Core) {name}OpenInternal("));
-        if !src.contains(&frame) {
-            assert!(internal.contains(&format!("c.{name}OpenImpl(")), "{name}: no opener");
-            single += 1;
-            continue;
-        }
-        framed += 1;
+fn a_go_split_open_internal_calls_its_sink_frame() {
+    let framed = framed_sources();
+    for common::Framed { base: name, section: src, .. } in &framed {
+        let internal = go_body(src, &format!("func (c *Core) {name}OpenInternal("));
         assert!(
             internal.contains(&format!("c.{name}OpenSinkFrame(")) && !internal.contains("OpenImpl("),
             "{name}OpenInternal opens through the sink frame:\n{internal}"
         );
-        assert!(!go_body(&src, &frame).contains("outStride"), "{name}: the frame has its stride built in");
+        assert!(
+            !go_body(src, &format!("func (c *Core) {name}OpenSinkFrame(")).contains("outStride"),
+            "{name}: the frame has its stride built in"
+        );
+    }
+    let mut single = 0usize;
+    for (name, src) in candlestick_sources() {
+        if src.contains(&format!("func (c *Core) {name}OpenSinkFrame(")) {
+            continue;
+        }
+        let internal = go_body(&src, &format!("func (c *Core) {name}OpenInternal("));
+        assert!(internal.contains(&format!("c.{name}OpenImpl(")), "{name}: no opener");
+        single += 1;
     }
     if !common::sweep_filtered() {
         assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
-        assert!(framed >= 50, "only {framed} candlestick openers split");
+        common::assert_split_floor(&framed);
     }
 }
 
