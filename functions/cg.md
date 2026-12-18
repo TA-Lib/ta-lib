@@ -1,14 +1,14 @@
 ---
 url: 'https://ta-lib.org/functions/cg.md'
 description: >-
-  John Ehlers' Center of Gravity oscillator: the balance point of the last
-  optInTimePeriod values, each weighted by its value and placed at its position…
+  CG tracks the balance point of recent values as a smooth oscillator with
+  little lag.
 ---
 # Center of Gravity Oscillator (CG)
 
 ## Summary
 
-John Ehlers' Center of Gravity oscillator: the balance point of the last `optInTimePeriod` values, each weighted by its value and placed at its position counting back from the current bar, which is position 1, negated so that it rises with price. It is smooth and has essentially no lag. Ehlers reads turning points from it and trades its crossings with a copy of itself delayed by one bar. For a positive series it stays between -optInTimePeriod and -1, and a flat window sits at the midpoint, -(optInTimePeriod+1)/2.
+CG tracks the balance point of recent values as a smooth oscillator with little lag. John Ehlers' Center of Gravity oscillator weights each of the last `optInTimePeriod` values by its position counting back from the current bar, which is position 1, divides by the sum of the values, then negates the result so that it rises with price. Ehlers reads turning points from it and trades its crossings with a copy of itself delayed by one bar. For a positive series it stays between -optInTimePeriod and -1, and a flat window sits at the midpoint, -(optInTimePeriod+1)/2.
 
 ## Chart
 

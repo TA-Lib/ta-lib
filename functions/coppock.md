@@ -1,15 +1,14 @@
 ---
 url: 'https://ta-lib.org/functions/coppock.md'
 description: >-
-  Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-  (Barron's, originally published as the "Trendex Model"), computed as a
-  weighted…
+  The Coppock Curve is a long-term momentum oscillator: a weighted moving
+  average of the sum of two rates of change.
 ---
 # Coppock Curve (COPPOCK)
 
 ## Summary
 
-Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator (*Barron's*, originally published as the "Trendex Model"), computed as a weighted moving average of the **sum** of two rates of change.
+The Coppock Curve is a long-term momentum oscillator: a weighted moving average of the sum of two rates of change. Edwin S. "Sedge" Coppock originally published it in *Barron's* as the "Trendex Model".
 
 Unbounded; positive turns from below zero are the signal the indicator was designed for (long-term buying opportunities on monthly index data).
 

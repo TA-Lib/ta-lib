@@ -1,14 +1,14 @@
 ---
 url: 'https://ta-lib.org/functions/beta.md'
 description: >-
-  Beta: the slope of a least-squares linear regression of one series' percentage
-  returns (y, from inReal1) against another's (x, from inReal0) over a…
+  Beta measures how much one series moves relative to another by regressing
+  their percentage returns over a rolling window.
 ---
 # Beta (BETA)
 
 ## Summary
 
-Beta: the slope of a least-squares linear regression of one series' percentage returns (y, from inReal1) against another's (x, from inReal0) over a rolling window. Measures how much a security moves relative to a market index. Beta = 1 moves with the index; < 1 less volatile, > 1 more volatile.
+Beta measures how much one series moves relative to another by regressing their percentage returns over a rolling window. It is the slope of the least-squares regression of `inReal1` returns against `inReal0` returns. Measured against a market index, a beta of 1 moves with the index; below 1 is less volatile, above 1 more volatile.
 
 ## Chart
 

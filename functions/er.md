@@ -1,14 +1,14 @@
 ---
 url: 'https://ta-lib.org/functions/er.md'
 description: >-
-  Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise
-  measure from Smarter Trading (1995) — the net directional movement over the…
+  ER divides the absolute net change over a period by the total path travelled
+  to get there.
 ---
 # Kaufman Efficiency Ratio (ER)
 
 ## Summary
 
-Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise measure from *Smarter Trading* (1995) — the net directional movement over the period divided by the total path travelled to get there. 1.0 is a perfectly efficient (straight-line) move; values near 0 are churn.
+ER divides the absolute net change over a period by the total path travelled to get there. Perry Kaufman introduced this noise measure in *Smarter Trading* (1995), and it is also known as the Kaufman Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient (straight-line) move; values near 0 are churn.
 
 This is exactly the efficiency ratio [`KAMA`](/functions/kama.md) computes internally to set its adaptive smoothing constant, exposed standalone and kept bit-identical to it.
 
