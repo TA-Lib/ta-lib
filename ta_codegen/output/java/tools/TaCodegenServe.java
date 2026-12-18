@@ -184765,6 +184765,7 @@ class Core {
      *  -------------------------------------------------------------------
      *  MF       Mario Fortier
      *  CC       Claude Code (AI assistant)
+     *  RAC      Rayan Abdul Cader
      *
      * Change history:
      *
@@ -184780,6 +184781,7 @@ class Core {
      *                quoted small enough to fall under it.
      *  090326 MF,CC  #338 Two-coefficient Wilder step; no divide in the
      *                loop-carried chain.
+     *  121826 RAC    A period of 1 returns a percentage too (#738).
      */
 
        /**
@@ -263377,7 +263379,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "a95b4a7c73870956";
+    static final String SPLICED_GENCODE_DIGEST = "8cbcdeb7d613c512";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

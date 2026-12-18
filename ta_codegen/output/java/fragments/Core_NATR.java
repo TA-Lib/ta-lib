@@ -4,6 +4,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  RAC      Rayan Abdul Cader
  *
  * Change history:
  *
@@ -19,6 +20,7 @@
  *                quoted small enough to fall under it.
  *  090326 MF,CC  #338 Two-coefficient Wilder step; no divide in the
  *                loop-carried chain.
+ *  121826 RAC    A period of 1 returns a percentage too (#738).
  */
 
    /**

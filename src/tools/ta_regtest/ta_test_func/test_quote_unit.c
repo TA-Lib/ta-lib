@@ -104,7 +104,7 @@ typedef enum { QU_AXIS_PRICE = 0, QU_AXIS_VOLUME = 1 } QuAxis;
 /* Which parameters the sweep runs at. The defaults reach the body every caller
  * reaches; the minimum of every integer range reaches the period-conditional
  * arms, which are where several of these guards actually live (+DI/-DI keep a
- * separate no-smoothing branch at period 1, NATR another). A function whose
+ * separate no-smoothing branch at period 1). A function whose
  * minima are mutually inconsistent -- a fast period that must stay below a slow
  * one -- simply declines the second setting; the count of functions that took
  * it is reported so the pass cannot hollow out unnoticed. */

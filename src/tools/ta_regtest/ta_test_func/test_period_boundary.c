@@ -50,8 +50,7 @@
  *    and complete (the #59 "repaint" regression pins).
  *  - Behavior pins at period=1 for functions that always allowed it
  *    (ATR, NATR, TRIX, ULTOSC, DI/DM, MOM/ROC*, VAR, BETA, CORREL,
- *    STOCH family). NATR(1) is pinned as 100*TRANGE/close, the same
- *    scale as every other period (#738).
+ *    STOCH family).
  *  - An abstract-driven parameter-boundary sweep (#94): every optional
  *    parameter of every function is exercised across its whole range —
  *    integer ranges at min / min+1 / default+-1 / a large "past the
