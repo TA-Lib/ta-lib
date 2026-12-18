@@ -24,6 +24,9 @@ Values move in the last digits, from floating-point re-ordering (#692):
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
+### Fixed
+- (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
+
 ## [0.8.4] 2026-12-04
 ### Added
 - TypeScript: New `ta-lib` package on npm (`npm install ta-lib`). WebAssembly-accelerated, with automatic TypeScript fallback. (#574)

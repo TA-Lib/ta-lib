@@ -180019,6 +180019,7 @@ class Core {
      *  MIF      Mirek Fontan (mira@fontan.cz)
      *  CF       Christo Fogelberg
      *  CC       Claude Code (AI assistant)
+     *  AD       Anshul Desai
      *
      * Change history:
      *
@@ -180035,6 +180036,7 @@ class Core {
      *  091326 MF,CC #411 Wilder steps without a divide or a branch.
      *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
      *               double (#633).
+     *  121826 AD    A period of 1 returns a percentage too (#735).
      */
 
        /**
@@ -180269,7 +180271,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++] = (double)0.0;
                    } else {
-                      outReal[outIdx++] = diffM / tempReal;
+                      outReal[outIdx++] = 100.0 * (diffM / tempReal);
                    }
                 } else {
                    outReal[outIdx++] = (double)0.0;
@@ -180496,7 +180498,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++] = (double)0.0;
                    } else {
-                      outReal[outIdx++] = diffM / tempReal;
+                      outReal[outIdx++] = 100.0 * (diffM / tempReal);
                    }
                 } else {
                    outReal[outIdx++] = (double)0.0;
@@ -180910,7 +180912,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       cur_outReal = (double)0.0;
                    } else {
-                      cur_outReal = diffM / tempReal;
+                      cur_outReal = 100.0 * (diffM / tempReal);
                    }
                 } else {
                    cur_outReal = (double)0.0;
@@ -181020,7 +181022,7 @@ class Core {
                 if( tempReal <= 0.0 ) {
                    sp.cur_outReal = (double)0.0;
                 } else {
-                   sp.cur_outReal = diffM / tempReal;
+                   sp.cur_outReal = 100.0 * (diffM / tempReal);
                 }
              } else {
                 sp.cur_outReal = (double)0.0;
@@ -181244,7 +181246,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++ * outStride] = (double)0.0;
                    } else {
-                      outReal[outIdx++ * outStride] = diffM / tempReal;
+                      outReal[outIdx++ * outStride] = 100.0 * (diffM / tempReal);
                    }
                 } else {
                    outReal[outIdx++ * outStride] = (double)0.0;
@@ -189027,6 +189029,7 @@ class Core {
      *  MIF      Mirek Fontan (mira@fontan.cz)
      *  CF       Christo Fogelberg
      *  CC       Claude Code (AI assistant)
+     *  AD       Anshul Desai
      *
      * Change history:
      *
@@ -189043,6 +189046,7 @@ class Core {
      *  091326 MF,CC #411 Wilder steps without a divide or a branch.
      *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
      *               double (#633).
+     *  121826 AD    A period of 1 returns a percentage too (#735).
      */
 
        /**
@@ -189277,7 +189281,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++] = (double)0.0;
                    } else {
-                      outReal[outIdx++] = diffP / tempReal;
+                      outReal[outIdx++] = 100.0 * (diffP / tempReal);
                    }
                 } else {
                    outReal[outIdx++] = (double)0.0;
@@ -189504,7 +189508,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++] = (double)0.0;
                    } else {
-                      outReal[outIdx++] = diffP / tempReal;
+                      outReal[outIdx++] = 100.0 * (diffP / tempReal);
                    }
                 } else {
                    outReal[outIdx++] = (double)0.0;
@@ -189918,7 +189922,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       cur_outReal = (double)0.0;
                    } else {
-                      cur_outReal = diffP / tempReal;
+                      cur_outReal = 100.0 * (diffP / tempReal);
                    }
                 } else {
                    cur_outReal = (double)0.0;
@@ -190028,7 +190032,7 @@ class Core {
                 if( tempReal <= 0.0 ) {
                    sp.cur_outReal = (double)0.0;
                 } else {
-                   sp.cur_outReal = diffP / tempReal;
+                   sp.cur_outReal = 100.0 * (diffP / tempReal);
                 }
              } else {
                 sp.cur_outReal = (double)0.0;
@@ -190252,7 +190256,7 @@ class Core {
                    if( tempReal <= 0.0 ) {
                       outReal[outIdx++ * outStride] = (double)0.0;
                    } else {
-                      outReal[outIdx++ * outStride] = diffP / tempReal;
+                      outReal[outIdx++ * outStride] = 100.0 * (diffP / tempReal);
                    }
                 } else {
                    outReal[outIdx++ * outStride] = (double)0.0;
@@ -260372,7 +260376,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "1a23bf64c03390b9";
+    static final String SPLICED_GENCODE_DIGEST = "dd51ee6346803547";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

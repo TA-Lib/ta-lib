@@ -91,13 +91,13 @@ static TA_Test tableTest[] =
 {
    /* Test the fixes for Bug#1089506 */
    { TST_MINUS_DI, 1, 0, 0, 251, 1, TA_SUCCESS, 0,   0.0, 1,  252-1 },
-   { TST_PLUS_DI,  1, 0, 0, 251, 1, TA_SUCCESS, 0,  0.478,  1,  252-1 },
+   { TST_PLUS_DI,  1, 0, 0, 251, 1, TA_SUCCESS, 0,  47.8,   1,  252-1 },
    { TST_MINUS_DM, 1, 0, 0, 251, 1, TA_SUCCESS, 0,   0.0,      1,  252-1 },
    { TST_PLUS_DM,  1, 0, 0, 251, 1, TA_SUCCESS, 0,   1.69,     1,  252-1 },
 
    /* At period 1 these four take no unstable period: same range, same values. */
    { TST_MINUS_DI, 0, 9, 0, 251, 1, TA_SUCCESS, 0,   0.0, 1,  252-1 },
-   { TST_PLUS_DI,  0, 9, 0, 251, 1, TA_SUCCESS, 0,  0.478,  1,  252-1 },
+   { TST_PLUS_DI,  0, 9, 0, 251, 1, TA_SUCCESS, 0,  47.8,   1,  252-1 },
    { TST_MINUS_DM, 0, 9, 0, 251, 1, TA_SUCCESS, 0,   0.0,      1,  252-1 },
    { TST_PLUS_DM,  0, 9, 0, 251, 1, TA_SUCCESS, 0,   1.69,     1,  252-1 },
 

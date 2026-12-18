@@ -22,6 +22,7 @@
  *  MIF      Mirek Fontan (mira@fontan.cz)
  *  CF       Christo Fogelberg
  *  CC       Claude Code (AI assistant)
+ *  AD       Anshul Desai
  *
  * Change history:
  *
@@ -38,6 +39,7 @@
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  121826 AD    A period of 1 returns a percentage too (#735).
  */
 
 TA_NOINLINE TA_LIB_API int TA_PLUS_DI_Lookback( int optInTimePeriod )
@@ -265,7 +267,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DI( int    startIdx,
                outReal[outIdx++] = (double)0.0;
             } else 
             {
-               outReal[outIdx++] = diffP / tempReal;
+               outReal[outIdx++] = 100.0 * (diffP / tempReal);
             }
          } else 
          {
@@ -526,7 +528,7 @@ TA_RetCode TA_S_PLUS_DI( int    startIdx,
                outReal[outIdx++] = (double)0.0;
             } else 
             {
-               outReal[outIdx++] = diffP / tempReal;
+               outReal[outIdx++] = 100.0 * (diffP / tempReal);
             }
          } else 
          {
@@ -717,7 +719,7 @@ static void TA_PLUS_DI_StepImpl( struct TA_PLUS_DI_Stream *sp, double inHigh, do
             *outReal= (double)0.0;
          } else 
          {
-            *outReal= diffP / tempReal;
+            *outReal= 100.0 * (diffP / tempReal);
          }
       } else 
       {
@@ -950,7 +952,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DI_OpenBody( struct TA_PLUS_DI_Stream *
                outReal[outIdx++ * outStride] = (double)0.0;
             } else 
             {
-               outReal[outIdx++ * outStride] = diffP / tempReal;
+               outReal[outIdx++ * outStride] = 100.0 * (diffP / tempReal);
             }
          } else 
          {
@@ -1413,7 +1415,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DI_Peek( const TA_PLUS_DI_Stream *stream, double i
             *outReal= (double)0.0;
          } else 
          {
-            *outReal= diffP / tempReal;
+            *outReal= 100.0 * (diffP / tempReal);
          }
       } else 
       {

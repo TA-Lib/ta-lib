@@ -37,7 +37,7 @@ Plus Directional Indicator: the Wilder-smoothed positive directional movement ex
 TR1 = true range = max(H-L, |H-Cprev|, |L-Cprev|).
 Seed +DM/TR = sum of first (period-1) one-period values; then Wilder smooth: X = X - X/period + X1.
 +DI = 100 * (+DM / TR); if TR = 0, +DI = 0.
-When period <= 1: +DI = +DM1 / TR1 (no *100).
+When period <= 1: +DI = 100 * (+DM1 / TR1).
 
 ## Notes
 

@@ -20,6 +20,7 @@
  *  MIF      Mirek Fontan (mira@fontan.cz)
  *  CF       Christo Fogelberg
  *  CC       Claude Code (AI assistant)
+ *  AD       Anshul Desai
  *
  * Change history:
  *
@@ -36,6 +37,7 @@
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  121826 AD    A period of 1 returns a percentage too (#735).
  */
 
 // Import types from parent module
@@ -284,7 +286,7 @@ impl Core {
                         outReal[outIdx] = 0.0 as f64;
                         outIdx += 1;
                     } else {
-                        outReal[outIdx] = diffP / tempReal;
+                        outReal[outIdx] = 100.0 * (diffP / tempReal);
                         outIdx += 1;
                     }
                 } else {
@@ -658,7 +660,7 @@ impl Core {
                 if tempReal <= 0.0 {
                     *outReal = 0.0 as f64;
                 } else {
-                    *outReal = diffP / tempReal;
+                    *outReal = 100.0 * (diffP / tempReal);
                 }
             } else {
                 *outReal = 0.0 as f64;
@@ -889,7 +891,7 @@ impl Core {
                     if tempReal <= 0.0 {
                         outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0 as f64;
                     } else {
-                        outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = diffP / tempReal;
+                        outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (diffP / tempReal);
                     }
                 } else {
                     outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0 as f64;
@@ -1405,7 +1407,7 @@ impl PlusDiStream {
                     if tempReal <= 0.0 {
                         *outReal = 0.0 as f64;
                     } else {
-                        *outReal = diffP / tempReal;
+                        *outReal = 100.0 * (diffP / tempReal);
                     }
                 } else {
                     *outReal = 0.0 as f64;
