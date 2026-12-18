@@ -70,6 +70,7 @@ typedef struct
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test );
 static ErrorNumber do_test_sarext( const TA_Test *test );
+static ErrorNumber test_sarext_params( void );
 
 /**** Local variables definitions.     ****/
 
@@ -142,11 +143,12 @@ ErrorNumber test_func_sar( TA_History *history )
       }
    }
 
+   retValue = test_sarext_params();
+
    /* Re-initialize all the unstable period to zero. */
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
 
-   /* All test succeed. */
-   return TA_TEST_PASS;
+   return retValue;
 }
 
 /**** Local functions definitions.     ****/
@@ -375,6 +377,74 @@ static ErrorNumber do_test_sarext( const TA_Test *test )
       }
    }
 
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber test_sarext_params( void )
+{
+   static const struct
+   {
+      const char *name;
+      double optParams[8];
+      struct { unsigned int index; TA_Real value; } expected[3];
+   } cases[] =
+   {
+      { "long start", { 49.5, 0.0, 0.02, 0.02, 0.20, 0.02, 0.02, 0.20 },
+        { { 0, 49.5 }, { 1, 49.557 }, { 13, 52.018815 } } },
+      { "short start", { -53.0, 0.0, 0.02, 0.02, 0.20, 0.02, 0.02, 0.20 },
+        { { 0, -53.0 }, { 4, -52.612864 }, { 5, 50.5 } } },
+      { "offset on reverse", { 0.0, 0.01, 0.02, 0.02, 0.20, 0.02, 0.02, 0.20 },
+        { { 22, -58.58 }, { 23, -58.5344 }, { 36, 49.5 } } },
+      { "asymmetric", { 0.0, 0.0, 0.02, 0.02, 0.20, 0.04, 0.04, 0.40 },
+        { { 24, -57.79344 }, { 34, -52.5 }, { 35, 50.0 } } },
+      { "init above max", { 0.0, 0.0, 0.30, 0.02, 0.20, 0.30, 0.02, 0.20 },
+        { { 1, 50.47 }, { 2, -52.35 }, { 23, -57.66 } } }
+   };
+   unsigned int i, j;
+
+   for( i=0; i < sizeof(cases)/sizeof(cases[0]); i++ )
+   {
+      const double *opt = cases[i].optParams;
+      TA_Integer outBegIdx = 0, outNbElement = 0;
+      TA_RetCode retCode;
+
+      clearAllBuffers();
+      setInputBuffer( 0, wilderHigh, WILDER_NB_BAR );
+      setInputBuffer( 1, wilderLow,  WILDER_NB_BAR );
+
+      retCode = TA_SAREXT( 0, WILDER_NB_BAR-1, gBuffer[0].in, gBuffer[1].in,
+                           opt[0], opt[1], opt[2], opt[3], opt[4], opt[5], opt[6], opt[7],
+                           &outBegIdx, &outNbElement, gBuffer[0].out0 );
+
+      if( retCode != TA_SUCCESS || outBegIdx != 1 || outNbElement != WILDER_NB_BAR-1 )
+      {
+         printf( "SAREXT %s: retCode=%d, outBegIdx=%d, outNbElement=%d\n",
+                 cases[i].name, retCode, outBegIdx, outNbElement );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      for( j=0; j < sizeof(cases[i].expected)/sizeof(cases[i].expected[0]); j++ )
+      {
+         unsigned int index = cases[i].expected[j].index;
+         TA_Real expected = cases[i].expected[j].value;
+         TA_Real actual = gBuffer[0].out0[index];
+         if( !TA_REAL_EQ( actual, expected, 1e-6 ) )
+         {
+            printf( "SAREXT %s: out[%u] expected %.10g, got %.10g\n",
+                    cases[i].name, index, expected, actual );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+
+      if( server_verify_active() )
+      {
+         ErrorNumber errNb = server_verify(
+            "SAREXT", 0, WILDER_NB_BAR-1, WILDER_NB_BAR, retCode, outBegIdx, outNbElement,
+            (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in, NULL }, opt, 8,
+            (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL );
+         if( errNb != TA_TEST_PASS ) return errNb;
+      }
+   }
    return TA_TEST_PASS;
 }
 
