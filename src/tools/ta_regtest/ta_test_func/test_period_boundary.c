@@ -50,9 +50,8 @@
  *    and complete (the #59 "repaint" regression pins).
  *  - Behavior pins at period=1 for functions that always allowed it
  *    (ATR, NATR, TRIX, ULTOSC, DI/DM, MOM/ROC*, VAR, BETA, CORREL,
- *    STOCH family). NATR(1) intentionally pins the historical
- *    scaling quirk (NATR(1)==TRANGE without normalization) so any
- *    future semantic change is a deliberate test edit.
+ *    STOCH family). NATR(1) is pinned as 100*TRANGE/close, the same
+ *    scale as every other period (#738).
  *  - An abstract-driven parameter-boundary sweep (#94): every optional
  *    parameter of every function is exercised across its whole range —
  *    integer ranges at min / min+1 / default+-1 / a large "past the
@@ -1959,18 +1958,18 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
       if( errNb != TA_TEST_PASS ) return errNb;
    }
 
-   /* NATR(1) == TRANGE as well: the historical no-smoothing shortcut
-    * skips the 100*TR/close normalization. This is a deliberate pin
-    * of long-released behavior (see GitHub #94 discussion) — if NATR
-    * period=1 semantics are ever changed, this row must be edited
-    * consciously.
-    */
+   /* NATR(1) == 100*TRANGE/close, the same scale as every other period. */
    retCode = TA_NATR( 0, endIdx, gBuffer[0].in, gBuffer[1].in, gBuffer[2].in, 1,
                       &outBegIdx, &outNbElement, gBuffer[0].out0 );
    errNb = pbCheckCallShape( "NATR(1)", retCode, outBegIdx, 1, outNbElement, endIdx );
    if( errNb != TA_TEST_PASS ) return errNb;
-   errNb = pbCheckSameSeries( "NATR(1)==TRANGE (historical quirk)", gBuffer[0].out0,
-                              gBuffer[3].out0, outNbElement );
+   for( i = 0; i < outNbElement; i++ )
+   {
+      TA_Real c = gBuffer[2].in[i + 1];
+      gBuffer[1].out0[i] = (c == 0.0) ? 0.0 : (gBuffer[3].out0[i] / c) * 100.0;
+   }
+   errNb = pbCheckSameSeries( "NATR(1)==100*TR/close", gBuffer[0].out0,
+                              gBuffer[1].out0, outNbElement );
    if( errNb != TA_TEST_PASS ) return errNb;
    if( server_verify_active() )
    {

@@ -192,23 +192,16 @@ export function natrImpl(
    * provided outReal.
    */
   outIdx = 1;
-  if (optInTimePeriod <= 1) {
-    /* Period 1 is the raw True Range and is deliberately NOT normalized,
-     * which is the TRANGE delegation this path replaced.
-     */
-    outReal[0] = prevATR;
+  /* NATR is the ATR as a percentage of the close, so it is scale-free and
+   * the divisor only has to be non-zero. An exact test, not the fixed
+   * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+   * band zeroed the whole output for any instrument quoted below it (#253).
+   */
+  tempValue = inClose[startIdx];
+  if (tempValue !== 0.0) {
+    outReal[0] = prevATR / tempValue * 100.0;
   } else {
-    /* NATR is the ATR as a percentage of the close, so it is scale-free and
-     * the divisor only has to be non-zero. An exact test, not the fixed
-     * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-     * band zeroed the whole output for any instrument quoted below it (#253).
-     */
-    tempValue = inClose[startIdx];
-    if (tempValue !== 0.0) {
-      outReal[0] = prevATR / tempValue * 100.0;
-    } else {
-      outReal[0] = 0.0;
-    }
+    outReal[0] = 0.0;
   }
   /* Now do the number of requested NATR. */
   nbATR = endIdx - startIdx + 1;
@@ -228,15 +221,11 @@ export function natrImpl(
       greatest = val3;
     }
     prevATR = fma(wBeta, prevATR, wAlpha * greatest);
-    if (optInTimePeriod <= 1) {
-      outReal[outIdx] = prevATR;
+    tempValue = inClose[today];
+    if (tempValue !== 0.0) {
+      outReal[outIdx] = prevATR / tempValue * 100.0;
     } else {
-      tempValue = inClose[today];
-      if (tempValue !== 0.0) {
-        outReal[outIdx] = prevATR / tempValue * 100.0;
-      } else {
-        outReal[outIdx] = 0.0;
-      }
+      outReal[outIdx] = 0.0;
     }
     outIdx += 1;
     today += 1;

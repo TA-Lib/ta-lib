@@ -138,15 +138,11 @@ export class NatrStream {
       greatest = val3;
     }
     prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    if (sp.optInTimePeriod <= 1) {
-      cur_outReal = prevATR;
+    tempValue = inClose;
+    if (tempValue !== 0.0) {
+      cur_outReal = prevATR / tempValue * 100.0;
     } else {
-      tempValue = inClose;
-      if (tempValue !== 0.0) {
-        cur_outReal = prevATR / tempValue * 100.0;
-      } else {
-        cur_outReal = 0.0;
-      }
+      cur_outReal = 0.0;
     }
     return cur_outReal;
   }
@@ -199,15 +195,11 @@ function natrStepImpl(sp: NatrStream, inHigh: number, inLow: number, inClose: nu
     greatest = val3;
   }
   sp.prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  if (sp.optInTimePeriod <= 1) {
-    sp.cur_outReal = sp.prevATR;
+  tempValue = inClose;
+  if (tempValue !== 0.0) {
+    sp.cur_outReal = sp.prevATR / tempValue * 100.0;
   } else {
-    tempValue = inClose;
-    if (tempValue !== 0.0) {
-      sp.cur_outReal = sp.prevATR / tempValue * 100.0;
-    } else {
-      sp.cur_outReal = 0.0;
-    }
+    sp.cur_outReal = 0.0;
   }
   sp.lag1_inClose = inClose;
 }
@@ -378,23 +370,16 @@ function natrOpenImpl(
    * provided outReal.
    */
   outIdx = 1;
-  if (optInTimePeriod <= 1) {
-    /* Period 1 is the raw True Range and is deliberately NOT normalized,
-     * which is the TRANGE delegation this path replaced.
-     */
-    outReal[((0 * outStride) | 0)] = prevATR;
+  /* NATR is the ATR as a percentage of the close, so it is scale-free and
+   * the divisor only has to be non-zero. An exact test, not the fixed
+   * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+   * band zeroed the whole output for any instrument quoted below it (#253).
+   */
+  tempValue = inClose[startIdx];
+  if (tempValue !== 0.0) {
+    outReal[((0 * outStride) | 0)] = prevATR / tempValue * 100.0;
   } else {
-    /* NATR is the ATR as a percentage of the close, so it is scale-free and
-     * the divisor only has to be non-zero. An exact test, not the fixed
-     * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-     * band zeroed the whole output for any instrument quoted below it (#253).
-     */
-    tempValue = inClose[startIdx];
-    if (tempValue !== 0.0) {
-      outReal[((0 * outStride) | 0)] = prevATR / tempValue * 100.0;
-    } else {
-      outReal[((0 * outStride) | 0)] = 0.0;
-    }
+    outReal[((0 * outStride) | 0)] = 0.0;
   }
   /* Now do the number of requested NATR. */
   nbATR = endIdx - startIdx + 1;
@@ -414,15 +399,11 @@ function natrOpenImpl(
       greatest = val3;
     }
     prevATR = fma(wBeta, prevATR, wAlpha * greatest);
-    if (optInTimePeriod <= 1) {
-      outReal[((outIdx * outStride) | 0)] = prevATR;
+    tempValue = inClose[today];
+    if (tempValue !== 0.0) {
+      outReal[((outIdx * outStride) | 0)] = prevATR / tempValue * 100.0;
     } else {
-      tempValue = inClose[today];
-      if (tempValue !== 0.0) {
-        outReal[((outIdx * outStride) | 0)] = prevATR / tempValue * 100.0;
-      } else {
-        outReal[((outIdx * outStride) | 0)] = 0.0;
-      }
+      outReal[((outIdx * outStride) | 0)] = 0.0;
     }
     outIdx += 1;
     today += 1;

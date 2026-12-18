@@ -236,27 +236,18 @@ TA_LIB_API TA_RetCode TA_NATR( int    startIdx,
     * provided outReal.
     */
    outIdx = 1;
-   if( optInTimePeriod <= 1 )
+   /* NATR is the ATR as a percentage of the close, so it is scale-free and
+    * the divisor only has to be non-zero. An exact test, not the fixed
+    * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+    * band zeroed the whole output for any instrument quoted below it (#253).
+    */
+   tempValue = inClose[startIdx];
+   if( tempValue != 0.0 )
    {
-      /* Period 1 is the raw True Range and is deliberately NOT normalized,
-       * which is the TRANGE delegation this path replaced.
-       */
-      outReal[0] = prevATR;
+      outReal[0] = prevATR / tempValue * 100.0;
    } else 
    {
-      /* NATR is the ATR as a percentage of the close, so it is scale-free and
-       * the divisor only has to be non-zero. An exact test, not the fixed
-       * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-       * band zeroed the whole output for any instrument quoted below it (#253).
-       */
-      tempValue = inClose[startIdx];
-      if( tempValue != 0.0 )
-      {
-         outReal[0] = prevATR / tempValue * 100.0;
-      } else 
-      {
-         outReal[0] = 0.0;
-      }
+      outReal[0] = 0.0;
    }
    /* Now do the number of requested NATR. */
    nbATR = endIdx - startIdx + 1;
@@ -279,19 +270,13 @@ TA_LIB_API TA_RetCode TA_NATR( int    startIdx,
          greatest = val3;
       }
       prevATR = fma(wBeta, prevATR, wAlpha * greatest);
-      if( optInTimePeriod <= 1 )
+      tempValue = inClose[today];
+      if( tempValue != 0.0 )
       {
-         outReal[outIdx] = prevATR;
+         outReal[outIdx] = prevATR / tempValue * 100.0;
       } else 
       {
-         tempValue = inClose[today];
-         if( tempValue != 0.0 )
-         {
-            outReal[outIdx] = prevATR / tempValue * 100.0;
-         } else 
-         {
-            outReal[outIdx] = 0.0;
-         }
+         outReal[outIdx] = 0.0;
       }
       outIdx += 1;
       today += 1;
@@ -407,19 +392,13 @@ TA_RetCode TA_S_NATR( int    startIdx,
       i -= 1;
    }
    outIdx = 1;
-   if( optInTimePeriod <= 1 )
+   tempValue = (double)inClose[startIdx];
+   if( tempValue != 0.0 )
    {
-      outReal[0] = prevATR;
+      outReal[0] = prevATR / tempValue * 100.0;
    } else 
    {
-      tempValue = (double)inClose[startIdx];
-      if( tempValue != 0.0 )
-      {
-         outReal[0] = prevATR / tempValue * 100.0;
-      } else 
-      {
-         outReal[0] = 0.0;
-      }
+      outReal[0] = 0.0;
    }
    nbATR = endIdx - startIdx + 1;
    while( --nbATR != 0 )
@@ -439,19 +418,13 @@ TA_RetCode TA_S_NATR( int    startIdx,
          greatest = val3;
       }
       prevATR = fma(wBeta, prevATR, wAlpha * greatest);
-      if( optInTimePeriod <= 1 )
+      tempValue = (double)inClose[today];
+      if( tempValue != 0.0 )
       {
-         outReal[outIdx] = prevATR;
+         outReal[outIdx] = prevATR / tempValue * 100.0;
       } else 
       {
-         tempValue = (double)inClose[today];
-         if( tempValue != 0.0 )
-         {
-            outReal[outIdx] = prevATR / tempValue * 100.0;
-         } else 
-         {
-            outReal[outIdx] = 0.0;
-         }
+         outReal[outIdx] = 0.0;
       }
       outIdx += 1;
       today += 1;
@@ -505,19 +478,13 @@ static TA_FMA_STEP_INLINE void TA_NATR_StepImpl( struct TA_NATR_Stream *sp, doub
       greatest = val3;
    }
    sp->prevATR = fma(sp->wBeta, sp->prevATR, sp->wAlpha * greatest);
-   if( sp->optInTimePeriod <= 1 )
+   tempValue = inClose;
+   if( tempValue != 0.0 )
    {
-      *outReal= sp->prevATR;
+      *outReal= sp->prevATR / tempValue * 100.0;
    } else 
    {
-      tempValue = inClose;
-      if( tempValue != 0.0 )
-      {
-         *outReal= sp->prevATR / tempValue * 100.0;
-      } else 
-      {
-         *outReal= 0.0;
-      }
+      *outReal= 0.0;
    }
    sp->cur_outReal = *outReal;
    sp->lag1_inClose = inClose;
@@ -689,27 +656,18 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_NATR_OpenImpl( struct TA_NATR_Stream **s
        * provided outReal.
        */
       outIdx = 1;
-      if( optInTimePeriod <= 1 )
+      /* NATR is the ATR as a percentage of the close, so it is scale-free and
+       * the divisor only has to be non-zero. An exact test, not the fixed
+       * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
+       * band zeroed the whole output for any instrument quoted below it (#253).
+       */
+      tempValue = inClose[startIdx];
+      if( tempValue != 0.0 )
       {
-         /* Period 1 is the raw True Range and is deliberately NOT normalized,
-          * which is the TRANGE delegation this path replaced.
-          */
-         outReal[0 * outStride] = prevATR;
+         outReal[0 * outStride] = prevATR / tempValue * 100.0;
       } else 
       {
-         /* NATR is the ATR as a percentage of the close, so it is scale-free and
-          * the divisor only has to be non-zero. An exact test, not the fixed
-          * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-          * band zeroed the whole output for any instrument quoted below it (#253).
-          */
-         tempValue = inClose[startIdx];
-         if( tempValue != 0.0 )
-         {
-            outReal[0 * outStride] = prevATR / tempValue * 100.0;
-         } else 
-         {
-            outReal[0 * outStride] = 0.0;
-         }
+         outReal[0 * outStride] = 0.0;
       }
       /* Now do the number of requested NATR. */
       nbATR = endIdx - startIdx + 1;
@@ -732,19 +690,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_NATR_OpenImpl( struct TA_NATR_Stream **s
             greatest = val3;
          }
          prevATR = fma(wBeta, prevATR, wAlpha * greatest);
-         if( optInTimePeriod <= 1 )
+         tempValue = inClose[today];
+         if( tempValue != 0.0 )
          {
-            outReal[outIdx * outStride] = prevATR;
+            outReal[outIdx * outStride] = prevATR / tempValue * 100.0;
          } else 
          {
-            tempValue = inClose[today];
-            if( tempValue != 0.0 )
-            {
-               outReal[outIdx * outStride] = prevATR / tempValue * 100.0;
-            } else 
-            {
-               outReal[outIdx * outStride] = 0.0;
-            }
+            outReal[outIdx * outStride] = 0.0;
          }
          outIdx += 1;
          today += 1;
@@ -879,19 +831,13 @@ TA_LIB_API TA_RetCode TA_NATR_Peek( const TA_NATR_Stream *stream, double inHigh,
       greatest = val3;
    }
    prevATR = fma(sp->wBeta, prevATR, sp->wAlpha * greatest);
-   if( sp->optInTimePeriod <= 1 )
+   tempValue = inClose;
+   if( tempValue != 0.0 )
    {
-      *outReal= prevATR;
+      *outReal= prevATR / tempValue * 100.0;
    } else 
    {
-      tempValue = inClose;
-      if( tempValue != 0.0 )
-      {
-         *outReal= prevATR / tempValue * 100.0;
-      } else 
-      {
-         *outReal= 0.0;
-      }
+      *outReal= 0.0;
    }
    return TA_SUCCESS;
 }

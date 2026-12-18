@@ -4,8 +4,9 @@
  * changes made since, each sized at 3x its measured maximum; the waivers cover
  * the flat-start 0/0 (#480), TRIX at a period of 1 (#505), the index named
  * on a tie (#503), inputs near the domain bound for six of the rows, the
- * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), and COPPOCK
- * on a rate of change past 1e6 percent (#692). */
+ * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), COPPOCK
+ * on a rate of change past 1e6 percent (#692), and NATR at a period of 1
+ * (#738). */
 
 #include <math.h>
 #include <stddef.h>
@@ -80,7 +81,7 @@ static const TaRefTol TOL[] = {
 /* Each ceiling sits halfway between the largest share measured on one function
  * and 1, except the #588 two: their predicate replays the exact sums, so they
  * sit at about 3x the largest share measured (0.31%). */
-enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1 };
+enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1, W_NATR1 };
 static const TaRefWaiver WAIVERS[] = {
    [W_RSI] = { "rsi_flat_480",
                "RSI with no change from the first bar read to the first output, where 0.8.1 answers 0 for 0/0, and STOCHRSI once a move follows (#480)", 0.56 },
@@ -98,6 +99,8 @@ static const TaRefWaiver WAIVERS[] = {
                "COPPOCK reading a rate of change past 1e6 percent: both libraries carry its rounding into the later values, which can be smaller than that rounding (#692)", 0.59 },
    [W_DI1] = { "di_period_1",
                "PLUS_DI/MINUS_DI at a period of 1, where 0.8.1 answers DM/TR and the current library 100*DM/TR, the scale of every other period (#735)", 0.55 },
+   [W_NATR1] = { "natr_period_1",
+                 "NATR at a period of 1, where 0.8.1 answers TR and the current library 100*TR/close, the scale of every other period (#738)", 0.55 },
 };
 
 /* Keeps those rows at their ordinary-data size: a case whose inputs pass
@@ -288,6 +291,8 @@ static int waive( const TaRefCase *c )
    if( strcmp( c->func, "COPPOCK" ) == 0 ) return coppock_rate( c ) ? W_COPPOCK : -1;
    if( strcmp( c->func, "PLUS_DI" ) == 0 || strcmp( c->func, "MINUS_DI" ) == 0 )
       return (int)ta_ref_opt( c, "optInTimePeriod", 0 ) == 1 ? W_DI1 : -1;
+   if( strcmp( c->func, "NATR" ) == 0 )
+      return (int)ta_ref_opt( c, "optInTimePeriod", 0 ) == 1 ? W_NATR1 : -1;
    if( strcmp( c->func, "TRIX" ) == 0 )
    {
       if( (int)ta_ref_opt( c, "optInTimePeriod", 0 ) != 1 || c->lookback < 0 ) return -1;
