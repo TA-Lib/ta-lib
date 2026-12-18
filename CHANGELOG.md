@@ -26,6 +26,7 @@ now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
+- (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
 
 ## [0.8.4] 2026-12-04
 ### Added
