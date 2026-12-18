@@ -80,7 +80,7 @@ static const TaRefTol TOL[] = {
 /* Each ceiling sits halfway between the largest share measured on one function
  * and 1, except the #588 two: their predicate replays the exact sums, so they
  * sit at about 3x the largest share measured (0.31%). */
-enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK };
+enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1 };
 static const TaRefWaiver WAIVERS[] = {
    [W_RSI] = { "rsi_flat_480",
                "RSI with no change from the first bar read to the first output, where 0.8.1 answers 0 for 0/0, and STOCHRSI once a move follows (#480)", 0.56 },
@@ -96,6 +96,8 @@ static const TaRefWaiver WAIVERS[] = {
                "VORTEX/ULTOSC where a vortex sum or an a-total first comes out negative away from the domain bound, a few units in the last place below an exact zero: the current library rebuilds it from the window, 0.8.1 keeps the residue (#588)", 0.01 },
    [W_COPPOCK] = { "coppock_rate_692",
                "COPPOCK reading a rate of change past 1e6 percent: both libraries carry its rounding into the later values, which can be smaller than that rounding (#692)", 0.59 },
+   [W_DI1] = { "di_period_1",
+               "PLUS_DI/MINUS_DI at a period of 1, where 0.8.1 answers DM/TR and the current library 100*DM/TR, the scale of every other period (#735)", 0.55 },
 };
 
 /* Keeps those rows at their ordinary-data size: a case whose inputs pass
@@ -284,6 +286,8 @@ static int waive( const TaRefCase *c )
    if( strcmp( c->func, "VORTEX" ) == 0 ) return vortex_rebuilt( c );
    if( strcmp( c->func, "ULTOSC" ) == 0 ) return ultosc_rebuilt( c );
    if( strcmp( c->func, "COPPOCK" ) == 0 ) return coppock_rate( c ) ? W_COPPOCK : -1;
+   if( strcmp( c->func, "PLUS_DI" ) == 0 || strcmp( c->func, "MINUS_DI" ) == 0 )
+      return (int)ta_ref_opt( c, "optInTimePeriod", 0 ) == 1 ? W_DI1 : -1;
    if( strcmp( c->func, "TRIX" ) == 0 )
    {
       if( (int)ta_ref_opt( c, "optInTimePeriod", 0 ) != 1 || c->lookback < 0 ) return -1;

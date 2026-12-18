@@ -7,6 +7,7 @@
  *  MIF      Mirek Fontan (mira@fontan.cz)
  *  CF       Christo Fogelberg
  *  CC       Claude Code (AI assistant)
+ *  AD       Anshul Desai
  *
  * Change history:
  *
@@ -23,6 +24,7 @@
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  121826 AD    A period of 1 returns a percentage too (#735).
  */
 
    /**
@@ -257,7 +259,7 @@
                if( tempReal <= 0.0 ) {
                   outReal[outIdx++] = (double)0.0;
                } else {
-                  outReal[outIdx++] = diffM / tempReal;
+                  outReal[outIdx++] = 100.0 * (diffM / tempReal);
                }
             } else {
                outReal[outIdx++] = (double)0.0;
@@ -484,7 +486,7 @@
                if( tempReal <= 0.0 ) {
                   outReal[outIdx++] = (double)0.0;
                } else {
-                  outReal[outIdx++] = diffM / tempReal;
+                  outReal[outIdx++] = 100.0 * (diffM / tempReal);
                }
             } else {
                outReal[outIdx++] = (double)0.0;
@@ -898,7 +900,7 @@
                if( tempReal <= 0.0 ) {
                   cur_outReal = (double)0.0;
                } else {
-                  cur_outReal = diffM / tempReal;
+                  cur_outReal = 100.0 * (diffM / tempReal);
                }
             } else {
                cur_outReal = (double)0.0;
@@ -1008,7 +1010,7 @@
             if( tempReal <= 0.0 ) {
                sp.cur_outReal = (double)0.0;
             } else {
-               sp.cur_outReal = diffM / tempReal;
+               sp.cur_outReal = 100.0 * (diffM / tempReal);
             }
          } else {
             sp.cur_outReal = (double)0.0;
@@ -1232,7 +1234,7 @@
                if( tempReal <= 0.0 ) {
                   outReal[outIdx++ * outStride] = (double)0.0;
                } else {
-                  outReal[outIdx++ * outStride] = diffM / tempReal;
+                  outReal[outIdx++ * outStride] = 100.0 * (diffM / tempReal);
                }
             } else {
                outReal[outIdx++ * outStride] = (double)0.0;

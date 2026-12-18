@@ -148,7 +148,7 @@ export class PlusDiStream {
         if (tempReal <= 0.0) {
           cur_outReal = 0.0;
         } else {
-          cur_outReal = diffP / tempReal;
+          cur_outReal = 100.0 * (diffP / tempReal);
         }
       } else {
         cur_outReal = 0.0;
@@ -258,7 +258,7 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
       if (tempReal <= 0.0) {
         sp.cur_outReal = 0.0;
       } else {
-        sp.cur_outReal = diffP / tempReal;
+        sp.cur_outReal = 100.0 * (diffP / tempReal);
       }
     } else {
       sp.cur_outReal = 0.0;
@@ -492,7 +492,7 @@ function plusDiOpenImpl(
         if (tempReal <= 0.0) {
           outReal[((outIdx++ * outStride) | 0)] = 0.0;
         } else {
-          outReal[((outIdx++ * outStride) | 0)] = diffP / tempReal;
+          outReal[((outIdx++ * outStride) | 0)] = 100.0 * (diffP / tempReal);
         }
       } else {
         outReal[((outIdx++ * outStride) | 0)] = 0.0;

@@ -109,7 +109,7 @@ func (c *Core) minusDiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []floa
 					if tempReal <= 0.0 {
 						_r4[_k1] = 0.0
 					} else {
-						_r4[_k1] = diffM / tempReal
+						_r4[_k1] = float64(100.0 * (diffM / tempReal))
 					}
 				} else {
 					_r4[_k1] = 0.0
@@ -456,7 +456,7 @@ func (sp *MINUS_DIStream) Update(inHigh, inLow, inClose float64) (float64, error
 			if tempReal <= 0.0 {
 				sp.cur_outReal = 0.0
 			} else {
-				sp.cur_outReal = diffM / tempReal
+				sp.cur_outReal = float64(100.0 * (diffM / tempReal))
 			}
 		} else {
 			sp.cur_outReal = 0.0
@@ -537,7 +537,7 @@ func (sp *MINUS_DIStream) Peek(inHigh, inLow, inClose float64) (float64, error) 
 			if tempReal <= 0.0 {
 				cur_outReal = 0.0
 			} else {
-				cur_outReal = diffM / tempReal
+				cur_outReal = float64(100.0 * (diffM / tempReal))
 			}
 		} else {
 			cur_outReal = 0.0
@@ -664,7 +664,7 @@ func (c *Core) minusDiOpenImpl(sp *MINUS_DIStream, inHigh, inLow, inClose []floa
 					outReal[outIdx*outStride] = 0.0
 					outIdx++
 				} else {
-					outReal[outIdx*outStride] = diffM / tempReal
+					outReal[outIdx*outStride] = float64(100.0 * (diffM / tempReal))
 					outIdx++
 				}
 			} else {

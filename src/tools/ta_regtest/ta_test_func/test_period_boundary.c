@@ -50,10 +50,9 @@
  *    and complete (the #59 "repaint" regression pins).
  *  - Behavior pins at period=1 for functions that always allowed it
  *    (ATR, NATR, TRIX, ULTOSC, DI/DM, MOM/ROC*, VAR, BETA, CORREL,
- *    STOCH family). NATR(1) and +DI/-DI(1) intentionally pin the
- *    historical scaling quirks (NATR(1)==TRANGE without
- *    normalization; DI(1)==DM/TR without the x100 of DI(n>=2)) so
- *    any future semantic change is a deliberate test edit.
+ *    STOCH family). NATR(1) intentionally pins the historical
+ *    scaling quirk (NATR(1)==TRANGE without normalization) so any
+ *    future semantic change is a deliberate test edit.
  *  - An abstract-driven parameter-boundary sweep (#94): every optional
  *    parameter of every function is exercised across its whole range —
  *    integer ranges at min / min+1 / default+-1 / a large "past the
@@ -1984,8 +1983,8 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
    }
 
    /* +DM(1) / -DM(1): the raw directional movements. Also feed the
-    * DI(1) pins: DI(1) == DM(1)/TRANGE with no x100 scaling — the
-    * second historical quirk pinned on purpose (DI(n>=2) is 0-100).
+    * DI(1) pins: DI(1) == 100 * DM(1)/TRANGE, the same 0-100 scale as
+    * DI(n>=2).
     */
    retCode = TA_PLUS_DM( 0, endIdx, gBuffer[0].in, gBuffer[1].in, 1,
                          &outBegIdx, &outNbElement, gBuffer[1].out0 );
@@ -2008,10 +2007,10 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
    for( i = 0; i < outNbElement; i++ )
    {
       TA_Real expected = (gBuffer[3].out0[i] == 0.0) ? 0.0
-                         : gBuffer[1].out0[i] / gBuffer[3].out0[i];
+                         : 100.0 * (gBuffer[1].out0[i] / gBuffer[3].out0[i]);
       if( fabs( gBuffer[0].out0[i] - expected ) > 1e-9 )
       {
-         printf( "\nFail: PLUS_DI(1)==+DM/TR (historical quirk): [%d] got %.17g, expected %.17g\n",
+         printf( "\nFail: PLUS_DI(1)==100*+DM/TR: [%d] got %.17g, expected %.17g\n",
                  i, gBuffer[0].out0[i], expected );
          return TA_REGTEST_OPTIMIZATION_REF_ERROR;
       }
@@ -2038,10 +2037,10 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
    for( i = 0; i < outNbElement; i++ )
    {
       TA_Real expected = (gBuffer[3].out0[i] == 0.0) ? 0.0
-                         : gBuffer[1].out0[i] / gBuffer[3].out0[i];
+                         : 100.0 * (gBuffer[1].out0[i] / gBuffer[3].out0[i]);
       if( fabs( gBuffer[0].out0[i] - expected ) > 1e-9 )
       {
-         printf( "\nFail: MINUS_DI(1)==-DM/TR (historical quirk): [%d] got %.17g, expected %.17g\n",
+         printf( "\nFail: MINUS_DI(1)==100*-DM/TR: [%d] got %.17g, expected %.17g\n",
                  i, gBuffer[0].out0[i], expected );
          return TA_REGTEST_OPTIMIZATION_REF_ERROR;
       }
