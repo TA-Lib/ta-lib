@@ -123,8 +123,8 @@ fn minus_dm_derives_dual_mode_plan() {
 #[test]
 fn minus_di_derives_dual_mode_plan_with_tr() {
     // MINUS_DI is the DI variant: the general arm adds prevTR and divides (percent
-    // DI); the degenerate arm returns the raw DM1/TR ratio (no x100 — the
-    // documented period-1 quirk), preserved verbatim by transcribing the arm.
+    // DI); the degenerate arm returns the one-bar 100*DM1/TR, preserved verbatim
+    // by transcribing the arm.
     let f = load("minus_di");
     let plan = streaming::validate_streamable(&f, lookup()).expect("MINUS_DI derives a plan");
     let streaming::StreamPlan::DualMode(dm) = plan else {
