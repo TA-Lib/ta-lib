@@ -343,7 +343,6 @@ static ErrorNumber do_test_sarext( const TA_Test *test )
 
    CHECK_EXPECTED_VALUE( gBuffer[0].out1, 0 );
 
-   /* Own range variables: reusing outBegIdx/outNbElement would compare SAR with itself. */
    sarRetCode = TA_SAR( test->startIdx,
                         test->endIdx,
                         gBuffer[0].in,
@@ -363,7 +362,9 @@ static ErrorNumber do_test_sarext( const TA_Test *test )
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
    }
 
-   /* Exact on purpose: configured as SAR, SAREXT runs the same arithmetic, so a tolerance would hide a divergence. */
+   /* Exact on purpose: configured as SAR, SAREXT runs the same arithmetic,
+    * so a tolerance would hide a divergence.
+    */
    for( i=0; i < outNbElement; i++ )
    {
       if( gBuffer[0].out1[i] != gBuffer[0].out2[i] )
