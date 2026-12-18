@@ -1,0 +1,76 @@
+diff --git a/dist/node/index.js b/dist/node/index.js
+index 3538e33b3a192edaf1f1dc21d2f598511ef17c5e..9c4fbe11575a8256affae4b82fdcfcdb496ace18 100644
+--- a/dist/node/index.js
++++ b/dist/node/index.js
+@@ -3891,11 +3891,39 @@ const usePlugins = (app, themeData, { highlighter }, plugins, hotReload, behavio
+ const scrollBehaviorCode = `\
+     const { currentRoute } = router;
+ 
++    // A same-page replace that only moves the hash (active-header-links
++    // following the reader's scroll) must not scroll the page.
++    let hashOnlyReplace = "";
++
++    // Back/forward: the core restores the position before the transition
++    // mounts the page, so active-header-links reads the old page and its
++    // replace would drop the saved position. Ignore those replaces until the
++    // saved position has been restored.
++    let restoring = false;
++
++    if (typeof window !== "undefined")
++      window.addEventListener("popstate", () => {
++        hashOnlyReplace = "";
++        restoring = true;
++      });
++
++    router.afterEach((_to, _from, failure) => {
++      if (failure) restoring = false;
++    });
++
+     // The theme's default scroll behavior, also used to detect whether the
+     // site has replaced it with a custom one.
+     const themeScrollBehavior = async (to, _from, savedPosition) => {
++      if (hashOnlyReplace && hashOnlyReplace === to.fullPath) {
++        hashOnlyReplace = "";
++
++        return false;
++      }
++
+       await scrollPromise.wait();
+ 
++      restoring = false;
++
+       if (savedPosition) return savedPosition;
+       if (to.hash) return { el: to.hash };
+ 
+@@ -3939,10 +3967,21 @@ const scrollBehaviorCode = `\
+       const navigate = router[method].bind(router);
+ 
+       router[method] = (to, ...args) => {
++        hashOnlyReplace = "";
++
+         if (hasCustomScrollBehavior()) return navigate(to, ...args);
+ 
+         const location = router.resolve(to);
+ 
++        if (
++          method === "replace" &&
++          restoring &&
++          location.path === currentRoute.value.path
++        )
++          return Promise.resolve();
++
++        restoring = false;
++
+         // The page transition has not inserted the new page yet, so
+         // active-header-links would derive the hash from the old page and
+         // the previous scroll position. Ignore those updates until the
+@@ -3971,6 +4010,9 @@ const scrollBehaviorCode = `\
+           );
+         }
+ 
++        if (method === "replace" && location.path === currentRoute.value.path)
++          hashOnlyReplace = location.fullPath;
++
+         return navigate(to, ...args);
+       };
+     }

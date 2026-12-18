@@ -10,3 +10,6 @@ overrides:
   browserslist: ^4.28.8
   katex: ^0.19.1
   css-what: ^8.1.0
+
+patchedDependencies:
+  vuepress-theme-hope@2.0.0-rc.112: patches/vuepress-theme-hope@2.0.0-rc.112.patch
