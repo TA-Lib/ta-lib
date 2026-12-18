@@ -1180,3 +1180,16 @@ fn a_tuple_sub_stream_inlines_into_its_composed_step() {
     }
     assert!(drifted.is_empty(), "tuple sub-stream inlining drifted:\n{}", drifted.join("\n"));
 }
+
+#[test]
+fn an_opener_frame_weights_a_counted_pair_with_a_compound_term_on_every_target() {
+    let sink_frame = |name: &str| {
+        let stream = rust_stream_section(name);
+        let frame = stream.split(&format!("fn {name}_open_sink_frame(")).nth(1).expect("the opener splits").to_string();
+        frame.split("\n    fn ").next().expect("the frame ends").to_string()
+    };
+    let compound = sink_frame("cdlkicking");
+    assert!(compound.contains("2 * u32::from(") && compound.contains(") == 3)") && !compound.contains("COUNT_W"), "{compound}");
+    let plain = sink_frame("cdlharami");
+    assert!(plain.contains("COUNT_W * u32::from(") && !plain.contains("2 * u32::from("), "{plain}");
+}

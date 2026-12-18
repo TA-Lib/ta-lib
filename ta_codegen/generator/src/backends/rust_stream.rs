@@ -277,6 +277,7 @@ impl Typing {
     fn frame(&self, func: &FuncDef, stride: Stride) -> Typing {
         let mut ctx = self.ctx.clone();
         ctx.window_loops = true;
+        ctx.open_frame = true;
         ctx.int_params = super::rust_lang::int_param_names(func);
         ctx.same_len_inputs = streaming::input_array_names(func).into_iter().collect();
         Typing { ctx, extrema_i32: self.extrema_i32.clone(), stride }
@@ -354,6 +355,7 @@ fn build_typing_from(
         ctx: RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
             bounds_asserts: false,
@@ -4329,6 +4331,7 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
     RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
         bounds_asserts: false,

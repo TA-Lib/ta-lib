@@ -95,6 +95,11 @@ pub struct RustRenderCtx {
     /// Whether innermost loops may become counted loops over windows
     /// ([`super::window`]). Set for batch bodies only.
     pub window_loops: bool,
+    /// An opener frame: a counted pair with a compound term is weighted on
+    /// every target, since AArch64 LLVM splits that plain count into two
+    /// branches there. A pair of plain comparisons stays one branch, and the
+    /// weight would cost it a compare.
+    pub open_frame: bool,
     /// Inputs resliced to `..=endIdx`, so all of one length.
     pub same_len_inputs: std::collections::HashSet<String>,
     /// The integer optional inputs: the only `i32`s a window bound may take
@@ -276,6 +281,7 @@ impl RustRenderCtx {
         RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
             bounds_asserts: false,
@@ -759,6 +765,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
     let ctx = RustRenderCtx {
             for_range_lowering: true,
         window_loops: true,
+        open_frame: false,
         same_len_inputs: std::collections::HashSet::new(),
         int_params: int_param_names(func),
         bounds_asserts: true,
@@ -1197,6 +1204,7 @@ fn gen_guarded_func(
         let g_ctx = RustRenderCtx {
             for_range_lowering: true,
             window_loops: true,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: int_param_names(func),
             // The guarded preamble is emitted once by gen_guarded_func above, not
@@ -1309,6 +1317,7 @@ fn gen_guarded_func(
         let g_ctx = RustRenderCtx {
             for_range_lowering: true,
             window_loops: true,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: int_param_names(func),
             // The guarded preamble is emitted once by gen_guarded_func above, not
@@ -6058,8 +6067,14 @@ fn render_func_call(
             .map(|a| format!("u32::from({})", render_condition(a, ctx, opt_real_params, registry, helpers)))
             .collect();
         if let [_, second] = terms.as_mut_slice() {
-            *second = format!("COUNT_W * {second}");
-            format!("(({}) == COUNT_W + 1)", super::eager_select::join(&terms, " + "))
+            let compound = |e: &Expr| match e {
+                Expr::FuncCall(n, inner) if super::eager_select::note_of(n).is_some() => matches!(&inner[0], Expr::FuncCall(m, _) if m == super::eager_select::EAGER_AND || m == super::eager_select::EAGER_OR),
+                Expr::FuncCall(n, _) => n == super::eager_select::EAGER_AND || n == super::eager_select::EAGER_OR,
+                _ => false,
+            };
+            let (w, both) = if ctx.open_frame && args.iter().any(compound) { ("2", "3") } else { ("COUNT_W", "COUNT_W + 1") };
+            *second = format!("{w} * {second}");
+            format!("(({}) == {both})", super::eager_select::join(&terms, " + "))
         } else {
             format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
         }
