@@ -61,7 +61,7 @@ export function eriImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outBullPower.buffer === outBearPower.buffer && outBullPower.byteOffset === outBearPower.byteOffset)) {
+  if ((outBullPower === outBearPower)) {
     return RetCode.BAD_PARAM;
   }
   /* Elder Ray Index (Alexander Elder, Trading for a Living, 1993): how far
@@ -240,30 +240,51 @@ export function eriPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outBullPower, inHighF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outBullPower !== inHighF64 && overlaps(outBullPower, inHighF64)) {
+    if (overlapsPartly(outBullPower, inHighF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.high');
+    }
+    inHighBody = outBullPower;
   }
-  if (overlapsPartly(outBullPower, inLowF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.low');
+  if (outBullPower !== inLowF64 && overlaps(outBullPower, inLowF64)) {
+    if (overlapsPartly(outBullPower, inLowF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.low');
+    }
+    inLowBody = outBullPower;
   }
-  if (overlapsPartly(outBullPower, inCloseF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.close');
+  if (outBullPower !== inCloseF64 && overlaps(outBullPower, inCloseF64)) {
+    if (overlapsPartly(outBullPower, inCloseF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.close');
+    }
+    inCloseBody = outBullPower;
   }
-  if (overlapsPartly(outBearPower, inHighF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.high');
+  if (outBearPower !== inHighF64 && overlaps(outBearPower, inHighF64)) {
+    if (overlapsPartly(outBearPower, inHighF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.high');
+    }
+    inHighBody = outBearPower;
   }
-  if (overlapsPartly(outBearPower, inLowF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.low');
+  if (outBearPower !== inLowF64 && overlaps(outBearPower, inLowF64)) {
+    if (overlapsPartly(outBearPower, inLowF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.low');
+    }
+    inLowBody = outBearPower;
   }
-  if (overlapsPartly(outBearPower, inCloseF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.close');
+  if (outBearPower !== inCloseF64 && overlaps(outBearPower, inCloseF64)) {
+    if (overlapsPartly(outBearPower, inCloseF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.close');
+    }
+    inCloseBody = outBearPower;
   }
   if (overlaps(outBullPower, outBearPower)) {
     throw sharedMemory('ERI', 'outBullPower', 'outBearPower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = eriImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
+  const retCode = eriImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ERI', retCode);
   }
@@ -412,30 +433,51 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outBullPowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outBullPower, inHighF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outBullPowerArg !== undefined && inHighF64 === inHigh && outBullPower !== inHighF64 && overlaps(outBullPower, inHighF64)) {
+    if (overlapsPartly(outBullPower, inHighF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.high');
+    }
+    inHighBody = outBullPower;
   }
-  if (outBullPowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outBullPower, inLowF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.low');
+  if (outBullPowerArg !== undefined && inLowF64 === inLow && outBullPower !== inLowF64 && overlaps(outBullPower, inLowF64)) {
+    if (overlapsPartly(outBullPower, inLowF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.low');
+    }
+    inLowBody = outBullPower;
   }
-  if (outBullPowerArg !== undefined && inCloseF64 === inClose && overlapsPartly(outBullPower, inCloseF64)) {
-    throw sharedMemory('ERI', 'outBullPower', 'prices.close');
+  if (outBullPowerArg !== undefined && inCloseF64 === inClose && outBullPower !== inCloseF64 && overlaps(outBullPower, inCloseF64)) {
+    if (overlapsPartly(outBullPower, inCloseF64)) {
+      throw sharedMemory('ERI', 'outBullPower', 'prices.close');
+    }
+    inCloseBody = outBullPower;
   }
-  if (outBearPowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outBearPower, inHighF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.high');
+  if (outBearPowerArg !== undefined && inHighF64 === inHigh && outBearPower !== inHighF64 && overlaps(outBearPower, inHighF64)) {
+    if (overlapsPartly(outBearPower, inHighF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.high');
+    }
+    inHighBody = outBearPower;
   }
-  if (outBearPowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outBearPower, inLowF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.low');
+  if (outBearPowerArg !== undefined && inLowF64 === inLow && outBearPower !== inLowF64 && overlaps(outBearPower, inLowF64)) {
+    if (overlapsPartly(outBearPower, inLowF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.low');
+    }
+    inLowBody = outBearPower;
   }
-  if (outBearPowerArg !== undefined && inCloseF64 === inClose && overlapsPartly(outBearPower, inCloseF64)) {
-    throw sharedMemory('ERI', 'outBearPower', 'prices.close');
+  if (outBearPowerArg !== undefined && inCloseF64 === inClose && outBearPower !== inCloseF64 && overlaps(outBearPower, inCloseF64)) {
+    if (overlapsPartly(outBearPower, inCloseF64)) {
+      throw sharedMemory('ERI', 'outBearPower', 'prices.close');
+    }
+    inCloseBody = outBearPower;
   }
   if (outBullPowerArg !== undefined && outBearPowerArg !== undefined && overlaps(outBullPower, outBearPower)) {
     throw sharedMemory('ERI', 'outBullPower', 'outBearPower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = eriImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
+  const retCode = eriImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

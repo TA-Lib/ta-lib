@@ -16,7 +16,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
@@ -216,15 +216,23 @@ export function efiPositional(
   }
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.close');
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = efiImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = efiImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EFI', retCode);
   }
@@ -350,15 +358,23 @@ export function efi(prices: { open?: ArrayLike<number> | undefined; high?: Array
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.close');
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.volume');
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = efiImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = efiImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inCloseSlot);
   returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {

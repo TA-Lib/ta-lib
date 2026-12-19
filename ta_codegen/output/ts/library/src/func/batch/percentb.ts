@@ -20,7 +20,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -272,7 +272,7 @@ export function percentbImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+  if ((inReal === outReal)) {
     tempMA = scratchF64(percentb_tempMA_slot, endIdx - startIdx + 1);
     percentb_tempMA_slot = null;
     tempX = scratchF64(percentb_tempX_slot, endIdx - startIdx + 1);
@@ -442,12 +442,16 @@ export function percentbPositional(
     requireOutput('PERCENTB', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PERCENTB', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PERCENTB', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = percentbImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = percentbImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PERCENTB', retCode);
   }
@@ -572,12 +576,16 @@ export function percentb(real: ArrayLike<number>, options?: PercentbOptions): Pe
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PERCENTB', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PERCENTB', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = percentbImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = percentbImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PERCENTB', retCode);

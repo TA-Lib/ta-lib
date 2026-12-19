@@ -19,7 +19,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -398,15 +398,23 @@ export function massiPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('MASSI', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('MASSI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('MASSI', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('MASSI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = massiImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = massiImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MASSI', retCode);
   }
@@ -559,15 +567,23 @@ export function massi(prices: { open?: ArrayLike<number> | undefined; high: Arra
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('MASSI', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('MASSI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('MASSI', 'outReal', 'prices.low');
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('MASSI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = massiImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = massiImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

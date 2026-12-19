@@ -1711,19 +1711,25 @@ fn impl_params(func: &FuncDef, private: bool) -> Vec<String> {
     params
 }
 
-/// C pointer equality over two typed arrays (H15): the same buffer at the
-/// same offset. `===` would miss two views of one buffer.
+/// C pointer equality in a body (H15). Identity is enough only because the
+/// public tier hands the body one object per start address: an output in place
+/// on an input arrives as both.
 pub(crate) fn same_start(a: &str, b: &str) -> String {
-    format!("({a}.buffer === {b}.buffer && {a}.byteOffset === {b}.byteOffset)")
+    format!("({a} === {b})")
 }
 
-/// The body's rejection of two outputs at one address. Every pair, cross-typed
-/// too: unlike Java's arrays, an Int32Array and a Float64Array can view one
-/// buffer, and C compares through `const void *`.
-pub(crate) fn shared_output_condition(func: &FuncDef) -> Option<String> {
+/// The tier's local for the array the body reads input `name` from.
+fn body_input(func: &FuncDef, name: &str) -> String {
+    let in_place = func.outputs.iter().any(|o| o.param_type == ParamType::Real);
+    format!("{name}{}", if in_place { "Body" } else { "F64" })
+}
+
+/// The body's rejection of one array as two outputs. Two views of one buffer,
+/// an Int32Array and a Float64Array too, are the public tier's to reject.
+fn shared_output_condition(func: &FuncDef) -> Option<String> {
     let mut pairs = Vec::new();
     for (i, a) in func.outputs.iter().enumerate() {
-        for b in &func.outputs[i + 1..] {
+        for b in func.outputs[i + 1..].iter().filter(|b| array_ts_type(&b.param_type) == array_ts_type(&a.param_type)) {
             pairs.push(same_start(&a.name, &b.name));
         }
     }
@@ -1936,16 +1942,44 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             }
         }
     }
+    b.push_str(&overlap_checks(func, buffers));
+    b
+}
+
+/// [`batch_overlap_pairs`]' rejections, and the arrays the body reads its inputs from.
+fn overlap_checks(func: &FuncDef, buffers: Buffers) -> String {
+    let canonical = &func.name;
+    let caller_buffer = |name: &str| -> Option<String> {
+        (buffers == Buffers::Optional && func.outputs.iter().any(|o| o.name == name)).then(|| given_buffer(name))
+    };
+    let mut b = String::new();
+    for i in &func.inputs {
+        let body = body_input(func, &i.name);
+        if body != format!("{}F64", i.name) {
+            let _ = writeln!(b, "  let {body} = {}F64;", i.name);
+        }
+    }
     for (test, a, b_arr, a_label, b_label) in batch_overlap_pairs(func) {
         let mut cond: Vec<String> = [&a, &b_arr].iter().filter_map(|n| caller_buffer(n)).map(|g| format!("{g} !== undefined")).collect();
+        let input = b_arr.strip_suffix("F64").filter(|n| func.inputs.iter().any(|i| &i.name == n));
         // A converted input is the call's own copy: nothing of the caller's shares its memory.
-        if buffers == Buffers::Optional {
-            if let Some(input) = b_arr.strip_suffix("F64").filter(|n| func.inputs.iter().any(|i| &i.name == n)) {
-                cond.push(format!("{b_arr} === {input}"));
-            }
+        if let (Buffers::Optional, Some(input)) = (buffers, input) {
+            cond.push(format!("{b_arr} === {input}"));
         }
-        cond.push(format!("{test}({a}, {b_arr})"));
-        let _ = writeln!(b, "  if ({}) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}", cond.join(" && "));
+        let throw = format!("throw sharedMemory('{canonical}', '{a_label}', '{b_label}');");
+        // The body tells an output in place by identity, so it gets the output as that input.
+        if let Some(input) = input.filter(|_| test == "overlapsPartly") {
+            cond.push(format!("{a} !== {b_arr} && overlaps({a}, {b_arr})"));
+            let _ = writeln!(
+                b,
+                "  if ({}) {{\n    if ({test}({a}, {b_arr})) {{\n      {throw}\n    }}\n    {} = {a};\n  }}",
+                cond.join(" && "),
+                body_input(func, input)
+            );
+        } else {
+            cond.push(format!("{test}({a}, {b_arr})"));
+            let _ = writeln!(b, "  if ({}) {{\n    {throw}\n  }}", cond.join(" && "));
+        }
     }
     b
 }
@@ -1965,7 +1999,7 @@ fn checked_body_call(func: &FuncDef, buffers: Buffers) -> String {
     let mut b = String::from("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
     let mut args = vec!["core".to_string(), "startIdx".to_string(), "endIdx".to_string()];
     for i in &func.inputs {
-        args.push(format!("{}F64", i.name));
+        args.push(body_input(func, &i.name));
     }
     args.extend(opt_args(func));
     args.push("outBegIdx".to_string());

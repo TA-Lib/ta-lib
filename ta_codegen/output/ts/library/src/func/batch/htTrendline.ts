@@ -29,7 +29,7 @@
  *                of two starts stops disagreeing.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -599,12 +599,16 @@ export function htTrendlinePositional(
     requireOutput('HT_TRENDLINE', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('HT_TRENDLINE', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('HT_TRENDLINE', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htTrendlineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outReal);
+  const retCode = htTrendlineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_TRENDLINE', retCode);
   }
@@ -691,12 +695,16 @@ export function htTrendline(real: ArrayLike<number>, options?: HtTrendlineOption
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('HT_TRENDLINE', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('HT_TRENDLINE', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htTrendlineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outReal);
+  const retCode = htTrendlineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_TRENDLINE', retCode);

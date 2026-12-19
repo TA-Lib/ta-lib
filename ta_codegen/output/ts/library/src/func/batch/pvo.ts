@@ -24,7 +24,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -404,7 +404,7 @@ export function pvoImpl(
     optInSlowPeriod = optInFastPeriod;
     optInFastPeriod = tempInteger;
   }
-  if ((inVolume.buffer === outReal.buffer && inVolume.byteOffset === outReal.byteOffset)) {
+  if ((inVolume === outReal)) {
     /* In place, the slow MA in outReal would overwrite the bars the
      * dead-window count reads. So the slow MA goes to tempBuffer and a dead
      * bar's slow MA is zeroed there, which the combine answers with 0 as the
@@ -547,12 +547,16 @@ export function pvoPositional(
     requireOutput('PVO', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('PVO', 'outReal', 'prices.volume');
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('PVO', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = pvoImpl(core, startIdx, endIdx, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = pvoImpl(core, startIdx, endIdx, inVolumeBody, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PVO', retCode);
   }
@@ -678,12 +682,16 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('PVO', 'outReal', 'prices.volume');
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('PVO', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = pvoImpl(core, startIdx, endIdx, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = pvoImpl(core, startIdx, endIdx, inVolumeBody, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   returnInput(0, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PVO', retCode);

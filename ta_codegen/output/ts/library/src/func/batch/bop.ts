@@ -22,7 +22,7 @@
  *               vectorizes the loop.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -149,21 +149,37 @@ export function bopPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.high');
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.close');
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bopImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  const retCode = bopImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BOP', retCode);
   }
@@ -299,21 +315,37 @@ export function bop(prices: { open: ArrayLike<number>; high: ArrayLike<number>; 
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealArg !== undefined && inOpenF64 === inOpen && outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.high');
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.low');
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('BOP', 'outReal', 'prices.close');
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('BOP', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bopImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  const retCode = bopImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outReal);
   returnInput(0, inOpenSlot);
   returnInput(1, inHighSlot);
   returnInput(2, inLowSlot);

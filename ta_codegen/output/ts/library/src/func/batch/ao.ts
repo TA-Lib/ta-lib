@@ -15,7 +15,7 @@
  *  081626 MF,CC  Initial version (#227).
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -209,15 +209,23 @@ export function aoPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AO', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AO', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AO', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AO', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = aoImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = aoImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AO', retCode);
   }
@@ -348,15 +356,23 @@ export function ao(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AO', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AO', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AO', 'outReal', 'prices.low');
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AO', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = aoImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = aoImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

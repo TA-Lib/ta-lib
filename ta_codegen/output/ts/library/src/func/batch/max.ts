@@ -18,7 +18,7 @@
  *  052603 MF   Adapt code to compile with .NET Managed C++
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -238,12 +238,16 @@ export function maxPositional(
     requireOutput('MAX', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('MAX', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('MAX', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = maxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = maxImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAX', retCode);
   }
@@ -337,12 +341,16 @@ export function max(real: ArrayLike<number>, options?: MaxOptions): MaxResult {
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('MAX', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('MAX', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = maxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = maxImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAX', retCode);

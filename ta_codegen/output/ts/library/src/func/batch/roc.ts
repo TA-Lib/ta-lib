@@ -18,7 +18,7 @@
  *               vectorizes the loop.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -153,12 +153,16 @@ export function rocPositional(
     requireOutput('ROC', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('ROC', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('ROC', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rocImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rocImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ROC', retCode);
   }
@@ -262,12 +266,16 @@ export function roc(real: ArrayLike<number>, options?: RocOptions): RocResult {
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('ROC', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('ROC', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rocImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rocImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ROC', retCode);

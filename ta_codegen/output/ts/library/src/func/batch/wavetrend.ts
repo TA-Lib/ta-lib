@@ -100,7 +100,7 @@ export function wavetrendImpl(
   } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outWT1.buffer === outWT2.buffer && outWT1.byteOffset === outWT2.byteOffset)) {
+  if ((outWT1 === outWT2)) {
     return RetCode.BAD_PARAM;
   }
   /* LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
@@ -560,30 +560,51 @@ export function wavetrendPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outWT1, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outWT1 !== inHighF64 && overlaps(outWT1, inHighF64)) {
+    if (overlapsPartly(outWT1, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+    }
+    inHighBody = outWT1;
   }
-  if (overlapsPartly(outWT1, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+  if (outWT1 !== inLowF64 && overlaps(outWT1, inLowF64)) {
+    if (overlapsPartly(outWT1, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+    }
+    inLowBody = outWT1;
   }
-  if (overlapsPartly(outWT1, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+  if (outWT1 !== inCloseF64 && overlaps(outWT1, inCloseF64)) {
+    if (overlapsPartly(outWT1, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+    }
+    inCloseBody = outWT1;
   }
-  if (overlapsPartly(outWT2, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+  if (outWT2 !== inHighF64 && overlaps(outWT2, inHighF64)) {
+    if (overlapsPartly(outWT2, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+    }
+    inHighBody = outWT2;
   }
-  if (overlapsPartly(outWT2, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+  if (outWT2 !== inLowF64 && overlaps(outWT2, inLowF64)) {
+    if (overlapsPartly(outWT2, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+    }
+    inLowBody = outWT2;
   }
-  if (overlapsPartly(outWT2, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+  if (outWT2 !== inCloseF64 && overlaps(outWT2, inCloseF64)) {
+    if (overlapsPartly(outWT2, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+    }
+    inCloseBody = outWT2;
   }
   if (overlaps(outWT1, outWT2)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('WAVETREND', retCode);
   }
@@ -763,30 +784,51 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outWT1Arg !== undefined && inHighF64 === inHigh && overlapsPartly(outWT1, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outWT1Arg !== undefined && inHighF64 === inHigh && outWT1 !== inHighF64 && overlaps(outWT1, inHighF64)) {
+    if (overlapsPartly(outWT1, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+    }
+    inHighBody = outWT1;
   }
-  if (outWT1Arg !== undefined && inLowF64 === inLow && overlapsPartly(outWT1, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+  if (outWT1Arg !== undefined && inLowF64 === inLow && outWT1 !== inLowF64 && overlaps(outWT1, inLowF64)) {
+    if (overlapsPartly(outWT1, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+    }
+    inLowBody = outWT1;
   }
-  if (outWT1Arg !== undefined && inCloseF64 === inClose && overlapsPartly(outWT1, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+  if (outWT1Arg !== undefined && inCloseF64 === inClose && outWT1 !== inCloseF64 && overlaps(outWT1, inCloseF64)) {
+    if (overlapsPartly(outWT1, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+    }
+    inCloseBody = outWT1;
   }
-  if (outWT2Arg !== undefined && inHighF64 === inHigh && overlapsPartly(outWT2, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+  if (outWT2Arg !== undefined && inHighF64 === inHigh && outWT2 !== inHighF64 && overlaps(outWT2, inHighF64)) {
+    if (overlapsPartly(outWT2, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+    }
+    inHighBody = outWT2;
   }
-  if (outWT2Arg !== undefined && inLowF64 === inLow && overlapsPartly(outWT2, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+  if (outWT2Arg !== undefined && inLowF64 === inLow && outWT2 !== inLowF64 && overlaps(outWT2, inLowF64)) {
+    if (overlapsPartly(outWT2, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+    }
+    inLowBody = outWT2;
   }
-  if (outWT2Arg !== undefined && inCloseF64 === inClose && overlapsPartly(outWT2, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+  if (outWT2Arg !== undefined && inCloseF64 === inClose && outWT2 !== inCloseF64 && overlaps(outWT2, inCloseF64)) {
+    if (overlapsPartly(outWT2, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+    }
+    inCloseBody = outWT2;
   }
   if (outWT1Arg !== undefined && outWT2Arg !== undefined && overlaps(outWT1, outWT2)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

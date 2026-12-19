@@ -109,7 +109,7 @@ export function bbandsImpl(
   } else if (optInMAType < MATypes.Min || optInMAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+  if ((outRealUpperBand === outRealMiddleBand) || (outRealUpperBand === outRealLowerBand) || (outRealMiddleBand === outRealLowerBand)) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === MAType.SMA) {
@@ -121,13 +121,13 @@ export function bbandsImpl(
      * needs no memory allocation; whenever possible make tempBuffer1 be the
      * middle band output, saving one copy operation.
      */
-    if ((inReal.buffer === outRealUpperBand.buffer && inReal.byteOffset === outRealUpperBand.byteOffset)) {
+    if ((inReal === outRealUpperBand)) {
       tempBuffer1 = outRealMiddleBand;
       tempBuffer2 = outRealLowerBand;
-    } else if ((inReal.buffer === outRealLowerBand.buffer && inReal.byteOffset === outRealLowerBand.byteOffset)) {
+    } else if ((inReal === outRealLowerBand)) {
       tempBuffer1 = outRealMiddleBand;
       tempBuffer2 = outRealUpperBand;
-    } else if ((inReal.buffer === outRealMiddleBand.buffer && inReal.byteOffset === outRealMiddleBand.byteOffset)) {
+    } else if ((inReal === outRealMiddleBand)) {
       tempBuffer1 = outRealLowerBand;
       tempBuffer2 = outRealUpperBand;
     } else {
@@ -137,7 +137,7 @@ export function bbandsImpl(
     /* Check that the caller is not doing tricky things.
      * (like using the input buffer in two output!)
      */
-    if ((tempBuffer1.buffer === inReal.buffer && tempBuffer1.byteOffset === inReal.byteOffset) || (tempBuffer2.buffer === inReal.buffer && tempBuffer2.byteOffset === inReal.byteOffset)) {
+    if ((tempBuffer1 === inReal) || (tempBuffer2 === inReal)) {
       return RetCode.BAD_PARAM;
     }
     /* One pass with two independent recurrences: the SMA running sum (maTotal,
@@ -274,7 +274,7 @@ export function bbandsImpl(
     /* Copy the MA calculation into the middle band ouput, unless
      * the calculation was done into it already!
      */
-    if (!(tempBuffer1.buffer === outRealMiddleBand.buffer && tempBuffer1.byteOffset === outRealMiddleBand.byteOffset)) {
+    if (!(tempBuffer1 === outRealMiddleBand)) {
       outRealMiddleBand.set(tempBuffer1.subarray(0, outNBElement.value), 0);
     }
     /* Now do a tight loop to calculate the upper/lower band at the same time. */
@@ -339,7 +339,7 @@ export function bbandsImpl(
    * and the upper band is the deviation's own in-place call.
    */
   if (startIdx >= stddevLookbackPositional(optInTimePeriod, 1.0, core) || maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core) >= stddevLookbackPositional(optInTimePeriod, 1.0, core)) {
-    if ((inReal.buffer === outRealMiddleBand.buffer && inReal.byteOffset === outRealMiddleBand.byteOffset)) {
+    if ((inReal === outRealMiddleBand)) {
       const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), outRealLowerBand, core);
       outBegIdx.value = _xr1.begIdx;
       outNBElement.value = _xr1.count;
@@ -526,14 +526,24 @@ export function bbandsPositional(
     requireOutput('BBANDS', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outRealUpperBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outUpperBand', 'real');
+  let inRealBody = inRealF64;
+  if (outRealUpperBand !== inRealF64 && overlaps(outRealUpperBand, inRealF64)) {
+    if (overlapsPartly(outRealUpperBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outUpperBand', 'real');
+    }
+    inRealBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
+  if (outRealMiddleBand !== inRealF64 && overlaps(outRealMiddleBand, inRealF64)) {
+    if (overlapsPartly(outRealMiddleBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
+    }
+    inRealBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealLowerBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outLowerBand', 'real');
+  if (outRealLowerBand !== inRealF64 && overlaps(outRealLowerBand, inRealF64)) {
+    if (overlapsPartly(outRealLowerBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outLowerBand', 'real');
+    }
+    inRealBody = outRealLowerBand;
   }
   if (overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'outMiddleBand');
@@ -546,7 +556,7 @@ export function bbandsPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bbandsImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = bbandsImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BBANDS', retCode);
   }
@@ -678,14 +688,24 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealUpperBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealUpperBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outUpperBand', 'real');
+  let inRealBody = inRealF64;
+  if (outRealUpperBandArg !== undefined && inRealF64 === inReal && outRealUpperBand !== inRealF64 && overlaps(outRealUpperBand, inRealF64)) {
+    if (overlapsPartly(outRealUpperBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outUpperBand', 'real');
+    }
+    inRealBody = outRealUpperBand;
   }
-  if (outRealMiddleBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealMiddleBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
+  if (outRealMiddleBandArg !== undefined && inRealF64 === inReal && outRealMiddleBand !== inRealF64 && overlaps(outRealMiddleBand, inRealF64)) {
+    if (overlapsPartly(outRealMiddleBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
+    }
+    inRealBody = outRealMiddleBand;
   }
-  if (outRealLowerBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealLowerBand, inRealF64)) {
-    throw sharedMemory('BBANDS', 'outLowerBand', 'real');
+  if (outRealLowerBandArg !== undefined && inRealF64 === inReal && outRealLowerBand !== inRealF64 && overlaps(outRealLowerBand, inRealF64)) {
+    if (overlapsPartly(outRealLowerBand, inRealF64)) {
+      throw sharedMemory('BBANDS', 'outLowerBand', 'real');
+    }
+    inRealBody = outRealLowerBand;
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'outMiddleBand');
@@ -698,7 +718,7 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bbandsImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = bbandsImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BBANDS', retCode);

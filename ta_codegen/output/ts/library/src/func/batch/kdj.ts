@@ -79,7 +79,7 @@ export function kdjImpl(
   } else if (optInSlowD_MAType < MATypes.Min || optInSlowD_MAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outK.buffer === outD.buffer && outK.byteOffset === outD.byteOffset) || (outK.buffer === outJ.buffer && outK.byteOffset === outJ.byteOffset) || (outD.buffer === outJ.buffer && outD.byteOffset === outJ.byteOffset)) {
+  if ((outK === outD) || (outK === outJ) || (outD === outJ)) {
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, (optInSlowK_MAType as MAType), optInSlowD_Period, (optInSlowD_MAType as MAType), core);
@@ -186,32 +186,62 @@ export function kdjPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outK, inHighF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outK !== inHighF64 && overlaps(outK, inHighF64)) {
+    if (overlapsPartly(outK, inHighF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.high');
+    }
+    inHighBody = outK;
   }
-  if (overlapsPartly(outK, inLowF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.low');
+  if (outK !== inLowF64 && overlaps(outK, inLowF64)) {
+    if (overlapsPartly(outK, inLowF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.low');
+    }
+    inLowBody = outK;
   }
-  if (overlapsPartly(outK, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.close');
+  if (outK !== inCloseF64 && overlaps(outK, inCloseF64)) {
+    if (overlapsPartly(outK, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.close');
+    }
+    inCloseBody = outK;
   }
-  if (overlapsPartly(outD, inHighF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.high');
+  if (outD !== inHighF64 && overlaps(outD, inHighF64)) {
+    if (overlapsPartly(outD, inHighF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.high');
+    }
+    inHighBody = outD;
   }
-  if (overlapsPartly(outD, inLowF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.low');
+  if (outD !== inLowF64 && overlaps(outD, inLowF64)) {
+    if (overlapsPartly(outD, inLowF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.low');
+    }
+    inLowBody = outD;
   }
-  if (overlapsPartly(outD, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.close');
+  if (outD !== inCloseF64 && overlaps(outD, inCloseF64)) {
+    if (overlapsPartly(outD, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.close');
+    }
+    inCloseBody = outD;
   }
-  if (overlapsPartly(outJ, inHighF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.high');
+  if (outJ !== inHighF64 && overlaps(outJ, inHighF64)) {
+    if (overlapsPartly(outJ, inHighF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.high');
+    }
+    inHighBody = outJ;
   }
-  if (overlapsPartly(outJ, inLowF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.low');
+  if (outJ !== inLowF64 && overlaps(outJ, inLowF64)) {
+    if (overlapsPartly(outJ, inLowF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.low');
+    }
+    inLowBody = outJ;
   }
-  if (overlapsPartly(outJ, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.close');
+  if (outJ !== inCloseF64 && overlaps(outJ, inCloseF64)) {
+    if (overlapsPartly(outJ, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.close');
+    }
+    inCloseBody = outJ;
   }
   if (overlaps(outK, outD)) {
     throw sharedMemory('KDJ', 'outK', 'outD');
@@ -224,7 +254,7 @@ export function kdjPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kdjImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
+  const retCode = kdjImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KDJ', retCode);
   }
@@ -416,32 +446,62 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outK, inHighF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outKArg !== undefined && inHighF64 === inHigh && outK !== inHighF64 && overlaps(outK, inHighF64)) {
+    if (overlapsPartly(outK, inHighF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.high');
+    }
+    inHighBody = outK;
   }
-  if (outKArg !== undefined && inLowF64 === inLow && overlapsPartly(outK, inLowF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.low');
+  if (outKArg !== undefined && inLowF64 === inLow && outK !== inLowF64 && overlaps(outK, inLowF64)) {
+    if (overlapsPartly(outK, inLowF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.low');
+    }
+    inLowBody = outK;
   }
-  if (outKArg !== undefined && inCloseF64 === inClose && overlapsPartly(outK, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outK', 'prices.close');
+  if (outKArg !== undefined && inCloseF64 === inClose && outK !== inCloseF64 && overlaps(outK, inCloseF64)) {
+    if (overlapsPartly(outK, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outK', 'prices.close');
+    }
+    inCloseBody = outK;
   }
-  if (outDArg !== undefined && inHighF64 === inHigh && overlapsPartly(outD, inHighF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.high');
+  if (outDArg !== undefined && inHighF64 === inHigh && outD !== inHighF64 && overlaps(outD, inHighF64)) {
+    if (overlapsPartly(outD, inHighF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.high');
+    }
+    inHighBody = outD;
   }
-  if (outDArg !== undefined && inLowF64 === inLow && overlapsPartly(outD, inLowF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.low');
+  if (outDArg !== undefined && inLowF64 === inLow && outD !== inLowF64 && overlaps(outD, inLowF64)) {
+    if (overlapsPartly(outD, inLowF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.low');
+    }
+    inLowBody = outD;
   }
-  if (outDArg !== undefined && inCloseF64 === inClose && overlapsPartly(outD, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outD', 'prices.close');
+  if (outDArg !== undefined && inCloseF64 === inClose && outD !== inCloseF64 && overlaps(outD, inCloseF64)) {
+    if (overlapsPartly(outD, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outD', 'prices.close');
+    }
+    inCloseBody = outD;
   }
-  if (outJArg !== undefined && inHighF64 === inHigh && overlapsPartly(outJ, inHighF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.high');
+  if (outJArg !== undefined && inHighF64 === inHigh && outJ !== inHighF64 && overlaps(outJ, inHighF64)) {
+    if (overlapsPartly(outJ, inHighF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.high');
+    }
+    inHighBody = outJ;
   }
-  if (outJArg !== undefined && inLowF64 === inLow && overlapsPartly(outJ, inLowF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.low');
+  if (outJArg !== undefined && inLowF64 === inLow && outJ !== inLowF64 && overlaps(outJ, inLowF64)) {
+    if (overlapsPartly(outJ, inLowF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.low');
+    }
+    inLowBody = outJ;
   }
-  if (outJArg !== undefined && inCloseF64 === inClose && overlapsPartly(outJ, inCloseF64)) {
-    throw sharedMemory('KDJ', 'outJ', 'prices.close');
+  if (outJArg !== undefined && inCloseF64 === inClose && outJ !== inCloseF64 && overlaps(outJ, inCloseF64)) {
+    if (overlapsPartly(outJ, inCloseF64)) {
+      throw sharedMemory('KDJ', 'outJ', 'prices.close');
+    }
+    inCloseBody = outJ;
   }
   if (outKArg !== undefined && outDArg !== undefined && overlaps(outK, outD)) {
     throw sharedMemory('KDJ', 'outK', 'outD');
@@ -454,7 +514,7 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kdjImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
+  const retCode = kdjImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

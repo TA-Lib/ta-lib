@@ -508,7 +508,7 @@ function stochOpenImpl(
    * elected: the %D ma() below would then run in place over the smoothed K
    * that the memmove into outSlowK still needs (issue #130).
    */
-  if ((sc_outSlowK.buffer === inHigh.buffer && sc_outSlowK.byteOffset === inHigh.byteOffset) || (sc_outSlowK.buffer === inLow.buffer && sc_outSlowK.byteOffset === inLow.byteOffset) || (sc_outSlowK.buffer === inClose.buffer && sc_outSlowK.byteOffset === inClose.byteOffset)) {
+  if ((sc_outSlowK === inHigh) || (sc_outSlowK === inLow) || (sc_outSlowK === inClose)) {
     tempBuffer = sc_outSlowK;
   } else {
     tempBuffer = new Float64Array(endIdx - today + 1);

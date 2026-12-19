@@ -20,7 +20,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -76,7 +76,7 @@ export function disparityImpl(
   /* In place, an average written to outReal would overwrite input the map
    * still reads; only then does it go to scratch.
    */
-  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+  if ((inReal === outReal)) {
     tempBuffer = new Float64Array(endIdx - startIdx + 1);
   } else {
     tempBuffer = outReal;
@@ -154,12 +154,16 @@ export function disparityPositional(
     requireOutput('DISPARITY', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('DISPARITY', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('DISPARITY', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = disparityImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = disparityImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DISPARITY', retCode);
   }
@@ -276,12 +280,16 @@ export function disparity(real: ArrayLike<number>, options?: DisparityOptions): 
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('DISPARITY', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('DISPARITY', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = disparityImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = disparityImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DISPARITY', retCode);

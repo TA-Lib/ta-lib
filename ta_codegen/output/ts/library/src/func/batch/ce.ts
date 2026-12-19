@@ -87,7 +87,7 @@ export function ceImpl(
   } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealLong.buffer === outRealShort.buffer && outRealLong.byteOffset === outRealShort.byteOffset)) {
+  if ((outRealLong === outRealShort)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -372,30 +372,51 @@ export function cePositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outRealLong, inHighF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealLong !== inHighF64 && overlaps(outRealLong, inHighF64)) {
+    if (overlapsPartly(outRealLong, inHighF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.high');
+    }
+    inHighBody = outRealLong;
   }
-  if (overlapsPartly(outRealLong, inLowF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.low');
+  if (outRealLong !== inLowF64 && overlaps(outRealLong, inLowF64)) {
+    if (overlapsPartly(outRealLong, inLowF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.low');
+    }
+    inLowBody = outRealLong;
   }
-  if (overlapsPartly(outRealLong, inCloseF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.close');
+  if (outRealLong !== inCloseF64 && overlaps(outRealLong, inCloseF64)) {
+    if (overlapsPartly(outRealLong, inCloseF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.close');
+    }
+    inCloseBody = outRealLong;
   }
-  if (overlapsPartly(outRealShort, inHighF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.high');
+  if (outRealShort !== inHighF64 && overlaps(outRealShort, inHighF64)) {
+    if (overlapsPartly(outRealShort, inHighF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.high');
+    }
+    inHighBody = outRealShort;
   }
-  if (overlapsPartly(outRealShort, inLowF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.low');
+  if (outRealShort !== inLowF64 && overlaps(outRealShort, inLowF64)) {
+    if (overlapsPartly(outRealShort, inLowF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.low');
+    }
+    inLowBody = outRealShort;
   }
-  if (overlapsPartly(outRealShort, inCloseF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.close');
+  if (outRealShort !== inCloseF64 && overlaps(outRealShort, inCloseF64)) {
+    if (overlapsPartly(outRealShort, inCloseF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.close');
+    }
+    inCloseBody = outRealShort;
   }
   if (overlaps(outRealLong, outRealShort)) {
     throw sharedMemory('CE', 'outLong', 'outShort');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  const retCode = ceImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CE', retCode);
   }
@@ -568,30 +589,51 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outRealLongArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLong, inHighF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealLongArg !== undefined && inHighF64 === inHigh && outRealLong !== inHighF64 && overlaps(outRealLong, inHighF64)) {
+    if (overlapsPartly(outRealLong, inHighF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.high');
+    }
+    inHighBody = outRealLong;
   }
-  if (outRealLongArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLong, inLowF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.low');
+  if (outRealLongArg !== undefined && inLowF64 === inLow && outRealLong !== inLowF64 && overlaps(outRealLong, inLowF64)) {
+    if (overlapsPartly(outRealLong, inLowF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.low');
+    }
+    inLowBody = outRealLong;
   }
-  if (outRealLongArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealLong, inCloseF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.close');
+  if (outRealLongArg !== undefined && inCloseF64 === inClose && outRealLong !== inCloseF64 && overlaps(outRealLong, inCloseF64)) {
+    if (overlapsPartly(outRealLong, inCloseF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.close');
+    }
+    inCloseBody = outRealLong;
   }
-  if (outRealShortArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealShort, inHighF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.high');
+  if (outRealShortArg !== undefined && inHighF64 === inHigh && outRealShort !== inHighF64 && overlaps(outRealShort, inHighF64)) {
+    if (overlapsPartly(outRealShort, inHighF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.high');
+    }
+    inHighBody = outRealShort;
   }
-  if (outRealShortArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealShort, inLowF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.low');
+  if (outRealShortArg !== undefined && inLowF64 === inLow && outRealShort !== inLowF64 && overlaps(outRealShort, inLowF64)) {
+    if (overlapsPartly(outRealShort, inLowF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.low');
+    }
+    inLowBody = outRealShort;
   }
-  if (outRealShortArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealShort, inCloseF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.close');
+  if (outRealShortArg !== undefined && inCloseF64 === inClose && outRealShort !== inCloseF64 && overlaps(outRealShort, inCloseF64)) {
+    if (overlapsPartly(outRealShort, inCloseF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.close');
+    }
+    inCloseBody = outRealShort;
   }
   if (outRealLongArg !== undefined && outRealShortArg !== undefined && overlaps(outRealLong, outRealShort)) {
     throw sharedMemory('CE', 'outLong', 'outShort');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  const retCode = ceImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

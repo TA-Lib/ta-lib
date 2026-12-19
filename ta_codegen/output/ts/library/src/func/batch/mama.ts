@@ -116,7 +116,7 @@ export function mamaImpl(
   } else if ((optInSlowLimit = +optInSlowLimit, !(optInSlowLimit >= 1e-2 && optInSlowLimit <= 9.9e-1))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMAMA.buffer === outFAMA.buffer && outMAMA.byteOffset === outFAMA.byteOffset)) {
+  if ((outMAMA === outFAMA)) {
     return RetCode.BAD_PARAM;
   }
   a = 0.0962;
@@ -624,18 +624,25 @@ export function mamaPositional(
     requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outMAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outMama', 'real');
+  let inRealBody = inRealF64;
+  if (outMAMA !== inRealF64 && overlaps(outMAMA, inRealF64)) {
+    if (overlapsPartly(outMAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outMama', 'real');
+    }
+    inRealBody = outMAMA;
   }
-  if (overlapsPartly(outFAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outFama', 'real');
+  if (outFAMA !== inRealF64 && overlaps(outFAMA, inRealF64)) {
+    if (overlapsPartly(outFAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outFama', 'real');
+    }
+    inRealBody = outFAMA;
   }
   if (overlaps(outMAMA, outFAMA)) {
     throw sharedMemory('MAMA', 'outMama', 'outFama');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  const retCode = mamaImpl(core, startIdx, endIdx, inRealBody, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);
   }
@@ -745,18 +752,25 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outMAMAArg !== undefined && inRealF64 === inReal && overlapsPartly(outMAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outMama', 'real');
+  let inRealBody = inRealF64;
+  if (outMAMAArg !== undefined && inRealF64 === inReal && outMAMA !== inRealF64 && overlaps(outMAMA, inRealF64)) {
+    if (overlapsPartly(outMAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outMama', 'real');
+    }
+    inRealBody = outMAMA;
   }
-  if (outFAMAArg !== undefined && inRealF64 === inReal && overlapsPartly(outFAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outFama', 'real');
+  if (outFAMAArg !== undefined && inRealF64 === inReal && outFAMA !== inRealF64 && overlaps(outFAMA, inRealF64)) {
+    if (overlapsPartly(outFAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outFama', 'real');
+    }
+    inRealBody = outFAMA;
   }
   if (outMAMAArg !== undefined && outFAMAArg !== undefined && overlaps(outMAMA, outFAMA)) {
     throw sharedMemory('MAMA', 'outMama', 'outFama');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  const retCode = mamaImpl(core, startIdx, endIdx, inRealBody, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);

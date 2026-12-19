@@ -73,7 +73,7 @@ export function maenvImpl(
   } else if (optInMAType < MATypes.Min || optInMAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+  if ((outRealUpperBand === outRealMiddleBand) || (outRealUpperBand === outRealLowerBand) || (outRealMiddleBand === outRealLowerBand)) {
     return RetCode.BAD_PARAM;
   }
   if (maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core) > endIdx) {
@@ -153,14 +153,24 @@ export function maenvPositional(
     requireOutput('MAENV', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outRealUpperBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outUpperBand', 'real');
+  let inRealBody = inRealF64;
+  if (outRealUpperBand !== inRealF64 && overlaps(outRealUpperBand, inRealF64)) {
+    if (overlapsPartly(outRealUpperBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outUpperBand', 'real');
+    }
+    inRealBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outMiddleBand', 'real');
+  if (outRealMiddleBand !== inRealF64 && overlaps(outRealMiddleBand, inRealF64)) {
+    if (overlapsPartly(outRealMiddleBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outMiddleBand', 'real');
+    }
+    inRealBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealLowerBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outLowerBand', 'real');
+  if (outRealLowerBand !== inRealF64 && overlaps(outRealLowerBand, inRealF64)) {
+    if (overlapsPartly(outRealLowerBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outLowerBand', 'real');
+    }
+    inRealBody = outRealLowerBand;
   }
   if (overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('MAENV', 'outUpperBand', 'outMiddleBand');
@@ -173,7 +183,7 @@ export function maenvPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = maenvImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = maenvImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAENV', retCode);
   }
@@ -319,14 +329,24 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealUpperBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealUpperBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outUpperBand', 'real');
+  let inRealBody = inRealF64;
+  if (outRealUpperBandArg !== undefined && inRealF64 === inReal && outRealUpperBand !== inRealF64 && overlaps(outRealUpperBand, inRealF64)) {
+    if (overlapsPartly(outRealUpperBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outUpperBand', 'real');
+    }
+    inRealBody = outRealUpperBand;
   }
-  if (outRealMiddleBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealMiddleBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outMiddleBand', 'real');
+  if (outRealMiddleBandArg !== undefined && inRealF64 === inReal && outRealMiddleBand !== inRealF64 && overlaps(outRealMiddleBand, inRealF64)) {
+    if (overlapsPartly(outRealMiddleBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outMiddleBand', 'real');
+    }
+    inRealBody = outRealMiddleBand;
   }
-  if (outRealLowerBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealLowerBand, inRealF64)) {
-    throw sharedMemory('MAENV', 'outLowerBand', 'real');
+  if (outRealLowerBandArg !== undefined && inRealF64 === inReal && outRealLowerBand !== inRealF64 && overlaps(outRealLowerBand, inRealF64)) {
+    if (overlapsPartly(outRealLowerBand, inRealF64)) {
+      throw sharedMemory('MAENV', 'outLowerBand', 'real');
+    }
+    inRealBody = outRealLowerBand;
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('MAENV', 'outUpperBand', 'outMiddleBand');
@@ -339,7 +359,7 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = maenvImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = maenvImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAENV', retCode);

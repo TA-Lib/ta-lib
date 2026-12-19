@@ -138,7 +138,7 @@ export function kstextImpl(
   } else if (optInSignalMAType < MATypes.Min || optInSignalMAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outKST.buffer === outKSTSignal.buffer && outKST.byteOffset === outKSTSignal.byteOffset)) {
+  if ((outKST === outKSTSignal)) {
     return RetCode.BAD_PARAM;
   }
   /* With every type SMA this is bit-exact with kst(): each leg's average
@@ -358,18 +358,25 @@ export function kstextPositional(
     requireOutput('KSTEXT', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outKST, inRealF64)) {
-    throw sharedMemory('KSTEXT', 'outKst', 'real');
+  let inRealBody = inRealF64;
+  if (outKST !== inRealF64 && overlaps(outKST, inRealF64)) {
+    if (overlapsPartly(outKST, inRealF64)) {
+      throw sharedMemory('KSTEXT', 'outKst', 'real');
+    }
+    inRealBody = outKST;
   }
-  if (overlapsPartly(outKSTSignal, inRealF64)) {
-    throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
+  if (outKSTSignal !== inRealF64 && overlaps(outKSTSignal, inRealF64)) {
+    if (overlapsPartly(outKSTSignal, inRealF64)) {
+      throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
+    }
+    inRealBody = outKSTSignal;
   }
   if (overlaps(outKST, outKSTSignal)) {
     throw sharedMemory('KSTEXT', 'outKst', 'outKstSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kstextImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
+  const retCode = kstextImpl(core, startIdx, endIdx, inRealBody, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KSTEXT', retCode);
   }
@@ -557,18 +564,25 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
-    throw sharedMemory('KSTEXT', 'outKst', 'real');
+  let inRealBody = inRealF64;
+  if (outKSTArg !== undefined && inRealF64 === inReal && outKST !== inRealF64 && overlaps(outKST, inRealF64)) {
+    if (overlapsPartly(outKST, inRealF64)) {
+      throw sharedMemory('KSTEXT', 'outKst', 'real');
+    }
+    inRealBody = outKST;
   }
-  if (outKSTSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outKSTSignal, inRealF64)) {
-    throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
+  if (outKSTSignalArg !== undefined && inRealF64 === inReal && outKSTSignal !== inRealF64 && overlaps(outKSTSignal, inRealF64)) {
+    if (overlapsPartly(outKSTSignal, inRealF64)) {
+      throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
+    }
+    inRealBody = outKSTSignal;
   }
   if (outKSTArg !== undefined && outKSTSignalArg !== undefined && overlaps(outKST, outKSTSignal)) {
     throw sharedMemory('KSTEXT', 'outKst', 'outKstSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kstextImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
+  const retCode = kstextImpl(core, startIdx, endIdx, inRealBody, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KSTEXT', retCode);

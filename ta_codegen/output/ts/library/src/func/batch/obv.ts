@@ -19,7 +19,7 @@
  */
 
 import { orderStepPick } from '../../runtime/bits.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -101,15 +101,23 @@ export function obvPositional(
   }
   const inRealF64 = float64(inReal);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('OBV', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('OBV', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('OBV', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('OBV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = obvImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = obvImpl(core, startIdx, endIdx, inRealBody, inVolumeBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('OBV', retCode);
   }
@@ -216,15 +224,23 @@ export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> 
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('OBV', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('OBV', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('OBV', 'outReal', 'prices.volume');
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('OBV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = obvImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = obvImpl(core, startIdx, endIdx, inRealBody, inVolumeBody, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {

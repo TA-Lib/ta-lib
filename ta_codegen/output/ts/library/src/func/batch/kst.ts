@@ -138,7 +138,7 @@ export function kstImpl(
   } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outKST.buffer === outKSTSignal.buffer && outKST.byteOffset === outKSTSignal.byteOffset)) {
+  if ((outKST === outKSTSignal)) {
     return RetCode.BAD_PARAM;
   }
   /* Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
@@ -539,18 +539,25 @@ export function kstPositional(
     requireOutput('KST', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outKST, inRealF64)) {
-    throw sharedMemory('KST', 'outKst', 'real');
+  let inRealBody = inRealF64;
+  if (outKST !== inRealF64 && overlaps(outKST, inRealF64)) {
+    if (overlapsPartly(outKST, inRealF64)) {
+      throw sharedMemory('KST', 'outKst', 'real');
+    }
+    inRealBody = outKST;
   }
-  if (overlapsPartly(outKSTSignal, inRealF64)) {
-    throw sharedMemory('KST', 'outKstSignal', 'real');
+  if (outKSTSignal !== inRealF64 && overlaps(outKSTSignal, inRealF64)) {
+    if (overlapsPartly(outKSTSignal, inRealF64)) {
+      throw sharedMemory('KST', 'outKstSignal', 'real');
+    }
+    inRealBody = outKSTSignal;
   }
   if (overlaps(outKST, outKSTSignal)) {
     throw sharedMemory('KST', 'outKst', 'outKstSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kstImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
+  const retCode = kstImpl(core, startIdx, endIdx, inRealBody, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KST', retCode);
   }
@@ -729,18 +736,25 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
-    throw sharedMemory('KST', 'outKst', 'real');
+  let inRealBody = inRealF64;
+  if (outKSTArg !== undefined && inRealF64 === inReal && outKST !== inRealF64 && overlaps(outKST, inRealF64)) {
+    if (overlapsPartly(outKST, inRealF64)) {
+      throw sharedMemory('KST', 'outKst', 'real');
+    }
+    inRealBody = outKST;
   }
-  if (outKSTSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outKSTSignal, inRealF64)) {
-    throw sharedMemory('KST', 'outKstSignal', 'real');
+  if (outKSTSignalArg !== undefined && inRealF64 === inReal && outKSTSignal !== inRealF64 && overlaps(outKSTSignal, inRealF64)) {
+    if (overlapsPartly(outKSTSignal, inRealF64)) {
+      throw sharedMemory('KST', 'outKstSignal', 'real');
+    }
+    inRealBody = outKSTSignal;
   }
   if (outKSTArg !== undefined && outKSTSignalArg !== undefined && overlaps(outKST, outKSTSignal)) {
     throw sharedMemory('KST', 'outKst', 'outKstSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kstImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
+  const retCode = kstImpl(core, startIdx, endIdx, inRealBody, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KST', retCode);

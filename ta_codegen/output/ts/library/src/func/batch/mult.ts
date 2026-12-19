@@ -14,7 +14,7 @@
  *  090807 MF     Initial Version
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -100,15 +100,23 @@ export function multPositional(
   }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
-  if (overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('MULT', 'outReal', 'real0');
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('MULT', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
   }
-  if (overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('MULT', 'outReal', 'real1');
+  if (outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('MULT', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = multImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  const retCode = multImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MULT', retCode);
   }
@@ -208,15 +216,23 @@ export function mult(real0: ArrayLike<number>, real1: ArrayLike<number>, options
       inReal1Slot[i] = inReal1[i];
     }
   }
-  if (outRealArg !== undefined && inReal0F64 === inReal0 && overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('MULT', 'outReal', 'real0');
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outRealArg !== undefined && inReal0F64 === inReal0 && outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('MULT', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
   }
-  if (outRealArg !== undefined && inReal1F64 === inReal1 && overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('MULT', 'outReal', 'real1');
+  if (outRealArg !== undefined && inReal1F64 === inReal1 && outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('MULT', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = multImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  const retCode = multImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, outBegIdx, outNBElement, outReal);
   returnInput(0, inReal0Slot);
   returnInput(1, inReal1Slot);
   if (retCode !== RetCode.SUCCESS) {

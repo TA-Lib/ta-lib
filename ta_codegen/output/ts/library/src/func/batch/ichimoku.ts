@@ -76,7 +76,7 @@ export function ichimokuImpl(
   } else if (optInSenkouBPeriod < 2 || optInSenkouBPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outTenkanSen.buffer === outKijunSen.buffer && outTenkanSen.byteOffset === outKijunSen.byteOffset) || (outTenkanSen.buffer === outSenkouSpanA.buffer && outTenkanSen.byteOffset === outSenkouSpanA.byteOffset) || (outTenkanSen.buffer === outSenkouSpanB.buffer && outTenkanSen.byteOffset === outSenkouSpanB.byteOffset) || (outKijunSen.buffer === outSenkouSpanA.buffer && outKijunSen.byteOffset === outSenkouSpanA.byteOffset) || (outKijunSen.buffer === outSenkouSpanB.buffer && outKijunSen.byteOffset === outSenkouSpanB.byteOffset) || (outSenkouSpanA.buffer === outSenkouSpanB.buffer && outSenkouSpanA.byteOffset === outSenkouSpanB.byteOffset)) {
+  if ((outTenkanSen === outKijunSen) || (outTenkanSen === outSenkouSpanA) || (outTenkanSen === outSenkouSpanB) || (outKijunSen === outSenkouSpanA) || (outKijunSen === outSenkouSpanB) || (outSenkouSpanA === outSenkouSpanB)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -187,29 +187,55 @@ export function ichimokuPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outTenkanSen, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outTenkanSen !== inHighF64 && overlaps(outTenkanSen, inHighF64)) {
+    if (overlapsPartly(outTenkanSen, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+    }
+    inHighBody = outTenkanSen;
   }
-  if (overlapsPartly(outTenkanSen, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+  if (outTenkanSen !== inLowF64 && overlaps(outTenkanSen, inLowF64)) {
+    if (overlapsPartly(outTenkanSen, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+    }
+    inLowBody = outTenkanSen;
   }
-  if (overlapsPartly(outKijunSen, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+  if (outKijunSen !== inHighF64 && overlaps(outKijunSen, inHighF64)) {
+    if (overlapsPartly(outKijunSen, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+    }
+    inHighBody = outKijunSen;
   }
-  if (overlapsPartly(outKijunSen, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+  if (outKijunSen !== inLowF64 && overlaps(outKijunSen, inLowF64)) {
+    if (overlapsPartly(outKijunSen, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+    }
+    inLowBody = outKijunSen;
   }
-  if (overlapsPartly(outSenkouSpanA, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+  if (outSenkouSpanA !== inHighF64 && overlaps(outSenkouSpanA, inHighF64)) {
+    if (overlapsPartly(outSenkouSpanA, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+    }
+    inHighBody = outSenkouSpanA;
   }
-  if (overlapsPartly(outSenkouSpanA, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+  if (outSenkouSpanA !== inLowF64 && overlaps(outSenkouSpanA, inLowF64)) {
+    if (overlapsPartly(outSenkouSpanA, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+    }
+    inLowBody = outSenkouSpanA;
   }
-  if (overlapsPartly(outSenkouSpanB, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+  if (outSenkouSpanB !== inHighF64 && overlaps(outSenkouSpanB, inHighF64)) {
+    if (overlapsPartly(outSenkouSpanB, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+    }
+    inHighBody = outSenkouSpanB;
   }
-  if (overlapsPartly(outSenkouSpanB, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+  if (outSenkouSpanB !== inLowF64 && overlaps(outSenkouSpanB, inLowF64)) {
+    if (overlapsPartly(outSenkouSpanB, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+    }
+    inLowBody = outSenkouSpanB;
   }
   if (overlaps(outTenkanSen, outKijunSen)) {
     throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outKijunSen');
@@ -231,7 +257,7 @@ export function ichimokuPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ICHIMOKU', retCode);
   }
@@ -411,29 +437,55 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outTenkanSenArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTenkanSen, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outTenkanSenArg !== undefined && inHighF64 === inHigh && outTenkanSen !== inHighF64 && overlaps(outTenkanSen, inHighF64)) {
+    if (overlapsPartly(outTenkanSen, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
+    }
+    inHighBody = outTenkanSen;
   }
-  if (outTenkanSenArg !== undefined && inLowF64 === inLow && overlapsPartly(outTenkanSen, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+  if (outTenkanSenArg !== undefined && inLowF64 === inLow && outTenkanSen !== inLowF64 && overlaps(outTenkanSen, inLowF64)) {
+    if (overlapsPartly(outTenkanSen, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
+    }
+    inLowBody = outTenkanSen;
   }
-  if (outKijunSenArg !== undefined && inHighF64 === inHigh && overlapsPartly(outKijunSen, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+  if (outKijunSenArg !== undefined && inHighF64 === inHigh && outKijunSen !== inHighF64 && overlaps(outKijunSen, inHighF64)) {
+    if (overlapsPartly(outKijunSen, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
+    }
+    inHighBody = outKijunSen;
   }
-  if (outKijunSenArg !== undefined && inLowF64 === inLow && overlapsPartly(outKijunSen, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+  if (outKijunSenArg !== undefined && inLowF64 === inLow && outKijunSen !== inLowF64 && overlaps(outKijunSen, inLowF64)) {
+    if (overlapsPartly(outKijunSen, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
+    }
+    inLowBody = outKijunSen;
   }
-  if (outSenkouSpanAArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSenkouSpanA, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+  if (outSenkouSpanAArg !== undefined && inHighF64 === inHigh && outSenkouSpanA !== inHighF64 && overlaps(outSenkouSpanA, inHighF64)) {
+    if (overlapsPartly(outSenkouSpanA, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
+    }
+    inHighBody = outSenkouSpanA;
   }
-  if (outSenkouSpanAArg !== undefined && inLowF64 === inLow && overlapsPartly(outSenkouSpanA, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+  if (outSenkouSpanAArg !== undefined && inLowF64 === inLow && outSenkouSpanA !== inLowF64 && overlaps(outSenkouSpanA, inLowF64)) {
+    if (overlapsPartly(outSenkouSpanA, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
+    }
+    inLowBody = outSenkouSpanA;
   }
-  if (outSenkouSpanBArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSenkouSpanB, inHighF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+  if (outSenkouSpanBArg !== undefined && inHighF64 === inHigh && outSenkouSpanB !== inHighF64 && overlaps(outSenkouSpanB, inHighF64)) {
+    if (overlapsPartly(outSenkouSpanB, inHighF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
+    }
+    inHighBody = outSenkouSpanB;
   }
-  if (outSenkouSpanBArg !== undefined && inLowF64 === inLow && overlapsPartly(outSenkouSpanB, inLowF64)) {
-    throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+  if (outSenkouSpanBArg !== undefined && inLowF64 === inLow && outSenkouSpanB !== inLowF64 && overlaps(outSenkouSpanB, inLowF64)) {
+    if (overlapsPartly(outSenkouSpanB, inLowF64)) {
+      throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
+    }
+    inLowBody = outSenkouSpanB;
   }
   if (outTenkanSenArg !== undefined && outKijunSenArg !== undefined && overlaps(outTenkanSen, outKijunSen)) {
     throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'outKijunSen');
@@ -455,7 +507,7 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+  const retCode = ichimokuImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

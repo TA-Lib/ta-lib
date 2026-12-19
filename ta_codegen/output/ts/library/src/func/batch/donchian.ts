@@ -61,7 +61,7 @@ export function donchianImpl(
   } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+  if ((outRealUpperBand === outRealMiddleBand) || (outRealUpperBand === outRealLowerBand) || (outRealMiddleBand === outRealLowerBand)) {
     return RetCode.BAD_PARAM;
   }
   /* Donchian Channels over the optInTimePeriod bars ending at the current
@@ -209,23 +209,43 @@ export function donchianPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outRealUpperBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealUpperBand !== inHighF64 && overlaps(outRealUpperBand, inHighF64)) {
+    if (overlapsPartly(outRealUpperBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
+    }
+    inHighBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealUpperBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
+  if (outRealUpperBand !== inLowF64 && overlaps(outRealUpperBand, inLowF64)) {
+    if (overlapsPartly(outRealUpperBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
+    }
+    inLowBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
+  if (outRealMiddleBand !== inHighF64 && overlaps(outRealMiddleBand, inHighF64)) {
+    if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
+    }
+    inHighBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
+  if (outRealMiddleBand !== inLowF64 && overlaps(outRealMiddleBand, inLowF64)) {
+    if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
+    }
+    inLowBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealLowerBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
+  if (outRealLowerBand !== inHighF64 && overlaps(outRealLowerBand, inHighF64)) {
+    if (overlapsPartly(outRealLowerBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
+    }
+    inHighBody = outRealLowerBand;
   }
-  if (overlapsPartly(outRealLowerBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
+  if (outRealLowerBand !== inLowF64 && overlaps(outRealLowerBand, inLowF64)) {
+    if (overlapsPartly(outRealLowerBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
+    }
+    inLowBody = outRealLowerBand;
   }
   if (overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('DONCHIAN', 'outUpperBand', 'outMiddleBand');
@@ -238,7 +258,7 @@ export function donchianPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = donchianImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = donchianImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DONCHIAN', retCode);
   }
@@ -391,23 +411,43 @@ export function donchian(prices: { open?: ArrayLike<number> | undefined; high: A
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && outRealUpperBand !== inHighF64 && overlaps(outRealUpperBand, inHighF64)) {
+    if (overlapsPartly(outRealUpperBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
+    }
+    inHighBody = outRealUpperBand;
   }
-  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealUpperBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
+  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && outRealUpperBand !== inLowF64 && overlaps(outRealUpperBand, inLowF64)) {
+    if (overlapsPartly(outRealUpperBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
+    }
+    inLowBody = outRealUpperBand;
   }
-  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealMiddleBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
+  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && outRealMiddleBand !== inHighF64 && overlaps(outRealMiddleBand, inHighF64)) {
+    if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
+    }
+    inHighBody = outRealMiddleBand;
   }
-  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealMiddleBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
+  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && outRealMiddleBand !== inLowF64 && overlaps(outRealMiddleBand, inLowF64)) {
+    if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
+    }
+    inLowBody = outRealMiddleBand;
   }
-  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLowerBand, inHighF64)) {
-    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
+  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && outRealLowerBand !== inHighF64 && overlaps(outRealLowerBand, inHighF64)) {
+    if (overlapsPartly(outRealLowerBand, inHighF64)) {
+      throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
+    }
+    inHighBody = outRealLowerBand;
   }
-  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLowerBand, inLowF64)) {
-    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
+  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && outRealLowerBand !== inLowF64 && overlaps(outRealLowerBand, inLowF64)) {
+    if (overlapsPartly(outRealLowerBand, inLowF64)) {
+      throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
+    }
+    inLowBody = outRealLowerBand;
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('DONCHIAN', 'outUpperBand', 'outMiddleBand');
@@ -420,7 +460,7 @@ export function donchian(prices: { open?: ArrayLike<number> | undefined; high: A
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = donchianImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = donchianImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

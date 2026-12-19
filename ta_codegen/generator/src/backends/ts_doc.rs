@@ -90,7 +90,7 @@ pub fn batch_docs(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         causes.push("a parameter outside its range");
     }
     causes.extend(["an input too short for the range", "a buffer that is empty, too short or of the wrong type"]);
-    if ts::shared_output_condition(func).is_some() {
+    if func.outputs.len() > 1 {
         causes.push("two buffers sharing memory");
     }
     if !func.inputs.is_empty() {

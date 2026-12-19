@@ -14,7 +14,7 @@
  *  081226 KL   Initial version.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -160,15 +160,23 @@ export function qstickPositional(
   }
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inCloseBody = inCloseF64;
+  if (outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('QSTICK', retCode);
   }
@@ -286,15 +294,23 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inCloseBody = inCloseF64;
+  if (outRealArg !== undefined && inOpenF64 === inOpen && outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inOpenSlot);
   returnInput(1, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {

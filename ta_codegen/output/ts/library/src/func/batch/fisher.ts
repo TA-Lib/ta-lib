@@ -81,7 +81,7 @@ export function fisherImpl(
   } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outFisher.buffer === outTrigger.buffer && outFisher.byteOffset === outTrigger.byteOffset)) {
+  if ((outFisher === outTrigger)) {
     return RetCode.BAD_PARAM;
   }
   nbInitialElementNeeded = fisherLookbackPositional(optInTimePeriod, core);
@@ -315,24 +315,38 @@ export function fisherPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outFisher, inHighF64)) {
-    throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outFisher !== inHighF64 && overlaps(outFisher, inHighF64)) {
+    if (overlapsPartly(outFisher, inHighF64)) {
+      throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+    }
+    inHighBody = outFisher;
   }
-  if (overlapsPartly(outFisher, inLowF64)) {
-    throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+  if (outFisher !== inLowF64 && overlaps(outFisher, inLowF64)) {
+    if (overlapsPartly(outFisher, inLowF64)) {
+      throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+    }
+    inLowBody = outFisher;
   }
-  if (overlapsPartly(outTrigger, inHighF64)) {
-    throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+  if (outTrigger !== inHighF64 && overlaps(outTrigger, inHighF64)) {
+    if (overlapsPartly(outTrigger, inHighF64)) {
+      throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+    }
+    inHighBody = outTrigger;
   }
-  if (overlapsPartly(outTrigger, inLowF64)) {
-    throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+  if (outTrigger !== inLowF64 && overlaps(outTrigger, inLowF64)) {
+    if (overlapsPartly(outTrigger, inLowF64)) {
+      throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+    }
+    inLowBody = outTrigger;
   }
   if (overlaps(outFisher, outTrigger)) {
     throw sharedMemory('FISHER', 'outFisher', 'outTrigger');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  const retCode = fisherImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FISHER', retCode);
   }
@@ -467,24 +481,38 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outFisherArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFisher, inHighF64)) {
-    throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outFisherArg !== undefined && inHighF64 === inHigh && outFisher !== inHighF64 && overlaps(outFisher, inHighF64)) {
+    if (overlapsPartly(outFisher, inHighF64)) {
+      throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+    }
+    inHighBody = outFisher;
   }
-  if (outFisherArg !== undefined && inLowF64 === inLow && overlapsPartly(outFisher, inLowF64)) {
-    throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+  if (outFisherArg !== undefined && inLowF64 === inLow && outFisher !== inLowF64 && overlaps(outFisher, inLowF64)) {
+    if (overlapsPartly(outFisher, inLowF64)) {
+      throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+    }
+    inLowBody = outFisher;
   }
-  if (outTriggerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTrigger, inHighF64)) {
-    throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+  if (outTriggerArg !== undefined && inHighF64 === inHigh && outTrigger !== inHighF64 && overlaps(outTrigger, inHighF64)) {
+    if (overlapsPartly(outTrigger, inHighF64)) {
+      throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+    }
+    inHighBody = outTrigger;
   }
-  if (outTriggerArg !== undefined && inLowF64 === inLow && overlapsPartly(outTrigger, inLowF64)) {
-    throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+  if (outTriggerArg !== undefined && inLowF64 === inLow && outTrigger !== inLowF64 && overlaps(outTrigger, inLowF64)) {
+    if (overlapsPartly(outTrigger, inLowF64)) {
+      throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+    }
+    inLowBody = outTrigger;
   }
   if (outFisherArg !== undefined && outTriggerArg !== undefined && overlaps(outFisher, outTrigger)) {
     throw sharedMemory('FISHER', 'outFisher', 'outTrigger');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  const retCode = fisherImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

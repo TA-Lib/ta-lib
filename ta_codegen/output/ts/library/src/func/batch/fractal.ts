@@ -65,7 +65,7 @@ export function fractalImpl(
   } else if (optInRightBars < 1 || optInRightBars > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outSwingHigh.buffer === outSwingLow.buffer && outSwingHigh.byteOffset === outSwingLow.byteOffset)) {
+  if ((outSwingHigh === outSwingLow)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;

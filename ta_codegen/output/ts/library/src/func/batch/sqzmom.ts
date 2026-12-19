@@ -117,9 +117,6 @@ export function sqzmomImpl(
   } else if ((optInFactorNarrow = +optInFactorNarrow, !(optInFactorNarrow >= 0e0 && optInFactorNarrow <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMomentum.buffer === outSqueeze.buffer && outMomentum.byteOffset === outSqueeze.byteOffset)) {
-    return RetCode.BAD_PARAM;
-  }
   /* Each rolling statistic is a call to the shipped function, so it carries
    * that function's own arithmetic bit for bit:
    *
@@ -328,14 +325,26 @@ export function sqzmomPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outMomentum, inHighF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outMomentum !== inHighF64 && overlaps(outMomentum, inHighF64)) {
+    if (overlapsPartly(outMomentum, inHighF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
+    }
+    inHighBody = outMomentum;
   }
-  if (overlapsPartly(outMomentum, inLowF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.low');
+  if (outMomentum !== inLowF64 && overlaps(outMomentum, inLowF64)) {
+    if (overlapsPartly(outMomentum, inLowF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.low');
+    }
+    inLowBody = outMomentum;
   }
-  if (overlapsPartly(outMomentum, inCloseF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.close');
+  if (outMomentum !== inCloseF64 && overlaps(outMomentum, inCloseF64)) {
+    if (overlapsPartly(outMomentum, inCloseF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.close');
+    }
+    inCloseBody = outMomentum;
   }
   if (overlaps(outSqueeze, inHighF64)) {
     throw sharedMemory('SQZMOM', 'outSqueeze', 'prices.high');
@@ -351,7 +360,7 @@ export function sqzmomPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sqzmomImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze);
+  const retCode = sqzmomImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SQZMOM', retCode);
   }
@@ -547,14 +556,26 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outMomentumArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMomentum, inHighF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outMomentumArg !== undefined && inHighF64 === inHigh && outMomentum !== inHighF64 && overlaps(outMomentum, inHighF64)) {
+    if (overlapsPartly(outMomentum, inHighF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
+    }
+    inHighBody = outMomentum;
   }
-  if (outMomentumArg !== undefined && inLowF64 === inLow && overlapsPartly(outMomentum, inLowF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.low');
+  if (outMomentumArg !== undefined && inLowF64 === inLow && outMomentum !== inLowF64 && overlaps(outMomentum, inLowF64)) {
+    if (overlapsPartly(outMomentum, inLowF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.low');
+    }
+    inLowBody = outMomentum;
   }
-  if (outMomentumArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMomentum, inCloseF64)) {
-    throw sharedMemory('SQZMOM', 'outMomentum', 'prices.close');
+  if (outMomentumArg !== undefined && inCloseF64 === inClose && outMomentum !== inCloseF64 && overlaps(outMomentum, inCloseF64)) {
+    if (overlapsPartly(outMomentum, inCloseF64)) {
+      throw sharedMemory('SQZMOM', 'outMomentum', 'prices.close');
+    }
+    inCloseBody = outMomentum;
   }
   if (outSqueezeArg !== undefined && inHighF64 === inHigh && overlaps(outSqueeze, inHighF64)) {
     throw sharedMemory('SQZMOM', 'outSqueeze', 'prices.high');
@@ -570,7 +591,7 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sqzmomImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze);
+  const retCode = sqzmomImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

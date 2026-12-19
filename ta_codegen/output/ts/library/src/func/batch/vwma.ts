@@ -20,7 +20,7 @@
  *  102326 MF,CC  #554 rare reset.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -226,15 +226,23 @@ export function vwmaPositional(
   }
   const inRealF64 = float64(inReal);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('VWMA', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('VWMA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('VWMA', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('VWMA', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = vwmaImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = vwmaImpl(core, startIdx, endIdx, inRealBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('VWMA', retCode);
   }
@@ -369,15 +377,23 @@ export function vwma(real: ArrayLike<number>, prices: { open?: ArrayLike<number>
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('VWMA', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('VWMA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('VWMA', 'outReal', 'prices.volume');
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('VWMA', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = vwmaImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = vwmaImpl(core, startIdx, endIdx, inRealBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {

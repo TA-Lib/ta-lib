@@ -510,7 +510,7 @@ function stochfOpenImpl(
    * elected: the %D ma() below would then run in place over the raw K
    * that the memmove into outFastK still needs (issue #130).
    */
-  if ((sc_outFastK.buffer === inHigh.buffer && sc_outFastK.byteOffset === inHigh.byteOffset) || (sc_outFastK.buffer === inLow.buffer && sc_outFastK.byteOffset === inLow.byteOffset) || (sc_outFastK.buffer === inClose.buffer && sc_outFastK.byteOffset === inClose.byteOffset)) {
+  if ((sc_outFastK === inHigh) || (sc_outFastK === inLow) || (sc_outFastK === inClose)) {
     tempBuffer = sc_outFastK;
   } else {
     tempBuffer = new Float64Array(endIdx - today + 1);

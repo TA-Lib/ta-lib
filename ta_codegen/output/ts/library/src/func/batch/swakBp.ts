@@ -17,7 +17,7 @@
  *  100326 MF,CC  The newest output on one fused step (#486).
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -250,12 +250,16 @@ export function swakBpPositional(
     requireOutput('SWAK_BP', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SWAK_BP', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SWAK_BP', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = swakBpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal);
+  const retCode = swakBpImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SWAK_BP', retCode);
   }
@@ -363,12 +367,16 @@ export function swakBp(real: ArrayLike<number>, options?: SwakBpOptions): SwakBp
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SWAK_BP', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SWAK_BP', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = swakBpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal);
+  const retCode = swakBpImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SWAK_BP', retCode);

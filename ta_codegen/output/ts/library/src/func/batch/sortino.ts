@@ -15,7 +15,7 @@
  *  110726 MF,CC  Initial version (#572).
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -288,12 +288,16 @@ export function sortinoPositional(
     requireOutput('SORTINO', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SORTINO', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SORTINO', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sortinoImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal);
+  const retCode = sortinoImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SORTINO', retCode);
   }
@@ -423,12 +427,16 @@ export function sortino(real: ArrayLike<number>, options?: SortinoOptions): Sort
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SORTINO', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SORTINO', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sortinoImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal);
+  const retCode = sortinoImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SORTINO', retCode);

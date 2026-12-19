@@ -101,7 +101,7 @@ export function macdvImpl(
   } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMACDV.buffer === outMACDVSignal.buffer && outMACDV.byteOffset === outMACDVSignal.byteOffset) || (outMACDV.buffer === outMACDVHist.buffer && outMACDV.byteOffset === outMACDVHist.byteOffset) || (outMACDVSignal.buffer === outMACDVHist.buffer && outMACDVSignal.byteOffset === outMACDVHist.byteOffset)) {
+  if ((outMACDV === outMACDVSignal) || (outMACDV === outMACDVHist) || (outMACDVSignal === outMACDVHist)) {
     return RetCode.BAD_PARAM;
   }
   /* Make sure slow is really slower than
@@ -705,32 +705,62 @@ export function macdvPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outMACDV, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outMACDV !== inHighF64 && overlaps(outMACDV, inHighF64)) {
+    if (overlapsPartly(outMACDV, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
+    }
+    inHighBody = outMACDV;
   }
-  if (overlapsPartly(outMACDV, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
+  if (outMACDV !== inLowF64 && overlaps(outMACDV, inLowF64)) {
+    if (overlapsPartly(outMACDV, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
+    }
+    inLowBody = outMACDV;
   }
-  if (overlapsPartly(outMACDV, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
+  if (outMACDV !== inCloseF64 && overlaps(outMACDV, inCloseF64)) {
+    if (overlapsPartly(outMACDV, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
+    }
+    inCloseBody = outMACDV;
   }
-  if (overlapsPartly(outMACDVSignal, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
+  if (outMACDVSignal !== inHighF64 && overlaps(outMACDVSignal, inHighF64)) {
+    if (overlapsPartly(outMACDVSignal, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
+    }
+    inHighBody = outMACDVSignal;
   }
-  if (overlapsPartly(outMACDVSignal, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
+  if (outMACDVSignal !== inLowF64 && overlaps(outMACDVSignal, inLowF64)) {
+    if (overlapsPartly(outMACDVSignal, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
+    }
+    inLowBody = outMACDVSignal;
   }
-  if (overlapsPartly(outMACDVSignal, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
+  if (outMACDVSignal !== inCloseF64 && overlaps(outMACDVSignal, inCloseF64)) {
+    if (overlapsPartly(outMACDVSignal, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
+    }
+    inCloseBody = outMACDVSignal;
   }
-  if (overlapsPartly(outMACDVHist, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
+  if (outMACDVHist !== inHighF64 && overlaps(outMACDVHist, inHighF64)) {
+    if (overlapsPartly(outMACDVHist, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
+    }
+    inHighBody = outMACDVHist;
   }
-  if (overlapsPartly(outMACDVHist, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
+  if (outMACDVHist !== inLowF64 && overlaps(outMACDVHist, inLowF64)) {
+    if (overlapsPartly(outMACDVHist, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
+    }
+    inLowBody = outMACDVHist;
   }
-  if (overlapsPartly(outMACDVHist, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
+  if (outMACDVHist !== inCloseF64 && overlaps(outMACDVHist, inCloseF64)) {
+    if (overlapsPartly(outMACDVHist, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
+    }
+    inCloseBody = outMACDVHist;
   }
   if (overlaps(outMACDV, outMACDVSignal)) {
     throw sharedMemory('MACDV', 'outMacdv', 'outMacdvSignal');
@@ -743,7 +773,7 @@ export function macdvPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
+  const retCode = macdvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDV', retCode);
   }
@@ -930,32 +960,62 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outMACDVArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDV, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outMACDVArg !== undefined && inHighF64 === inHigh && outMACDV !== inHighF64 && overlaps(outMACDV, inHighF64)) {
+    if (overlapsPartly(outMACDV, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
+    }
+    inHighBody = outMACDV;
   }
-  if (outMACDVArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDV, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
+  if (outMACDVArg !== undefined && inLowF64 === inLow && outMACDV !== inLowF64 && overlaps(outMACDV, inLowF64)) {
+    if (overlapsPartly(outMACDV, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
+    }
+    inLowBody = outMACDV;
   }
-  if (outMACDVArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDV, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
+  if (outMACDVArg !== undefined && inCloseF64 === inClose && outMACDV !== inCloseF64 && overlaps(outMACDV, inCloseF64)) {
+    if (overlapsPartly(outMACDV, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
+    }
+    inCloseBody = outMACDV;
   }
-  if (outMACDVSignalArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDVSignal, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
+  if (outMACDVSignalArg !== undefined && inHighF64 === inHigh && outMACDVSignal !== inHighF64 && overlaps(outMACDVSignal, inHighF64)) {
+    if (overlapsPartly(outMACDVSignal, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
+    }
+    inHighBody = outMACDVSignal;
   }
-  if (outMACDVSignalArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDVSignal, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
+  if (outMACDVSignalArg !== undefined && inLowF64 === inLow && outMACDVSignal !== inLowF64 && overlaps(outMACDVSignal, inLowF64)) {
+    if (overlapsPartly(outMACDVSignal, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
+    }
+    inLowBody = outMACDVSignal;
   }
-  if (outMACDVSignalArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDVSignal, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
+  if (outMACDVSignalArg !== undefined && inCloseF64 === inClose && outMACDVSignal !== inCloseF64 && overlaps(outMACDVSignal, inCloseF64)) {
+    if (overlapsPartly(outMACDVSignal, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
+    }
+    inCloseBody = outMACDVSignal;
   }
-  if (outMACDVHistArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDVHist, inHighF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
+  if (outMACDVHistArg !== undefined && inHighF64 === inHigh && outMACDVHist !== inHighF64 && overlaps(outMACDVHist, inHighF64)) {
+    if (overlapsPartly(outMACDVHist, inHighF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
+    }
+    inHighBody = outMACDVHist;
   }
-  if (outMACDVHistArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDVHist, inLowF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
+  if (outMACDVHistArg !== undefined && inLowF64 === inLow && outMACDVHist !== inLowF64 && overlaps(outMACDVHist, inLowF64)) {
+    if (overlapsPartly(outMACDVHist, inLowF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
+    }
+    inLowBody = outMACDVHist;
   }
-  if (outMACDVHistArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDVHist, inCloseF64)) {
-    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
+  if (outMACDVHistArg !== undefined && inCloseF64 === inClose && outMACDVHist !== inCloseF64 && overlaps(outMACDVHist, inCloseF64)) {
+    if (overlapsPartly(outMACDVHist, inCloseF64)) {
+      throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
+    }
+    inCloseBody = outMACDVHist;
   }
   if (outMACDVArg !== undefined && outMACDVSignalArg !== undefined && overlaps(outMACDV, outMACDVSignal)) {
     throw sharedMemory('MACDV', 'outMacdv', 'outMacdvSignal');
@@ -968,7 +1028,7 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
+  const retCode = macdvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

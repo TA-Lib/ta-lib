@@ -60,7 +60,7 @@ export function minmaxindexImpl(
   } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMinIdx.buffer === outMaxIdx.buffer && outMinIdx.byteOffset === outMaxIdx.byteOffset)) {
+  if ((outMinIdx === outMaxIdx)) {
     return RetCode.BAD_PARAM;
   }
   /* Identify the minimum number of price bar needed

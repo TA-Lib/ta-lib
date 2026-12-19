@@ -84,7 +84,7 @@ export function stochrsiImpl(
   } else if (optInFastD_MAType < MATypes.Min || optInFastD_MAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outFastK.buffer === outFastD.buffer && outFastK.byteOffset === outFastD.byteOffset)) {
+  if ((outFastK === outFastD)) {
     return RetCode.BAD_PARAM;
   }
   /* Stochastic RSI
@@ -209,18 +209,25 @@ export function stochrsiPositional(
     requireOutput('STOCHRSI', 'outFastD', outFastD, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outFastK, inRealF64)) {
-    throw sharedMemory('STOCHRSI', 'outFastK', 'real');
+  let inRealBody = inRealF64;
+  if (outFastK !== inRealF64 && overlaps(outFastK, inRealF64)) {
+    if (overlapsPartly(outFastK, inRealF64)) {
+      throw sharedMemory('STOCHRSI', 'outFastK', 'real');
+    }
+    inRealBody = outFastK;
   }
-  if (overlapsPartly(outFastD, inRealF64)) {
-    throw sharedMemory('STOCHRSI', 'outFastD', 'real');
+  if (outFastD !== inRealF64 && overlaps(outFastD, inRealF64)) {
+    if (overlapsPartly(outFastD, inRealF64)) {
+      throw sharedMemory('STOCHRSI', 'outFastD', 'real');
+    }
+    inRealBody = outFastD;
   }
   if (overlaps(outFastK, outFastD)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'outFastD');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = stochrsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  const retCode = stochrsiImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHRSI', retCode);
   }
@@ -350,18 +357,25 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outFastKArg !== undefined && inRealF64 === inReal && overlapsPartly(outFastK, inRealF64)) {
-    throw sharedMemory('STOCHRSI', 'outFastK', 'real');
+  let inRealBody = inRealF64;
+  if (outFastKArg !== undefined && inRealF64 === inReal && outFastK !== inRealF64 && overlaps(outFastK, inRealF64)) {
+    if (overlapsPartly(outFastK, inRealF64)) {
+      throw sharedMemory('STOCHRSI', 'outFastK', 'real');
+    }
+    inRealBody = outFastK;
   }
-  if (outFastDArg !== undefined && inRealF64 === inReal && overlapsPartly(outFastD, inRealF64)) {
-    throw sharedMemory('STOCHRSI', 'outFastD', 'real');
+  if (outFastDArg !== undefined && inRealF64 === inReal && outFastD !== inRealF64 && overlaps(outFastD, inRealF64)) {
+    if (overlapsPartly(outFastD, inRealF64)) {
+      throw sharedMemory('STOCHRSI', 'outFastD', 'real');
+    }
+    inRealBody = outFastD;
   }
   if (outFastKArg !== undefined && outFastDArg !== undefined && overlaps(outFastK, outFastD)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'outFastD');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = stochrsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  const retCode = stochrsiImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHRSI', retCode);

@@ -137,19 +137,16 @@ fn shifts_and_masks_render_as_written() {
     assert_eq!(render(&assign(var("i"), bin(var("k"), BinOp::BitwiseAnd, Expr::IntLiteral(7)), false)), "i = k & 7;\n");
 }
 
-/// C pointer equality is the same buffer at the same offset (H15).
+/// C pointer equality is identity (H15).
 #[test]
-fn pointer_equality_compares_buffer_and_offset() {
+fn pointer_equality_compares_identity() {
     let stmt = Statement::If {
         condition: bin(var("inReal"), BinOp::Eq, var("outReal")),
         then_body: vec![Statement::Break],
         else_body: vec![],
         cond_comments: vec![],
     };
-    assert_eq!(
-        render(&stmt),
-        "if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {\n  break;\n}\n"
-    );
+    assert_eq!(render(&stmt), "if ((inReal === outReal)) {\n  break;\n}\n");
 }
 
 #[test]

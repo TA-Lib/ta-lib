@@ -112,7 +112,7 @@ export function htSineImpl(
   if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
   }
-  if ((outSine.buffer === outLeadSine.buffer && outSine.byteOffset === outLeadSine.byteOffset)) {
+  if ((outSine === outLeadSine)) {
     return RetCode.BAD_PARAM;
   }
   a = 0.0962;
@@ -627,18 +627,25 @@ export function htSinePositional(
     requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outSine', 'real');
+  let inRealBody = inRealF64;
+  if (outSine !== inRealF64 && overlaps(outSine, inRealF64)) {
+    if (overlapsPartly(outSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outSine', 'real');
+    }
+    inRealBody = outSine;
   }
-  if (overlapsPartly(outLeadSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+  if (outLeadSine !== inRealF64 && overlaps(outLeadSine, inRealF64)) {
+    if (overlapsPartly(outLeadSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+    }
+    inRealBody = outLeadSine;
   }
   if (overlaps(outSine, outLeadSine)) {
     throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  const retCode = htSineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outSine, outLeadSine);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);
   }
@@ -733,18 +740,25 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outSineArg !== undefined && inRealF64 === inReal && overlapsPartly(outSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outSine', 'real');
+  let inRealBody = inRealF64;
+  if (outSineArg !== undefined && inRealF64 === inReal && outSine !== inRealF64 && overlaps(outSine, inRealF64)) {
+    if (overlapsPartly(outSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outSine', 'real');
+    }
+    inRealBody = outSine;
   }
-  if (outLeadSineArg !== undefined && inRealF64 === inReal && overlapsPartly(outLeadSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+  if (outLeadSineArg !== undefined && inRealF64 === inReal && outLeadSine !== inRealF64 && overlaps(outLeadSine, inRealF64)) {
+    if (overlapsPartly(outLeadSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+    }
+    inRealBody = outLeadSine;
   }
   if (outSineArg !== undefined && outLeadSineArg !== undefined && overlaps(outSine, outLeadSine)) {
     throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  const retCode = htSineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outSine, outLeadSine);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);

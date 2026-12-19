@@ -96,7 +96,7 @@ export function stochfImpl(
   } else if (optInFastD_MAType < MATypes.Min || optInFastD_MAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outFastK.buffer === outFastD.buffer && outFastK.byteOffset === outFastD.byteOffset)) {
+  if ((outFastK === outFastD)) {
     return RetCode.BAD_PARAM;
   }
   i = 0;
@@ -190,7 +190,7 @@ export function stochfImpl(
    * elected: the %D ma() below would then run in place over the raw K
    * that the memmove into outFastK still needs (issue #130).
    */
-  if ((outFastK.buffer === inHigh.buffer && outFastK.byteOffset === inHigh.byteOffset) || (outFastK.buffer === inLow.buffer && outFastK.byteOffset === inLow.byteOffset) || (outFastK.buffer === inClose.buffer && outFastK.byteOffset === inClose.byteOffset)) {
+  if ((outFastK === inHigh) || (outFastK === inLow) || (outFastK === inClose)) {
     tempBuffer = outFastK;
   } else {
     tempBuffer = new Float64Array(endIdx - today + 1);
@@ -340,30 +340,51 @@ export function stochfPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outFastK, inHighF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outFastK !== inHighF64 && overlaps(outFastK, inHighF64)) {
+    if (overlapsPartly(outFastK, inHighF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
+    }
+    inHighBody = outFastK;
   }
-  if (overlapsPartly(outFastK, inLowF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
+  if (outFastK !== inLowF64 && overlaps(outFastK, inLowF64)) {
+    if (overlapsPartly(outFastK, inLowF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
+    }
+    inLowBody = outFastK;
   }
-  if (overlapsPartly(outFastK, inCloseF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
+  if (outFastK !== inCloseF64 && overlaps(outFastK, inCloseF64)) {
+    if (overlapsPartly(outFastK, inCloseF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
+    }
+    inCloseBody = outFastK;
   }
-  if (overlapsPartly(outFastD, inHighF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
+  if (outFastD !== inHighF64 && overlaps(outFastD, inHighF64)) {
+    if (overlapsPartly(outFastD, inHighF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
+    }
+    inHighBody = outFastD;
   }
-  if (overlapsPartly(outFastD, inLowF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
+  if (outFastD !== inLowF64 && overlaps(outFastD, inLowF64)) {
+    if (overlapsPartly(outFastD, inLowF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
+    }
+    inLowBody = outFastD;
   }
-  if (overlapsPartly(outFastD, inCloseF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
+  if (outFastD !== inCloseF64 && overlaps(outFastD, inCloseF64)) {
+    if (overlapsPartly(outFastD, inCloseF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
+    }
+    inCloseBody = outFastD;
   }
   if (overlaps(outFastK, outFastD)) {
     throw sharedMemory('STOCHF', 'outFastK', 'outFastD');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = stochfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  const retCode = stochfImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHF', retCode);
   }
@@ -519,30 +540,51 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outFastKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFastK, inHighF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outFastKArg !== undefined && inHighF64 === inHigh && outFastK !== inHighF64 && overlaps(outFastK, inHighF64)) {
+    if (overlapsPartly(outFastK, inHighF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
+    }
+    inHighBody = outFastK;
   }
-  if (outFastKArg !== undefined && inLowF64 === inLow && overlapsPartly(outFastK, inLowF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
+  if (outFastKArg !== undefined && inLowF64 === inLow && outFastK !== inLowF64 && overlaps(outFastK, inLowF64)) {
+    if (overlapsPartly(outFastK, inLowF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
+    }
+    inLowBody = outFastK;
   }
-  if (outFastKArg !== undefined && inCloseF64 === inClose && overlapsPartly(outFastK, inCloseF64)) {
-    throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
+  if (outFastKArg !== undefined && inCloseF64 === inClose && outFastK !== inCloseF64 && overlaps(outFastK, inCloseF64)) {
+    if (overlapsPartly(outFastK, inCloseF64)) {
+      throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
+    }
+    inCloseBody = outFastK;
   }
-  if (outFastDArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFastD, inHighF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
+  if (outFastDArg !== undefined && inHighF64 === inHigh && outFastD !== inHighF64 && overlaps(outFastD, inHighF64)) {
+    if (overlapsPartly(outFastD, inHighF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
+    }
+    inHighBody = outFastD;
   }
-  if (outFastDArg !== undefined && inLowF64 === inLow && overlapsPartly(outFastD, inLowF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
+  if (outFastDArg !== undefined && inLowF64 === inLow && outFastD !== inLowF64 && overlaps(outFastD, inLowF64)) {
+    if (overlapsPartly(outFastD, inLowF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
+    }
+    inLowBody = outFastD;
   }
-  if (outFastDArg !== undefined && inCloseF64 === inClose && overlapsPartly(outFastD, inCloseF64)) {
-    throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
+  if (outFastDArg !== undefined && inCloseF64 === inClose && outFastD !== inCloseF64 && overlaps(outFastD, inCloseF64)) {
+    if (overlapsPartly(outFastD, inCloseF64)) {
+      throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
+    }
+    inCloseBody = outFastD;
   }
   if (outFastKArg !== undefined && outFastDArg !== undefined && overlaps(outFastK, outFastD)) {
     throw sharedMemory('STOCHF', 'outFastK', 'outFastD');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = stochfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  const retCode = stochfImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

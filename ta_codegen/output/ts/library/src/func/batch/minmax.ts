@@ -67,7 +67,7 @@ export function minmaxImpl(
   } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMin.buffer === outMax.buffer && outMin.byteOffset === outMax.byteOffset)) {
+  if ((outMin === outMax)) {
     return RetCode.BAD_PARAM;
   }
   /* Identify the minimum number of price bar needed
@@ -299,18 +299,25 @@ export function minmaxPositional(
     requireOutput('MINMAX', 'outMax', outMax, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outMin, inRealF64)) {
-    throw sharedMemory('MINMAX', 'outMin', 'real');
+  let inRealBody = inRealF64;
+  if (outMin !== inRealF64 && overlaps(outMin, inRealF64)) {
+    if (overlapsPartly(outMin, inRealF64)) {
+      throw sharedMemory('MINMAX', 'outMin', 'real');
+    }
+    inRealBody = outMin;
   }
-  if (overlapsPartly(outMax, inRealF64)) {
-    throw sharedMemory('MINMAX', 'outMax', 'real');
+  if (outMax !== inRealF64 && overlaps(outMax, inRealF64)) {
+    if (overlapsPartly(outMax, inRealF64)) {
+      throw sharedMemory('MINMAX', 'outMax', 'real');
+    }
+    inRealBody = outMax;
   }
   if (overlaps(outMin, outMax)) {
     throw sharedMemory('MINMAX', 'outMin', 'outMax');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = minmaxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
+  const retCode = minmaxImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAX', retCode);
   }
@@ -415,18 +422,25 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outMinArg !== undefined && inRealF64 === inReal && overlapsPartly(outMin, inRealF64)) {
-    throw sharedMemory('MINMAX', 'outMin', 'real');
+  let inRealBody = inRealF64;
+  if (outMinArg !== undefined && inRealF64 === inReal && outMin !== inRealF64 && overlaps(outMin, inRealF64)) {
+    if (overlapsPartly(outMin, inRealF64)) {
+      throw sharedMemory('MINMAX', 'outMin', 'real');
+    }
+    inRealBody = outMin;
   }
-  if (outMaxArg !== undefined && inRealF64 === inReal && overlapsPartly(outMax, inRealF64)) {
-    throw sharedMemory('MINMAX', 'outMax', 'real');
+  if (outMaxArg !== undefined && inRealF64 === inReal && outMax !== inRealF64 && overlaps(outMax, inRealF64)) {
+    if (overlapsPartly(outMax, inRealF64)) {
+      throw sharedMemory('MINMAX', 'outMax', 'real');
+    }
+    inRealBody = outMax;
   }
   if (outMinArg !== undefined && outMaxArg !== undefined && overlaps(outMin, outMax)) {
     throw sharedMemory('MINMAX', 'outMin', 'outMax');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = minmaxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
+  const retCode = minmaxImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAX', retCode);

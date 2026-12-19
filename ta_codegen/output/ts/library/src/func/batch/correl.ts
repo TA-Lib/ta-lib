@@ -26,7 +26,7 @@
  *  092226 MF,CC #434 rebuild against each side's peak sum of squares.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -358,15 +358,23 @@ export function correlPositional(
   }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
-  if (overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('CORREL', 'outReal', 'real0');
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('CORREL', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
   }
-  if (overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('CORREL', 'outReal', 'real1');
+  if (outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('CORREL', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = correlImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = correlImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CORREL', retCode);
   }
@@ -482,15 +490,23 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
       inReal1Slot[i] = inReal1[i];
     }
   }
-  if (outRealArg !== undefined && inReal0F64 === inReal0 && overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('CORREL', 'outReal', 'real0');
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outRealArg !== undefined && inReal0F64 === inReal0 && outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('CORREL', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
   }
-  if (outRealArg !== undefined && inReal1F64 === inReal1 && overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('CORREL', 'outReal', 'real1');
+  if (outRealArg !== undefined && inReal1F64 === inReal1 && outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('CORREL', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = correlImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = correlImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inReal0Slot);
   returnInput(1, inReal1Slot);
   if (retCode !== RetCode.SUCCESS) {

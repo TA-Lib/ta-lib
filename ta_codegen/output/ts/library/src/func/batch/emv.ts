@@ -18,7 +18,7 @@
  *                larger bar no longer costs the later bars their digits.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -233,18 +233,30 @@ export function emvPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  const retCode = emvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EMV', retCode);
   }
@@ -405,18 +417,30 @@ export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  const retCode = emvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inVolumeSlot);

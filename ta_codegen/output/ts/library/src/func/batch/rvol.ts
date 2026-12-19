@@ -18,7 +18,7 @@
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
  */
 
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -157,12 +157,16 @@ export function rvolPositional(
     requireOutput('RVOL', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('RVOL', 'outReal', 'prices.volume');
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('RVOL', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rvolImpl(core, startIdx, endIdx, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rvolImpl(core, startIdx, endIdx, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('RVOL', retCode);
   }
@@ -279,12 +283,16 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('RVOL', 'outReal', 'prices.volume');
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('RVOL', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rvolImpl(core, startIdx, endIdx, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rvolImpl(core, startIdx, endIdx, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   returnInput(0, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('RVOL', retCode);

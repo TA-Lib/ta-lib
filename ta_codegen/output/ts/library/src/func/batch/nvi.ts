@@ -16,7 +16,7 @@
  *  071726 MF,CC Implement Negative Volume Index (#126).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -125,15 +125,23 @@ export function nviPositional(
   }
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('NVI', 'outReal', 'prices.close');
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('NVI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('NVI', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('NVI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = nviImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = nviImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('NVI', retCode);
   }
@@ -251,15 +259,23 @@ export function nvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
       inVolumeSlot[i] = inVolume[i];
     }
   }
-  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('NVI', 'outReal', 'prices.close');
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('NVI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
-  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('NVI', 'outReal', 'prices.volume');
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('NVI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = nviImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = nviImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, outBegIdx, outNBElement, outReal);
   returnInput(0, inCloseSlot);
   returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {

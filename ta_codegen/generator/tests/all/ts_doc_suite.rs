@@ -503,15 +503,12 @@ fn the_batch_throws_names_the_overlap_checks_the_public_tier_emits() {
         let body_at = src.find(&format!("\nexport function {}(\n", names.body)).expect("a body");
         let body = &src[body_at..body_at + src[body_at..].find("\n}\n").expect("the body ends")];
         let outs = &func.outputs;
-        let pairs: Vec<(&str, &str)> = outs
-            .iter()
-            .enumerate()
-            .flat_map(|(i, a)| outs[i + 1..].iter().map(move |b| (a.name.as_str(), b.name.as_str())))
-            .collect();
+        let pairs: Vec<(&ir::Output, &ir::Output)> =
+            outs.iter().enumerate().flat_map(|(i, a)| outs[i + 1..].iter().map(move |b| (a, b))).collect();
         let emits = !pairs.is_empty()
             && pairs.iter().all(|(a, b)| {
-                public.contains(&format!("overlaps({a}, {b})"))
-                    && body.contains(&format!("{a}.buffer === {b}.buffer && {a}.byteOffset"))
+                public.contains(&format!("overlaps({}, {})", a.name, b.name))
+                    && ((a.param_type == ir::ParamType::Real) != (b.param_type == ir::ParamType::Real) || body.contains(&format!("({} === {})", a.name, b.name)))
             });
         assert_eq!(emits, !pairs.is_empty(), "{}: a pair of outputs left untested", func.name);
         assert_eq!(doc.contains("two buffers sharing memory"), emits, "{}: @throws against the output pairs", func.name);

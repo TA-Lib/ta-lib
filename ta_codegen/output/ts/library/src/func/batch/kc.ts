@@ -82,7 +82,7 @@ export function kcImpl(
   } else if ((optInNbDev = +optInNbDev, !(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {
+  if ((outRealUpperBand === outRealMiddleBand) || (outRealUpperBand === outRealLowerBand) || (outRealMiddleBand === outRealLowerBand)) {
     return RetCode.BAD_PARAM;
   }
   emaLookback = emaLookbackPositional(optInTimePeriod, core);
@@ -219,32 +219,62 @@ export function kcPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outRealUpperBand, inHighF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealUpperBand !== inHighF64 && overlaps(outRealUpperBand, inHighF64)) {
+    if (overlapsPartly(outRealUpperBand, inHighF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+    }
+    inHighBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealUpperBand, inLowF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+  if (outRealUpperBand !== inLowF64 && overlaps(outRealUpperBand, inLowF64)) {
+    if (overlapsPartly(outRealUpperBand, inLowF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+    }
+    inLowBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealUpperBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+  if (outRealUpperBand !== inCloseF64 && overlaps(outRealUpperBand, inCloseF64)) {
+    if (overlapsPartly(outRealUpperBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+    }
+    inCloseBody = outRealUpperBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inHighF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+  if (outRealMiddleBand !== inHighF64 && overlaps(outRealMiddleBand, inHighF64)) {
+    if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+    }
+    inHighBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inLowF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+  if (outRealMiddleBand !== inLowF64 && overlaps(outRealMiddleBand, inLowF64)) {
+    if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+    }
+    inLowBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+  if (outRealMiddleBand !== inCloseF64 && overlaps(outRealMiddleBand, inCloseF64)) {
+    if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+    }
+    inCloseBody = outRealMiddleBand;
   }
-  if (overlapsPartly(outRealLowerBand, inHighF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+  if (outRealLowerBand !== inHighF64 && overlaps(outRealLowerBand, inHighF64)) {
+    if (overlapsPartly(outRealLowerBand, inHighF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+    }
+    inHighBody = outRealLowerBand;
   }
-  if (overlapsPartly(outRealLowerBand, inLowF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+  if (outRealLowerBand !== inLowF64 && overlaps(outRealLowerBand, inLowF64)) {
+    if (overlapsPartly(outRealLowerBand, inLowF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+    }
+    inLowBody = outRealLowerBand;
   }
-  if (overlapsPartly(outRealLowerBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+  if (outRealLowerBand !== inCloseF64 && overlaps(outRealLowerBand, inCloseF64)) {
+    if (overlapsPartly(outRealLowerBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+    }
+    inCloseBody = outRealLowerBand;
   }
   if (overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('KC', 'outUpperBand', 'outMiddleBand');
@@ -257,7 +287,7 @@ export function kcPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kcImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = kcImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KC', retCode);
   }
@@ -434,32 +464,62 @@ export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && outRealUpperBand !== inHighF64 && overlaps(outRealUpperBand, inHighF64)) {
+    if (overlapsPartly(outRealUpperBand, inHighF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.high');
+    }
+    inHighBody = outRealUpperBand;
   }
-  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealUpperBand, inLowF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && outRealUpperBand !== inLowF64 && overlaps(outRealUpperBand, inLowF64)) {
+    if (overlapsPartly(outRealUpperBand, inLowF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.low');
+    }
+    inLowBody = outRealUpperBand;
   }
-  if (outRealUpperBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealUpperBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+  if (outRealUpperBandArg !== undefined && inCloseF64 === inClose && outRealUpperBand !== inCloseF64 && overlaps(outRealUpperBand, inCloseF64)) {
+    if (overlapsPartly(outRealUpperBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outUpperBand', 'prices.close');
+    }
+    inCloseBody = outRealUpperBand;
   }
-  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealMiddleBand, inHighF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && outRealMiddleBand !== inHighF64 && overlaps(outRealMiddleBand, inHighF64)) {
+    if (overlapsPartly(outRealMiddleBand, inHighF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
+    }
+    inHighBody = outRealMiddleBand;
   }
-  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealMiddleBand, inLowF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && outRealMiddleBand !== inLowF64 && overlaps(outRealMiddleBand, inLowF64)) {
+    if (overlapsPartly(outRealMiddleBand, inLowF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
+    }
+    inLowBody = outRealMiddleBand;
   }
-  if (outRealMiddleBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealMiddleBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+  if (outRealMiddleBandArg !== undefined && inCloseF64 === inClose && outRealMiddleBand !== inCloseF64 && overlaps(outRealMiddleBand, inCloseF64)) {
+    if (overlapsPartly(outRealMiddleBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
+    }
+    inCloseBody = outRealMiddleBand;
   }
-  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLowerBand, inHighF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && outRealLowerBand !== inHighF64 && overlaps(outRealLowerBand, inHighF64)) {
+    if (overlapsPartly(outRealLowerBand, inHighF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.high');
+    }
+    inHighBody = outRealLowerBand;
   }
-  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLowerBand, inLowF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && outRealLowerBand !== inLowF64 && overlaps(outRealLowerBand, inLowF64)) {
+    if (overlapsPartly(outRealLowerBand, inLowF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.low');
+    }
+    inLowBody = outRealLowerBand;
   }
-  if (outRealLowerBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealLowerBand, inCloseF64)) {
-    throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+  if (outRealLowerBandArg !== undefined && inCloseF64 === inClose && outRealLowerBand !== inCloseF64 && overlaps(outRealLowerBand, inCloseF64)) {
+    if (overlapsPartly(outRealLowerBand, inCloseF64)) {
+      throw sharedMemory('KC', 'outLowerBand', 'prices.close');
+    }
+    inCloseBody = outRealLowerBand;
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('KC', 'outUpperBand', 'outMiddleBand');
@@ -472,7 +532,7 @@ export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kcImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  const retCode = kcImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

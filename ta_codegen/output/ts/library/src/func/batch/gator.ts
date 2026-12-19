@@ -100,7 +100,7 @@ export function gatorImpl(
   } else if (optInLipsShift < 0 || optInLipsShift > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outUpper.buffer === outLower.buffer && outUpper.byteOffset === outLower.byteOffset)) {
+  if ((outUpper === outLower)) {
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
@@ -257,24 +257,38 @@ export function gatorPositional(
   }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outUpper, inHighF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outUpper !== inHighF64 && overlaps(outUpper, inHighF64)) {
+    if (overlapsPartly(outUpper, inHighF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+    }
+    inHighBody = outUpper;
   }
-  if (overlapsPartly(outUpper, inLowF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  if (outUpper !== inLowF64 && overlaps(outUpper, inLowF64)) {
+    if (overlapsPartly(outUpper, inLowF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+    }
+    inLowBody = outUpper;
   }
-  if (overlapsPartly(outLower, inHighF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  if (outLower !== inHighF64 && overlaps(outLower, inHighF64)) {
+    if (overlapsPartly(outLower, inHighF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.high');
+    }
+    inHighBody = outLower;
   }
-  if (overlapsPartly(outLower, inLowF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  if (outLower !== inLowF64 && overlaps(outLower, inLowF64)) {
+    if (overlapsPartly(outLower, inLowF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.low');
+    }
+    inLowBody = outLower;
   }
   if (overlaps(outUpper, outLower)) {
     throw sharedMemory('GATOR', 'outUpper', 'outLower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('GATOR', retCode);
   }
@@ -446,24 +460,38 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
       inLowSlot[i] = inLow[i];
     }
   }
-  if (outUpperArg !== undefined && inHighF64 === inHigh && overlapsPartly(outUpper, inHighF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outUpperArg !== undefined && inHighF64 === inHigh && outUpper !== inHighF64 && overlaps(outUpper, inHighF64)) {
+    if (overlapsPartly(outUpper, inHighF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+    }
+    inHighBody = outUpper;
   }
-  if (outUpperArg !== undefined && inLowF64 === inLow && overlapsPartly(outUpper, inLowF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  if (outUpperArg !== undefined && inLowF64 === inLow && outUpper !== inLowF64 && overlaps(outUpper, inLowF64)) {
+    if (overlapsPartly(outUpper, inLowF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+    }
+    inLowBody = outUpper;
   }
-  if (outLowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outLower, inHighF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  if (outLowerArg !== undefined && inHighF64 === inHigh && outLower !== inHighF64 && overlaps(outLower, inHighF64)) {
+    if (overlapsPartly(outLower, inHighF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.high');
+    }
+    inHighBody = outLower;
   }
-  if (outLowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outLower, inLowF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  if (outLowerArg !== undefined && inLowF64 === inLow && outLower !== inLowF64 && overlaps(outLower, inLowF64)) {
+    if (overlapsPartly(outLower, inLowF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.low');
+    }
+    inLowBody = outLower;
   }
   if (outUpperArg !== undefined && outLowerArg !== undefined && overlaps(outUpper, outLower)) {
     throw sharedMemory('GATOR', 'outUpper', 'outLower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {

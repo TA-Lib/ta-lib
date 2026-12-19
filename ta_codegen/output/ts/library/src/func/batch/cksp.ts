@@ -108,7 +108,7 @@ export function ckspImpl(
   } else if (optInStopPeriod < 1 || optInStopPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outHighStop.buffer === outLowStop.buffer && outHighStop.byteOffset === outLowStop.byteOffset)) {
+  if ((outHighStop === outLowStop)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -633,30 +633,51 @@ export function ckspPositional(
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outHighStop, inHighF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outHighStop !== inHighF64 && overlaps(outHighStop, inHighF64)) {
+    if (overlapsPartly(outHighStop, inHighF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
+    }
+    inHighBody = outHighStop;
   }
-  if (overlapsPartly(outHighStop, inLowF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
+  if (outHighStop !== inLowF64 && overlaps(outHighStop, inLowF64)) {
+    if (overlapsPartly(outHighStop, inLowF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
+    }
+    inLowBody = outHighStop;
   }
-  if (overlapsPartly(outHighStop, inCloseF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
+  if (outHighStop !== inCloseF64 && overlaps(outHighStop, inCloseF64)) {
+    if (overlapsPartly(outHighStop, inCloseF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
+    }
+    inCloseBody = outHighStop;
   }
-  if (overlapsPartly(outLowStop, inHighF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
+  if (outLowStop !== inHighF64 && overlaps(outLowStop, inHighF64)) {
+    if (overlapsPartly(outLowStop, inHighF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
+    }
+    inHighBody = outLowStop;
   }
-  if (overlapsPartly(outLowStop, inLowF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
+  if (outLowStop !== inLowF64 && overlaps(outLowStop, inLowF64)) {
+    if (overlapsPartly(outLowStop, inLowF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
+    }
+    inLowBody = outLowStop;
   }
-  if (overlapsPartly(outLowStop, inCloseF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
+  if (outLowStop !== inCloseF64 && overlaps(outLowStop, inCloseF64)) {
+    if (overlapsPartly(outLowStop, inCloseF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
+    }
+    inCloseBody = outLowStop;
   }
   if (overlaps(outHighStop, outLowStop)) {
     throw sharedMemory('CKSP', 'outHighStop', 'outLowStop');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ckspImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
+  const retCode = ckspImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CKSP', retCode);
   }
@@ -831,30 +852,51 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
       inCloseSlot[i] = inClose[i];
     }
   }
-  if (outHighStopArg !== undefined && inHighF64 === inHigh && overlapsPartly(outHighStop, inHighF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outHighStopArg !== undefined && inHighF64 === inHigh && outHighStop !== inHighF64 && overlaps(outHighStop, inHighF64)) {
+    if (overlapsPartly(outHighStop, inHighF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
+    }
+    inHighBody = outHighStop;
   }
-  if (outHighStopArg !== undefined && inLowF64 === inLow && overlapsPartly(outHighStop, inLowF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
+  if (outHighStopArg !== undefined && inLowF64 === inLow && outHighStop !== inLowF64 && overlaps(outHighStop, inLowF64)) {
+    if (overlapsPartly(outHighStop, inLowF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
+    }
+    inLowBody = outHighStop;
   }
-  if (outHighStopArg !== undefined && inCloseF64 === inClose && overlapsPartly(outHighStop, inCloseF64)) {
-    throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
+  if (outHighStopArg !== undefined && inCloseF64 === inClose && outHighStop !== inCloseF64 && overlaps(outHighStop, inCloseF64)) {
+    if (overlapsPartly(outHighStop, inCloseF64)) {
+      throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
+    }
+    inCloseBody = outHighStop;
   }
-  if (outLowStopArg !== undefined && inHighF64 === inHigh && overlapsPartly(outLowStop, inHighF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
+  if (outLowStopArg !== undefined && inHighF64 === inHigh && outLowStop !== inHighF64 && overlaps(outLowStop, inHighF64)) {
+    if (overlapsPartly(outLowStop, inHighF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
+    }
+    inHighBody = outLowStop;
   }
-  if (outLowStopArg !== undefined && inLowF64 === inLow && overlapsPartly(outLowStop, inLowF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
+  if (outLowStopArg !== undefined && inLowF64 === inLow && outLowStop !== inLowF64 && overlaps(outLowStop, inLowF64)) {
+    if (overlapsPartly(outLowStop, inLowF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
+    }
+    inLowBody = outLowStop;
   }
-  if (outLowStopArg !== undefined && inCloseF64 === inClose && overlapsPartly(outLowStop, inCloseF64)) {
-    throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
+  if (outLowStopArg !== undefined && inCloseF64 === inClose && outLowStop !== inCloseF64 && overlaps(outLowStop, inCloseF64)) {
+    if (overlapsPartly(outLowStop, inCloseF64)) {
+      throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
+    }
+    inCloseBody = outLowStop;
   }
   if (outHighStopArg !== undefined && outLowStopArg !== undefined && overlaps(outHighStop, outLowStop)) {
     throw sharedMemory('CKSP', 'outHighStop', 'outLowStop');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ckspImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
+  const retCode = ckspImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
   returnInput(0, inHighSlot);
   returnInput(1, inLowSlot);
   returnInput(2, inCloseSlot);

@@ -101,7 +101,7 @@ export function macdextImpl(
   } else if (optInSignalMAType < MATypes.Min || optInSignalMAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMACD.buffer === outMACDSignal.buffer && outMACD.byteOffset === outMACDSignal.byteOffset) || (outMACD.buffer === outMACDHist.buffer && outMACD.byteOffset === outMACDHist.byteOffset) || (outMACDSignal.buffer === outMACDHist.buffer && outMACDSignal.byteOffset === outMACDHist.byteOffset)) {
+  if ((outMACD === outMACDSignal) || (outMACD === outMACDHist) || (outMACDSignal === outMACDHist)) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastMAType === MAType.EMA && optInSlowMAType === MAType.EMA && optInSignalMAType === MAType.EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2) {
@@ -279,14 +279,24 @@ export function macdextPositional(
     requireOutput('MACDEXT', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outMACD, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacd', 'real');
+  let inRealBody = inRealF64;
+  if (outMACD !== inRealF64 && overlaps(outMACD, inRealF64)) {
+    if (overlapsPartly(outMACD, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacd', 'real');
+    }
+    inRealBody = outMACD;
   }
-  if (overlapsPartly(outMACDSignal, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
+  if (outMACDSignal !== inRealF64 && overlaps(outMACDSignal, inRealF64)) {
+    if (overlapsPartly(outMACDSignal, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
+    }
+    inRealBody = outMACDSignal;
   }
-  if (overlapsPartly(outMACDHist, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
+  if (outMACDHist !== inRealF64 && overlaps(outMACDHist, inRealF64)) {
+    if (overlapsPartly(outMACDHist, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
+    }
+    inRealBody = outMACDHist;
   }
   if (overlaps(outMACD, outMACDSignal)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'outMacdSignal');
@@ -299,7 +309,7 @@ export function macdextPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdextImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  const retCode = macdextImpl(core, startIdx, endIdx, inRealBody, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDEXT', retCode);
   }
@@ -461,14 +471,24 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
       inRealSlot[i] = inReal[i];
     }
   }
-  if (outMACDArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACD, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacd', 'real');
+  let inRealBody = inRealF64;
+  if (outMACDArg !== undefined && inRealF64 === inReal && outMACD !== inRealF64 && overlaps(outMACD, inRealF64)) {
+    if (overlapsPartly(outMACD, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacd', 'real');
+    }
+    inRealBody = outMACD;
   }
-  if (outMACDSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDSignal, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
+  if (outMACDSignalArg !== undefined && inRealF64 === inReal && outMACDSignal !== inRealF64 && overlaps(outMACDSignal, inRealF64)) {
+    if (overlapsPartly(outMACDSignal, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
+    }
+    inRealBody = outMACDSignal;
   }
-  if (outMACDHistArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDHist, inRealF64)) {
-    throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
+  if (outMACDHistArg !== undefined && inRealF64 === inReal && outMACDHist !== inRealF64 && overlaps(outMACDHist, inRealF64)) {
+    if (overlapsPartly(outMACDHist, inRealF64)) {
+      throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
+    }
+    inRealBody = outMACDHist;
   }
   if (outMACDArg !== undefined && outMACDSignalArg !== undefined && overlaps(outMACD, outMACDSignal)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'outMacdSignal');
@@ -481,7 +501,7 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdextImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  const retCode = macdextImpl(core, startIdx, endIdx, inRealBody, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
   returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDEXT', retCode);

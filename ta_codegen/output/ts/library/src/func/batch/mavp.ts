@@ -28,7 +28,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -148,7 +148,7 @@ export function mavpImpl(
    * scratch buffer and copied once at the end. A regular call writes
    * straight to outReal and skips both the allocation and the copy.
    */
-  if ((outReal.buffer === inReal.buffer && outReal.byteOffset === inReal.byteOffset)) {
+  if ((outReal === inReal)) {
     localFinalArray = new Float64Array(outputSize);
   } else {
     localFinalArray = outReal;
@@ -300,7 +300,7 @@ export function mavpImpl(
     mavp_sortedIdx_slot = keepScratch(mavp_sortedIdx_slot, sortedIdx);
     mavp_bucketOfs_slot = keepScratch(mavp_bucketOfs_slot, bucketOfs);
   }
-  if (!(localFinalArray.buffer === outReal.buffer && localFinalArray.byteOffset === outReal.byteOffset)) {
+  if (!(localFinalArray === outReal)) {
     outReal.set(localFinalArray.subarray(0, outputSize), 0);
   }
   mavp_localPeriodArray_slot = keepScratch(mavp_localPeriodArray_slot, localPeriodArray);
@@ -363,15 +363,23 @@ export function mavpPositional(
   }
   const inRealF64 = float64(inReal);
   const inPeriodsF64 = float64(inPeriods);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('MAVP', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inPeriodsBody = inPeriodsF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('MAVP', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (overlapsPartly(outReal, inPeriodsF64)) {
-    throw sharedMemory('MAVP', 'outReal', 'periods');
+  if (outReal !== inPeriodsF64 && overlaps(outReal, inPeriodsF64)) {
+    if (overlapsPartly(outReal, inPeriodsF64)) {
+      throw sharedMemory('MAVP', 'outReal', 'periods');
+    }
+    inPeriodsBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mavpImpl(core, startIdx, endIdx, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = mavpImpl(core, startIdx, endIdx, inRealBody, inPeriodsBody, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAVP', retCode);
   }
@@ -504,15 +512,23 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
       inPeriodsSlot[i] = inPeriods[i];
     }
   }
-  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('MAVP', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  let inPeriodsBody = inPeriodsF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('MAVP', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
-  if (outRealArg !== undefined && inPeriodsF64 === inPeriods && overlapsPartly(outReal, inPeriodsF64)) {
-    throw sharedMemory('MAVP', 'outReal', 'periods');
+  if (outRealArg !== undefined && inPeriodsF64 === inPeriods && outReal !== inPeriodsF64 && overlaps(outReal, inPeriodsF64)) {
+    if (overlapsPartly(outReal, inPeriodsF64)) {
+      throw sharedMemory('MAVP', 'outReal', 'periods');
+    }
+    inPeriodsBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mavpImpl(core, startIdx, endIdx, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = mavpImpl(core, startIdx, endIdx, inRealBody, inPeriodsBody, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   returnInput(0, inRealSlot);
   returnInput(1, inPeriodsSlot);
   if (retCode !== RetCode.SUCCESS) {
