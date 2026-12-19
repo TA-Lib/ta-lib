@@ -122,16 +122,32 @@ export function wadPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('WAD', 'startIdx', startIdx);
-  endIdx = requireInt32('WAD', 'endIdx', endIdx);
-  requireIndexRange('WAD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('WAD', startIdx, wadLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAD', 'prices.high', inHigh, guardInLen);
-  requireLength('WAD', 'prices.low', inLow, guardInLen);
-  requireLength('WAD', 'prices.close', inClose, guardInLen);
-  requireOutput('WAD', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAD', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('WAD', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -210,12 +226,20 @@ export function wadPositional(
  * @see [`pvi`](https://ta-lib.org/functions/pvi)
  */
 export function wad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WadOptions): WadResult {
-  requireArgument('WAD', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('WAD', 'prices', prices);
+  }
   const o = wadOptionsOf('WAD', options);
   if (o.endIdx === undefined) {
-    requireSeries('WAD', 'prices.high', prices.high);
-    requireSeries('WAD', 'prices.low', prices.low);
-    requireSeries('WAD', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('WAD', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('WAD', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('WAD', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('WAD', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -224,16 +248,30 @@ export function wad(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('WAD', 'startIdx', startIdx);
-  endIdx = requireInt32('WAD', 'endIdx', endIdx);
-  requireIndexRange('WAD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('WAD', startIdx, wadLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAD', 'prices.high', inHigh, guardInLen);
-  requireLength('WAD', 'prices.low', inLow, guardInLen);
-  requireLength('WAD', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAD', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('WAD', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

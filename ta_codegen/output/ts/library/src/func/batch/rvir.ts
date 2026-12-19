@@ -14,7 +14,7 @@
  *  091126 KL     First version (proposal-drafts issue #68).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -126,21 +126,41 @@ export function rvirPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('RVIR', 'startIdx', startIdx);
-  endIdx = requireInt32('RVIR', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVIR', 'timePeriod', optInTimePeriod);
-  optInStdDevPeriod = requireInt32('RVIR', 'stdDevPeriod', optInStdDevPeriod);
-  requireIndexRange('RVIR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVIR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVIR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVIR', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInStdDevPeriod !== 'number' || (optInStdDevPeriod | 0) !== optInStdDevPeriod) {
+    optInStdDevPeriod = requireInt32('RVIR', 'stdDevPeriod', optInStdDevPeriod);
+  }
+  optInStdDevPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVIR', startIdx, endIdx);
+  }
   const guardLookback = rvirLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVIR', PARAM_RANGES, optInTimePeriod, optInStdDevPeriod);
   }
-  const guardStart = clampedStart('RVIR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVIR', 'prices.high', inHigh, guardInLen);
-  requireLength('RVIR', 'prices.low', inLow, guardInLen);
-  requireOutput('RVIR', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('RVIR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('RVIR', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('RVIR', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outReal, inHighF64)) {
@@ -212,11 +232,17 @@ export function rvirPositional(
  * @see [`atr`](https://ta-lib.org/functions/atr)
  */
 export function rvir(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: RvirOptions): RvirResult {
-  requireArgument('RVIR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('RVIR', 'prices', prices);
+  }
   const o = rvirOptionsOf('RVIR', options);
   if (o.endIdx === undefined) {
-    requireSeries('RVIR', 'prices.high', prices.high);
-    requireSeries('RVIR', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('RVIR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('RVIR', 'prices.low', prices.low);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInStdDevPeriod = orDefault(o.stdDevPeriod, Core.INTEGER_DEFAULT);
@@ -226,21 +252,39 @@ export function rvir(prices: { open?: ArrayLike<number> | undefined; high: Array
   const inHigh = prices.high;
   const inLow = prices.low;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('RVIR', 'startIdx', startIdx);
-  endIdx = requireInt32('RVIR', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVIR', 'timePeriod', optInTimePeriod);
-  optInStdDevPeriod = requireInt32('RVIR', 'stdDevPeriod', optInStdDevPeriod);
-  requireIndexRange('RVIR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVIR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVIR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVIR', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInStdDevPeriod !== 'number' || (optInStdDevPeriod | 0) !== optInStdDevPeriod) {
+    optInStdDevPeriod = requireInt32('RVIR', 'stdDevPeriod', optInStdDevPeriod);
+  }
+  optInStdDevPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVIR', startIdx, endIdx);
+  }
   const guardLookback = rvirLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVIR', PARAM_RANGES, optInTimePeriod, optInStdDevPeriod);
   }
-  const guardStart = clampedStart('RVIR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVIR', 'prices.high', inHigh, guardInLen);
-  requireLength('RVIR', 'prices.low', inLow, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('RVIR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('RVIR', 'prices.low', inLow, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('RVIR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

@@ -15,7 +15,7 @@
  *  092226 MF,CC  Initial version (#431).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -156,21 +156,42 @@ export function crsiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CRSI', 'startIdx', startIdx);
-  endIdx = requireInt32('CRSI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CRSI', 'timePeriod', optInTimePeriod);
-  optInStreakPeriod = requireInt32('CRSI', 'streakPeriod', optInStreakPeriod);
-  optInRankPeriod = requireInt32('CRSI', 'rankPeriod', optInRankPeriod);
-  requireIndexRange('CRSI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CRSI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CRSI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CRSI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInStreakPeriod !== 'number' || (optInStreakPeriod | 0) !== optInStreakPeriod) {
+    optInStreakPeriod = requireInt32('CRSI', 'streakPeriod', optInStreakPeriod);
+  }
+  optInStreakPeriod |= 0;
+  if (typeof optInRankPeriod !== 'number' || (optInRankPeriod | 0) !== optInRankPeriod) {
+    optInRankPeriod = requireInt32('CRSI', 'rankPeriod', optInRankPeriod);
+  }
+  optInRankPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CRSI', startIdx, endIdx);
+  }
   const guardLookback = crsiLookbackPositional(optInTimePeriod, optInStreakPeriod, optInRankPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CRSI', PARAM_RANGES, optInTimePeriod, optInStreakPeriod, optInRankPeriod);
   }
-  const guardStart = clampedStart('CRSI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CRSI', 'real', inReal, guardInLen);
-  requireOutput('CRSI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('CRSI', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('CRSI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('CRSI', 'outReal', 'real');
@@ -248,7 +269,9 @@ export function crsiPositional(
 export function crsi(real: ArrayLike<number>, options?: CrsiOptions): CrsiResult {
   const o = crsiOptionsOf('CRSI', options);
   if (o.endIdx === undefined) {
-    requireSeries('CRSI', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('CRSI', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInStreakPeriod = orDefault(o.streakPeriod, Core.INTEGER_DEFAULT);
@@ -258,21 +281,40 @@ export function crsi(real: ArrayLike<number>, options?: CrsiOptions): CrsiResult
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('CRSI', 'startIdx', startIdx);
-  endIdx = requireInt32('CRSI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CRSI', 'timePeriod', optInTimePeriod);
-  optInStreakPeriod = requireInt32('CRSI', 'streakPeriod', optInStreakPeriod);
-  optInRankPeriod = requireInt32('CRSI', 'rankPeriod', optInRankPeriod);
-  requireIndexRange('CRSI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CRSI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CRSI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CRSI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInStreakPeriod !== 'number' || (optInStreakPeriod | 0) !== optInStreakPeriod) {
+    optInStreakPeriod = requireInt32('CRSI', 'streakPeriod', optInStreakPeriod);
+  }
+  optInStreakPeriod |= 0;
+  if (typeof optInRankPeriod !== 'number' || (optInRankPeriod | 0) !== optInRankPeriod) {
+    optInRankPeriod = requireInt32('CRSI', 'rankPeriod', optInRankPeriod);
+  }
+  optInRankPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CRSI', startIdx, endIdx);
+  }
   const guardLookback = crsiLookbackPositional(optInTimePeriod, optInStreakPeriod, optInRankPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CRSI', PARAM_RANGES, optInTimePeriod, optInStreakPeriod, optInRankPeriod);
   }
-  const guardStart = clampedStart('CRSI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CRSI', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('CRSI', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('CRSI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

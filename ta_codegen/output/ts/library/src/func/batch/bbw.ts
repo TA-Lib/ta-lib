@@ -16,7 +16,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
@@ -296,22 +296,44 @@ export function bbwPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('BBW', 'startIdx', startIdx);
-  endIdx = requireInt32('BBW', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBW', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBW', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBW', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBW', startIdx, endIdx);
+  }
   const guardLookback = bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBW', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBW', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBW', 'real', inReal, guardInLen);
-  requireOutput('BBW', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBW', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('BBW', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('BBW', 'outReal', 'real');
@@ -389,7 +411,9 @@ export function bbwPositional(
 export function bbw(real: ArrayLike<number>, options?: BbwOptions): BbwResult {
   const o = bbwOptionsOf('BBW', options);
   if (o.endIdx === undefined) {
-    requireSeries('BBW', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('BBW', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
@@ -400,22 +424,42 @@ export function bbw(real: ArrayLike<number>, options?: BbwOptions): BbwResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('BBW', 'startIdx', startIdx);
-  endIdx = requireInt32('BBW', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBW', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBW', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBW', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBW', startIdx, endIdx);
+  }
   const guardLookback = bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBW', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBW', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBW', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBW', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('BBW', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

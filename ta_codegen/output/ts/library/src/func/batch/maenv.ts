@@ -16,7 +16,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -108,24 +108,50 @@ export function maenvPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MAENV', 'startIdx', startIdx);
-  endIdx = requireInt32('MAENV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
-  optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
-  optInPercentDn = requireReal('MAENV', 'percentDn', optInPercentDn);
-  optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('MAENV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAENV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAENV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInPercentUp !== 'number') {
+    optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
+  }
+  if (typeof optInPercentDn !== 'number') {
+    optInPercentDn = requireReal('MAENV', 'percentDn', optInPercentDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAENV', startIdx, endIdx);
+  }
   const guardLookback = maenvLookbackPositional(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAENV', PARAM_RANGES, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
   }
-  const guardStart = clampedStart('MAENV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAENV', 'real', inReal, guardInLen);
-  requireOutput('MAENV', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
-  requireOutput('MAENV', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
-  requireOutput('MAENV', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAENV', 'real', inReal, guardInLen);
+  }
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+    requireOutput('MAENV', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+    requireOutput('MAENV', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+    requireOutput('MAENV', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outRealUpperBand, inRealF64)) {
     throw sharedMemory('MAENV', 'outUpperBand', 'real');
@@ -224,7 +250,9 @@ export function maenvPositional(
 export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvResult {
   const o = maenvOptionsOf('MAENV', options);
   if (o.endIdx === undefined) {
-    requireSeries('MAENV', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MAENV', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInPercentUp = orDefault(o.percentUp, Core.REAL_DEFAULT);
@@ -237,28 +265,48 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   const outRealUpperBandArg = o.outUpperBand;
   const outRealMiddleBandArg = o.outMiddleBand;
   const outRealLowerBandArg = o.outLowerBand;
-  startIdx = requireInt32('MAENV', 'startIdx', startIdx);
-  endIdx = requireInt32('MAENV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
-  optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
-  optInPercentDn = requireReal('MAENV', 'percentDn', optInPercentDn);
-  optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('MAENV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAENV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAENV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInPercentUp !== 'number') {
+    optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
+  }
+  if (typeof optInPercentDn !== 'number') {
+    optInPercentDn = requireReal('MAENV', 'percentDn', optInPercentDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAENV', startIdx, endIdx);
+  }
   const guardLookback = maenvLookbackPositional(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAENV', PARAM_RANGES, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
   }
-  const guardStart = clampedStart('MAENV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAENV', 'real', inReal, guardInLen);
-  if (outRealUpperBandArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAENV', 'real', inReal, guardInLen);
+  }
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
     requireOutput('MAENV', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
     requireOutput('MAENV', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
     requireOutput('MAENV', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;

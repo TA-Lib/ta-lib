@@ -18,7 +18,7 @@
  *  100726 MF,CC  #492. Under an Auto level the stop window is counted again.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -586,24 +586,50 @@ export function ckspPositional(
   outLowStop: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CKSP', 'startIdx', startIdx);
-  endIdx = requireInt32('CKSP', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('CKSP', 'multiplier', optInMultiplier);
-  optInStopPeriod = requireInt32('CKSP', 'stopPeriod', optInStopPeriod);
-  requireIndexRange('CKSP', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CKSP', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CKSP', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('CKSP', 'multiplier', optInMultiplier);
+  }
+  if (typeof optInStopPeriod !== 'number' || (optInStopPeriod | 0) !== optInStopPeriod) {
+    optInStopPeriod = requireInt32('CKSP', 'stopPeriod', optInStopPeriod);
+  }
+  optInStopPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CKSP', startIdx, endIdx);
+  }
   const guardLookback = ckspLookbackPositional(optInTimePeriod, optInMultiplier, optInStopPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CKSP', PARAM_RANGES, optInTimePeriod, optInMultiplier, optInStopPeriod);
   }
-  const guardStart = clampedStart('CKSP', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CKSP', 'prices.high', inHigh, guardInLen);
-  requireLength('CKSP', 'prices.low', inLow, guardInLen);
-  requireLength('CKSP', 'prices.close', inClose, guardInLen);
-  requireOutput('CKSP', 'outHighStop', outHighStop, guardOutLen, Float64Array);
-  requireOutput('CKSP', 'outLowStop', outLowStop, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CKSP', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CKSP', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CKSP', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outHighStop instanceof Float64Array && outHighStop.length >= guardOutLen && outHighStop.length > 0)) {
+    requireOutput('CKSP', 'outHighStop', outHighStop, guardOutLen, Float64Array);
+  }
+  if (!(outLowStop instanceof Float64Array && outLowStop.length >= guardOutLen && outLowStop.length > 0)) {
+    requireOutput('CKSP', 'outLowStop', outLowStop, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -712,12 +738,20 @@ export function ckspPositional(
  * @see [`donchian`](https://ta-lib.org/functions/donchian)
  */
 export function cksp(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CkspOptions): CkspResult {
-  requireArgument('CKSP', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CKSP', 'prices', prices);
+  }
   const o = ckspOptionsOf('CKSP', options);
   if (o.endIdx === undefined) {
-    requireSeries('CKSP', 'prices.high', prices.high);
-    requireSeries('CKSP', 'prices.low', prices.low);
-    requireSeries('CKSP', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CKSP', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CKSP', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CKSP', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
@@ -730,26 +764,48 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
   const inClose = prices.close;
   const outHighStopArg = o.outHighStop;
   const outLowStopArg = o.outLowStop;
-  startIdx = requireInt32('CKSP', 'startIdx', startIdx);
-  endIdx = requireInt32('CKSP', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('CKSP', 'multiplier', optInMultiplier);
-  optInStopPeriod = requireInt32('CKSP', 'stopPeriod', optInStopPeriod);
-  requireIndexRange('CKSP', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CKSP', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CKSP', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('CKSP', 'multiplier', optInMultiplier);
+  }
+  if (typeof optInStopPeriod !== 'number' || (optInStopPeriod | 0) !== optInStopPeriod) {
+    optInStopPeriod = requireInt32('CKSP', 'stopPeriod', optInStopPeriod);
+  }
+  optInStopPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CKSP', startIdx, endIdx);
+  }
   const guardLookback = ckspLookbackPositional(optInTimePeriod, optInMultiplier, optInStopPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CKSP', PARAM_RANGES, optInTimePeriod, optInMultiplier, optInStopPeriod);
   }
-  const guardStart = clampedStart('CKSP', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CKSP', 'prices.high', inHigh, guardInLen);
-  requireLength('CKSP', 'prices.low', inLow, guardInLen);
-  requireLength('CKSP', 'prices.close', inClose, guardInLen);
-  if (outHighStopArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CKSP', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CKSP', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CKSP', 'prices.close', inClose, guardInLen);
+  }
+  if (outHighStopArg !== undefined && !(outHighStopArg instanceof Float64Array && outHighStopArg.length >= guardOutLen && outHighStopArg.length > 0)) {
     requireOutput('CKSP', 'outHighStop', outHighStopArg, guardOutLen, Float64Array);
   }
-  if (outLowStopArg !== undefined) {
+  if (outLowStopArg !== undefined && !(outLowStopArg instanceof Float64Array && outLowStopArg.length >= guardOutLen && outLowStopArg.length > 0)) {
     requireOutput('CKSP', 'outLowStop', outLowStopArg, guardOutLen, Float64Array);
   }
   const outHighStop = outHighStopArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHighStopArg;

@@ -15,7 +15,7 @@
  *  110726 MF,CC  Initial version (#572).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -253,21 +253,40 @@ export function sortinoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SORTINO', 'startIdx', startIdx);
-  endIdx = requireInt32('SORTINO', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SORTINO', 'timePeriod', optInTimePeriod);
-  optInMAR = requireReal('SORTINO', 'mar', optInMAR);
-  optInAnnualization = requireReal('SORTINO', 'annualization', optInAnnualization);
-  requireIndexRange('SORTINO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SORTINO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SORTINO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SORTINO', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMAR !== 'number') {
+    optInMAR = requireReal('SORTINO', 'mar', optInMAR);
+  }
+  if (typeof optInAnnualization !== 'number') {
+    optInAnnualization = requireReal('SORTINO', 'annualization', optInAnnualization);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SORTINO', startIdx, endIdx);
+  }
   const guardLookback = sortinoLookbackPositional(optInTimePeriod, optInMAR, optInAnnualization, core);
   if (guardLookback < 0) {
     throw rejectedParams('SORTINO', PARAM_RANGES, optInTimePeriod, optInMAR, optInAnnualization);
   }
-  const guardStart = clampedStart('SORTINO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SORTINO', 'real', inReal, guardInLen);
-  requireOutput('SORTINO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SORTINO', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('SORTINO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('SORTINO', 'outReal', 'real');
@@ -350,7 +369,9 @@ export function sortinoPositional(
 export function sortino(real: ArrayLike<number>, options?: SortinoOptions): SortinoResult {
   const o = sortinoOptionsOf('SORTINO', options);
   if (o.endIdx === undefined) {
-    requireSeries('SORTINO', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('SORTINO', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInMAR = orDefault(o.mar, Core.REAL_DEFAULT);
@@ -360,21 +381,38 @@ export function sortino(real: ArrayLike<number>, options?: SortinoOptions): Sort
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SORTINO', 'startIdx', startIdx);
-  endIdx = requireInt32('SORTINO', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SORTINO', 'timePeriod', optInTimePeriod);
-  optInMAR = requireReal('SORTINO', 'mar', optInMAR);
-  optInAnnualization = requireReal('SORTINO', 'annualization', optInAnnualization);
-  requireIndexRange('SORTINO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SORTINO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SORTINO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SORTINO', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMAR !== 'number') {
+    optInMAR = requireReal('SORTINO', 'mar', optInMAR);
+  }
+  if (typeof optInAnnualization !== 'number') {
+    optInAnnualization = requireReal('SORTINO', 'annualization', optInAnnualization);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SORTINO', startIdx, endIdx);
+  }
   const guardLookback = sortinoLookbackPositional(optInTimePeriod, optInMAR, optInAnnualization, core);
   if (guardLookback < 0) {
     throw rejectedParams('SORTINO', PARAM_RANGES, optInTimePeriod, optInMAR, optInAnnualization);
   }
-  const guardStart = clampedStart('SORTINO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SORTINO', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SORTINO', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('SORTINO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

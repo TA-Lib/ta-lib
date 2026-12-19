@@ -21,7 +21,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -512,24 +512,51 @@ export function wavetrendPositional(
   outWT2: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
-  endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
-  optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
-  optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
-  optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('WAVETREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
+    optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
+  }
+  optInChannelPeriod |= 0;
+  if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
+    optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
+  }
+  optInAveragePeriod |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAVETREND', startIdx, endIdx);
+  }
   const guardLookback = wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('WAVETREND', PARAM_RANGES, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('WAVETREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
-  requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
-  requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
-  requireOutput('WAVETREND', 'outWt1', outWT1, guardOutLen, Float64Array);
-  requireOutput('WAVETREND', 'outWt2', outWT2, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outWT1 instanceof Float64Array && outWT1.length >= guardOutLen && outWT1.length > 0)) {
+    requireOutput('WAVETREND', 'outWt1', outWT1, guardOutLen, Float64Array);
+  }
+  if (!(outWT2 instanceof Float64Array && outWT2.length >= guardOutLen && outWT2.length > 0)) {
+    requireOutput('WAVETREND', 'outWt2', outWT2, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -642,12 +669,20 @@ export function wavetrendPositional(
  * @see [`tsi`](https://ta-lib.org/functions/tsi)
  */
 export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WavetrendOptions): WavetrendResult {
-  requireArgument('WAVETREND', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('WAVETREND', 'prices', prices);
+  }
   const o = wavetrendOptionsOf('WAVETREND', options);
   if (o.endIdx === undefined) {
-    requireSeries('WAVETREND', 'prices.high', prices.high);
-    requireSeries('WAVETREND', 'prices.low', prices.low);
-    requireSeries('WAVETREND', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('WAVETREND', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('WAVETREND', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('WAVETREND', 'prices.close', prices.close);
+    }
   }
   let optInChannelPeriod = orDefault(o.channelPeriod, Core.INTEGER_DEFAULT);
   let optInAveragePeriod = orDefault(o.averagePeriod, Core.INTEGER_DEFAULT);
@@ -660,26 +695,49 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   const inClose = prices.close;
   const outWT1Arg = o.outWt1;
   const outWT2Arg = o.outWt2;
-  startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
-  endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
-  optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
-  optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
-  optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('WAVETREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
+    optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
+  }
+  optInChannelPeriod |= 0;
+  if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
+    optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
+  }
+  optInAveragePeriod |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAVETREND', startIdx, endIdx);
+  }
   const guardLookback = wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('WAVETREND', PARAM_RANGES, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('WAVETREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
-  requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
-  requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
-  if (outWT1Arg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
+  }
+  if (outWT1Arg !== undefined && !(outWT1Arg instanceof Float64Array && outWT1Arg.length >= guardOutLen && outWT1Arg.length > 0)) {
     requireOutput('WAVETREND', 'outWt1', outWT1Arg, guardOutLen, Float64Array);
   }
-  if (outWT2Arg !== undefined) {
+  if (outWT2Arg !== undefined && !(outWT2Arg instanceof Float64Array && outWT2Arg.length >= guardOutLen && outWT2Arg.length > 0)) {
     requireOutput('WAVETREND', 'outWt2', outWT2Arg, guardOutLen, Float64Array);
   }
   const outWT1 = outWT1Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT1Arg;

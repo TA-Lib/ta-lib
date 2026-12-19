@@ -21,7 +21,7 @@
  *                and on the bar a large value leaves the window.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma, fmaSlow } from '../../runtime/fma.ts';
@@ -251,19 +251,34 @@ export function tsfPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('TSF', 'startIdx', startIdx);
-  endIdx = requireInt32('TSF', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('TSF', 'timePeriod', optInTimePeriod);
-  requireIndexRange('TSF', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TSF', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TSF', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('TSF', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TSF', startIdx, endIdx);
+  }
   const guardLookback = tsfLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('TSF', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('TSF', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TSF', 'real', inReal, guardInLen);
-  requireOutput('TSF', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('TSF', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('TSF', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('TSF', 'outReal', 'real');
@@ -320,7 +335,9 @@ export function tsfPositional(
 export function tsf(real: ArrayLike<number>, options?: TsfOptions): TsfResult {
   const o = tsfOptionsOf('TSF', options);
   if (o.endIdx === undefined) {
-    requireSeries('TSF', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('TSF', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('TSF', o.core);
@@ -328,19 +345,32 @@ export function tsf(real: ArrayLike<number>, options?: TsfOptions): TsfResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('TSF', 'startIdx', startIdx);
-  endIdx = requireInt32('TSF', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('TSF', 'timePeriod', optInTimePeriod);
-  requireIndexRange('TSF', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TSF', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TSF', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('TSF', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TSF', startIdx, endIdx);
+  }
   const guardLookback = tsfLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('TSF', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('TSF', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TSF', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('TSF', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('TSF', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

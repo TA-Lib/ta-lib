@@ -689,14 +689,26 @@ export function htTrendmodePositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
-  requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_TRENDMODE', startIdx, htTrendmodeLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
-  requireOutput('HT_TRENDMODE', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('HT_TRENDMODE', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlaps(outInteger, inRealF64)) {
     throw sharedMemory('HT_TRENDMODE', 'outInteger', 'real');
@@ -754,21 +766,33 @@ export function htTrendmodePositional(
 export function htTrendmode(real: ArrayLike<number>, options?: HtTrendmodeOptions): HtTrendmodeResult {
   const o = htTrendmodeOptionsOf('HT_TRENDMODE', options);
   if (o.endIdx === undefined) {
-    requireSeries('HT_TRENDMODE', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('HT_TRENDMODE', 'real', real);
+    }
   }
   const core = coreOf('HT_TRENDMODE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
-  requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_TRENDMODE', startIdx, htTrendmodeLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('HT_TRENDMODE', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

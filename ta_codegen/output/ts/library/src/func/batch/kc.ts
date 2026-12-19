@@ -17,7 +17,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -169,25 +169,53 @@ export function kcPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('KC', 'startIdx', startIdx);
-  endIdx = requireInt32('KC', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
-  optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
-  optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
-  requireIndexRange('KC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KC', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KC', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInATRPeriod !== 'number' || (optInATRPeriod | 0) !== optInATRPeriod) {
+    optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
+  }
+  optInATRPeriod |= 0;
+  if (typeof optInNbDev !== 'number') {
+    optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KC', startIdx, endIdx);
+  }
   const guardLookback = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
   if (guardLookback < 0) {
     throw rejectedParams('KC', PARAM_RANGES, optInTimePeriod, optInATRPeriod, optInNbDev);
   }
-  const guardStart = clampedStart('KC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KC', 'prices.high', inHigh, guardInLen);
-  requireLength('KC', 'prices.low', inLow, guardInLen);
-  requireLength('KC', 'prices.close', inClose, guardInLen);
-  requireOutput('KC', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
-  requireOutput('KC', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
-  requireOutput('KC', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KC', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KC', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+    requireOutput('KC', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+    requireOutput('KC', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+    requireOutput('KC', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -308,12 +336,20 @@ export function kcPositional(
  * @see [`accbands`](https://ta-lib.org/functions/accbands)
  */
 export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: KcOptions): KcResult {
-  requireArgument('KC', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('KC', 'prices', prices);
+  }
   const o = kcOptionsOf('KC', options);
   if (o.endIdx === undefined) {
-    requireSeries('KC', 'prices.high', prices.high);
-    requireSeries('KC', 'prices.low', prices.low);
-    requireSeries('KC', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('KC', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('KC', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('KC', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInATRPeriod = orDefault(o.atrPeriod, Core.INTEGER_DEFAULT);
@@ -327,29 +363,51 @@ export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outRealUpperBandArg = o.outUpperBand;
   const outRealMiddleBandArg = o.outMiddleBand;
   const outRealLowerBandArg = o.outLowerBand;
-  startIdx = requireInt32('KC', 'startIdx', startIdx);
-  endIdx = requireInt32('KC', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
-  optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
-  optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
-  requireIndexRange('KC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KC', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KC', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('KC', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInATRPeriod !== 'number' || (optInATRPeriod | 0) !== optInATRPeriod) {
+    optInATRPeriod = requireInt32('KC', 'atrPeriod', optInATRPeriod);
+  }
+  optInATRPeriod |= 0;
+  if (typeof optInNbDev !== 'number') {
+    optInNbDev = requireReal('KC', 'nbDev', optInNbDev);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KC', startIdx, endIdx);
+  }
   const guardLookback = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
   if (guardLookback < 0) {
     throw rejectedParams('KC', PARAM_RANGES, optInTimePeriod, optInATRPeriod, optInNbDev);
   }
-  const guardStart = clampedStart('KC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KC', 'prices.high', inHigh, guardInLen);
-  requireLength('KC', 'prices.low', inLow, guardInLen);
-  requireLength('KC', 'prices.close', inClose, guardInLen);
-  if (outRealUpperBandArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KC', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KC', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
     requireOutput('KC', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
     requireOutput('KC', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
     requireOutput('KC', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;

@@ -15,7 +15,7 @@
  *  120226 NL     Branch-free integer count and hoisted period cast (#625).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -113,19 +113,34 @@ export function psyPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PSY', 'startIdx', startIdx);
-  endIdx = requireInt32('PSY', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PSY', 'timePeriod', optInTimePeriod);
-  requireIndexRange('PSY', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PSY', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PSY', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PSY', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PSY', startIdx, endIdx);
+  }
   const guardLookback = psyLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PSY', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('PSY', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PSY', 'real', inReal, guardInLen);
-  requireOutput('PSY', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PSY', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('PSY', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('PSY', 'outReal', 'real');
@@ -187,7 +202,9 @@ export function psyPositional(
 export function psy(real: ArrayLike<number>, options?: PsyOptions): PsyResult {
   const o = psyOptionsOf('PSY', options);
   if (o.endIdx === undefined) {
-    requireSeries('PSY', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('PSY', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('PSY', o.core);
@@ -195,19 +212,32 @@ export function psy(real: ArrayLike<number>, options?: PsyOptions): PsyResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PSY', 'startIdx', startIdx);
-  endIdx = requireInt32('PSY', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PSY', 'timePeriod', optInTimePeriod);
-  requireIndexRange('PSY', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PSY', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PSY', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PSY', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PSY', startIdx, endIdx);
+  }
   const guardLookback = psyLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PSY', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('PSY', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PSY', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PSY', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('PSY', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

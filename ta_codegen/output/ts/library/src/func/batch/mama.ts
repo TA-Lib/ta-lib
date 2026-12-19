@@ -17,7 +17,7 @@
  *  052603 MF   Adapt code to compile with .NET Managed C++
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -590,21 +590,39 @@ export function mamaPositional(
   outFAMA: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MAMA', 'startIdx', startIdx);
-  endIdx = requireInt32('MAMA', 'endIdx', endIdx);
-  optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
-  optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
-  requireIndexRange('MAMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAMA', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAMA', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastLimit !== 'number') {
+    optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
+  }
+  if (typeof optInSlowLimit !== 'number') {
+    optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAMA', startIdx, endIdx);
+  }
   const guardLookback = mamaLookbackPositional(optInFastLimit, optInSlowLimit, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAMA', PARAM_RANGES, optInFastLimit, optInSlowLimit);
   }
-  const guardStart = clampedStart('MAMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAMA', 'real', inReal, guardInLen);
-  requireOutput('MAMA', 'outMama', outMAMA, guardOutLen, Float64Array);
-  requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAMA', 'real', inReal, guardInLen);
+  }
+  if (!(outMAMA instanceof Float64Array && outMAMA.length >= guardOutLen && outMAMA.length > 0)) {
+    requireOutput('MAMA', 'outMama', outMAMA, guardOutLen, Float64Array);
+  }
+  if (!(outFAMA instanceof Float64Array && outFAMA.length >= guardOutLen && outFAMA.length > 0)) {
+    requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outMAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outMama', 'real');
@@ -673,7 +691,9 @@ export function mamaPositional(
 export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult {
   const o = mamaOptionsOf('MAMA', options);
   if (o.endIdx === undefined) {
-    requireSeries('MAMA', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MAMA', 'real', real);
+    }
   }
   let optInFastLimit = orDefault(o.fastLimit, Core.REAL_DEFAULT);
   let optInSlowLimit = orDefault(o.slowLimit, Core.REAL_DEFAULT);
@@ -683,23 +703,37 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   const inReal = real;
   const outMAMAArg = o.outMama;
   const outFAMAArg = o.outFama;
-  startIdx = requireInt32('MAMA', 'startIdx', startIdx);
-  endIdx = requireInt32('MAMA', 'endIdx', endIdx);
-  optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
-  optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
-  requireIndexRange('MAMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAMA', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAMA', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastLimit !== 'number') {
+    optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
+  }
+  if (typeof optInSlowLimit !== 'number') {
+    optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAMA', startIdx, endIdx);
+  }
   const guardLookback = mamaLookbackPositional(optInFastLimit, optInSlowLimit, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAMA', PARAM_RANGES, optInFastLimit, optInSlowLimit);
   }
-  const guardStart = clampedStart('MAMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAMA', 'real', inReal, guardInLen);
-  if (outMAMAArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAMA', 'real', inReal, guardInLen);
+  }
+  if (outMAMAArg !== undefined && !(outMAMAArg instanceof Float64Array && outMAMAArg.length >= guardOutLen && outMAMAArg.length > 0)) {
     requireOutput('MAMA', 'outMama', outMAMAArg, guardOutLen, Float64Array);
   }
-  if (outFAMAArg !== undefined) {
+  if (outFAMAArg !== undefined && !(outFAMAArg instanceof Float64Array && outFAMAArg.length >= guardOutLen && outFAMAArg.length > 0)) {
     requireOutput('MAMA', 'outFama', outFAMAArg, guardOutLen, Float64Array);
   }
   const outMAMA = outMAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMAMAArg;

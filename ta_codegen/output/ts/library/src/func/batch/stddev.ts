@@ -19,7 +19,7 @@
  *  082326 MF,CC #243 the sqrt trap moves to var's scale-relative floor.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -112,20 +112,37 @@ export function stddevPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('STDDEV', 'startIdx', startIdx);
-  endIdx = requireInt32('STDDEV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('STDDEV', 'timePeriod', optInTimePeriod);
-  optInNbDev = requireReal('STDDEV', 'nbDev', optInNbDev);
-  requireIndexRange('STDDEV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('STDDEV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('STDDEV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('STDDEV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDev !== 'number') {
+    optInNbDev = requireReal('STDDEV', 'nbDev', optInNbDev);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('STDDEV', startIdx, endIdx);
+  }
   const guardLookback = stddevLookbackPositional(optInTimePeriod, optInNbDev, core);
   if (guardLookback < 0) {
     throw rejectedParams('STDDEV', PARAM_RANGES, optInTimePeriod, optInNbDev);
   }
-  const guardStart = clampedStart('STDDEV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('STDDEV', 'real', inReal, guardInLen);
-  requireOutput('STDDEV', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('STDDEV', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('STDDEV', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('STDDEV', 'outReal', 'real');
@@ -185,7 +202,9 @@ export function stddevPositional(
 export function stddev(real: ArrayLike<number>, options?: StddevOptions): StddevResult {
   const o = stddevOptionsOf('STDDEV', options);
   if (o.endIdx === undefined) {
-    requireSeries('STDDEV', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('STDDEV', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInNbDev = orDefault(o.nbDev, Core.REAL_DEFAULT);
@@ -194,20 +213,35 @@ export function stddev(real: ArrayLike<number>, options?: StddevOptions): Stddev
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('STDDEV', 'startIdx', startIdx);
-  endIdx = requireInt32('STDDEV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('STDDEV', 'timePeriod', optInTimePeriod);
-  optInNbDev = requireReal('STDDEV', 'nbDev', optInNbDev);
-  requireIndexRange('STDDEV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('STDDEV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('STDDEV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('STDDEV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDev !== 'number') {
+    optInNbDev = requireReal('STDDEV', 'nbDev', optInNbDev);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('STDDEV', startIdx, endIdx);
+  }
   const guardLookback = stddevLookbackPositional(optInTimePeriod, optInNbDev, core);
   if (guardLookback < 0) {
     throw rejectedParams('STDDEV', PARAM_RANGES, optInTimePeriod, optInNbDev);
   }
-  const guardStart = clampedStart('STDDEV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('STDDEV', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('STDDEV', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('STDDEV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

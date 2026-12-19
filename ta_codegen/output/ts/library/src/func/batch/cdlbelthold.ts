@@ -135,17 +135,35 @@ export function cdlbeltholdPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLBELTHOLD', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLBELTHOLD', 'endIdx', endIdx);
-  requireIndexRange('CDLBELTHOLD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLBELTHOLD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLBELTHOLD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLBELTHOLD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLBELTHOLD', startIdx, cdlbeltholdLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLBELTHOLD', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.low', inLow, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLBELTHOLD', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLBELTHOLD', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLBELTHOLD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLBELTHOLD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLBELTHOLD', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLBELTHOLD', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -228,13 +246,23 @@ export function cdlbeltholdPositional(
  * @see [`cdllongline`](https://ta-lib.org/functions/cdllongline)
  */
 export function cdlbelthold(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlbeltholdOptions): CdlbeltholdResult {
-  requireArgument('CDLBELTHOLD', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLBELTHOLD', 'prices', prices);
+  }
   const o = cdlbeltholdOptionsOf('CDLBELTHOLD', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLBELTHOLD', 'prices.open', prices.open);
-    requireSeries('CDLBELTHOLD', 'prices.high', prices.high);
-    requireSeries('CDLBELTHOLD', 'prices.low', prices.low);
-    requireSeries('CDLBELTHOLD', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLBELTHOLD', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLBELTHOLD', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLBELTHOLD', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLBELTHOLD', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLBELTHOLD', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -244,17 +272,33 @@ export function cdlbelthold(prices: { open: ArrayLike<number>; high: ArrayLike<n
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLBELTHOLD', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLBELTHOLD', 'endIdx', endIdx);
-  requireIndexRange('CDLBELTHOLD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLBELTHOLD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLBELTHOLD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLBELTHOLD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLBELTHOLD', startIdx, cdlbeltholdLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLBELTHOLD', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.low', inLow, guardInLen);
-  requireLength('CDLBELTHOLD', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLBELTHOLD', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLBELTHOLD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLBELTHOLD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLBELTHOLD', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLBELTHOLD', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

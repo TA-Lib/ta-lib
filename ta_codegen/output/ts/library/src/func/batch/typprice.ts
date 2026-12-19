@@ -82,16 +82,32 @@ export function typpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('TYPPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('TYPPRICE', 'endIdx', endIdx);
-  requireIndexRange('TYPPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TYPPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TYPPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TYPPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('TYPPRICE', startIdx, typpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TYPPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('TYPPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('TYPPRICE', 'prices.close', inClose, guardInLen);
-  requireOutput('TYPPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('TYPPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('TYPPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('TYPPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('TYPPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -156,12 +172,20 @@ export function typpricePositional(
  * @see [`avgprice`](https://ta-lib.org/functions/avgprice)
  */
 export function typprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: TyppriceOptions): TyppriceResult {
-  requireArgument('TYPPRICE', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('TYPPRICE', 'prices', prices);
+  }
   const o = typpriceOptionsOf('TYPPRICE', options);
   if (o.endIdx === undefined) {
-    requireSeries('TYPPRICE', 'prices.high', prices.high);
-    requireSeries('TYPPRICE', 'prices.low', prices.low);
-    requireSeries('TYPPRICE', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('TYPPRICE', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('TYPPRICE', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('TYPPRICE', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('TYPPRICE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -170,16 +194,30 @@ export function typprice(prices: { open?: ArrayLike<number> | undefined; high: A
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('TYPPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('TYPPRICE', 'endIdx', endIdx);
-  requireIndexRange('TYPPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TYPPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TYPPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TYPPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('TYPPRICE', startIdx, typpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TYPPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('TYPPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('TYPPRICE', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('TYPPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('TYPPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('TYPPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('TYPPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

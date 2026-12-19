@@ -19,7 +19,7 @@
  *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -164,22 +164,42 @@ export function cdleveningdojistarPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
-  requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  }
   const guardLookback = cdleveningdojistarLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLEVENINGDOJISTAR', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLEVENINGDOJISTAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -263,13 +283,23 @@ export function cdleveningdojistarPositional(
  * @see [`cdlabandonedbaby`](https://ta-lib.org/functions/cdlabandonedbaby)
  */
 export function cdleveningdojistar(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdleveningdojistarOptions): CdleveningdojistarResult {
-  requireArgument('CDLEVENINGDOJISTAR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLEVENINGDOJISTAR', 'prices', prices);
+  }
   const o = cdleveningdojistarOptionsOf('CDLEVENINGDOJISTAR', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.open', prices.open);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.high', prices.high);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.low', prices.low);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.close', prices.close);
+    }
   }
   let optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
   const core = coreOf('CDLEVENINGDOJISTAR', o.core);
@@ -280,22 +310,40 @@ export function cdleveningdojistar(prices: { open: ArrayLike<number>; high: Arra
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
-  requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  }
   const guardLookback = cdleveningdojistarLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLEVENINGDOJISTAR', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLEVENINGDOJISTAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

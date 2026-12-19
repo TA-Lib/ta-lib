@@ -16,7 +16,7 @@
  *  100126 MF,CC  Display shift (#489).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -112,19 +112,34 @@ export function dpoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('DPO', 'startIdx', startIdx);
-  endIdx = requireInt32('DPO', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
-  requireIndexRange('DPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('DPO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('DPO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('DPO', startIdx, endIdx);
+  }
   const guardLookback = dpoLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('DPO', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('DPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('DPO', 'real', inReal, guardInLen);
-  requireOutput('DPO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('DPO', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('DPO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('DPO', 'outReal', 'real');
@@ -193,7 +208,9 @@ export function dpoPositional(
 export function dpo(real: ArrayLike<number>, options?: DpoOptions): DpoResult {
   const o = dpoOptionsOf('DPO', options);
   if (o.endIdx === undefined) {
-    requireSeries('DPO', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('DPO', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('DPO', o.core);
@@ -201,19 +218,32 @@ export function dpo(real: ArrayLike<number>, options?: DpoOptions): DpoResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('DPO', 'startIdx', startIdx);
-  endIdx = requireInt32('DPO', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
-  requireIndexRange('DPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('DPO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('DPO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('DPO', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('DPO', startIdx, endIdx);
+  }
   const guardLookback = dpoLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('DPO', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('DPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('DPO', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('DPO', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('DPO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

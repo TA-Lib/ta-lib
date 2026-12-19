@@ -147,17 +147,35 @@ export function cdltakuriPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLTAKURI', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLTAKURI', 'endIdx', endIdx);
-  requireIndexRange('CDLTAKURI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLTAKURI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLTAKURI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLTAKURI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLTAKURI', startIdx, cdltakuriLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLTAKURI', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLTAKURI', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLTAKURI', 'prices.low', inLow, guardInLen);
-  requireLength('CDLTAKURI', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLTAKURI', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLTAKURI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLTAKURI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLTAKURI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLTAKURI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLTAKURI', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -234,13 +252,23 @@ export function cdltakuriPositional(
  * @see [`cdlgravestonedoji`](https://ta-lib.org/functions/cdlgravestonedoji)
  */
 export function cdltakuri(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdltakuriOptions): CdltakuriResult {
-  requireArgument('CDLTAKURI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLTAKURI', 'prices', prices);
+  }
   const o = cdltakuriOptionsOf('CDLTAKURI', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLTAKURI', 'prices.open', prices.open);
-    requireSeries('CDLTAKURI', 'prices.high', prices.high);
-    requireSeries('CDLTAKURI', 'prices.low', prices.low);
-    requireSeries('CDLTAKURI', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLTAKURI', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLTAKURI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLTAKURI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLTAKURI', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLTAKURI', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -250,17 +278,33 @@ export function cdltakuri(prices: { open: ArrayLike<number>; high: ArrayLike<num
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLTAKURI', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLTAKURI', 'endIdx', endIdx);
-  requireIndexRange('CDLTAKURI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLTAKURI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLTAKURI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLTAKURI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLTAKURI', startIdx, cdltakuriLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLTAKURI', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLTAKURI', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLTAKURI', 'prices.low', inLow, guardInLen);
-  requireLength('CDLTAKURI', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLTAKURI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLTAKURI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLTAKURI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLTAKURI', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLTAKURI', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

@@ -172,20 +172,44 @@ export function haPositional(
   outHAClose: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HA', 'startIdx', startIdx);
-  endIdx = requireInt32('HA', 'endIdx', endIdx);
-  requireIndexRange('HA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HA', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HA', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HA', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HA', 'prices.open', inOpen, guardInLen);
-  requireLength('HA', 'prices.high', inHigh, guardInLen);
-  requireLength('HA', 'prices.low', inLow, guardInLen);
-  requireLength('HA', 'prices.close', inClose, guardInLen);
-  requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('HA', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('HA', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('HA', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('HA', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outHAOpen instanceof Float64Array && outHAOpen.length >= guardOutLen && outHAOpen.length > 0)) {
+    requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
+  }
+  if (!(outHAHigh instanceof Float64Array && outHAHigh.length >= guardOutLen && outHAHigh.length > 0)) {
+    requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
+  }
+  if (!(outHALow instanceof Float64Array && outHALow.length >= guardOutLen && outHALow.length > 0)) {
+    requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
+  }
+  if (!(outHAClose instanceof Float64Array && outHAClose.length >= guardOutLen && outHAClose.length > 0)) {
+    requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -345,13 +369,23 @@ export function haPositional(
  * @see [`wclprice`](https://ta-lib.org/functions/wclprice)
  */
 export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: HaOptions): HaResult {
-  requireArgument('HA', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('HA', 'prices', prices);
+  }
   const o = haOptionsOf('HA', options);
   if (o.endIdx === undefined) {
-    requireSeries('HA', 'prices.open', prices.open);
-    requireSeries('HA', 'prices.high', prices.high);
-    requireSeries('HA', 'prices.low', prices.low);
-    requireSeries('HA', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('HA', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('HA', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('HA', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('HA', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('HA', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -364,26 +398,42 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   const outHAHighArg = o.outHaHigh;
   const outHALowArg = o.outHaLow;
   const outHACloseArg = o.outHaClose;
-  startIdx = requireInt32('HA', 'startIdx', startIdx);
-  endIdx = requireInt32('HA', 'endIdx', endIdx);
-  requireIndexRange('HA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HA', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HA', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HA', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HA', 'prices.open', inOpen, guardInLen);
-  requireLength('HA', 'prices.high', inHigh, guardInLen);
-  requireLength('HA', 'prices.low', inLow, guardInLen);
-  requireLength('HA', 'prices.close', inClose, guardInLen);
-  if (outHAOpenArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('HA', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('HA', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('HA', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('HA', 'prices.close', inClose, guardInLen);
+  }
+  if (outHAOpenArg !== undefined && !(outHAOpenArg instanceof Float64Array && outHAOpenArg.length >= guardOutLen && outHAOpenArg.length > 0)) {
     requireOutput('HA', 'outHaOpen', outHAOpenArg, guardOutLen, Float64Array);
   }
-  if (outHAHighArg !== undefined) {
+  if (outHAHighArg !== undefined && !(outHAHighArg instanceof Float64Array && outHAHighArg.length >= guardOutLen && outHAHighArg.length > 0)) {
     requireOutput('HA', 'outHaHigh', outHAHighArg, guardOutLen, Float64Array);
   }
-  if (outHALowArg !== undefined) {
+  if (outHALowArg !== undefined && !(outHALowArg instanceof Float64Array && outHALowArg.length >= guardOutLen && outHALowArg.length > 0)) {
     requireOutput('HA', 'outHaLow', outHALowArg, guardOutLen, Float64Array);
   }
-  if (outHACloseArg !== undefined) {
+  if (outHACloseArg !== undefined && !(outHACloseArg instanceof Float64Array && outHACloseArg.length >= guardOutLen && outHACloseArg.length > 0)) {
     requireOutput('HA', 'outHaClose', outHACloseArg, guardOutLen, Float64Array);
   }
   const outHAOpen = outHAOpenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAOpenArg;

@@ -1465,6 +1465,38 @@ pub(crate) fn require_arg_types(func: &FuncDef, entry: &str) -> String {
     out
 }
 
+/// [`require_arg_types`] for the batch tiers, each helper's test written out
+/// ahead of its call: on a short series these calls cost as much as the body.
+/// A test may be wider than its helper's, never narrower: the helper decides.
+fn batch_arg_types(func: &FuncDef, entry: &str) -> String {
+    let mut out = String::new();
+    for o in &func.optional_inputs {
+        let key = param_key(&o.name);
+        match &o.param_type {
+            ParamType::Integer => out.push_str(&int32_check(entry, &o.name, &key, "")),
+            ParamType::Enum(_) => out.push_str(&int32_check(entry, &o.name, &key, &format!(" as {}", opt_ts_type(o)))),
+            ParamType::Real => {
+                let _ = writeln!(out, "  if (typeof {0} !== 'number') {{\n    {0} = requireReal('{entry}', '{key}', {0});\n  }}", o.name);
+            }
+            ParamType::Price(_) => {}
+        }
+    }
+    out
+}
+
+/// `requireInt32`, inlined. The `| 0` after it stays: it is what turns a -0 into 0.
+fn int32_check(entry: &str, name: &str, key: &str, cast: &str) -> String {
+    let normal = if cast.is_empty() { format!("{name} |= 0;") } else { format!("{name} = ({name} | 0){cast};") };
+    format!(
+        "  if (typeof {name} !== 'number' || ({name} | 0) !== {name}) {{\n    {name} = requireInt32('{entry}', '{key}', {name}){cast};\n  }}\n  {normal}\n"
+    )
+}
+
+/// The inlined test of `requireLength` on a series that must hold `required >= 1` bars.
+fn short_series(array: &str, required: &str) -> String {
+    format!("{array} == null || typeof {array} !== 'object' || !({array}.length >= {required}) || !Number.isInteger({array}.length)")
+}
+
 /// What a message calls an input: the public argument that carries it
 /// (`real`, `prices.high`).
 pub fn input_label(func: &FuncDef, input: &str) -> String {
@@ -1829,21 +1861,23 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
 
     let mut b = String::new();
     for n in ["startIdx", "endIdx"] {
-        let _ = writeln!(b, "  {n} = requireInt32('{canonical}', '{n}', {n});");
+        b.push_str(&int32_check(canonical, n, n, ""));
     }
-    b.push_str(&require_arg_types(func, canonical));
-    let _ = writeln!(b, "  requireIndexRange('{canonical}', startIdx, endIdx);");
+    b.push_str(&batch_arg_types(func, canonical));
+    let _ = writeln!(
+        b,
+        "  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {{\n    requireIndexRange('{canonical}', startIdx, endIdx);\n  }}"
+    );
     if !func.inputs.is_empty() || !func.outputs.is_empty() {
         let mut lb = opt_args(func);
         lb.push("core".to_string());
         let lookback = format!("{}({})", names.lookback_positional, lb.join(", "));
-        let lookback = if let Some(reject) = param_range_rejection(func, canonical) {
+        if let Some(reject) = param_range_rejection(func, canonical) {
             let _ = writeln!(b, "  const guardLookback = {lookback};\n  if (guardLookback < 0) {{\n    throw {reject};\n  }}");
-            "guardLookback".to_string()
+            b.push_str("  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;\n");
         } else {
-            lookback
-        };
-        let _ = writeln!(b, "  const guardStart = clampedStart('{canonical}', startIdx, {lookback});");
+            let _ = writeln!(b, "  const guardStart = clampedStart('{canonical}', startIdx, {lookback});");
+        }
         if !func.inputs.is_empty() {
             b.push_str("  const guardInLen = endIdx + 1;\n");
         }
@@ -1851,19 +1885,25 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             b.push_str("  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;\n");
         }
         for i in &func.inputs {
-            let _ = writeln!(b, "  requireLength('{canonical}', '{}', {}, guardInLen);", input_label(func, &i.name), i.name);
+            let _ = writeln!(
+                b,
+                "  if ({}) {{\n    requireLength('{canonical}', '{}', {}, guardInLen);\n  }}",
+                short_series(&i.name, "guardInLen"),
+                input_label(func, &i.name),
+                i.name
+            );
         }
         for o in &func.outputs {
             let ty = array_ts_type(&o.param_type);
             let label = output_label(func, &o.name);
-            match caller_buffer(&o.name) {
-                None => {
-                    let _ = writeln!(b, "  requireOutput('{canonical}', '{label}', {}, guardOutLen, {ty});", o.name);
-                }
-                Some(given) => {
-                    let _ = writeln!(b, "  if ({given} !== undefined) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}");
-                }
-            }
+            let (given, guard) = match caller_buffer(&o.name) {
+                None => (o.name.clone(), String::new()),
+                Some(given) => (given.clone(), format!("{given} !== undefined && ")),
+            };
+            let _ = writeln!(
+                b,
+                "  if ({guard}!({given} instanceof {ty} && {given}.length >= guardOutLen && {given}.length > 0)) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}"
+            );
         }
         if buffers == Buffers::Optional {
             // Never empty: the body only ever sees buffers the positional tier accepts.
@@ -1984,18 +2024,25 @@ pub(crate) fn api_prologue(func: &FuncDef, entry: &str, batch: bool) -> String {
     let mut s = String::new();
     let inputs = api_inputs(func);
     for a in inputs.iter().filter(|a| a.is_price) {
-        let _ = writeln!(s, "  requireArgument('{entry}', '{0}', {0});", a.name);
+        if batch {
+            let _ = writeln!(s, "  if ({0} == null || typeof {0} !== 'object') {{\n    requireArgument('{entry}', '{0}', {0});\n  }}", a.name);
+        } else {
+            let _ = writeln!(s, "  requireArgument('{entry}', '{0}', {0});", a.name);
+        }
     }
     let _ = writeln!(s, "  const o = {}('{entry}', options);", ts_names(&func.name).options_of);
     if batch && !inputs.is_empty() {
         s.push_str("  if (o.endIdx === undefined) {\n");
+        let mut series = |expr: &str| {
+            let _ = writeln!(s, "    if ({}) {{\n      requireSeries('{entry}', '{expr}', {expr});\n    }}", short_series(expr, "1"));
+        };
         for a in &inputs {
             if a.is_price {
                 for (_, expr) in &a.legs {
-                    let _ = writeln!(s, "    requireSeries('{entry}', '{expr}', {expr});");
+                    series(expr);
                 }
             } else {
-                let _ = writeln!(s, "    requireSeries('{entry}', '{0}', {0});", a.name);
+                series(&a.name);
             }
         }
         s.push_str("  }\n");

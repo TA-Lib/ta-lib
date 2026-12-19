@@ -33,7 +33,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -292,24 +292,51 @@ export function stochfPositional(
   outFastD: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
-  endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
-  optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
-  optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('STOCHF', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
+    optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
+  }
+  optInFastD_Period |= 0;
+  if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
+    optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('STOCHF', startIdx, endIdx);
+  }
   const guardLookback = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('STOCHF', PARAM_RANGES, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
   }
-  const guardStart = clampedStart('STOCHF', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('STOCHF', 'prices.high', inHigh, guardInLen);
-  requireLength('STOCHF', 'prices.low', inLow, guardInLen);
-  requireLength('STOCHF', 'prices.close', inClose, guardInLen);
-  requireOutput('STOCHF', 'outFastK', outFastK, guardOutLen, Float64Array);
-  requireOutput('STOCHF', 'outFastD', outFastD, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('STOCHF', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('STOCHF', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('STOCHF', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outFastK instanceof Float64Array && outFastK.length >= guardOutLen && outFastK.length > 0)) {
+    requireOutput('STOCHF', 'outFastK', outFastK, guardOutLen, Float64Array);
+  }
+  if (!(outFastD instanceof Float64Array && outFastD.length >= guardOutLen && outFastD.length > 0)) {
+    requireOutput('STOCHF', 'outFastD', outFastD, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -398,12 +425,20 @@ export function stochfPositional(
  * @see [`ma`](https://ta-lib.org/functions/ma)
  */
 export function stochf(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: StochfOptions): StochfResult {
-  requireArgument('STOCHF', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('STOCHF', 'prices', prices);
+  }
   const o = stochfOptionsOf('STOCHF', options);
   if (o.endIdx === undefined) {
-    requireSeries('STOCHF', 'prices.high', prices.high);
-    requireSeries('STOCHF', 'prices.low', prices.low);
-    requireSeries('STOCHF', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('STOCHF', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('STOCHF', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('STOCHF', 'prices.close', prices.close);
+    }
   }
   let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
   let optInFastD_Period = orDefault(o.fastDPeriod, Core.INTEGER_DEFAULT);
@@ -416,26 +451,49 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inClose = prices.close;
   const outFastKArg = o.outFastK;
   const outFastDArg = o.outFastD;
-  startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
-  endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
-  optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
-  optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('STOCHF', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
+    optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
+  }
+  optInFastD_Period |= 0;
+  if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
+    optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('STOCHF', startIdx, endIdx);
+  }
   const guardLookback = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('STOCHF', PARAM_RANGES, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
   }
-  const guardStart = clampedStart('STOCHF', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('STOCHF', 'prices.high', inHigh, guardInLen);
-  requireLength('STOCHF', 'prices.low', inLow, guardInLen);
-  requireLength('STOCHF', 'prices.close', inClose, guardInLen);
-  if (outFastKArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('STOCHF', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('STOCHF', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('STOCHF', 'prices.close', inClose, guardInLen);
+  }
+  if (outFastKArg !== undefined && !(outFastKArg instanceof Float64Array && outFastKArg.length >= guardOutLen && outFastKArg.length > 0)) {
     requireOutput('STOCHF', 'outFastK', outFastKArg, guardOutLen, Float64Array);
   }
-  if (outFastDArg !== undefined) {
+  if (outFastDArg !== undefined && !(outFastDArg instanceof Float64Array && outFastDArg.length >= guardOutLen && outFastDArg.length > 0)) {
     requireOutput('STOCHF', 'outFastD', outFastDArg, guardOutLen, Float64Array);
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;

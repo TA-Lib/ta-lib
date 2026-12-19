@@ -19,7 +19,7 @@
  *                the read was of an uninitialised local.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -352,21 +352,39 @@ export function sarPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SAR', 'startIdx', startIdx);
-  endIdx = requireInt32('SAR', 'endIdx', endIdx);
-  optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
-  optInMaximum = requireReal('SAR', 'maximum', optInMaximum);
-  requireIndexRange('SAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SAR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SAR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInAcceleration !== 'number') {
+    optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
+  }
+  if (typeof optInMaximum !== 'number') {
+    optInMaximum = requireReal('SAR', 'maximum', optInMaximum);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SAR', startIdx, endIdx);
+  }
   const guardLookback = sarLookbackPositional(optInAcceleration, optInMaximum, core);
   if (guardLookback < 0) {
     throw rejectedParams('SAR', PARAM_RANGES, optInAcceleration, optInMaximum);
   }
-  const guardStart = clampedStart('SAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SAR', 'prices.high', inHigh, guardInLen);
-  requireLength('SAR', 'prices.low', inLow, guardInLen);
-  requireOutput('SAR', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SAR', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('SAR', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outReal, inHighF64)) {
@@ -442,11 +460,17 @@ export function sarPositional(
  * @see [`plusDm`](https://ta-lib.org/functions/plus_dm)
  */
 export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SarOptions): SarResult {
-  requireArgument('SAR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('SAR', 'prices', prices);
+  }
   const o = sarOptionsOf('SAR', options);
   if (o.endIdx === undefined) {
-    requireSeries('SAR', 'prices.high', prices.high);
-    requireSeries('SAR', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('SAR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('SAR', 'prices.low', prices.low);
+    }
   }
   let optInAcceleration = orDefault(o.acceleration, Core.REAL_DEFAULT);
   let optInMaximum = orDefault(o.maximum, Core.REAL_DEFAULT);
@@ -456,21 +480,37 @@ export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inHigh = prices.high;
   const inLow = prices.low;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SAR', 'startIdx', startIdx);
-  endIdx = requireInt32('SAR', 'endIdx', endIdx);
-  optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
-  optInMaximum = requireReal('SAR', 'maximum', optInMaximum);
-  requireIndexRange('SAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SAR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SAR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInAcceleration !== 'number') {
+    optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
+  }
+  if (typeof optInMaximum !== 'number') {
+    optInMaximum = requireReal('SAR', 'maximum', optInMaximum);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SAR', startIdx, endIdx);
+  }
   const guardLookback = sarLookbackPositional(optInAcceleration, optInMaximum, core);
   if (guardLookback < 0) {
     throw rejectedParams('SAR', PARAM_RANGES, optInAcceleration, optInMaximum);
   }
-  const guardStart = clampedStart('SAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SAR', 'prices.high', inHigh, guardInLen);
-  requireLength('SAR', 'prices.low', inLow, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SAR', 'prices.low', inLow, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('SAR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

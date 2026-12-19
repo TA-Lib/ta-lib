@@ -30,7 +30,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -516,21 +516,42 @@ export function ppoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PPO', 'startIdx', startIdx);
-  endIdx = requireInt32('PPO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PPO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PPO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PPO', startIdx, endIdx);
+  }
   const guardLookback = ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PPO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PPO', 'real', inReal, guardInLen);
-  requireOutput('PPO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PPO', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('PPO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('PPO', 'outReal', 'real');
@@ -603,7 +624,9 @@ export function ppoPositional(
 export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   const o = ppoOptionsOf('PPO', options);
   if (o.endIdx === undefined) {
-    requireSeries('PPO', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('PPO', 'real', real);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -613,21 +636,40 @@ export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PPO', 'startIdx', startIdx);
-  endIdx = requireInt32('PPO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PPO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PPO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PPO', startIdx, endIdx);
+  }
   const guardLookback = ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PPO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PPO', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PPO', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('PPO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

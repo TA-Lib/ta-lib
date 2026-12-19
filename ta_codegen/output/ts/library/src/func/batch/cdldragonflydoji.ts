@@ -133,17 +133,35 @@ export function cdldragonflydojiPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
-  requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLDRAGONFLYDOJI', startIdx, cdldragonflydojiLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLDRAGONFLYDOJI', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLDRAGONFLYDOJI', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -227,13 +245,23 @@ export function cdldragonflydojiPositional(
  * @see [`cdltakuri`](https://ta-lib.org/functions/cdltakuri)
  */
 export function cdldragonflydoji(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdldragonflydojiOptions): CdldragonflydojiResult {
-  requireArgument('CDLDRAGONFLYDOJI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLDRAGONFLYDOJI', 'prices', prices);
+  }
   const o = cdldragonflydojiOptionsOf('CDLDRAGONFLYDOJI', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLDRAGONFLYDOJI', 'prices.open', prices.open);
-    requireSeries('CDLDRAGONFLYDOJI', 'prices.high', prices.high);
-    requireSeries('CDLDRAGONFLYDOJI', 'prices.low', prices.low);
-    requireSeries('CDLDRAGONFLYDOJI', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLDRAGONFLYDOJI', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLDRAGONFLYDOJI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLDRAGONFLYDOJI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLDRAGONFLYDOJI', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLDRAGONFLYDOJI', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -243,17 +271,33 @@ export function cdldragonflydoji(prices: { open: ArrayLike<number>; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
-  requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLDRAGONFLYDOJI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLDRAGONFLYDOJI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLDRAGONFLYDOJI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLDRAGONFLYDOJI', startIdx, cdldragonflydojiLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
-  requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLDRAGONFLYDOJI', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLDRAGONFLYDOJI', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

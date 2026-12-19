@@ -18,7 +18,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -286,30 +286,77 @@ export function kstextPositional(
   outKSTSignal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
-  endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
-  optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
-  optInROC2Period = requireInt32('KSTEXT', 'roc2Period', optInROC2Period);
-  optInROC3Period = requireInt32('KSTEXT', 'roc3Period', optInROC3Period);
-  optInROC4Period = requireInt32('KSTEXT', 'roc4Period', optInROC4Period);
-  optInMA1Period = requireInt32('KSTEXT', 'ma1Period', optInMA1Period);
-  optInMA2Period = requireInt32('KSTEXT', 'ma2Period', optInMA2Period);
-  optInMA3Period = requireInt32('KSTEXT', 'ma3Period', optInMA3Period);
-  optInMA4Period = requireInt32('KSTEXT', 'ma4Period', optInMA4Period);
-  optInSignalPeriod = requireInt32('KSTEXT', 'signalPeriod', optInSignalPeriod);
-  optInROCMAType = requireInt32('KSTEXT', 'rocMaType', optInROCMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSignalMAType = requireInt32('KSTEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('KSTEXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
+    optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
+  }
+  optInROC1Period |= 0;
+  if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
+    optInROC2Period = requireInt32('KSTEXT', 'roc2Period', optInROC2Period);
+  }
+  optInROC2Period |= 0;
+  if (typeof optInROC3Period !== 'number' || (optInROC3Period | 0) !== optInROC3Period) {
+    optInROC3Period = requireInt32('KSTEXT', 'roc3Period', optInROC3Period);
+  }
+  optInROC3Period |= 0;
+  if (typeof optInROC4Period !== 'number' || (optInROC4Period | 0) !== optInROC4Period) {
+    optInROC4Period = requireInt32('KSTEXT', 'roc4Period', optInROC4Period);
+  }
+  optInROC4Period |= 0;
+  if (typeof optInMA1Period !== 'number' || (optInMA1Period | 0) !== optInMA1Period) {
+    optInMA1Period = requireInt32('KSTEXT', 'ma1Period', optInMA1Period);
+  }
+  optInMA1Period |= 0;
+  if (typeof optInMA2Period !== 'number' || (optInMA2Period | 0) !== optInMA2Period) {
+    optInMA2Period = requireInt32('KSTEXT', 'ma2Period', optInMA2Period);
+  }
+  optInMA2Period |= 0;
+  if (typeof optInMA3Period !== 'number' || (optInMA3Period | 0) !== optInMA3Period) {
+    optInMA3Period = requireInt32('KSTEXT', 'ma3Period', optInMA3Period);
+  }
+  optInMA3Period |= 0;
+  if (typeof optInMA4Period !== 'number' || (optInMA4Period | 0) !== optInMA4Period) {
+    optInMA4Period = requireInt32('KSTEXT', 'ma4Period', optInMA4Period);
+  }
+  optInMA4Period |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('KSTEXT', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (typeof optInROCMAType !== 'number' || (optInROCMAType | 0) !== optInROCMAType) {
+    optInROCMAType = requireInt32('KSTEXT', 'rocMaType', optInROCMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInROCMAType = (optInROCMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
+    optInSignalMAType = requireInt32('KSTEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KSTEXT', startIdx, endIdx);
+  }
   const guardLookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('KSTEXT', PARAM_RANGES, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
   }
-  const guardStart = clampedStart('KSTEXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KSTEXT', 'real', inReal, guardInLen);
-  requireOutput('KSTEXT', 'outKst', outKST, guardOutLen, Float64Array);
-  requireOutput('KSTEXT', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('KSTEXT', 'real', inReal, guardInLen);
+  }
+  if (!(outKST instanceof Float64Array && outKST.length >= guardOutLen && outKST.length > 0)) {
+    requireOutput('KSTEXT', 'outKst', outKST, guardOutLen, Float64Array);
+  }
+  if (!(outKSTSignal instanceof Float64Array && outKSTSignal.length >= guardOutLen && outKSTSignal.length > 0)) {
+    requireOutput('KSTEXT', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKst', 'real');
@@ -409,7 +456,9 @@ export function kstextPositional(
 export function kstext(real: ArrayLike<number>, options?: KstextOptions): KstextResult {
   const o = kstextOptionsOf('KSTEXT', options);
   if (o.endIdx === undefined) {
-    requireSeries('KSTEXT', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('KSTEXT', 'real', real);
+    }
   }
   let optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
   let optInROC2Period = orDefault(o.roc2Period, Core.INTEGER_DEFAULT);
@@ -428,32 +477,75 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   const inReal = real;
   const outKSTArg = o.outKst;
   const outKSTSignalArg = o.outKstSignal;
-  startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
-  endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
-  optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
-  optInROC2Period = requireInt32('KSTEXT', 'roc2Period', optInROC2Period);
-  optInROC3Period = requireInt32('KSTEXT', 'roc3Period', optInROC3Period);
-  optInROC4Period = requireInt32('KSTEXT', 'roc4Period', optInROC4Period);
-  optInMA1Period = requireInt32('KSTEXT', 'ma1Period', optInMA1Period);
-  optInMA2Period = requireInt32('KSTEXT', 'ma2Period', optInMA2Period);
-  optInMA3Period = requireInt32('KSTEXT', 'ma3Period', optInMA3Period);
-  optInMA4Period = requireInt32('KSTEXT', 'ma4Period', optInMA4Period);
-  optInSignalPeriod = requireInt32('KSTEXT', 'signalPeriod', optInSignalPeriod);
-  optInROCMAType = requireInt32('KSTEXT', 'rocMaType', optInROCMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSignalMAType = requireInt32('KSTEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('KSTEXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
+    optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
+  }
+  optInROC1Period |= 0;
+  if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
+    optInROC2Period = requireInt32('KSTEXT', 'roc2Period', optInROC2Period);
+  }
+  optInROC2Period |= 0;
+  if (typeof optInROC3Period !== 'number' || (optInROC3Period | 0) !== optInROC3Period) {
+    optInROC3Period = requireInt32('KSTEXT', 'roc3Period', optInROC3Period);
+  }
+  optInROC3Period |= 0;
+  if (typeof optInROC4Period !== 'number' || (optInROC4Period | 0) !== optInROC4Period) {
+    optInROC4Period = requireInt32('KSTEXT', 'roc4Period', optInROC4Period);
+  }
+  optInROC4Period |= 0;
+  if (typeof optInMA1Period !== 'number' || (optInMA1Period | 0) !== optInMA1Period) {
+    optInMA1Period = requireInt32('KSTEXT', 'ma1Period', optInMA1Period);
+  }
+  optInMA1Period |= 0;
+  if (typeof optInMA2Period !== 'number' || (optInMA2Period | 0) !== optInMA2Period) {
+    optInMA2Period = requireInt32('KSTEXT', 'ma2Period', optInMA2Period);
+  }
+  optInMA2Period |= 0;
+  if (typeof optInMA3Period !== 'number' || (optInMA3Period | 0) !== optInMA3Period) {
+    optInMA3Period = requireInt32('KSTEXT', 'ma3Period', optInMA3Period);
+  }
+  optInMA3Period |= 0;
+  if (typeof optInMA4Period !== 'number' || (optInMA4Period | 0) !== optInMA4Period) {
+    optInMA4Period = requireInt32('KSTEXT', 'ma4Period', optInMA4Period);
+  }
+  optInMA4Period |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('KSTEXT', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (typeof optInROCMAType !== 'number' || (optInROCMAType | 0) !== optInROCMAType) {
+    optInROCMAType = requireInt32('KSTEXT', 'rocMaType', optInROCMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInROCMAType = (optInROCMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
+    optInSignalMAType = requireInt32('KSTEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KSTEXT', startIdx, endIdx);
+  }
   const guardLookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('KSTEXT', PARAM_RANGES, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
   }
-  const guardStart = clampedStart('KSTEXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KSTEXT', 'real', inReal, guardInLen);
-  if (outKSTArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('KSTEXT', 'real', inReal, guardInLen);
+  }
+  if (outKSTArg !== undefined && !(outKSTArg instanceof Float64Array && outKSTArg.length >= guardOutLen && outKSTArg.length > 0)) {
     requireOutput('KSTEXT', 'outKst', outKSTArg, guardOutLen, Float64Array);
   }
-  if (outKSTSignalArg !== undefined) {
+  if (outKSTSignalArg !== undefined && !(outKSTSignalArg instanceof Float64Array && outKSTSignalArg.length >= guardOutLen && outKSTSignalArg.length > 0)) {
     requireOutput('KSTEXT', 'outKstSignal', outKSTSignalArg, guardOutLen, Float64Array);
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;

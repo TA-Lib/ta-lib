@@ -84,15 +84,29 @@ export function medpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MEDPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('MEDPRICE', 'endIdx', endIdx);
-  requireIndexRange('MEDPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MEDPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MEDPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MEDPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MEDPRICE', startIdx, medpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MEDPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('MEDPRICE', 'prices.low', inLow, guardInLen);
-  requireOutput('MEDPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('MEDPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('MEDPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('MEDPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outReal, inHighF64)) {
@@ -153,11 +167,17 @@ export function medpricePositional(
  * @see [`wclprice`](https://ta-lib.org/functions/wclprice)
  */
 export function medprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: MedpriceOptions): MedpriceResult {
-  requireArgument('MEDPRICE', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('MEDPRICE', 'prices', prices);
+  }
   const o = medpriceOptionsOf('MEDPRICE', options);
   if (o.endIdx === undefined) {
-    requireSeries('MEDPRICE', 'prices.high', prices.high);
-    requireSeries('MEDPRICE', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('MEDPRICE', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('MEDPRICE', 'prices.low', prices.low);
+    }
   }
   const core = coreOf('MEDPRICE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -165,15 +185,27 @@ export function medprice(prices: { open?: ArrayLike<number> | undefined; high: A
   const inHigh = prices.high;
   const inLow = prices.low;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('MEDPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('MEDPRICE', 'endIdx', endIdx);
-  requireIndexRange('MEDPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MEDPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MEDPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MEDPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MEDPRICE', startIdx, medpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MEDPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('MEDPRICE', 'prices.low', inLow, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('MEDPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('MEDPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('MEDPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

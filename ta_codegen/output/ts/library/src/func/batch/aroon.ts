@@ -17,7 +17,7 @@
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -156,21 +156,40 @@ export function aroonPositional(
   outAroonUp: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('AROON', 'startIdx', startIdx);
-  endIdx = requireInt32('AROON', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
-  requireIndexRange('AROON', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AROON', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AROON', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AROON', startIdx, endIdx);
+  }
   const guardLookback = aroonLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('AROON', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('AROON', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AROON', 'prices.high', inHigh, guardInLen);
-  requireLength('AROON', 'prices.low', inLow, guardInLen);
-  requireOutput('AROON', 'outAroonDown', outAroonDown, guardOutLen, Float64Array);
-  requireOutput('AROON', 'outAroonUp', outAroonUp, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AROON', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AROON', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outAroonDown instanceof Float64Array && outAroonDown.length >= guardOutLen && outAroonDown.length > 0)) {
+    requireOutput('AROON', 'outAroonDown', outAroonDown, guardOutLen, Float64Array);
+  }
+  if (!(outAroonUp instanceof Float64Array && outAroonUp.length >= guardOutLen && outAroonUp.length > 0)) {
+    requireOutput('AROON', 'outAroonUp', outAroonUp, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outAroonDown, inHighF64)) {
@@ -247,11 +266,17 @@ export function aroonPositional(
  * @see [`max`](https://ta-lib.org/functions/max)
  */
 export function aroon(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonOptions): AroonResult {
-  requireArgument('AROON', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('AROON', 'prices', prices);
+  }
   const o = aroonOptionsOf('AROON', options);
   if (o.endIdx === undefined) {
-    requireSeries('AROON', 'prices.high', prices.high);
-    requireSeries('AROON', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('AROON', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('AROON', 'prices.low', prices.low);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('AROON', o.core);
@@ -261,23 +286,38 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const inLow = prices.low;
   const outAroonDownArg = o.outAroonDown;
   const outAroonUpArg = o.outAroonUp;
-  startIdx = requireInt32('AROON', 'startIdx', startIdx);
-  endIdx = requireInt32('AROON', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
-  requireIndexRange('AROON', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AROON', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AROON', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AROON', startIdx, endIdx);
+  }
   const guardLookback = aroonLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('AROON', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('AROON', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AROON', 'prices.high', inHigh, guardInLen);
-  requireLength('AROON', 'prices.low', inLow, guardInLen);
-  if (outAroonDownArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AROON', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AROON', 'prices.low', inLow, guardInLen);
+  }
+  if (outAroonDownArg !== undefined && !(outAroonDownArg instanceof Float64Array && outAroonDownArg.length >= guardOutLen && outAroonDownArg.length > 0)) {
     requireOutput('AROON', 'outAroonDown', outAroonDownArg, guardOutLen, Float64Array);
   }
-  if (outAroonUpArg !== undefined) {
+  if (outAroonUpArg !== undefined && !(outAroonUpArg instanceof Float64Array && outAroonUpArg.length >= guardOutLen && outAroonUpArg.length > 0)) {
     requireOutput('AROON', 'outAroonUp', outAroonUpArg, guardOutLen, Float64Array);
   }
   const outAroonDown = outAroonDownArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonDownArg;

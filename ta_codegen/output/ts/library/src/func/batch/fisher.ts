@@ -18,7 +18,7 @@
  *  100626 MF,CC  Auto rule sized on the slope under the limit (#485).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
@@ -279,21 +279,40 @@ export function fisherPositional(
   outTrigger: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('FISHER', 'startIdx', startIdx);
-  endIdx = requireInt32('FISHER', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
-  requireIndexRange('FISHER', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('FISHER', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('FISHER', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('FISHER', startIdx, endIdx);
+  }
   const guardLookback = fisherLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('FISHER', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('FISHER', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('FISHER', 'prices.high', inHigh, guardInLen);
-  requireLength('FISHER', 'prices.low', inLow, guardInLen);
-  requireOutput('FISHER', 'outFisher', outFisher, guardOutLen, Float64Array);
-  requireOutput('FISHER', 'outTrigger', outTrigger, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('FISHER', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('FISHER', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outFisher instanceof Float64Array && outFisher.length >= guardOutLen && outFisher.length > 0)) {
+    requireOutput('FISHER', 'outFisher', outFisher, guardOutLen, Float64Array);
+  }
+  if (!(outTrigger instanceof Float64Array && outTrigger.length >= guardOutLen && outTrigger.length > 0)) {
+    requireOutput('FISHER', 'outTrigger', outTrigger, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outFisher, inHighF64)) {
@@ -378,11 +397,17 @@ export function fisherPositional(
  * @see [`ibs`](https://ta-lib.org/functions/ibs)
  */
 export function fisher(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: FisherOptions): FisherResult {
-  requireArgument('FISHER', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('FISHER', 'prices', prices);
+  }
   const o = fisherOptionsOf('FISHER', options);
   if (o.endIdx === undefined) {
-    requireSeries('FISHER', 'prices.high', prices.high);
-    requireSeries('FISHER', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('FISHER', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('FISHER', 'prices.low', prices.low);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('FISHER', o.core);
@@ -392,23 +417,38 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inLow = prices.low;
   const outFisherArg = o.outFisher;
   const outTriggerArg = o.outTrigger;
-  startIdx = requireInt32('FISHER', 'startIdx', startIdx);
-  endIdx = requireInt32('FISHER', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
-  requireIndexRange('FISHER', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('FISHER', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('FISHER', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('FISHER', startIdx, endIdx);
+  }
   const guardLookback = fisherLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('FISHER', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('FISHER', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('FISHER', 'prices.high', inHigh, guardInLen);
-  requireLength('FISHER', 'prices.low', inLow, guardInLen);
-  if (outFisherArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('FISHER', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('FISHER', 'prices.low', inLow, guardInLen);
+  }
+  if (outFisherArg !== undefined && !(outFisherArg instanceof Float64Array && outFisherArg.length >= guardOutLen && outFisherArg.length > 0)) {
     requireOutput('FISHER', 'outFisher', outFisherArg, guardOutLen, Float64Array);
   }
-  if (outTriggerArg !== undefined) {
+  if (outTriggerArg !== undefined && !(outTriggerArg instanceof Float64Array && outTriggerArg.length >= guardOutLen && outTriggerArg.length > 0)) {
     requireOutput('FISHER', 'outTrigger', outTriggerArg, guardOutLen, Float64Array);
   }
   const outFisher = outFisherArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFisherArg;

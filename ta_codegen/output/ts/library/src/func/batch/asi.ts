@@ -15,7 +15,7 @@
  *  092726 MF,CC  Initial version (#451).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -119,22 +119,42 @@ export function asiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('ASI', 'startIdx', startIdx);
-  endIdx = requireInt32('ASI', 'endIdx', endIdx);
-  optInLimitMove = requireReal('ASI', 'limitMove', optInLimitMove);
-  requireIndexRange('ASI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ASI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ASI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInLimitMove !== 'number') {
+    optInLimitMove = requireReal('ASI', 'limitMove', optInLimitMove);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ASI', startIdx, endIdx);
+  }
   const guardLookback = asiLookbackPositional(optInLimitMove, core);
   if (guardLookback < 0) {
     throw rejectedParams('ASI', PARAM_RANGES, optInLimitMove);
   }
-  const guardStart = clampedStart('ASI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ASI', 'prices.open', inOpen, guardInLen);
-  requireLength('ASI', 'prices.high', inHigh, guardInLen);
-  requireLength('ASI', 'prices.low', inLow, guardInLen);
-  requireLength('ASI', 'prices.close', inClose, guardInLen);
-  requireOutput('ASI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('ASI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ASI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ASI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('ASI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('ASI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -213,13 +233,23 @@ export function asiPositional(
  * @see [`cumsum`](https://ta-lib.org/functions/cumsum)
  */
 export function asi(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AsiOptions): AsiResult {
-  requireArgument('ASI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('ASI', 'prices', prices);
+  }
   const o = asiOptionsOf('ASI', options);
   if (o.endIdx === undefined) {
-    requireSeries('ASI', 'prices.open', prices.open);
-    requireSeries('ASI', 'prices.high', prices.high);
-    requireSeries('ASI', 'prices.low', prices.low);
-    requireSeries('ASI', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('ASI', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('ASI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('ASI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('ASI', 'prices.close', prices.close);
+    }
   }
   let optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
   const core = coreOf('ASI', o.core);
@@ -230,22 +260,40 @@ export function asi(prices: { open: ArrayLike<number>; high: ArrayLike<number>; 
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('ASI', 'startIdx', startIdx);
-  endIdx = requireInt32('ASI', 'endIdx', endIdx);
-  optInLimitMove = requireReal('ASI', 'limitMove', optInLimitMove);
-  requireIndexRange('ASI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ASI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ASI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInLimitMove !== 'number') {
+    optInLimitMove = requireReal('ASI', 'limitMove', optInLimitMove);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ASI', startIdx, endIdx);
+  }
   const guardLookback = asiLookbackPositional(optInLimitMove, core);
   if (guardLookback < 0) {
     throw rejectedParams('ASI', PARAM_RANGES, optInLimitMove);
   }
-  const guardStart = clampedStart('ASI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ASI', 'prices.open', inOpen, guardInLen);
-  requireLength('ASI', 'prices.high', inHigh, guardInLen);
-  requireLength('ASI', 'prices.low', inLow, guardInLen);
-  requireLength('ASI', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('ASI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ASI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ASI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('ASI', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('ASI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

@@ -82,16 +82,32 @@ export function wclpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
-  requireIndexRange('WCLPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WCLPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('WCLPRICE', startIdx, wclpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
-  requireOutput('WCLPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('WCLPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -156,12 +172,20 @@ export function wclpricePositional(
  * @see [`avgprice`](https://ta-lib.org/functions/avgprice)
  */
 export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WclpriceOptions): WclpriceResult {
-  requireArgument('WCLPRICE', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('WCLPRICE', 'prices', prices);
+  }
   const o = wclpriceOptionsOf('WCLPRICE', options);
   if (o.endIdx === undefined) {
-    requireSeries('WCLPRICE', 'prices.high', prices.high);
-    requireSeries('WCLPRICE', 'prices.low', prices.low);
-    requireSeries('WCLPRICE', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('WCLPRICE', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('WCLPRICE', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('WCLPRICE', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('WCLPRICE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -170,16 +194,30 @@ export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: A
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
-  requireIndexRange('WCLPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WCLPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('WCLPRICE', startIdx, wclpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('WCLPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

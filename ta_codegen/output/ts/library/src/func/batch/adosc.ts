@@ -17,7 +17,7 @@
  *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -242,23 +242,47 @@ export function adoscPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
-  endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('ADOSC', 'slowPeriod', optInSlowPeriod);
-  requireIndexRange('ADOSC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('ADOSC', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ADOSC', startIdx, endIdx);
+  }
   const guardLookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('ADOSC', PARAM_RANGES, optInFastPeriod, optInSlowPeriod);
   }
-  const guardStart = clampedStart('ADOSC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ADOSC', 'prices.high', inHigh, guardInLen);
-  requireLength('ADOSC', 'prices.low', inLow, guardInLen);
-  requireLength('ADOSC', 'prices.close', inClose, guardInLen);
-  requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
-  requireOutput('ADOSC', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ADOSC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ADOSC', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('ADOSC', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('ADOSC', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -333,13 +357,23 @@ export function adoscPositional(
  * @see [`ema`](https://ta-lib.org/functions/ema)
  */
 export function adosc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: AdoscOptions): AdoscResult {
-  requireArgument('ADOSC', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('ADOSC', 'prices', prices);
+  }
   const o = adoscOptionsOf('ADOSC', options);
   if (o.endIdx === undefined) {
-    requireSeries('ADOSC', 'prices.high', prices.high);
-    requireSeries('ADOSC', 'prices.low', prices.low);
-    requireSeries('ADOSC', 'prices.close', prices.close);
-    requireSeries('ADOSC', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('ADOSC', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('ADOSC', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('ADOSC', 'prices.close', prices.close);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('ADOSC', 'prices.volume', prices.volume);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -351,23 +385,45 @@ export function adosc(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const inClose = prices.close;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
-  endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('ADOSC', 'slowPeriod', optInSlowPeriod);
-  requireIndexRange('ADOSC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('ADOSC', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ADOSC', startIdx, endIdx);
+  }
   const guardLookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('ADOSC', PARAM_RANGES, optInFastPeriod, optInSlowPeriod);
   }
-  const guardStart = clampedStart('ADOSC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ADOSC', 'prices.high', inHigh, guardInLen);
-  requireLength('ADOSC', 'prices.low', inLow, guardInLen);
-  requireLength('ADOSC', 'prices.close', inClose, guardInLen);
-  requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ADOSC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ADOSC', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('ADOSC', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('ADOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

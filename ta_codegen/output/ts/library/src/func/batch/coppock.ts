@@ -15,7 +15,7 @@
  *  121226 MF,CC  TA_WMA's faster arithmetic (issue #692).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -277,21 +277,42 @@ export function coppockPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
-  endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
-  optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
-  optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
-  optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
-  requireIndexRange('COPPOCK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInWMAPeriod !== 'number' || (optInWMAPeriod | 0) !== optInWMAPeriod) {
+    optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
+  }
+  optInWMAPeriod |= 0;
+  if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
+    optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
+  }
+  optInROC1Period |= 0;
+  if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
+    optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
+  }
+  optInROC2Period |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('COPPOCK', startIdx, endIdx);
+  }
   const guardLookback = coppockLookbackPositional(optInWMAPeriod, optInROC1Period, optInROC2Period, core);
   if (guardLookback < 0) {
     throw rejectedParams('COPPOCK', PARAM_RANGES, optInWMAPeriod, optInROC1Period, optInROC2Period);
   }
-  const guardStart = clampedStart('COPPOCK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('COPPOCK', 'real', inReal, guardInLen);
-  requireOutput('COPPOCK', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('COPPOCK', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('COPPOCK', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('COPPOCK', 'outReal', 'real');
@@ -363,7 +384,9 @@ export function coppockPositional(
 export function coppock(real: ArrayLike<number>, options?: CoppockOptions): CoppockResult {
   const o = coppockOptionsOf('COPPOCK', options);
   if (o.endIdx === undefined) {
-    requireSeries('COPPOCK', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('COPPOCK', 'real', real);
+    }
   }
   let optInWMAPeriod = orDefault(o.wmaPeriod, Core.INTEGER_DEFAULT);
   let optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
@@ -373,21 +396,40 @@ export function coppock(real: ArrayLike<number>, options?: CoppockOptions): Copp
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
-  endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
-  optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
-  optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
-  optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
-  requireIndexRange('COPPOCK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInWMAPeriod !== 'number' || (optInWMAPeriod | 0) !== optInWMAPeriod) {
+    optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
+  }
+  optInWMAPeriod |= 0;
+  if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
+    optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
+  }
+  optInROC1Period |= 0;
+  if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
+    optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
+  }
+  optInROC2Period |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('COPPOCK', startIdx, endIdx);
+  }
   const guardLookback = coppockLookbackPositional(optInWMAPeriod, optInROC1Period, optInROC2Period, core);
   if (guardLookback < 0) {
     throw rejectedParams('COPPOCK', PARAM_RANGES, optInWMAPeriod, optInROC1Period, optInROC2Period);
   }
-  const guardStart = clampedStart('COPPOCK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('COPPOCK', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('COPPOCK', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('COPPOCK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

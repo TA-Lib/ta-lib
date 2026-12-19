@@ -171,17 +171,35 @@ export function cdlkickingbylengthPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLKICKINGBYLENGTH', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLKICKINGBYLENGTH', 'endIdx', endIdx);
-  requireIndexRange('CDLKICKINGBYLENGTH', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLKICKINGBYLENGTH', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLKICKINGBYLENGTH', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLKICKINGBYLENGTH', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLKICKINGBYLENGTH', startIdx, cdlkickingbylengthLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLKICKINGBYLENGTH', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.low', inLow, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLKICKINGBYLENGTH', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLKICKINGBYLENGTH', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -261,13 +279,23 @@ export function cdlkickingbylengthPositional(
  * @see [`cdlgapsidesidewhite`](https://ta-lib.org/functions/cdlgapsidesidewhite)
  */
 export function cdlkickingbylength(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlkickingbylengthOptions): CdlkickingbylengthResult {
-  requireArgument('CDLKICKINGBYLENGTH', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLKICKINGBYLENGTH', 'prices', prices);
+  }
   const o = cdlkickingbylengthOptionsOf('CDLKICKINGBYLENGTH', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLKICKINGBYLENGTH', 'prices.open', prices.open);
-    requireSeries('CDLKICKINGBYLENGTH', 'prices.high', prices.high);
-    requireSeries('CDLKICKINGBYLENGTH', 'prices.low', prices.low);
-    requireSeries('CDLKICKINGBYLENGTH', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLKICKINGBYLENGTH', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLKICKINGBYLENGTH', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLKICKINGBYLENGTH', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLKICKINGBYLENGTH', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLKICKINGBYLENGTH', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -277,17 +305,33 @@ export function cdlkickingbylength(prices: { open: ArrayLike<number>; high: Arra
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLKICKINGBYLENGTH', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLKICKINGBYLENGTH', 'endIdx', endIdx);
-  requireIndexRange('CDLKICKINGBYLENGTH', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLKICKINGBYLENGTH', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLKICKINGBYLENGTH', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLKICKINGBYLENGTH', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLKICKINGBYLENGTH', startIdx, cdlkickingbylengthLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLKICKINGBYLENGTH', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.low', inLow, guardInLen);
-  requireLength('CDLKICKINGBYLENGTH', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLKICKINGBYLENGTH', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLKICKINGBYLENGTH', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

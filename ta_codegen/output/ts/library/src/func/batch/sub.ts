@@ -76,15 +76,29 @@ export function subPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SUB', 'startIdx', startIdx);
-  endIdx = requireInt32('SUB', 'endIdx', endIdx);
-  requireIndexRange('SUB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUB', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUB', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUB', startIdx, endIdx);
+  }
   const guardStart = clampedStart('SUB', startIdx, subLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUB', 'real0', inReal0, guardInLen);
-  requireLength('SUB', 'real1', inReal1, guardInLen);
-  requireOutput('SUB', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('SUB', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('SUB', 'real1', inReal1, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('SUB', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
   if (overlapsPartly(outReal, inReal0F64)) {
@@ -144,8 +158,12 @@ export function subPositional(
 export function sub(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: SubOptions): SubResult {
   const o = subOptionsOf('SUB', options);
   if (o.endIdx === undefined) {
-    requireSeries('SUB', 'real0', real0);
-    requireSeries('SUB', 'real1', real1);
+    if (real0 == null || typeof real0 !== 'object' || !(real0.length >= 1) || !Number.isInteger(real0.length)) {
+      requireSeries('SUB', 'real0', real0);
+    }
+    if (real1 == null || typeof real1 !== 'object' || !(real1.length >= 1) || !Number.isInteger(real1.length)) {
+      requireSeries('SUB', 'real1', real1);
+    }
   }
   const core = coreOf('SUB', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -153,15 +171,27 @@ export function sub(real0: ArrayLike<number>, real1: ArrayLike<number>, options?
   const inReal0 = real0;
   const inReal1 = real1;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SUB', 'startIdx', startIdx);
-  endIdx = requireInt32('SUB', 'endIdx', endIdx);
-  requireIndexRange('SUB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUB', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUB', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUB', startIdx, endIdx);
+  }
   const guardStart = clampedStart('SUB', startIdx, subLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUB', 'real0', inReal0, guardInLen);
-  requireLength('SUB', 'real1', inReal1, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('SUB', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('SUB', 'real1', inReal1, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('SUB', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

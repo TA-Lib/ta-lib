@@ -105,17 +105,35 @@ export function adPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('AD', 'startIdx', startIdx);
-  endIdx = requireInt32('AD', 'endIdx', endIdx);
-  requireIndexRange('AD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('AD', startIdx, adLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AD', 'prices.high', inHigh, guardInLen);
-  requireLength('AD', 'prices.low', inLow, guardInLen);
-  requireLength('AD', 'prices.close', inClose, guardInLen);
-  requireLength('AD', 'prices.volume', inVolume, guardInLen);
-  requireOutput('AD', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('AD', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('AD', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('AD', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -186,13 +204,23 @@ export function adPositional(
  * @see [`obv`](https://ta-lib.org/functions/obv)
  */
 export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: AdOptions): AdResult {
-  requireArgument('AD', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('AD', 'prices', prices);
+  }
   const o = adOptionsOf('AD', options);
   if (o.endIdx === undefined) {
-    requireSeries('AD', 'prices.high', prices.high);
-    requireSeries('AD', 'prices.low', prices.low);
-    requireSeries('AD', 'prices.close', prices.close);
-    requireSeries('AD', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('AD', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('AD', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('AD', 'prices.close', prices.close);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('AD', 'prices.volume', prices.volume);
+    }
   }
   const core = coreOf('AD', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -202,17 +230,33 @@ export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inClose = prices.close;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('AD', 'startIdx', startIdx);
-  endIdx = requireInt32('AD', 'endIdx', endIdx);
-  requireIndexRange('AD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('AD', startIdx, adLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AD', 'prices.high', inHigh, guardInLen);
-  requireLength('AD', 'prices.low', inLow, guardInLen);
-  requireLength('AD', 'prices.close', inClose, guardInLen);
-  requireLength('AD', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('AD', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('AD', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('AD', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

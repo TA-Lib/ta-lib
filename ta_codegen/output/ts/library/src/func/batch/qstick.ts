@@ -14,7 +14,7 @@
  *  081226 KL   Initial version.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -127,20 +127,37 @@ export function qstickPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
-  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
-  requireIndexRange('QSTICK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('QSTICK', startIdx, endIdx);
+  }
   const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
-  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
-  requireOutput('QSTICK', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('QSTICK', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
   if (overlapsPartly(outReal, inOpenF64)) {
@@ -204,11 +221,17 @@ export function qstickPositional(
  * @see [`sma`](https://ta-lib.org/functions/sma)
  */
 export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: QstickOptions): QstickResult {
-  requireArgument('QSTICK', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('QSTICK', 'prices', prices);
+  }
   const o = qstickOptionsOf('QSTICK', options);
   if (o.endIdx === undefined) {
-    requireSeries('QSTICK', 'prices.open', prices.open);
-    requireSeries('QSTICK', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('QSTICK', 'prices.open', prices.open);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('QSTICK', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('QSTICK', o.core);
@@ -217,20 +240,35 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
   const inOpen = prices.open;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
-  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
-  requireIndexRange('QSTICK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('QSTICK', startIdx, endIdx);
+  }
   const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
-  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('QSTICK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

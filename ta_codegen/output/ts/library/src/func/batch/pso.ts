@@ -19,7 +19,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -450,22 +450,44 @@ export function psoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PSO', 'startIdx', startIdx);
-  endIdx = requireInt32('PSO', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('PSO', 'fastKPeriod', optInFastK_Period);
-  optInEMAPeriod = requireInt32('PSO', 'emaPeriod', optInEMAPeriod);
-  requireIndexRange('PSO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PSO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PSO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('PSO', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInEMAPeriod !== 'number' || (optInEMAPeriod | 0) !== optInEMAPeriod) {
+    optInEMAPeriod = requireInt32('PSO', 'emaPeriod', optInEMAPeriod);
+  }
+  optInEMAPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PSO', startIdx, endIdx);
+  }
   const guardLookback = psoLookbackPositional(optInFastK_Period, optInEMAPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PSO', PARAM_RANGES, optInFastK_Period, optInEMAPeriod);
   }
-  const guardStart = clampedStart('PSO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PSO', 'prices.high', inHigh, guardInLen);
-  requireLength('PSO', 'prices.low', inLow, guardInLen);
-  requireLength('PSO', 'prices.close', inClose, guardInLen);
-  requireOutput('PSO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('PSO', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('PSO', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('PSO', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('PSO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -563,12 +585,20 @@ export function psoPositional(
  * @see [`willr`](https://ta-lib.org/functions/willr)
  */
 export function pso(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: PsoOptions): PsoResult {
-  requireArgument('PSO', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('PSO', 'prices', prices);
+  }
   const o = psoOptionsOf('PSO', options);
   if (o.endIdx === undefined) {
-    requireSeries('PSO', 'prices.high', prices.high);
-    requireSeries('PSO', 'prices.low', prices.low);
-    requireSeries('PSO', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('PSO', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('PSO', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('PSO', 'prices.close', prices.close);
+    }
   }
   let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
   let optInEMAPeriod = orDefault(o.emaPeriod, Core.INTEGER_DEFAULT);
@@ -579,22 +609,42 @@ export function pso(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PSO', 'startIdx', startIdx);
-  endIdx = requireInt32('PSO', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('PSO', 'fastKPeriod', optInFastK_Period);
-  optInEMAPeriod = requireInt32('PSO', 'emaPeriod', optInEMAPeriod);
-  requireIndexRange('PSO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PSO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PSO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('PSO', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInEMAPeriod !== 'number' || (optInEMAPeriod | 0) !== optInEMAPeriod) {
+    optInEMAPeriod = requireInt32('PSO', 'emaPeriod', optInEMAPeriod);
+  }
+  optInEMAPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PSO', startIdx, endIdx);
+  }
   const guardLookback = psoLookbackPositional(optInFastK_Period, optInEMAPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PSO', PARAM_RANGES, optInFastK_Period, optInEMAPeriod);
   }
-  const guardStart = clampedStart('PSO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PSO', 'prices.high', inHigh, guardInLen);
-  requireLength('PSO', 'prices.low', inLow, guardInLen);
-  requireLength('PSO', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('PSO', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('PSO', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('PSO', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('PSO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

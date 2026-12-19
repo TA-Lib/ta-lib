@@ -19,7 +19,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -426,20 +426,38 @@ export function tsiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('TSI', 'startIdx', startIdx);
-  endIdx = requireInt32('TSI', 'endIdx', endIdx);
-  optInFirstPeriod = requireInt32('TSI', 'firstPeriod', optInFirstPeriod);
-  optInSecondPeriod = requireInt32('TSI', 'secondPeriod', optInSecondPeriod);
-  requireIndexRange('TSI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TSI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TSI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
+    optInFirstPeriod = requireInt32('TSI', 'firstPeriod', optInFirstPeriod);
+  }
+  optInFirstPeriod |= 0;
+  if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
+    optInSecondPeriod = requireInt32('TSI', 'secondPeriod', optInSecondPeriod);
+  }
+  optInSecondPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TSI', startIdx, endIdx);
+  }
   const guardLookback = tsiLookbackPositional(optInFirstPeriod, optInSecondPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('TSI', PARAM_RANGES, optInFirstPeriod, optInSecondPeriod);
   }
-  const guardStart = clampedStart('TSI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TSI', 'real', inReal, guardInLen);
-  requireOutput('TSI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('TSI', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('TSI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('TSI', 'outReal', 'real');
@@ -525,7 +543,9 @@ export function tsiPositional(
 export function tsi(real: ArrayLike<number>, options?: TsiOptions): TsiResult {
   const o = tsiOptionsOf('TSI', options);
   if (o.endIdx === undefined) {
-    requireSeries('TSI', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('TSI', 'real', real);
+    }
   }
   let optInFirstPeriod = orDefault(o.firstPeriod, Core.INTEGER_DEFAULT);
   let optInSecondPeriod = orDefault(o.secondPeriod, Core.INTEGER_DEFAULT);
@@ -534,20 +554,36 @@ export function tsi(real: ArrayLike<number>, options?: TsiOptions): TsiResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('TSI', 'startIdx', startIdx);
-  endIdx = requireInt32('TSI', 'endIdx', endIdx);
-  optInFirstPeriod = requireInt32('TSI', 'firstPeriod', optInFirstPeriod);
-  optInSecondPeriod = requireInt32('TSI', 'secondPeriod', optInSecondPeriod);
-  requireIndexRange('TSI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('TSI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('TSI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
+    optInFirstPeriod = requireInt32('TSI', 'firstPeriod', optInFirstPeriod);
+  }
+  optInFirstPeriod |= 0;
+  if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
+    optInSecondPeriod = requireInt32('TSI', 'secondPeriod', optInSecondPeriod);
+  }
+  optInSecondPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('TSI', startIdx, endIdx);
+  }
   const guardLookback = tsiLookbackPositional(optInFirstPeriod, optInSecondPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('TSI', PARAM_RANGES, optInFirstPeriod, optInSecondPeriod);
   }
-  const guardStart = clampedStart('TSI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('TSI', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('TSI', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('TSI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

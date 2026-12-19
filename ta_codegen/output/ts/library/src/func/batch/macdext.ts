@@ -20,7 +20,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -224,26 +224,60 @@ export function macdextPositional(
   outMACDHist: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
-  endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
-  optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
-  optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
-  optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('MACDEXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInFastMAType !== 'number' || (optInFastMAType | 0) !== optInFastMAType) {
+    optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInFastMAType = (optInFastMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInSlowMAType !== 'number' || (optInSlowMAType | 0) !== optInSlowMAType) {
+    optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowMAType = (optInSlowMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
+    optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MACDEXT', startIdx, endIdx);
+  }
   const guardLookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('MACDEXT', PARAM_RANGES, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
   }
-  const guardStart = clampedStart('MACDEXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MACDEXT', 'real', inReal, guardInLen);
-  requireOutput('MACDEXT', 'outMacd', outMACD, guardOutLen, Float64Array);
-  requireOutput('MACDEXT', 'outMacdSignal', outMACDSignal, guardOutLen, Float64Array);
-  requireOutput('MACDEXT', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MACDEXT', 'real', inReal, guardInLen);
+  }
+  if (!(outMACD instanceof Float64Array && outMACD.length >= guardOutLen && outMACD.length > 0)) {
+    requireOutput('MACDEXT', 'outMacd', outMACD, guardOutLen, Float64Array);
+  }
+  if (!(outMACDSignal instanceof Float64Array && outMACDSignal.length >= guardOutLen && outMACDSignal.length > 0)) {
+    requireOutput('MACDEXT', 'outMacdSignal', outMACDSignal, guardOutLen, Float64Array);
+  }
+  if (!(outMACDHist instanceof Float64Array && outMACDHist.length >= guardOutLen && outMACDHist.length > 0)) {
+    requireOutput('MACDEXT', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outMACD, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'real');
@@ -346,7 +380,9 @@ export function macdextPositional(
 export function macdext(real: ArrayLike<number>, options?: MacdextOptions): MacdextResult {
   const o = macdextOptionsOf('MACDEXT', options);
   if (o.endIdx === undefined) {
-    requireSeries('MACDEXT', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MACDEXT', 'real', real);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInFastMAType = orDefault(o.fastMaType, Core.INTEGER_DEFAULT);
@@ -361,30 +397,58 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const outMACDArg = o.outMacd;
   const outMACDSignalArg = o.outMacdSignal;
   const outMACDHistArg = o.outMacdHist;
-  startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
-  endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
-  optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
-  optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
-  optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('MACDEXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInFastMAType !== 'number' || (optInFastMAType | 0) !== optInFastMAType) {
+    optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInFastMAType = (optInFastMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInSlowMAType !== 'number' || (optInSlowMAType | 0) !== optInSlowMAType) {
+    optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowMAType = (optInSlowMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
+    optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MACDEXT', startIdx, endIdx);
+  }
   const guardLookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('MACDEXT', PARAM_RANGES, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
   }
-  const guardStart = clampedStart('MACDEXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MACDEXT', 'real', inReal, guardInLen);
-  if (outMACDArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MACDEXT', 'real', inReal, guardInLen);
+  }
+  if (outMACDArg !== undefined && !(outMACDArg instanceof Float64Array && outMACDArg.length >= guardOutLen && outMACDArg.length > 0)) {
     requireOutput('MACDEXT', 'outMacd', outMACDArg, guardOutLen, Float64Array);
   }
-  if (outMACDSignalArg !== undefined) {
+  if (outMACDSignalArg !== undefined && !(outMACDSignalArg instanceof Float64Array && outMACDSignalArg.length >= guardOutLen && outMACDSignalArg.length > 0)) {
     requireOutput('MACDEXT', 'outMacdSignal', outMACDSignalArg, guardOutLen, Float64Array);
   }
-  if (outMACDHistArg !== undefined) {
+  if (outMACDHistArg !== undefined && !(outMACDHistArg instanceof Float64Array && outMACDHistArg.length >= guardOutLen && outMACDHistArg.length > 0)) {
     requireOutput('MACDEXT', 'outMacdHist', outMACDHistArg, guardOutLen, Float64Array);
   }
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;

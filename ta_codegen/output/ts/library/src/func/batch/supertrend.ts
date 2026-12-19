@@ -16,7 +16,7 @@
  *  090326 MF,CC  #338 Two-coefficient Wilder step, in lockstep with TA_ATR.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
@@ -242,23 +242,46 @@ export function supertrendPositional(
   outTrend: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SUPERTREND', 'startIdx', startIdx);
-  endIdx = requireInt32('SUPERTREND', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SUPERTREND', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('SUPERTREND', 'multiplier', optInMultiplier);
-  requireIndexRange('SUPERTREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUPERTREND', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUPERTREND', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SUPERTREND', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('SUPERTREND', 'multiplier', optInMultiplier);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUPERTREND', startIdx, endIdx);
+  }
   const guardLookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (guardLookback < 0) {
     throw rejectedParams('SUPERTREND', PARAM_RANGES, optInTimePeriod, optInMultiplier);
   }
-  const guardStart = clampedStart('SUPERTREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUPERTREND', 'prices.high', inHigh, guardInLen);
-  requireLength('SUPERTREND', 'prices.low', inLow, guardInLen);
-  requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
-  requireOutput('SUPERTREND', 'outSupertrend', outSupertrend, guardOutLen, Float64Array);
-  requireOutput('SUPERTREND', 'outTrend', outTrend, guardOutLen, Int32Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SUPERTREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SUPERTREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outSupertrend instanceof Float64Array && outSupertrend.length >= guardOutLen && outSupertrend.length > 0)) {
+    requireOutput('SUPERTREND', 'outSupertrend', outSupertrend, guardOutLen, Float64Array);
+  }
+  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0)) {
+    requireOutput('SUPERTREND', 'outTrend', outTrend, guardOutLen, Int32Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -379,12 +402,20 @@ export function supertrendPositional(
  * @see [`kc`](https://ta-lib.org/functions/kc)
  */
 export function supertrend(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SupertrendOptions): SupertrendResult {
-  requireArgument('SUPERTREND', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('SUPERTREND', 'prices', prices);
+  }
   const o = supertrendOptionsOf('SUPERTREND', options);
   if (o.endIdx === undefined) {
-    requireSeries('SUPERTREND', 'prices.high', prices.high);
-    requireSeries('SUPERTREND', 'prices.low', prices.low);
-    requireSeries('SUPERTREND', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('SUPERTREND', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('SUPERTREND', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('SUPERTREND', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
@@ -396,25 +427,44 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   const inClose = prices.close;
   const outSupertrendArg = o.outSupertrend;
   const outTrendArg = o.outTrend;
-  startIdx = requireInt32('SUPERTREND', 'startIdx', startIdx);
-  endIdx = requireInt32('SUPERTREND', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SUPERTREND', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('SUPERTREND', 'multiplier', optInMultiplier);
-  requireIndexRange('SUPERTREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUPERTREND', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUPERTREND', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SUPERTREND', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('SUPERTREND', 'multiplier', optInMultiplier);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUPERTREND', startIdx, endIdx);
+  }
   const guardLookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (guardLookback < 0) {
     throw rejectedParams('SUPERTREND', PARAM_RANGES, optInTimePeriod, optInMultiplier);
   }
-  const guardStart = clampedStart('SUPERTREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUPERTREND', 'prices.high', inHigh, guardInLen);
-  requireLength('SUPERTREND', 'prices.low', inLow, guardInLen);
-  requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
-  if (outSupertrendArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SUPERTREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SUPERTREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
+  }
+  if (outSupertrendArg !== undefined && !(outSupertrendArg instanceof Float64Array && outSupertrendArg.length >= guardOutLen && outSupertrendArg.length > 0)) {
     requireOutput('SUPERTREND', 'outSupertrend', outSupertrendArg, guardOutLen, Float64Array);
   }
-  if (outTrendArg !== undefined) {
+  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0)) {
     requireOutput('SUPERTREND', 'outTrend', outTrendArg, guardOutLen, Int32Array);
   }
   const outSupertrend = outSupertrendArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSupertrendArg;

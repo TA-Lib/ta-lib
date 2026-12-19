@@ -75,15 +75,29 @@ export function multPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MULT', 'startIdx', startIdx);
-  endIdx = requireInt32('MULT', 'endIdx', endIdx);
-  requireIndexRange('MULT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MULT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MULT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MULT', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MULT', startIdx, multLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MULT', 'real0', inReal0, guardInLen);
-  requireLength('MULT', 'real1', inReal1, guardInLen);
-  requireOutput('MULT', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('MULT', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('MULT', 'real1', inReal1, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('MULT', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
   if (overlapsPartly(outReal, inReal0F64)) {
@@ -143,8 +157,12 @@ export function multPositional(
 export function mult(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: MultOptions): MultResult {
   const o = multOptionsOf('MULT', options);
   if (o.endIdx === undefined) {
-    requireSeries('MULT', 'real0', real0);
-    requireSeries('MULT', 'real1', real1);
+    if (real0 == null || typeof real0 !== 'object' || !(real0.length >= 1) || !Number.isInteger(real0.length)) {
+      requireSeries('MULT', 'real0', real0);
+    }
+    if (real1 == null || typeof real1 !== 'object' || !(real1.length >= 1) || !Number.isInteger(real1.length)) {
+      requireSeries('MULT', 'real1', real1);
+    }
   }
   const core = coreOf('MULT', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -152,15 +170,27 @@ export function mult(real0: ArrayLike<number>, real1: ArrayLike<number>, options
   const inReal0 = real0;
   const inReal1 = real1;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('MULT', 'startIdx', startIdx);
-  endIdx = requireInt32('MULT', 'endIdx', endIdx);
-  requireIndexRange('MULT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MULT', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MULT', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MULT', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MULT', startIdx, multLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MULT', 'real0', inReal0, guardInLen);
-  requireLength('MULT', 'real1', inReal1, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('MULT', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('MULT', 'real1', inReal1, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('MULT', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

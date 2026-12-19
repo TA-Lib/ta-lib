@@ -76,15 +76,29 @@ export function obvPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('OBV', 'startIdx', startIdx);
-  endIdx = requireInt32('OBV', 'endIdx', endIdx);
-  requireIndexRange('OBV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('OBV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('OBV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('OBV', startIdx, endIdx);
+  }
   const guardStart = clampedStart('OBV', startIdx, obvLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('OBV', 'real', inReal, guardInLen);
-  requireLength('OBV', 'prices.volume', inVolume, guardInLen);
-  requireOutput('OBV', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('OBV', 'real', inReal, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('OBV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('OBV', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   const inVolumeF64 = float64(inVolume);
   if (overlapsPartly(outReal, inRealF64)) {
@@ -146,11 +160,17 @@ export function obvPositional(
  * @see [`pvi`](https://ta-lib.org/functions/pvi)
  */
 export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: ObvOptions): ObvResult {
-  requireArgument('OBV', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('OBV', 'prices', prices);
+  }
   const o = obvOptionsOf('OBV', options);
   if (o.endIdx === undefined) {
-    requireSeries('OBV', 'real', real);
-    requireSeries('OBV', 'prices.volume', prices.volume);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('OBV', 'real', real);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('OBV', 'prices.volume', prices.volume);
+    }
   }
   const core = coreOf('OBV', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -158,15 +178,27 @@ export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> 
   const inReal = real;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('OBV', 'startIdx', startIdx);
-  endIdx = requireInt32('OBV', 'endIdx', endIdx);
-  requireIndexRange('OBV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('OBV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('OBV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('OBV', startIdx, endIdx);
+  }
   const guardStart = clampedStart('OBV', startIdx, obvLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('OBV', 'real', inReal, guardInLen);
-  requireLength('OBV', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('OBV', 'real', inReal, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('OBV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('OBV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

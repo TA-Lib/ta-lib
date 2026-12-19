@@ -22,7 +22,7 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -653,25 +653,55 @@ export function smiPositional(
   outSMISignal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SMI', 'startIdx', startIdx);
-  endIdx = requireInt32('SMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
-  optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('SMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMI', startIdx, endIdx);
+  }
   const guardLookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMI', PARAM_RANGES, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('SMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMI', 'prices.high', inHigh, guardInLen);
-  requireLength('SMI', 'prices.low', inLow, guardInLen);
-  requireLength('SMI', 'prices.close', inClose, guardInLen);
-  requireOutput('SMI', 'outSmi', outSMI, guardOutLen, Float64Array);
-  requireOutput('SMI', 'outSmiSignal', outSMISignal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SMI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SMI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SMI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outSMI instanceof Float64Array && outSMI.length >= guardOutLen && outSMI.length > 0)) {
+    requireOutput('SMI', 'outSmi', outSMI, guardOutLen, Float64Array);
+  }
+  if (!(outSMISignal instanceof Float64Array && outSMISignal.length >= guardOutLen && outSMISignal.length > 0)) {
+    requireOutput('SMI', 'outSmiSignal', outSMISignal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -780,12 +810,20 @@ export function smiPositional(
  * @see [`macd`](https://ta-lib.org/functions/macd)
  */
 export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SmiOptions): SmiResult {
-  requireArgument('SMI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('SMI', 'prices', prices);
+  }
   const o = smiOptionsOf('SMI', options);
   if (o.endIdx === undefined) {
-    requireSeries('SMI', 'prices.high', prices.high);
-    requireSeries('SMI', 'prices.low', prices.low);
-    requireSeries('SMI', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('SMI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('SMI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('SMI', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
@@ -799,27 +837,53 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inClose = prices.close;
   const outSMIArg = o.outSmi;
   const outSMISignalArg = o.outSmiSignal;
-  startIdx = requireInt32('SMI', 'startIdx', startIdx);
-  endIdx = requireInt32('SMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
-  optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('SMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
+  }
+  optInSignalPeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMI', startIdx, endIdx);
+  }
   const guardLookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMI', PARAM_RANGES, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('SMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMI', 'prices.high', inHigh, guardInLen);
-  requireLength('SMI', 'prices.low', inLow, guardInLen);
-  requireLength('SMI', 'prices.close', inClose, guardInLen);
-  if (outSMIArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SMI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SMI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SMI', 'prices.close', inClose, guardInLen);
+  }
+  if (outSMIArg !== undefined && !(outSMIArg instanceof Float64Array && outSMIArg.length >= guardOutLen && outSMIArg.length > 0)) {
     requireOutput('SMI', 'outSmi', outSMIArg, guardOutLen, Float64Array);
   }
-  if (outSMISignalArg !== undefined) {
+  if (outSMISignalArg !== undefined && !(outSMISignalArg instanceof Float64Array && outSMISignalArg.length >= guardOutLen && outSMISignalArg.length > 0)) {
     requireOutput('SMI', 'outSmiSignal', outSMISignalArg, guardOutLen, Float64Array);
   }
   const outSMI = outSMIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMIArg;

@@ -18,7 +18,7 @@
  *                larger bar no longer costs the later bars their digits.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -193,22 +193,43 @@ export function emvPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('EMV', 'startIdx', startIdx);
-  endIdx = requireInt32('EMV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
-  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
-  requireIndexRange('EMV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInVolumeDivisor !== 'number') {
+    optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EMV', startIdx, endIdx);
+  }
   const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (guardLookback < 0) {
     throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
   }
-  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EMV', 'prices.high', inHigh, guardInLen);
-  requireLength('EMV', 'prices.low', inLow, guardInLen);
-  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
-  requireOutput('EMV', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('EMV', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('EMV', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inVolumeF64 = float64(inVolume);
@@ -301,12 +322,20 @@ export function emvPositional(
  * @see [`ema`](https://ta-lib.org/functions/ema)
  */
 export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EmvOptions): EmvResult {
-  requireArgument('EMV', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('EMV', 'prices', prices);
+  }
   const o = emvOptionsOf('EMV', options);
   if (o.endIdx === undefined) {
-    requireSeries('EMV', 'prices.high', prices.high);
-    requireSeries('EMV', 'prices.low', prices.low);
-    requireSeries('EMV', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('EMV', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('EMV', 'prices.low', prices.low);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('EMV', 'prices.volume', prices.volume);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInVolumeDivisor = orDefault(o.volumeDivisor, Core.REAL_DEFAULT);
@@ -317,22 +346,41 @@ export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('EMV', 'startIdx', startIdx);
-  endIdx = requireInt32('EMV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
-  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
-  requireIndexRange('EMV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInVolumeDivisor !== 'number') {
+    optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EMV', startIdx, endIdx);
+  }
   const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (guardLookback < 0) {
     throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
   }
-  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EMV', 'prices.high', inHigh, guardInLen);
-  requireLength('EMV', 'prices.low', inLow, guardInLen);
-  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('EMV', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('EMV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

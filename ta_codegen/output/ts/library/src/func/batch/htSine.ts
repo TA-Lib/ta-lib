@@ -603,15 +603,29 @@ export function htSinePositional(
   outLeadSine: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
-  requireIndexRange('HT_SINE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_SINE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_SINE', startIdx, htSineLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_SINE', 'real', inReal, guardInLen);
-  requireOutput('HT_SINE', 'outSine', outSine, guardOutLen, Float64Array);
-  requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_SINE', 'real', inReal, guardInLen);
+  }
+  if (!(outSine instanceof Float64Array && outSine.length >= guardOutLen && outSine.length > 0)) {
+    requireOutput('HT_SINE', 'outSine', outSine, guardOutLen, Float64Array);
+  }
+  if (!(outLeadSine instanceof Float64Array && outLeadSine.length >= guardOutLen && outLeadSine.length > 0)) {
+    requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outSine', 'real');
@@ -677,7 +691,9 @@ export function htSinePositional(
 export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSineResult {
   const o = htSineOptionsOf('HT_SINE', options);
   if (o.endIdx === undefined) {
-    requireSeries('HT_SINE', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('HT_SINE', 'real', real);
+    }
   }
   const core = coreOf('HT_SINE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -685,17 +701,27 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   const inReal = real;
   const outSineArg = o.outSine;
   const outLeadSineArg = o.outLeadSine;
-  startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
-  requireIndexRange('HT_SINE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_SINE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_SINE', startIdx, htSineLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_SINE', 'real', inReal, guardInLen);
-  if (outSineArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_SINE', 'real', inReal, guardInLen);
+  }
+  if (outSineArg !== undefined && !(outSineArg instanceof Float64Array && outSineArg.length >= guardOutLen && outSineArg.length > 0)) {
     requireOutput('HT_SINE', 'outSine', outSineArg, guardOutLen, Float64Array);
   }
-  if (outLeadSineArg !== undefined) {
+  if (outLeadSineArg !== undefined && !(outLeadSineArg instanceof Float64Array && outLeadSineArg.length >= guardOutLen && outLeadSineArg.length > 0)) {
     requireOutput('HT_SINE', 'outLeadSine', outLeadSineArg, guardOutLen, Float64Array);
   }
   const outSine = outSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSineArg;

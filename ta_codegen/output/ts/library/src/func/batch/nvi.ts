@@ -100,15 +100,29 @@ export function nviPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('NVI', 'startIdx', startIdx);
-  endIdx = requireInt32('NVI', 'endIdx', endIdx);
-  requireIndexRange('NVI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('NVI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('NVI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('NVI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('NVI', startIdx, nviLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('NVI', 'prices.close', inClose, guardInLen);
-  requireLength('NVI', 'prices.volume', inVolume, guardInLen);
-  requireOutput('NVI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('NVI', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('NVI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('NVI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
   if (overlapsPartly(outReal, inCloseF64)) {
@@ -181,11 +195,17 @@ export function nviPositional(
  * @see [`ad`](https://ta-lib.org/functions/ad)
  */
 export function nvi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: NviOptions): NviResult {
-  requireArgument('NVI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('NVI', 'prices', prices);
+  }
   const o = nviOptionsOf('NVI', options);
   if (o.endIdx === undefined) {
-    requireSeries('NVI', 'prices.close', prices.close);
-    requireSeries('NVI', 'prices.volume', prices.volume);
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('NVI', 'prices.close', prices.close);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('NVI', 'prices.volume', prices.volume);
+    }
   }
   const core = coreOf('NVI', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -193,15 +213,27 @@ export function nvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const inClose = prices.close;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('NVI', 'startIdx', startIdx);
-  endIdx = requireInt32('NVI', 'endIdx', endIdx);
-  requireIndexRange('NVI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('NVI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('NVI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('NVI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('NVI', startIdx, nviLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('NVI', 'prices.close', inClose, guardInLen);
-  requireLength('NVI', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('NVI', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('NVI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('NVI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

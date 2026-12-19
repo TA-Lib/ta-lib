@@ -144,17 +144,35 @@ export function cdlunique3riverPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLUNIQUE3RIVER', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLUNIQUE3RIVER', 'endIdx', endIdx);
-  requireIndexRange('CDLUNIQUE3RIVER', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLUNIQUE3RIVER', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLUNIQUE3RIVER', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLUNIQUE3RIVER', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLUNIQUE3RIVER', startIdx, cdlunique3riverLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLUNIQUE3RIVER', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.low', inLow, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLUNIQUE3RIVER', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLUNIQUE3RIVER', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -239,13 +257,23 @@ export function cdlunique3riverPositional(
  * @see [`cdl3inside`](https://ta-lib.org/functions/cdl3inside)
  */
 export function cdlunique3river(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdlunique3riverOptions): Cdlunique3riverResult {
-  requireArgument('CDLUNIQUE3RIVER', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLUNIQUE3RIVER', 'prices', prices);
+  }
   const o = cdlunique3riverOptionsOf('CDLUNIQUE3RIVER', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLUNIQUE3RIVER', 'prices.open', prices.open);
-    requireSeries('CDLUNIQUE3RIVER', 'prices.high', prices.high);
-    requireSeries('CDLUNIQUE3RIVER', 'prices.low', prices.low);
-    requireSeries('CDLUNIQUE3RIVER', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLUNIQUE3RIVER', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLUNIQUE3RIVER', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLUNIQUE3RIVER', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLUNIQUE3RIVER', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLUNIQUE3RIVER', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -255,17 +283,33 @@ export function cdlunique3river(prices: { open: ArrayLike<number>; high: ArrayLi
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLUNIQUE3RIVER', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLUNIQUE3RIVER', 'endIdx', endIdx);
-  requireIndexRange('CDLUNIQUE3RIVER', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLUNIQUE3RIVER', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLUNIQUE3RIVER', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLUNIQUE3RIVER', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLUNIQUE3RIVER', startIdx, cdlunique3riverLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLUNIQUE3RIVER', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.low', inLow, guardInLen);
-  requireLength('CDLUNIQUE3RIVER', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLUNIQUE3RIVER', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLUNIQUE3RIVER', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

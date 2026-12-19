@@ -30,7 +30,7 @@
  *  121826 AD    A period of 1 returns a percentage too (#735).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -388,21 +388,40 @@ export function plusDiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PLUS_DI', 'startIdx', startIdx);
-  endIdx = requireInt32('PLUS_DI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PLUS_DI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('PLUS_DI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PLUS_DI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PLUS_DI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PLUS_DI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PLUS_DI', startIdx, endIdx);
+  }
   const guardLookback = plusDiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PLUS_DI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('PLUS_DI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PLUS_DI', 'prices.high', inHigh, guardInLen);
-  requireLength('PLUS_DI', 'prices.low', inLow, guardInLen);
-  requireLength('PLUS_DI', 'prices.close', inClose, guardInLen);
-  requireOutput('PLUS_DI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('PLUS_DI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('PLUS_DI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('PLUS_DI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('PLUS_DI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -476,12 +495,20 @@ export function plusDiPositional(
  * @see [`trange`](https://ta-lib.org/functions/trange)
  */
 export function plusDi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: PlusDiOptions): PlusDiResult {
-  requireArgument('PLUS_DI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('PLUS_DI', 'prices', prices);
+  }
   const o = plusDiOptionsOf('PLUS_DI', options);
   if (o.endIdx === undefined) {
-    requireSeries('PLUS_DI', 'prices.high', prices.high);
-    requireSeries('PLUS_DI', 'prices.low', prices.low);
-    requireSeries('PLUS_DI', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('PLUS_DI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('PLUS_DI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('PLUS_DI', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('PLUS_DI', o.core);
@@ -491,21 +518,38 @@ export function plusDi(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PLUS_DI', 'startIdx', startIdx);
-  endIdx = requireInt32('PLUS_DI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PLUS_DI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('PLUS_DI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PLUS_DI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PLUS_DI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PLUS_DI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PLUS_DI', startIdx, endIdx);
+  }
   const guardLookback = plusDiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('PLUS_DI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('PLUS_DI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PLUS_DI', 'prices.high', inHigh, guardInLen);
-  requireLength('PLUS_DI', 'prices.low', inLow, guardInLen);
-  requireLength('PLUS_DI', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('PLUS_DI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('PLUS_DI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('PLUS_DI', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('PLUS_DI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

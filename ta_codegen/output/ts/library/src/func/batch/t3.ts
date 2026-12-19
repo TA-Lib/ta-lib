@@ -29,7 +29,7 @@
  *  100726 MF,CC  Auto rule sized by measurement on price series (#492).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma, fmaSlow } from '../../runtime/fma.ts';
@@ -663,20 +663,37 @@ export function t3Positional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('T3', 'startIdx', startIdx);
-  endIdx = requireInt32('T3', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('T3', 'timePeriod', optInTimePeriod);
-  optInVFactor = requireReal('T3', 'vFactor', optInVFactor);
-  requireIndexRange('T3', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('T3', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('T3', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('T3', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInVFactor !== 'number') {
+    optInVFactor = requireReal('T3', 'vFactor', optInVFactor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('T3', startIdx, endIdx);
+  }
   const guardLookback = t3LookbackPositional(optInTimePeriod, optInVFactor, core);
   if (guardLookback < 0) {
     throw rejectedParams('T3', PARAM_RANGES, optInTimePeriod, optInVFactor);
   }
-  const guardStart = clampedStart('T3', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('T3', 'real', inReal, guardInLen);
-  requireOutput('T3', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('T3', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('T3', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('T3', 'outReal', 'real');
@@ -738,7 +755,9 @@ export function t3Positional(
 export function t3(real: ArrayLike<number>, options?: T3Options): T3Result {
   const o = t3OptionsOf('T3', options);
   if (o.endIdx === undefined) {
-    requireSeries('T3', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('T3', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInVFactor = orDefault(o.vFactor, Core.REAL_DEFAULT);
@@ -747,20 +766,35 @@ export function t3(real: ArrayLike<number>, options?: T3Options): T3Result {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('T3', 'startIdx', startIdx);
-  endIdx = requireInt32('T3', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('T3', 'timePeriod', optInTimePeriod);
-  optInVFactor = requireReal('T3', 'vFactor', optInVFactor);
-  requireIndexRange('T3', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('T3', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('T3', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('T3', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInVFactor !== 'number') {
+    optInVFactor = requireReal('T3', 'vFactor', optInVFactor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('T3', startIdx, endIdx);
+  }
   const guardLookback = t3LookbackPositional(optInTimePeriod, optInVFactor, core);
   if (guardLookback < 0) {
     throw rejectedParams('T3', PARAM_RANGES, optInTimePeriod, optInVFactor);
   }
-  const guardStart = clampedStart('T3', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('T3', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('T3', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('T3', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

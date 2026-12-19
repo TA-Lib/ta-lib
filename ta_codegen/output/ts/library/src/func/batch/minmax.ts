@@ -14,7 +14,7 @@
  *  120906 AC   Creation
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -267,20 +267,37 @@ export function minmaxPositional(
   outMax: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
-  endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
-  requireIndexRange('MINMAX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MINMAX', startIdx, endIdx);
+  }
   const guardLookback = minmaxLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('MINMAX', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('MINMAX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MINMAX', 'real', inReal, guardInLen);
-  requireOutput('MINMAX', 'outMin', outMin, guardOutLen, Float64Array);
-  requireOutput('MINMAX', 'outMax', outMax, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MINMAX', 'real', inReal, guardInLen);
+  }
+  if (!(outMin instanceof Float64Array && outMin.length >= guardOutLen && outMin.length > 0)) {
+    requireOutput('MINMAX', 'outMin', outMin, guardOutLen, Float64Array);
+  }
+  if (!(outMax instanceof Float64Array && outMax.length >= guardOutLen && outMax.length > 0)) {
+    requireOutput('MINMAX', 'outMax', outMax, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outMin, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMin', 'real');
@@ -347,7 +364,9 @@ export function minmaxPositional(
 export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): MinmaxResult {
   const o = minmaxOptionsOf('MINMAX', options);
   if (o.endIdx === undefined) {
-    requireSeries('MINMAX', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MINMAX', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MINMAX', o.core);
@@ -356,22 +375,35 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   const inReal = real;
   const outMinArg = o.outMin;
   const outMaxArg = o.outMax;
-  startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
-  endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
-  requireIndexRange('MINMAX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MINMAX', startIdx, endIdx);
+  }
   const guardLookback = minmaxLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('MINMAX', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('MINMAX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MINMAX', 'real', inReal, guardInLen);
-  if (outMinArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MINMAX', 'real', inReal, guardInLen);
+  }
+  if (outMinArg !== undefined && !(outMinArg instanceof Float64Array && outMinArg.length >= guardOutLen && outMinArg.length > 0)) {
     requireOutput('MINMAX', 'outMin', outMinArg, guardOutLen, Float64Array);
   }
-  if (outMaxArg !== undefined) {
+  if (outMaxArg !== undefined && !(outMaxArg instanceof Float64Array && outMaxArg.length >= guardOutLen && outMaxArg.length > 0)) {
     requireOutput('MINMAX', 'outMax', outMaxArg, guardOutLen, Float64Array);
   }
   const outMin = outMinArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinArg;

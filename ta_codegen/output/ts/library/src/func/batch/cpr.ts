@@ -148,18 +148,38 @@ export function cprPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CPR', 'startIdx', startIdx);
-  endIdx = requireInt32('CPR', 'endIdx', endIdx);
-  requireIndexRange('CPR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CPR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CPR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CPR', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CPR', startIdx, cprLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CPR', 'prices.high', inHigh, guardInLen);
-  requireLength('CPR', 'prices.low', inLow, guardInLen);
-  requireLength('CPR', 'prices.close', inClose, guardInLen);
-  requireOutput('CPR', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
-  requireOutput('CPR', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
-  requireOutput('CPR', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CPR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CPR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CPR', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+    requireOutput('CPR', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+    requireOutput('CPR', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+    requireOutput('CPR', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -272,12 +292,20 @@ export function cprPositional(
  * @see [`donchian`](https://ta-lib.org/functions/donchian)
  */
 export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CprOptions): CprResult {
-  requireArgument('CPR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CPR', 'prices', prices);
+  }
   const o = cprOptionsOf('CPR', options);
   if (o.endIdx === undefined) {
-    requireSeries('CPR', 'prices.high', prices.high);
-    requireSeries('CPR', 'prices.low', prices.low);
-    requireSeries('CPR', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CPR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CPR', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CPR', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CPR', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -288,22 +316,36 @@ export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outRealUpperBandArg = o.outUpperBand;
   const outRealMiddleBandArg = o.outMiddleBand;
   const outRealLowerBandArg = o.outLowerBand;
-  startIdx = requireInt32('CPR', 'startIdx', startIdx);
-  endIdx = requireInt32('CPR', 'endIdx', endIdx);
-  requireIndexRange('CPR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CPR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CPR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CPR', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CPR', startIdx, cprLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CPR', 'prices.high', inHigh, guardInLen);
-  requireLength('CPR', 'prices.low', inLow, guardInLen);
-  requireLength('CPR', 'prices.close', inClose, guardInLen);
-  if (outRealUpperBandArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CPR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CPR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CPR', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
     requireOutput('CPR', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
     requireOutput('CPR', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
     requireOutput('CPR', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;

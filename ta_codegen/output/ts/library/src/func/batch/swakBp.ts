@@ -17,7 +17,7 @@
  *  100326 MF,CC  The newest output on one fused step (#486).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -218,20 +218,37 @@ export function swakBpPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SWAK_BP', 'startIdx', startIdx);
-  endIdx = requireInt32('SWAK_BP', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SWAK_BP', 'timePeriod', optInTimePeriod);
-  optInDelta = requireReal('SWAK_BP', 'delta', optInDelta);
-  requireIndexRange('SWAK_BP', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SWAK_BP', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SWAK_BP', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SWAK_BP', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInDelta !== 'number') {
+    optInDelta = requireReal('SWAK_BP', 'delta', optInDelta);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SWAK_BP', startIdx, endIdx);
+  }
   const guardLookback = swakBpLookbackPositional(optInTimePeriod, optInDelta, core);
   if (guardLookback < 0) {
     throw rejectedParams('SWAK_BP', PARAM_RANGES, optInTimePeriod, optInDelta);
   }
-  const guardStart = clampedStart('SWAK_BP', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SWAK_BP', 'real', inReal, guardInLen);
-  requireOutput('SWAK_BP', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SWAK_BP', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('SWAK_BP', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('SWAK_BP', 'outReal', 'real');
@@ -296,7 +313,9 @@ export function swakBpPositional(
 export function swakBp(real: ArrayLike<number>, options?: SwakBpOptions): SwakBpResult {
   const o = swakBpOptionsOf('SWAK_BP', options);
   if (o.endIdx === undefined) {
-    requireSeries('SWAK_BP', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('SWAK_BP', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInDelta = orDefault(o.delta, Core.REAL_DEFAULT);
@@ -305,20 +324,35 @@ export function swakBp(real: ArrayLike<number>, options?: SwakBpOptions): SwakBp
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SWAK_BP', 'startIdx', startIdx);
-  endIdx = requireInt32('SWAK_BP', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SWAK_BP', 'timePeriod', optInTimePeriod);
-  optInDelta = requireReal('SWAK_BP', 'delta', optInDelta);
-  requireIndexRange('SWAK_BP', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SWAK_BP', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SWAK_BP', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SWAK_BP', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInDelta !== 'number') {
+    optInDelta = requireReal('SWAK_BP', 'delta', optInDelta);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SWAK_BP', startIdx, endIdx);
+  }
   const guardLookback = swakBpLookbackPositional(optInTimePeriod, optInDelta, core);
   if (guardLookback < 0) {
     throw rejectedParams('SWAK_BP', PARAM_RANGES, optInTimePeriod, optInDelta);
   }
-  const guardStart = clampedStart('SWAK_BP', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SWAK_BP', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SWAK_BP', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('SWAK_BP', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

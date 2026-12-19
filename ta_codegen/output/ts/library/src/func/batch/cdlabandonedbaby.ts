@@ -19,7 +19,7 @@
  *  111126 MF,CC  Test the shadow gaps and colors first, as an else-if chain of pre-checks
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
@@ -186,22 +186,42 @@ export function cdlabandonedbabyPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLABANDONEDBABY', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLABANDONEDBABY', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLABANDONEDBABY', 'penetration', optInPenetration);
-  requireIndexRange('CDLABANDONEDBABY', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLABANDONEDBABY', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLABANDONEDBABY', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLABANDONEDBABY', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLABANDONEDBABY', startIdx, endIdx);
+  }
   const guardLookback = cdlabandonedbabyLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLABANDONEDBABY', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLABANDONEDBABY', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLABANDONEDBABY', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.low', inLow, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLABANDONEDBABY', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLABANDONEDBABY', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -287,13 +307,23 @@ export function cdlabandonedbabyPositional(
  * @see [`cdlmorningstar`](https://ta-lib.org/functions/cdlmorningstar)
  */
 export function cdlabandonedbaby(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlabandonedbabyOptions): CdlabandonedbabyResult {
-  requireArgument('CDLABANDONEDBABY', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLABANDONEDBABY', 'prices', prices);
+  }
   const o = cdlabandonedbabyOptionsOf('CDLABANDONEDBABY', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLABANDONEDBABY', 'prices.open', prices.open);
-    requireSeries('CDLABANDONEDBABY', 'prices.high', prices.high);
-    requireSeries('CDLABANDONEDBABY', 'prices.low', prices.low);
-    requireSeries('CDLABANDONEDBABY', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLABANDONEDBABY', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLABANDONEDBABY', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLABANDONEDBABY', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLABANDONEDBABY', 'prices.close', prices.close);
+    }
   }
   let optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
   const core = coreOf('CDLABANDONEDBABY', o.core);
@@ -304,22 +334,40 @@ export function cdlabandonedbaby(prices: { open: ArrayLike<number>; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLABANDONEDBABY', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLABANDONEDBABY', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLABANDONEDBABY', 'penetration', optInPenetration);
-  requireIndexRange('CDLABANDONEDBABY', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLABANDONEDBABY', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLABANDONEDBABY', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLABANDONEDBABY', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLABANDONEDBABY', startIdx, endIdx);
+  }
   const guardLookback = cdlabandonedbabyLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLABANDONEDBABY', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLABANDONEDBABY', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLABANDONEDBABY', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.low', inLow, guardInLen);
-  requireLength('CDLABANDONEDBABY', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLABANDONEDBABY', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLABANDONEDBABY', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

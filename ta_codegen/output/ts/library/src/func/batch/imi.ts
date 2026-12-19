@@ -25,7 +25,7 @@
  *  092426 MF,CC  #440 ratio once per bar, not per element; branch-free split.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -107,20 +107,37 @@ export function imiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('IMI', 'startIdx', startIdx);
-  endIdx = requireInt32('IMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('IMI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('IMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('IMI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('IMI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('IMI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('IMI', startIdx, endIdx);
+  }
   const guardLookback = imiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('IMI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('IMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('IMI', 'prices.open', inOpen, guardInLen);
-  requireLength('IMI', 'prices.close', inClose, guardInLen);
-  requireOutput('IMI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('IMI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('IMI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('IMI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
   if (overlapsPartly(outReal, inOpenF64)) {
@@ -179,11 +196,17 @@ export function imiPositional(
  * @see [`rsi`](https://ta-lib.org/functions/rsi)
  */
 export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: ImiOptions): ImiResult {
-  requireArgument('IMI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('IMI', 'prices', prices);
+  }
   const o = imiOptionsOf('IMI', options);
   if (o.endIdx === undefined) {
-    requireSeries('IMI', 'prices.open', prices.open);
-    requireSeries('IMI', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('IMI', 'prices.open', prices.open);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('IMI', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('IMI', o.core);
@@ -192,20 +215,35 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   const inOpen = prices.open;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('IMI', 'startIdx', startIdx);
-  endIdx = requireInt32('IMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('IMI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('IMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('IMI', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('IMI', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('IMI', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('IMI', startIdx, endIdx);
+  }
   const guardLookback = imiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('IMI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('IMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('IMI', 'prices.open', inOpen, guardInLen);
-  requireLength('IMI', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('IMI', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('IMI', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('IMI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

@@ -191,17 +191,35 @@ export function cdlhikkakemodPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLHIKKAKEMOD', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLHIKKAKEMOD', 'endIdx', endIdx);
-  requireIndexRange('CDLHIKKAKEMOD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLHIKKAKEMOD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLHIKKAKEMOD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLHIKKAKEMOD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLHIKKAKEMOD', startIdx, cdlhikkakemodLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLHIKKAKEMOD', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.low', inLow, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLHIKKAKEMOD', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+    requireOutput('CDLHIKKAKEMOD', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -279,13 +297,23 @@ export function cdlhikkakemodPositional(
  * @see [`cdlhikkake`](https://ta-lib.org/functions/cdlhikkake)
  */
 export function cdlhikkakemod(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlhikkakemodOptions): CdlhikkakemodResult {
-  requireArgument('CDLHIKKAKEMOD', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLHIKKAKEMOD', 'prices', prices);
+  }
   const o = cdlhikkakemodOptionsOf('CDLHIKKAKEMOD', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLHIKKAKEMOD', 'prices.open', prices.open);
-    requireSeries('CDLHIKKAKEMOD', 'prices.high', prices.high);
-    requireSeries('CDLHIKKAKEMOD', 'prices.low', prices.low);
-    requireSeries('CDLHIKKAKEMOD', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLHIKKAKEMOD', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLHIKKAKEMOD', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLHIKKAKEMOD', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLHIKKAKEMOD', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLHIKKAKEMOD', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -295,17 +323,33 @@ export function cdlhikkakemod(prices: { open: ArrayLike<number>; high: ArrayLike
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLHIKKAKEMOD', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLHIKKAKEMOD', 'endIdx', endIdx);
-  requireIndexRange('CDLHIKKAKEMOD', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLHIKKAKEMOD', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLHIKKAKEMOD', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLHIKKAKEMOD', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLHIKKAKEMOD', startIdx, cdlhikkakemodLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLHIKKAKEMOD', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.low', inLow, guardInLen);
-  requireLength('CDLHIKKAKEMOD', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLHIKKAKEMOD', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
     requireOutput('CDLHIKKAKEMOD', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;

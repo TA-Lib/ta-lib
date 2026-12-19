@@ -26,7 +26,7 @@
  *  092226 MF,CC #434 rebuild against each side's peak sum of squares.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -325,20 +325,37 @@ export function correlPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CORREL', 'startIdx', startIdx);
-  endIdx = requireInt32('CORREL', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
-  requireIndexRange('CORREL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CORREL', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CORREL', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CORREL', startIdx, endIdx);
+  }
   const guardLookback = correlLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CORREL', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('CORREL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CORREL', 'real0', inReal0, guardInLen);
-  requireLength('CORREL', 'real1', inReal1, guardInLen);
-  requireOutput('CORREL', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('CORREL', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('CORREL', 'real1', inReal1, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('CORREL', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
   if (overlapsPartly(outReal, inReal0F64)) {
@@ -405,8 +422,12 @@ export function correlPositional(
 export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: CorrelOptions): CorrelResult {
   const o = correlOptionsOf('CORREL', options);
   if (o.endIdx === undefined) {
-    requireSeries('CORREL', 'real0', real0);
-    requireSeries('CORREL', 'real1', real1);
+    if (real0 == null || typeof real0 !== 'object' || !(real0.length >= 1) || !Number.isInteger(real0.length)) {
+      requireSeries('CORREL', 'real0', real0);
+    }
+    if (real1 == null || typeof real1 !== 'object' || !(real1.length >= 1) || !Number.isInteger(real1.length)) {
+      requireSeries('CORREL', 'real1', real1);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('CORREL', o.core);
@@ -415,20 +436,35 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
   const inReal0 = real0;
   const inReal1 = real1;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('CORREL', 'startIdx', startIdx);
-  endIdx = requireInt32('CORREL', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
-  requireIndexRange('CORREL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CORREL', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CORREL', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CORREL', startIdx, endIdx);
+  }
   const guardLookback = correlLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CORREL', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('CORREL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CORREL', 'real0', inReal0, guardInLen);
-  requireLength('CORREL', 'real1', inReal1, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('CORREL', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('CORREL', 'real1', inReal1, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('CORREL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

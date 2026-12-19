@@ -15,7 +15,7 @@
  *  110726 MF,CC  First version (issue #584).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -172,27 +172,63 @@ export function alligatorPositional(
   outLips: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  }
+  optInJawPeriod |= 0;
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  }
+  optInJawShift |= 0;
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  optInTeethPeriod |= 0;
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  }
+  optInTeethShift |= 0;
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  optInLipsPeriod |= 0;
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  }
+  optInLipsShift |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  }
   const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
-  requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
-  requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
-  requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outJaw instanceof Float64Array && outJaw.length >= guardOutLen && outJaw.length > 0)) {
+    requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
+  }
+  if (!(outTeeth instanceof Float64Array && outTeeth.length >= guardOutLen && outTeeth.length > 0)) {
+    requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
+  }
+  if (!(outLips instanceof Float64Array && outLips.length >= guardOutLen && outLips.length > 0)) {
+    requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlapsPartly(outJaw, inHighF64)) {
@@ -305,11 +341,17 @@ export function alligatorPositional(
  * @see [`ichimoku`](https://ta-lib.org/functions/ichimoku)
  */
 export function alligator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AlligatorOptions): AlligatorResult {
-  requireArgument('ALLIGATOR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('ALLIGATOR', 'prices', prices);
+  }
   const o = alligatorOptionsOf('ALLIGATOR', options);
   if (o.endIdx === undefined) {
-    requireSeries('ALLIGATOR', 'prices.high', prices.high);
-    requireSeries('ALLIGATOR', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('ALLIGATOR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('ALLIGATOR', 'prices.low', prices.low);
+    }
   }
   let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
   let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
@@ -325,31 +367,61 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const outJawArg = o.outJaw;
   const outTeethArg = o.outTeeth;
   const outLipsArg = o.outLips;
-  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  }
+  optInJawPeriod |= 0;
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  }
+  optInJawShift |= 0;
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  optInTeethPeriod |= 0;
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  }
+  optInTeethShift |= 0;
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  optInLipsPeriod |= 0;
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  }
+  optInLipsShift |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  }
   const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
-  if (outJawArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (outJawArg !== undefined && !(outJawArg instanceof Float64Array && outJawArg.length >= guardOutLen && outJawArg.length > 0)) {
     requireOutput('ALLIGATOR', 'outJaw', outJawArg, guardOutLen, Float64Array);
   }
-  if (outTeethArg !== undefined) {
+  if (outTeethArg !== undefined && !(outTeethArg instanceof Float64Array && outTeethArg.length >= guardOutLen && outTeethArg.length > 0)) {
     requireOutput('ALLIGATOR', 'outTeeth', outTeethArg, guardOutLen, Float64Array);
   }
-  if (outLipsArg !== undefined) {
+  if (outLipsArg !== undefined && !(outLipsArg instanceof Float64Array && outLipsArg.length >= guardOutLen && outLipsArg.length > 0)) {
     requireOutput('ALLIGATOR', 'outLips', outLipsArg, guardOutLen, Float64Array);
   }
   const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;

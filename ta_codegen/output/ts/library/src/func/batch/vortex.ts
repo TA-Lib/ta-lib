@@ -21,7 +21,7 @@
  *  111126 MF,CC  #588 test after the outputs; rebuild from the trailing bars.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -288,22 +288,43 @@ export function vortexPositional(
   outMinusVI: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('VORTEX', 'startIdx', startIdx);
-  endIdx = requireInt32('VORTEX', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('VORTEX', 'timePeriod', optInTimePeriod);
-  requireIndexRange('VORTEX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('VORTEX', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('VORTEX', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('VORTEX', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('VORTEX', startIdx, endIdx);
+  }
   const guardLookback = vortexLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('VORTEX', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('VORTEX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('VORTEX', 'prices.high', inHigh, guardInLen);
-  requireLength('VORTEX', 'prices.low', inLow, guardInLen);
-  requireLength('VORTEX', 'prices.close', inClose, guardInLen);
-  requireOutput('VORTEX', 'outPlusVi', outPlusVI, guardOutLen, Float64Array);
-  requireOutput('VORTEX', 'outMinusVi', outMinusVI, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('VORTEX', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('VORTEX', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('VORTEX', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outPlusVI instanceof Float64Array && outPlusVI.length >= guardOutLen && outPlusVI.length > 0)) {
+    requireOutput('VORTEX', 'outPlusVi', outPlusVI, guardOutLen, Float64Array);
+  }
+  if (!(outMinusVI instanceof Float64Array && outMinusVI.length >= guardOutLen && outMinusVI.length > 0)) {
+    requireOutput('VORTEX', 'outMinusVi', outMinusVI, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -398,12 +419,20 @@ export function vortexPositional(
  * @see [`adx`](https://ta-lib.org/functions/adx)
  */
 export function vortex(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: VortexOptions): VortexResult {
-  requireArgument('VORTEX', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('VORTEX', 'prices', prices);
+  }
   const o = vortexOptionsOf('VORTEX', options);
   if (o.endIdx === undefined) {
-    requireSeries('VORTEX', 'prices.high', prices.high);
-    requireSeries('VORTEX', 'prices.low', prices.low);
-    requireSeries('VORTEX', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('VORTEX', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('VORTEX', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('VORTEX', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('VORTEX', o.core);
@@ -414,24 +443,41 @@ export function vortex(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inClose = prices.close;
   const outPlusVIArg = o.outPlusVi;
   const outMinusVIArg = o.outMinusVi;
-  startIdx = requireInt32('VORTEX', 'startIdx', startIdx);
-  endIdx = requireInt32('VORTEX', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('VORTEX', 'timePeriod', optInTimePeriod);
-  requireIndexRange('VORTEX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('VORTEX', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('VORTEX', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('VORTEX', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('VORTEX', startIdx, endIdx);
+  }
   const guardLookback = vortexLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('VORTEX', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('VORTEX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('VORTEX', 'prices.high', inHigh, guardInLen);
-  requireLength('VORTEX', 'prices.low', inLow, guardInLen);
-  requireLength('VORTEX', 'prices.close', inClose, guardInLen);
-  if (outPlusVIArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('VORTEX', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('VORTEX', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('VORTEX', 'prices.close', inClose, guardInLen);
+  }
+  if (outPlusVIArg !== undefined && !(outPlusVIArg instanceof Float64Array && outPlusVIArg.length >= guardOutLen && outPlusVIArg.length > 0)) {
     requireOutput('VORTEX', 'outPlusVi', outPlusVIArg, guardOutLen, Float64Array);
   }
-  if (outMinusVIArg !== undefined) {
+  if (outMinusVIArg !== undefined && !(outMinusVIArg instanceof Float64Array && outMinusVIArg.length >= guardOutLen && outMinusVIArg.length > 0)) {
     requireOutput('VORTEX', 'outMinusVi', outMinusVIArg, guardOutLen, Float64Array);
   }
   const outPlusVI = outPlusVIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outPlusVIArg;

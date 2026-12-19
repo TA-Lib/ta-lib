@@ -514,15 +514,29 @@ export function htPhasorPositional(
   outQuadrature: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
-  requireIndexRange('HT_PHASOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_PHASOR', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_PHASOR', startIdx, htPhasorLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_PHASOR', 'real', inReal, guardInLen);
-  requireOutput('HT_PHASOR', 'outInPhase', outInPhase, guardOutLen, Float64Array);
-  requireOutput('HT_PHASOR', 'outQuadrature', outQuadrature, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_PHASOR', 'real', inReal, guardInLen);
+  }
+  if (!(outInPhase instanceof Float64Array && outInPhase.length >= guardOutLen && outInPhase.length > 0)) {
+    requireOutput('HT_PHASOR', 'outInPhase', outInPhase, guardOutLen, Float64Array);
+  }
+  if (!(outQuadrature instanceof Float64Array && outQuadrature.length >= guardOutLen && outQuadrature.length > 0)) {
+    requireOutput('HT_PHASOR', 'outQuadrature', outQuadrature, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outInPhase, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outInPhase', 'real');
@@ -591,7 +605,9 @@ export function htPhasorPositional(
 export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): HtPhasorResult {
   const o = htPhasorOptionsOf('HT_PHASOR', options);
   if (o.endIdx === undefined) {
-    requireSeries('HT_PHASOR', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('HT_PHASOR', 'real', real);
+    }
   }
   const core = coreOf('HT_PHASOR', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -599,17 +615,27 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   const inReal = real;
   const outInPhaseArg = o.outInPhase;
   const outQuadratureArg = o.outQuadrature;
-  startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
-  requireIndexRange('HT_PHASOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_PHASOR', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_PHASOR', startIdx, htPhasorLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_PHASOR', 'real', inReal, guardInLen);
-  if (outInPhaseArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_PHASOR', 'real', inReal, guardInLen);
+  }
+  if (outInPhaseArg !== undefined && !(outInPhaseArg instanceof Float64Array && outInPhaseArg.length >= guardOutLen && outInPhaseArg.length > 0)) {
     requireOutput('HT_PHASOR', 'outInPhase', outInPhaseArg, guardOutLen, Float64Array);
   }
-  if (outQuadratureArg !== undefined) {
+  if (outQuadratureArg !== undefined && !(outQuadratureArg instanceof Float64Array && outQuadratureArg.length >= guardOutLen && outQuadratureArg.length > 0)) {
     requireOutput('HT_PHASOR', 'outQuadrature', outQuadratureArg, guardOutLen, Float64Array);
   }
   const outInPhase = outInPhaseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outInPhaseArg;

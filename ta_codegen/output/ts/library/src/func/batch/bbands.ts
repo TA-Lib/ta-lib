@@ -45,7 +45,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -481,24 +481,50 @@ export function bbandsPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
-  endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBANDS', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBANDS', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBANDS', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBANDS', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBANDS', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBANDS', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBANDS', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBANDS', startIdx, endIdx);
+  }
   const guardLookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBANDS', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBANDS', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBANDS', 'real', inReal, guardInLen);
-  requireOutput('BBANDS', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
-  requireOutput('BBANDS', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
-  requireOutput('BBANDS', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBANDS', 'real', inReal, guardInLen);
+  }
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+    requireOutput('BBANDS', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+    requireOutput('BBANDS', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
+  }
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+    requireOutput('BBANDS', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outRealUpperBand, inRealF64)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'real');
@@ -583,7 +609,9 @@ export function bbandsPositional(
 export function bbands(real: ArrayLike<number>, options?: BbandsOptions): BbandsResult {
   const o = bbandsOptionsOf('BBANDS', options);
   if (o.endIdx === undefined) {
-    requireSeries('BBANDS', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('BBANDS', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
@@ -596,28 +624,48 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
   const outRealUpperBandArg = o.outUpperBand;
   const outRealMiddleBandArg = o.outMiddleBand;
   const outRealLowerBandArg = o.outLowerBand;
-  startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
-  endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBANDS', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBANDS', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBANDS', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBANDS', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBANDS', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBANDS', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBANDS', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBANDS', startIdx, endIdx);
+  }
   const guardLookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBANDS', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBANDS', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBANDS', 'real', inReal, guardInLen);
-  if (outRealUpperBandArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBANDS', 'real', inReal, guardInLen);
+  }
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
     requireOutput('BBANDS', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
     requireOutput('BBANDS', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
     requireOutput('BBANDS', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;

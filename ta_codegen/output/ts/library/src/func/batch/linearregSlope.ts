@@ -21,7 +21,7 @@
  *                and on the bar a large value leaves the window.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -230,19 +230,34 @@ export function linearregSlopePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('LINEARREG_SLOPE', 'startIdx', startIdx);
-  endIdx = requireInt32('LINEARREG_SLOPE', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('LINEARREG_SLOPE', 'timePeriod', optInTimePeriod);
-  requireIndexRange('LINEARREG_SLOPE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('LINEARREG_SLOPE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('LINEARREG_SLOPE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('LINEARREG_SLOPE', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('LINEARREG_SLOPE', startIdx, endIdx);
+  }
   const guardLookback = linearregSlopeLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('LINEARREG_SLOPE', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('LINEARREG_SLOPE', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('LINEARREG_SLOPE', 'real', inReal, guardInLen);
-  requireOutput('LINEARREG_SLOPE', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('LINEARREG_SLOPE', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('LINEARREG_SLOPE', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
   if (overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('LINEARREG_SLOPE', 'outReal', 'real');
@@ -300,7 +315,9 @@ export function linearregSlopePositional(
 export function linearregSlope(real: ArrayLike<number>, options?: LinearregSlopeOptions): LinearregSlopeResult {
   const o = linearregSlopeOptionsOf('LINEARREG_SLOPE', options);
   if (o.endIdx === undefined) {
-    requireSeries('LINEARREG_SLOPE', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('LINEARREG_SLOPE', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('LINEARREG_SLOPE', o.core);
@@ -308,19 +325,32 @@ export function linearregSlope(real: ArrayLike<number>, options?: LinearregSlope
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('LINEARREG_SLOPE', 'startIdx', startIdx);
-  endIdx = requireInt32('LINEARREG_SLOPE', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('LINEARREG_SLOPE', 'timePeriod', optInTimePeriod);
-  requireIndexRange('LINEARREG_SLOPE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('LINEARREG_SLOPE', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('LINEARREG_SLOPE', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('LINEARREG_SLOPE', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('LINEARREG_SLOPE', startIdx, endIdx);
+  }
   const guardLookback = linearregSlopeLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('LINEARREG_SLOPE', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('LINEARREG_SLOPE', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('LINEARREG_SLOPE', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('LINEARREG_SLOPE', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('LINEARREG_SLOPE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

@@ -24,7 +24,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
@@ -510,21 +510,42 @@ export function pvoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PVO', 'startIdx', startIdx);
-  endIdx = requireInt32('PVO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PVO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PVO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PVO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PVO', startIdx, endIdx);
+  }
   const guardLookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PVO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PVO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PVO', 'prices.volume', inVolume, guardInLen);
-  requireOutput('PVO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('PVO', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('PVO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inVolumeF64 = float64(inVolume);
   if (overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('PVO', 'outReal', 'prices.volume');
@@ -596,10 +617,14 @@ export function pvoPositional(
  * @see [`macd`](https://ta-lib.org/functions/macd)
  */
 export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: PvoOptions): PvoResult {
-  requireArgument('PVO', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('PVO', 'prices', prices);
+  }
   const o = pvoOptionsOf('PVO', options);
   if (o.endIdx === undefined) {
-    requireSeries('PVO', 'prices.volume', prices.volume);
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('PVO', 'prices.volume', prices.volume);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -609,21 +634,40 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
   let endIdx = o.endIdx === undefined ? prices.volume.length - 1 : o.endIdx;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PVO', 'startIdx', startIdx);
-  endIdx = requireInt32('PVO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PVO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PVO', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PVO', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
+  }
+  optInFastPeriod |= 0;
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
+  }
+  optInSlowPeriod |= 0;
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PVO', startIdx, endIdx);
+  }
   const guardLookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PVO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PVO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PVO', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('PVO', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('PVO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;

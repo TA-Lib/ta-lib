@@ -16,7 +16,7 @@
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -127,27 +127,62 @@ export function kdjPositional(
   outJ: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('KDJ', 'startIdx', startIdx);
-  endIdx = requireInt32('KDJ', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
-  optInSlowK_Period = requireInt32('KDJ', 'slowKPeriod', optInSlowK_Period);
-  optInSlowK_MAType = requireInt32('KDJ', 'slowKMaType', optInSlowK_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSlowD_Period = requireInt32('KDJ', 'slowDPeriod', optInSlowD_Period);
-  optInSlowD_MAType = requireInt32('KDJ', 'slowDMaType', optInSlowD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('KDJ', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KDJ', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KDJ', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInSlowK_Period !== 'number' || (optInSlowK_Period | 0) !== optInSlowK_Period) {
+    optInSlowK_Period = requireInt32('KDJ', 'slowKPeriod', optInSlowK_Period);
+  }
+  optInSlowK_Period |= 0;
+  if (typeof optInSlowK_MAType !== 'number' || (optInSlowK_MAType | 0) !== optInSlowK_MAType) {
+    optInSlowK_MAType = requireInt32('KDJ', 'slowKMaType', optInSlowK_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowK_MAType = (optInSlowK_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSlowD_Period !== 'number' || (optInSlowD_Period | 0) !== optInSlowD_Period) {
+    optInSlowD_Period = requireInt32('KDJ', 'slowDPeriod', optInSlowD_Period);
+  }
+  optInSlowD_Period |= 0;
+  if (typeof optInSlowD_MAType !== 'number' || (optInSlowD_MAType | 0) !== optInSlowD_MAType) {
+    optInSlowD_MAType = requireInt32('KDJ', 'slowDMaType', optInSlowD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowD_MAType = (optInSlowD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KDJ', startIdx, endIdx);
+  }
   const guardLookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('KDJ', PARAM_RANGES, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
   }
-  const guardStart = clampedStart('KDJ', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KDJ', 'prices.high', inHigh, guardInLen);
-  requireLength('KDJ', 'prices.low', inLow, guardInLen);
-  requireLength('KDJ', 'prices.close', inClose, guardInLen);
-  requireOutput('KDJ', 'outK', outK, guardOutLen, Float64Array);
-  requireOutput('KDJ', 'outD', outD, guardOutLen, Float64Array);
-  requireOutput('KDJ', 'outJ', outJ, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KDJ', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KDJ', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KDJ', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outK instanceof Float64Array && outK.length >= guardOutLen && outK.length > 0)) {
+    requireOutput('KDJ', 'outK', outK, guardOutLen, Float64Array);
+  }
+  if (!(outD instanceof Float64Array && outD.length >= guardOutLen && outD.length > 0)) {
+    requireOutput('KDJ', 'outD', outD, guardOutLen, Float64Array);
+  }
+  if (!(outJ instanceof Float64Array && outJ.length >= guardOutLen && outJ.length > 0)) {
+    requireOutput('KDJ', 'outJ', outJ, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
@@ -272,12 +307,20 @@ export function kdjPositional(
  * @see [`ma`](https://ta-lib.org/functions/ma)
  */
 export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: KdjOptions): KdjResult {
-  requireArgument('KDJ', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('KDJ', 'prices', prices);
+  }
   const o = kdjOptionsOf('KDJ', options);
   if (o.endIdx === undefined) {
-    requireSeries('KDJ', 'prices.high', prices.high);
-    requireSeries('KDJ', 'prices.low', prices.low);
-    requireSeries('KDJ', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('KDJ', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('KDJ', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('KDJ', 'prices.close', prices.close);
+    }
   }
   let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
   let optInSlowK_Period = orDefault(o.slowKPeriod, Core.INTEGER_DEFAULT);
@@ -293,31 +336,60 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outKArg = o.outK;
   const outDArg = o.outD;
   const outJArg = o.outJ;
-  startIdx = requireInt32('KDJ', 'startIdx', startIdx);
-  endIdx = requireInt32('KDJ', 'endIdx', endIdx);
-  optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
-  optInSlowK_Period = requireInt32('KDJ', 'slowKPeriod', optInSlowK_Period);
-  optInSlowK_MAType = requireInt32('KDJ', 'slowKMaType', optInSlowK_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  optInSlowD_Period = requireInt32('KDJ', 'slowDPeriod', optInSlowD_Period);
-  optInSlowD_MAType = requireInt32('KDJ', 'slowDMaType', optInSlowD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('KDJ', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KDJ', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KDJ', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
+    optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
+  }
+  optInFastK_Period |= 0;
+  if (typeof optInSlowK_Period !== 'number' || (optInSlowK_Period | 0) !== optInSlowK_Period) {
+    optInSlowK_Period = requireInt32('KDJ', 'slowKPeriod', optInSlowK_Period);
+  }
+  optInSlowK_Period |= 0;
+  if (typeof optInSlowK_MAType !== 'number' || (optInSlowK_MAType | 0) !== optInSlowK_MAType) {
+    optInSlowK_MAType = requireInt32('KDJ', 'slowKMaType', optInSlowK_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowK_MAType = (optInSlowK_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (typeof optInSlowD_Period !== 'number' || (optInSlowD_Period | 0) !== optInSlowD_Period) {
+    optInSlowD_Period = requireInt32('KDJ', 'slowDPeriod', optInSlowD_Period);
+  }
+  optInSlowD_Period |= 0;
+  if (typeof optInSlowD_MAType !== 'number' || (optInSlowD_MAType | 0) !== optInSlowD_MAType) {
+    optInSlowD_MAType = requireInt32('KDJ', 'slowDMaType', optInSlowD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  optInSlowD_MAType = (optInSlowD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KDJ', startIdx, endIdx);
+  }
   const guardLookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('KDJ', PARAM_RANGES, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
   }
-  const guardStart = clampedStart('KDJ', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KDJ', 'prices.high', inHigh, guardInLen);
-  requireLength('KDJ', 'prices.low', inLow, guardInLen);
-  requireLength('KDJ', 'prices.close', inClose, guardInLen);
-  if (outKArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KDJ', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KDJ', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KDJ', 'prices.close', inClose, guardInLen);
+  }
+  if (outKArg !== undefined && !(outKArg instanceof Float64Array && outKArg.length >= guardOutLen && outKArg.length > 0)) {
     requireOutput('KDJ', 'outK', outKArg, guardOutLen, Float64Array);
   }
-  if (outDArg !== undefined) {
+  if (outDArg !== undefined && !(outDArg instanceof Float64Array && outDArg.length >= guardOutLen && outDArg.length > 0)) {
     requireOutput('KDJ', 'outD', outDArg, guardOutLen, Float64Array);
   }
-  if (outJArg !== undefined) {
+  if (outJArg !== undefined && !(outJArg instanceof Float64Array && outJArg.length >= guardOutLen && outJArg.length > 0)) {
     requireOutput('KDJ', 'outJ', outJArg, guardOutLen, Float64Array);
   }
   const outK = outKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKArg;

@@ -18,7 +18,7 @@
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -128,19 +128,34 @@ export function rvolPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('RVOL', 'startIdx', startIdx);
-  endIdx = requireInt32('RVOL', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
-  requireIndexRange('RVOL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVOL', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVOL', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVOL', startIdx, endIdx);
+  }
   const guardLookback = rvolLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVOL', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('RVOL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
-  requireOutput('RVOL', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+    requireOutput('RVOL', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inVolumeF64 = float64(inVolume);
   if (overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('RVOL', 'outReal', 'prices.volume');
@@ -213,10 +228,14 @@ export function rvolPositional(
  * @see [`sma`](https://ta-lib.org/functions/sma)
  */
 export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: RvolOptions): RvolResult {
-  requireArgument('RVOL', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('RVOL', 'prices', prices);
+  }
   const o = rvolOptionsOf('RVOL', options);
   if (o.endIdx === undefined) {
-    requireSeries('RVOL', 'prices.volume', prices.volume);
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('RVOL', 'prices.volume', prices.volume);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('RVOL', o.core);
@@ -224,19 +243,32 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   let endIdx = o.endIdx === undefined ? prices.volume.length - 1 : o.endIdx;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('RVOL', 'startIdx', startIdx);
-  endIdx = requireInt32('RVOL', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
-  requireIndexRange('RVOL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVOL', 'startIdx', startIdx);
+  }
+  startIdx |= 0;
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVOL', 'endIdx', endIdx);
+  }
+  endIdx |= 0;
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
+  }
+  optInTimePeriod |= 0;
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVOL', startIdx, endIdx);
+  }
   const guardLookback = rvolLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVOL', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('RVOL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
     requireOutput('RVOL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
