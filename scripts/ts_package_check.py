@@ -22,8 +22,9 @@
      its types; a file subpath
      ("./package.json") ships; every target ships, a pattern one for every
      function, and a null target excludes only under a pattern; "main" is the
-     "." default and "react-native" the "." react-native one; every packed .js
-     that hands the engine its bytes matches a sideEffects glob. For every
+     "." default, "types" the "." types and "react-native" the "."
+     react-native one; every packed .js that hands the engine its bytes
+     matches a sideEffects glob. For every
      function, each of its entries reaches by import, as Metro bundles, only
      its own half of the function (batch or stream), the halves of the
      functions that half calls, the shared runtime, and the engine only where
@@ -36,14 +37,15 @@
      target that ta_codegen/output/ts/PublicAPI.Shipped.txt records must still
      be packed. Its first line pins the publish it records: `npm pack` fetches
      that tarball, whose sha512 must match, and only its .d.ts and package.json
-     are read. For every value each of its code subpaths exports, a pattern one
-     for PATTERN_SAMPLES, and each other file a condition's "types" names, the
-     packed one must type-check where the published one's type is expected,
-     #private lines dropped and one-line methods compared as function-typed
-     properties, whose parameters tsc checks contravariantly. A name listed
-     under `// breaks accepted since the last publish` may fail that, and must.
-     Two breaks planted in copies of the declarations, a required option and a
-     narrowed stream-method parameter, must each fail it.
+     are read; nothing but that pin line may precede the first section. For
+     every code subpath, a pattern one for every function, and each file a
+     "types" names at any depth of its conditions, each exported value and the
+     whole module the packed one exports must type-check where the published
+     one's type is expected. A name listed under `// breaks accepted since the
+     last publish` may fail that, and must, and VERSION must then be a MINOR
+     above the pinned version. Two breaks planted in copies of the
+     declarations, a required option and a narrowed stream-method parameter,
+     must each fail it.
 
   3. Consumer. scripts/ts_consumer_check/ installs the tarball into a throwaway
      project, type-checks a TypeScript caller against the packed declarations
@@ -70,9 +72,10 @@
 Run:  python3 scripts/ts_package_check.py [--allow-dirty] [--output DIR]
       python3 scripts/ts_package_check.py --write-api-snapshot
 
-`--write-api-snapshot` records the packed declarations and exports map as the shipped API,
-pinned to the registry's sha512 for the packed version, so that version must be published; the
-accepted breaks are dropped. The publish runbook runs it right after each publish.
+`--write-api-snapshot` records as the shipped API the declarations and exports map of the
+published tarball of VERSION, fetched from the registry and pinned to its sha512, so that
+version must be published; the accepted breaks are dropped. The publish runbook runs it right
+after each publish.
 """
 
 import argparse
@@ -378,30 +381,49 @@ ACCEPTED = "breaks accepted since the last publish"
 
 def read_snapshot():
     """(its first line if that is a `# ` line, {section: lines}, the names listed
-    under ACCEPTED, which is no section of the API)."""
+    under ACCEPTED, which is no section of the API, [(line number, line)] for
+    every other line before the first section)."""
     with open(SNAPSHOT, encoding="utf-8") as f:
         lines = f.read().splitlines()
-    pin = lines.pop(0) if lines and lines[0].startswith("# ") else None
-    shipped, section = {}, None
-    for line in lines:
+    pin = lines[0] if lines and lines[0].startswith("# ") else None
+    shipped, section, stray = {}, None, []
+    for number, line in enumerate(lines[1 if pin else 0:], 2 if pin else 1):
         if line.startswith("// "):
             section = line[3:]
             shipped[section] = []
         elif section is not None:
             shipped[section].append(line)
+        else:
+            stray.append((number, line))
     accepted = [name.strip() for name in shipped.pop(ACCEPTED, []) if name.strip()]
-    return pin, shipped, accepted
+    return pin, shipped, accepted, stray
 
 
 def npm_error(result):
-    """npm's own reason, from its captured stderr."""
     lines = [line.removeprefix("npm error").strip() for line in (result.stderr or "").splitlines()]
     return next((line for line in lines if line and not line.startswith("code ")), "exit %d" % result.returncode)
 
 
+def fetch_published(spec, integrity, work):
+    """(the .d.ts files and package.json of `spec` as the registry serves it, None),
+    or (None, why) when it cannot be fetched or its sha512 is not `integrity`."""
+    fetched = tempfile.mkdtemp(prefix="published-", dir=work)
+    r = run([NPM, "pack", spec, "--ignore-scripts", "--pack-destination", fetched], cwd=fetched, capture=True)
+    tarballs = [n for n in os.listdir(fetched) if n.endswith(".tgz")]
+    if r.returncode or len(tarballs) != 1:
+        return None, "could not fetch %s: %s" % (spec, npm_error(r) if r.returncode
+                                                  else "npm pack left %s" % (tarballs or "nothing"))
+    with open(os.path.join(fetched, tarballs[0]), "rb") as f:
+        got = "sha512-" + base64.b64encode(hashlib.sha512(f.read()).digest()).decode()
+    if got != integrity:
+        return None, "fetched %s with integrity %s, not %s" % (spec, got, integrity)
+    return declaration_entries(os.path.join(fetched, tarballs[0])), None
+
+
 def write_snapshot(entries):
-    """The registry's integrity for the packed name@version becomes the pin: the
-    snapshot describes that publish, and the compatibility check fetches it."""
+    """The publish of the packed name@version, as the registry serves it, and not
+    the pack: the snapshot describes that publish, and the compatibility check
+    fetches it."""
     manifest = json.loads(entries["package/package.json"])
     spec = "%s@%s" % (manifest["name"], manifest["version"])
     r = run([NPM, "view", spec, "dist.integrity"], capture=True)
@@ -409,21 +431,28 @@ def write_snapshot(entries):
     if r.returncode or not PIN.match("# published %s %s" % (spec, integrity)):
         return ["--write-api-snapshot records the published %s, and the registry gave no sha512 integrity for it "
                 "(%s): run it once the version is published" % (spec, npm_error(r) if r.returncode else repr(integrity))]
-    with open(SNAPSHOT, "w", encoding="utf-8", newline="\n") as f:
-        f.write("# published %s %s\n" % (spec, integrity))
-        for name, lines in shipped_api(entries).items():
-            f.write("// %s\n" % name)
-            for line in lines:
-                f.write(line + "\n")
-    print("Wrote %s, pinned to %s" % (os.path.relpath(SNAPSHOT, ROOT), spec))
+    work = tempfile.mkdtemp(prefix="talib-ts-snapshot-")
+    try:
+        published, why = fetch_published(spec, integrity, work)
+        if why:
+            return ["--write-api-snapshot " + why]
+        with open(SNAPSHOT, "w", encoding="utf-8", newline="\n") as f:
+            f.write("# published %s %s\n" % (spec, integrity))
+            for name, lines in shipped_api(published).items():
+                f.write("// %s\n" % name)
+                for line in lines:
+                    f.write(line + "\n")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print("Wrote %s from the published %s" % (os.path.relpath(SNAPSHOT, ROOT), spec))
     return []
 
 
 def snapshot_failures(entries):
+    snapshot = os.path.relpath(SNAPSHOT, ROOT)
     if not os.path.exists(SNAPSHOT):
-        return ["API snapshot: %s is missing; restore it from git"
-                % os.path.relpath(SNAPSHOT, ROOT)]
-    _pin, shipped, _accepted = read_snapshot()
+        return ["API snapshot: %s is missing; restore it from git" % snapshot]
+    _pin, shipped, _accepted, stray = read_snapshot()
     current = shipped_api(entries)
     failures = []
     for name, lines in shipped.items():
@@ -442,45 +471,53 @@ def snapshot_failures(entries):
                             % (name, "; ".join(missing[:10])))
     if failures:
         failures.append("Restore what shipped, or, if the break is intended, delete its lines from %s"
-                        ", with VERSION a MINOR above the last publish" % os.path.relpath(SNAPSHOT, ROOT))
+                        ", with VERSION a MINOR above the last publish" % snapshot)
+    for number, line in stray:
+        failures.append("API snapshot: %s:%d, %r, precedes the first `// ` section, where only the pin on line 1 "
+                        "belongs: delete it" % (snapshot, number, line))
     return failures
+
+
+def major_minor(ver):
+    m = re.match(r"(\d+)\.(\d+)\.", ver)
+    return (int(m.group(1)), int(m.group(2))) if m else None
 
 
 def compatibility_failures(entries):
     """The packed declarations type-checked where those of the publish the
     snapshot's pin names did, then the two controls."""
     snapshot = os.path.relpath(SNAPSHOT, ROOT)
-    pin, _shipped, accepted = read_snapshot()
+    pin, _shipped, accepted, _stray = read_snapshot()
     m = PIN.match(pin or "")
     if not m:
         return ["API snapshot: %s does not open with `# published <name>@<version> <sha512 integrity>`, the publish "
                 "it describes; --write-api-snapshot writes it" % snapshot]
     spec, integrity = "%s@%s" % m.group(1, 2), m.group(3)
+    failures = []
+    have, pinned = major_minor(version()), major_minor(m.group(2))
+    if accepted and not (have and pinned and have > pinned):
+        failures.append("%s lists %s under `// %s`, and VERSION %s is not a MINOR above the pinned %s"
+                        % (snapshot, ", ".join(accepted), ACCEPTED, version(), m.group(2)))
     work = tempfile.mkdtemp(prefix="talib-ts-compat-")
     try:
-        fetched = os.path.join(work, "published")
-        os.mkdir(fetched)
-        r = run([NPM, "pack", spec, "--ignore-scripts", "--pack-destination", fetched], cwd=fetched, capture=True)
-        tarballs = [n for n in os.listdir(fetched) if n.endswith(".tgz")]
-        if r.returncode or len(tarballs) != 1:
-            return ["the compatibility check could not fetch %s, which the pin in %s names: %s"
-                    % (spec, snapshot, npm_error(r) if r.returncode else "npm pack left %s" % (tarballs or "nothing"))]
-        with open(os.path.join(fetched, tarballs[0]), "rb") as f:
-            got = "sha512-" + base64.b64encode(hashlib.sha512(f.read()).digest()).decode()
-        if got != integrity:
-            return ["%s from the registry has integrity %s, not the %s the pin in %s records"
-                    % (spec, got, integrity, snapshot)]
-        shipped = declaration_entries(os.path.join(fetched, tarballs[0]))
+        shipped, why = fetch_published(spec, integrity, work)
+        if why:
+            return ["the compatibility check %s; the pin in %s names that publish" % (why, snapshot)]
+        _targets, empty = compat_targets(shipped)
+        for subpath in empty:
+            failures.append("the compatibility check finds no \"types\" file to check under %s's exports %r"
+                            % (spec, subpath))
         broken, checked = compatibility(shipped, entries, os.path.join(work, "check"))
         print("--- compatibility with %s: %d exported values on %d targets" % (spec, *checked))
-        failures = []
         reported = [name for name in broken if name not in accepted]
         for name in reported[:10]:
             labels, message = broken[name]
-            failures.append("%s (%s) no longer type-checks where %s's did: %s" % (name, ", ".join(labels), spec, message))
+            where = ", ".join(labels[:5]) + (" and %d more" % (len(labels) - 5) if len(labels) > 5 else "")
+            failures.append(("the exports of %s no longer type-check where %s's did: %s" if name == MODULE else
+                             name + " (%s) no longer type-checks where %s's did: %s") % (where, spec, message))
         if len(reported) > 10:
             failures.append("... and %d more: %s" % (len(reported) - 10, ", ".join(reported[10:])))
-        if reported:
+        if set(reported) - {MODULE}:
             failures.append("Restore what shipped, or, if the break is intended, list each name under `// %s` in %s"
                             ", with VERSION a MINOR above the last publish" % (ACCEPTED, snapshot))
         stale = [name for name in accepted if name not in broken]
@@ -493,7 +530,6 @@ def compatibility_failures(entries):
 
 
 def declaration_entries(path):
-    """The .d.ts files and package.json of an npm tarball, read without extracting it."""
     with tarfile.open(path, "r:gz") as tar:
         return {m.name: tar.extractfile(m).read() for m in tar.getmembers()
                 if m.isfile() and (m.name.endswith(".d.ts") or m.name == "package/package.json")}
@@ -505,9 +541,8 @@ METHOD_LINE = re.compile(r"^(\s+)((?:(?:static|readonly|abstract|override)\s+)*)
 
 
 def methods_as_properties(lines):
-    """Each one-line method signature as a function-typed property: tsc checks a
-    method's parameters bivariantly, a property's contravariantly, so a narrowed
-    parameter only fails as a property. An overload stays a method."""
+    """tsc checks a method's parameters bivariantly, a property's contravariantly,
+    so a narrowed parameter only fails as a property. An overload stays a method."""
     count, block = {}, 0
     for line in lines:
         block += bool(line) and not line[0].isspace()
@@ -526,9 +561,7 @@ def methods_as_properties(lines):
 
 
 def write_compat_package(entries, dest, name):
-    """`entries` as package `name` under `dest`: its package.json, and its .d.ts
-    with #private lines dropped, which make two copies of a class unrelated,
-    and methods as properties."""
+    """A #private line makes two copies of a class unrelated: drop it."""
     for entry, data in entries.items():
         rel = entry.removeprefix("package/")
         if not (rel.endswith(".d.ts") or rel == "package.json"):
@@ -574,84 +607,160 @@ def value_names(entries, path, cache):
     return cache[path]
 
 
-def compat_targets(entries):
-    """[(label, shipped specifier, new specifier, types path)]: each code subpath,
-    a pattern one for each of PATTERN_SAMPLES it has, by package specifier, and
-    each other file a condition's "types" names, by relative path."""
+# What tsc matches resolving a package specifier from compat.mts, an ES module
+# under the consumer's nodenext.
+COMPAT_CONDITIONS = {"types", "import", "node", "default"}
+
+
+def resolved(tree, chain=()):
+    """(condition chain, target) that COMPAT_CONDITIONS pick in `tree`, or None."""
+    if not isinstance(tree, dict):
+        return chain, tree
+    for condition, branch in tree.items():
+        if condition in COMPAT_CONDITIONS:
+            found = resolved(branch, chain + (condition,))
+            if found is not None:
+                return found
+    return None
+
+
+def types_files(tree, chain=()):
+    """(condition chain, file) for every "types" in `tree`, at any depth."""
     out = []
-    for subpath, target in json.loads(entries["package/package.json"]).get("exports", {}).items():
-        if not isinstance(target, dict) or not isinstance(target.get("types"), str):
-            continue
-        pattern = target["types"].removeprefix("./")
-        for stem in [s for s in PATTERN_SAMPLES if s in function_stems_in(entries, pattern)] if "*" in subpath else [""]:
-            sub = subpath.replace("*", stem)
-            out.append((sub, "ta-lib-shipped" + sub[1:], "ta-lib" + sub[1:], pattern.replace("*", stem)))
-            by_file = {}
-            for condition, branch in target.items():
-                types = branch.get("types") if isinstance(branch, dict) else None
-                if isinstance(types, str) and types != target["types"]:
-                    by_file.setdefault(types.removeprefix("./").replace("*", stem), []).append(condition)
-            for path, conditions in by_file.items():
-                js = "./node_modules/%s/" + path[:-len(".d.ts")] + ".js"
-                out.append(("%s %s" % (sub, "/".join(conditions)), js % "ta-lib-shipped", js % "ta-lib", path))
+    for condition, branch in tree.items():
+        if isinstance(branch, dict):
+            out += types_files(branch, chain + (condition,))
+        elif condition == "types" and isinstance(branch, str):
+            out.append((chain, branch.removeprefix("./")))
     return out
 
 
+def stems_of(entries, path):
+    return function_stems_in(entries, path) if "*" in path else [""]
+
+
+def compat_targets(entries):
+    """([(label, shipped specifier, new specifier, types path)], [code subpaths
+    with none]): per code subpath, every function a pattern one has, the
+    "types" its resolution picks by package specifier and each other file a
+    "types" names by relative path."""
+    targets, empty = [], []
+    for subpath, tree in json.loads(entries["package/package.json"]).get("exports", {}).items():
+        if not isinstance(tree, dict):
+            continue
+        count = len(targets)
+        found = resolved(tree)
+        picked = found[1].removeprefix("./") if found and found[0][-1:] == ("types",) and found[1] else None
+        if picked:
+            for stem in stems_of(entries, picked):
+                sub = subpath.replace("*", stem)
+                targets.append((sub, "ta-lib-shipped" + sub[1:], "ta-lib" + sub[1:], picked.replace("*", stem)))
+        by_file = {}
+        for chain, path in types_files(tree):
+            if path != picked:
+                by_file.setdefault(path, []).append(".".join(chain) or "types")
+        for path, chains in by_file.items():
+            for stem in stems_of(entries, path):
+                file = path.replace("*", stem)
+                js = "./node_modules/%s/" + file[:-len(".d.ts")] + ".js"
+                targets.append(("%s %s" % (subpath.replace("*", stem), "/".join(chains)),
+                                js % "ta-lib-shipped", js % "ta-lib", file))
+        if len(targets) == count:
+            empty.append(subpath)
+    return targets, empty
+
+
 TSC_ERROR = re.compile(r"^(.*?)\((\d+),\d+\): error TS\d+: (.*)$")
+MODULE = "*"
 
 
-def compatibility(shipped, entries, proj, only=None):
+def compatibility(shipped, entries, proj):
     """({name: ([targets it broke on], tsc's innermost line)}, (values, targets))
-    for `entries` installed as ta-lib where `shipped` was: per exported value of
-    each target, `const _: typeof Old.name = New.name`. A key that is no export
-    is a target that did not resolve, or a file of a package with an error."""
+    for `entries` installed as ta-lib where `shipped` was. Each target's whole
+    module first, `const _: typeof Old = New`, which needs no reading of its
+    export names; then, for each target that fails it, each exported value,
+    `const _: typeof Old.name = New.name`, and last the module less the names
+    that failed, which is reported as MODULE. A key that is no export is a
+    target that did not resolve, or a file of a package with an error."""
     write_compat_package(shipped, os.path.join(proj, "node_modules", "ta-lib-shipped"), "ta-lib-shipped")
     write_compat_package(entries, os.path.join(proj, "node_modules", "ta-lib"), "ta-lib")
-    src, where, cache = [], {}, {}
-    targets = compat_targets(shipped)
-    for i, (label, old, new, path) in enumerate(targets):
-        for side, spec in (("O", old), ("N", new)):
-            src.append("import * as %s%d from '%s';" % (side, i, spec))
-            where[len(src)] = (spec, label)
-        for name in sorted(value_names(shipped, path, cache)):
-            if only is None or name in only:
-                src.append("const _%d_%s: typeof O%d.%s = N%d.%s;" % (i, name, i, name, i, name))
-                where[len(src)] = (name, label)
-    with open(os.path.join(proj, "compat.mts"), "w", encoding="utf-8") as f:
-        f.write("\n".join(src) + "\n")
     with open(os.path.join(CONSUMER_DIR, "tsconfig.json")) as f:
         options = json.load(f)["compilerOptions"]
     with open(os.path.join(proj, "tsconfig.json"), "w") as f:
         json.dump({"compilerOptions": options, "files": ["compat.mts"]}, f)
-    r = run([TSC, "-p", proj, "--pretty", "false"], cwd=proj, capture=True)
-    errors = []
-    for line in (r.stdout + r.stderr).splitlines():
-        m = TSC_ERROR.match(line)
-        if m:
-            errors.append([m.group(1), int(m.group(2)), m.group(3)])
-        elif line.startswith(" ") and errors:
-            errors[-1][2] = line.strip()
-        elif line.strip():
-            errors.append(["", 0, line.strip()])
     cut = re.compile("|".join(re.escape(p) for p in {proj + os.sep, proj.replace(os.sep, "/") + "/", "node_modules/"}))
+    targets, _empty = compat_targets(shipped)
+    cache = {}
+    names = [sorted(value_names(shipped, path, cache)) for _label, _old, _new, path in targets]
     broken = {}
-    for path, line, message in errors:
-        name, label = where[line] if path == "compat.mts" and line in where else (cut.sub("", path) or "tsc", "declarations")
-        message = cut.sub("", message)
-        labels, _first = broken.setdefault(name, ([], message if len(message) < 400 else
-                                                  message[:250] + " ... " + message[-100:]))
-        if label not in labels:
-            labels.append(label)
-    if r.returncode and not broken:
-        broken["tsc"] = (["compat.mts"], "exit %d with no error it reports" % r.returncode)
-    return broken, (sum(line.startswith("const ") for line in src), len(targets))
+
+    def check(plan):
+        """tsc over `plan`, {target index: names, MODULE among them}: into
+        `broken`, and {target index: message} for each module that fails."""
+        src, where = [], {}
+        for i, checked in plan.items():
+            label, old, new, _path = targets[i]
+            for side, spec in (("O", old), ("N", new)):
+                src.append("import * as %s%d from '%s';" % (side, i, spec))
+                where[len(src)] = (spec, label, i)
+            for name in checked:
+                if isinstance(name, tuple):
+                    name, omitted = MODULE, " | ".join(json.dumps(n) for n in name)
+                    src.append("const _%d: Omit<typeof O%d, %s> = N%d;" % (i, i, omitted, i))
+                elif name == MODULE:
+                    src.append("const _%d: typeof O%d = N%d;" % (i, i, i))
+                else:
+                    src.append("const _%d_%s: typeof O%d.%s = N%d.%s;" % (i, name, i, name, i, name))
+                where[len(src)] = (name, label, i)
+        with open(os.path.join(proj, "compat.mts"), "w", encoding="utf-8") as f:
+            f.write("\n".join(src) + "\n")
+        r = run([TSC, "-p", proj, "--pretty", "false"], cwd=proj, capture=True)
+        errors = []
+        for line in (r.stdout + r.stderr).splitlines():
+            m = TSC_ERROR.match(line)
+            if m:
+                errors.append([m.group(1), int(m.group(2)), m.group(3)])
+            elif line.startswith(" ") and errors:
+                errors[-1][2] = line.strip()
+            elif line.strip():
+                errors.append(["", 0, line.strip()])
+        modules = {}
+        for path, line, message in errors:
+            name, label, i = (where[line] if path == "compat.mts" and line in where
+                              else (cut.sub("", path) or "tsc", "declarations", None))
+            message = cut.sub("", message)
+            message = message if len(message) < 400 else message[:250] + " ... " + message[-100:]
+            if name == MODULE:
+                modules.setdefault(i, message)
+                continue
+            labels, _first = broken.setdefault(name, ([], message))
+            if label not in labels:
+                labels.append(label)
+        if r.returncode and not errors:
+            broken["tsc"] = (["compat.mts"], "exit %d with no error it reports" % r.returncode)
+        return modules
+
+    failed = check({i: [MODULE] for i in range(len(targets))})
+    if failed:
+        check({i: names[i] for i in failed})
+        named = {}
+        for name, (labels, _first) in broken.items():
+            for label in labels:
+                named.setdefault(label, []).append(name)
+        # A failing name, an accepted one included, must not hide a break in
+        # the rest of its module.
+        rest = check({i: [tuple(sorted(named[targets[i][0]]))] for i in failed if targets[i][0] in named})
+        rest.update((i, message) for i, message in failed.items() if targets[i][0] not in named)
+        for i in sorted(rest):
+            broken.setdefault(MODULE, ([], rest[i]))[0].append(targets[i][0])
+    return broken, (sum(map(len, names)), len(targets))
 
 
 def control_failures(shipped, entries, work):
-    """Two planted breaks, each in a copy of `entries`, that compatibility() must
-    report on the export they were planted in: a required member in the options
+    """Two planted breaks, each in a copy of `entries`, that the check must report
+    on the export they were planted in: a required member in the options
     interface a shipped function takes, and a narrowed parameter of a shipped
-    class's method, which only methods_as_properties() exposes."""
+    class's method, which only comparing methods as properties exposes."""
     root = json.loads(shipped["package/package.json"])["exports"]["."]["types"].removeprefix("./")
     exported = value_names(shipped, root, {})
     dts = sorted(e for e in entries if e.endswith(".d.ts"))
@@ -695,7 +804,7 @@ def control_failures(shipped, entries, work):
                         "declarations" % (" and ".join(p[1] for p in plants) or "nothing"))
     for i, (name, what, path, text) in enumerate(plants):
         broken, _checked = compatibility(shipped, {**entries, path: text.encode("utf-8")},
-                                         os.path.join(work, "control-%d" % i), only={name})
+                                         os.path.join(work, "control-%d" % i))
         if name not in broken:
             failures.append("the compatibility check is blind: with %s (%s), it still passes %s"
                             % (what, path.removeprefix("package/"), name))
@@ -768,14 +877,14 @@ def check_package(out_dir, ver, diff_snapshot):
     if not isinstance(exports["."], dict) or manifest.get("main") != exports["."].get("default"):
         failures.append("the packed package.json \"main\" (%r) is not the \".\" default entry"
                         % manifest.get("main"))
+    if not isinstance(exports["."], dict) or manifest.get("types") != exports["."].get("types"):
+        failures.append("the packed package.json \"types\" (%r) is not the \".\" types entry"
+                        % manifest.get("types"))
     # Metro with package exports off reads this field, and otherwise "main".
     native = exports["."].get("react-native") if isinstance(exports["."], dict) else None
     if not isinstance(native, dict) or manifest.get("react-native") != native.get("default"):
         failures.append("the packed package.json \"react-native\" (%r) is not the \".\" react-native entry"
                         % manifest.get("react-native"))
-    types = manifest.get("types")
-    if not types or "package/" + types.removeprefix("./") not in entries:
-        failures.append("the packed package.json \"types\" (%r) is not packed" % types)
     # moduleResolution node10 (TS 5.x's default under module commonjs) ignores "exports":
     # a subpath without this mapping still runs, but its import fails to type-check.
     mapped = (manifest.get("typesVersions") or {}).get("*") or {}
@@ -1159,7 +1268,7 @@ def main():
                         help="pack a library directory with local edits or stray files")
     parser.add_argument("--output", help="pack into this new or empty directory and keep it")
     parser.add_argument("--write-api-snapshot", action="store_true",
-                        help="record the packed declarations in %s" % os.path.relpath(SNAPSHOT, ROOT))
+                        help="record VERSION's published declarations in %s" % os.path.relpath(SNAPSHOT, ROOT))
     parser.add_argument("--install", nargs=2, metavar=("TARBALL", "PROJECT"),
                         help="only install TARBALL into the project directory PROJECT, as the consumer step does")
     args = parser.parse_args()

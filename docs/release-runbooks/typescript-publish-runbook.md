@@ -11,10 +11,11 @@ This is a **per-release** procedure. The package version is locked to the repo `
 
 ## What ships
 
-One package publishes: `ta_codegen/output/ts/library/`, with four entry points: `ta-lib`,
-`ta-lib/js`, `ta-lib/abstract` and `ta-lib/js/abstract`. The tarball holds `package.json`, `README.md`, `LICENSE` and the compiled
-`dist/`; sources and tests stay out. The tooling root, `ta_codegen/output/ts/package.json`, is
-private and never publishes.
+One package publishes: `ta_codegen/output/ts/library/`, with the entry points `ta-lib`,
+`ta-lib/js`, `ta-lib/abstract` and `ta-lib/js/abstract`, and one per function under each of
+`ta-lib/batch/`, `ta-lib/stream/`, `ta-lib/js/batch/` and `ta-lib/js/stream/`. The tarball
+holds `package.json`, `README.md`, `LICENSE` and the compiled `dist/`; sources and tests stay
+out. The tooling root, `ta_codegen/output/ts/package.json`, is private and never publishes.
 
 `generate` writes `library/package.json`, its version included, and copies the root `LICENSE`
 beside it. `library/README.md` is hand-written and ships frozen inside each version.
@@ -138,17 +139,19 @@ publish is registry lag: retry in a minute.
 python3 scripts/ts_package_check.py --write-api-snapshot
 ```
 
-It **rewrites** `ta_codegen/output/ts/PublicAPI.Shipped.txt` from the packed declarations,
-with a first line pinning `ta-lib@<version>` and the registry's sha512 for it, and without the
-`// breaks accepted since the last publish` section. It fails unless that version is on the
+It **rewrites** `ta_codegen/output/ts/PublicAPI.Shipped.txt` from the published tarball of the
+worktree's `VERSION`, fetched from the registry and verified against the registry's sha512,
+with a first line pinning `ta-lib@<version>` and that sha512, and without the
+`// breaks accepted since the last publish` section. It fails when that version is not on the
 registry. Without this, a declaration added since the previous publish can later be dropped
 with no gate failing, and the gate's type check keeps comparing with the previous publish.
 
 Bring the change to dev as a patch, not a copy, so whatever dev changed in the file since the
 release survives: in the worktree, `git add -N` the file and
 `git diff -- ta_codegen/output/ts/PublicAPI.Shipped.txt`, then `git apply --3way` on dev, and
-commit there. Run on dev instead, the script would also record declarations added since the
-release as shipped.
+commit there. Run on dev instead, it writes the same published API while dev's `VERSION` is
+the published one, and fails once dev's is above it; either way it overwrites what dev changed
+in the file.
 
 (TP6) Tag the published commit:
 
