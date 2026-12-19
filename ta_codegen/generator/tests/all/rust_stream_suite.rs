@@ -493,7 +493,8 @@ fn a_sink_frame_decides_only_the_last_bar() {
     }
     let framed = framed_sections();
     let (mut loops, mut windowed) = (0usize, 0usize);
-    for common::Framed { base: name, section: s, out, .. } in &framed {
+    for f in &framed {
+        let (common::Framed { base: name, section: s, .. }, out) = (f, f.out());
         let sink = frame_body(s, &format!("{name}_open_sink_frame"));
         let found = history_loops(&sink);
         assert_eq!(

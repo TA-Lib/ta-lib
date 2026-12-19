@@ -197,7 +197,8 @@ fn a_csharp_sink_frame_decides_only_the_last_bar() {
     }
     let framed = framed_sections();
     let (mut loops, mut carried) = (0usize, 0usize);
-    for common::Framed { base, section: s, out, .. } in &framed {
+    for f in &framed {
+        let (common::Framed { base, section: s, .. }, out) = (f, f.out());
         let sink = body_of(s, &format!("private RetCode {base}OpenSinkFrame("));
         let fill = body_of(s, &format!("private RetCode {base}OpenImpl("));
         let found = common::history_loops(&common::squeezed_lines(&sink));

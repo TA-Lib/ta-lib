@@ -540,17 +540,22 @@ pub struct Framed {
     /// The name its frames are spelled from, in the backend's casing.
     pub base: String,
     pub section: String,
-    /// Its sole output.
-    pub out: String,
+    pub outputs: Vec<String>,
     pub candlestick: bool,
 }
 
 impl Framed {
     pub fn new(func: &ir::FuncDef, base: String, section: String) -> Self {
-        let [out] = &func.outputs[..] else {
-            panic!("{}: a split opener with {} outputs", func.name, func.outputs.len())
+        let outputs = func.outputs.iter().map(|o| o.name.clone()).collect();
+        Framed { base, section, outputs, candlestick: func.is_candlestick() }
+    }
+
+    /// Its sole output, for a check that reads one output's stores.
+    pub fn out(&self) -> &str {
+        let [out] = &self.outputs[..] else {
+            panic!("{}: a split opener with {} outputs", self.base, self.outputs.len())
         };
-        Framed { base, section, out: out.name.clone(), candlestick: func.is_candlestick() }
+        out
     }
 }
 

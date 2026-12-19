@@ -168,7 +168,8 @@ fn a_ts_split_open_internal_calls_its_sink_frame() {
         return;
     }
     let framed = framed_sections();
-    for common::Framed { base: name, section: s, out, .. } in &framed {
+    for f in &framed {
+        let (common::Framed { base: name, section: s, .. }, out) = (f, f.out());
         let sink = format!("\nfunction {name}OpenSinkFrame(");
         let open = body_of(s, &format!("\nfunction {name}OpenImpl("));
         assert!(!s.contains(&format!("{name}OpenFillFrame(")), "{name}: stride 1 runs the strided body, not a frame");
@@ -258,7 +259,8 @@ fn a_ts_sink_frame_decides_only_the_last_bar() {
     }
     let framed = framed_sections();
     let (mut loops, mut carried) = (0usize, 0usize);
-    for common::Framed { base: name, section: s, out, .. } in &framed {
+    for f in &framed {
+        let (common::Framed { base: name, section: s, .. }, out) = (f, f.out());
         let sink = body_of(s, &format!("\nfunction {name}OpenSinkFrame("));
         let fill = body_of(s, &format!("\nfunction {name}OpenImpl("));
         let found = common::history_loops(&fma_sites_as_calls(&sink));
