@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, acLookbackPositional, acOptionsOf } from '../shared/ac.ts';
 import type { AcOptions, AcResult, acLookback } from '../shared/ac.ts';
 
@@ -426,14 +426,14 @@ export function ac(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
-  if (inHighSlot !== null) {
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
   const inLowSlot = inputSlot(1, inLow, endIdx + 1);
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
-  if (inLowSlot !== null) {
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }

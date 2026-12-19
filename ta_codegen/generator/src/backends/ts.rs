@@ -577,6 +577,7 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("scratchI32", "../runtime/scratch.ts"),
     ("keepScratch", "../runtime/scratch.ts"),
     ("inputSlot", "../runtime/scratch.ts"),
+    ("INPUT_LOOP_BARS", "../runtime/scratch.ts"),
     ("returnInput", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
     ("clampedStart", "../runtime/checks.ts"),
@@ -1924,12 +1925,12 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             Buffers::Given => {
                 let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
             }
-            // The slot is filled here, not in a shared helper: a loop every function runs sees
-            // every kind of array and its element loads stop being specialised.
+            // The short copy is a loop here, not in a shared helper: a loop every function
+            // runs sees every kind of array and its element loads stop being specialised.
             Buffers::Optional => {
                 let _ = writeln!(
                     b,
-                    "  const {0}Slot = inputSlot({k}, {0}, endIdx + 1);\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
+                    "  const {0}Slot = inputSlot({k}, {0}, endIdx + 1);\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null && endIdx < INPUT_LOOP_BARS) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
                     i.name
                 );
             }

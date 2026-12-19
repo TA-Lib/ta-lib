@@ -25,7 +25,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, psoLookbackPositional, psoOptionsOf } from '../shared/pso.ts';
 import type { PsoOptions, PsoResult, psoLookback } from '../shared/pso.ts';
@@ -650,21 +650,21 @@ export function pso(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
-  if (inHighSlot !== null) {
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
   const inLowSlot = inputSlot(1, inLow, endIdx + 1);
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
-  if (inLowSlot !== null) {
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
   const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
-  if (inCloseSlot !== null) {
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }

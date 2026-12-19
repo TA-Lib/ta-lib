@@ -24,7 +24,7 @@ import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { cdlgapsidesidewhiteLookbackPositional, cdlgapsidesidewhiteOptionsOf } from '../shared/cdlgapsidesidewhite.ts';
 import type { CdlgapsidesidewhiteOptions, CdlgapsidesidewhiteResult, cdlgapsidesidewhiteLookback } from '../shared/cdlgapsidesidewhite.ts';
 
@@ -317,28 +317,28 @@ export function cdlgapsidesidewhite(prices: { open: ArrayLike<number>; high: Arr
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
   const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
-  if (inOpenSlot !== null) {
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inOpenSlot[i] = inOpen[i];
     }
   }
   const inHighSlot = inputSlot(1, inHigh, endIdx + 1);
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
-  if (inHighSlot !== null) {
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
   const inLowSlot = inputSlot(2, inLow, endIdx + 1);
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
-  if (inLowSlot !== null) {
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
   const inCloseSlot = inputSlot(3, inClose, endIdx + 1);
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
-  if (inCloseSlot !== null) {
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }

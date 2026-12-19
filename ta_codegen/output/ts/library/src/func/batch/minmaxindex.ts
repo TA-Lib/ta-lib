@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minmaxindexLookbackPositional, minmaxindexOptionsOf } from '../shared/minmaxindex.ts';
 import type { MinmaxindexOptions, MinmaxindexResult, minmaxindexLookback } from '../shared/minmaxindex.ts';
 
@@ -296,7 +296,7 @@ export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOption
   const outMaxIdx = outMaxIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxIdxArg;
   const inRealSlot = inputSlot(0, inReal, endIdx + 1);
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
-  if (inRealSlot !== null) {
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inRealSlot[i] = inReal[i];
     }

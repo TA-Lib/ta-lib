@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, supertrendLookbackPositional, supertrendOptionsOf } from '../shared/supertrend.ts';
 import type { SupertrendOptions, SupertrendResult, supertrendLookback } from '../shared/supertrend.ts';
 
@@ -471,21 +471,21 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
   const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
-  if (inHighSlot !== null) {
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
   const inLowSlot = inputSlot(1, inLow, endIdx + 1);
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
-  if (inLowSlot !== null) {
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
   const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
-  if (inCloseSlot !== null) {
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }

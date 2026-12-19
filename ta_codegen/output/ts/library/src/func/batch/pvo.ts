@@ -30,7 +30,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
@@ -673,7 +673,7 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
-  if (inVolumeSlot !== null) {
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inVolumeSlot[i] = inVolume[i];
     }

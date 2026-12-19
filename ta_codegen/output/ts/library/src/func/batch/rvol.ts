@@ -23,7 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, rvolLookbackPositional, rvolOptionsOf } from '../shared/rvol.ts';
 import type { RvolOptions, RvolResult, rvolLookback } from '../shared/rvol.ts';
 
@@ -274,7 +274,7 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
-  if (inVolumeSlot !== null) {
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inVolumeSlot[i] = inVolume[i];
     }

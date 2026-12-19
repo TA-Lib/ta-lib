@@ -21,7 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, smaLookbackPositional, smaOptionsOf } from '../shared/sma.ts';
 import type { SmaOptions, SmaResult, smaLookback } from '../shared/sma.ts';
 
@@ -238,7 +238,7 @@ export function sma(real: ArrayLike<number>, options?: SmaOptions): SmaResult {
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealSlot = inputSlot(0, inReal, endIdx + 1);
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
-  if (inRealSlot !== null) {
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inRealSlot[i] = inReal[i];
     }

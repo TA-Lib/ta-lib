@@ -21,7 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { pviLookbackPositional, pviOptionsOf } from '../shared/pvi.ts';
 import type { PviOptions, PviResult, pviLookback } from '../shared/pvi.ts';
 
@@ -238,14 +238,14 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inCloseSlot = inputSlot(0, inClose, endIdx + 1);
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
-  if (inCloseSlot !== null) {
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }
   }
   const inVolumeSlot = inputSlot(1, inVolume, endIdx + 1);
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
-  if (inVolumeSlot !== null) {
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inVolumeSlot[i] = inVolume[i];
     }

@@ -33,7 +33,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, keepScratch, returnInput, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, mavpLookbackPositional, mavpOptionsOf } from '../shared/mavp.ts';
@@ -492,14 +492,14 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealSlot = inputSlot(0, inReal, endIdx + 1);
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
-  if (inRealSlot !== null) {
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inRealSlot[i] = inReal[i];
     }
   }
   const inPeriodsSlot = inputSlot(1, inPeriods, endIdx + 1);
   const inPeriodsF64 = inPeriodsSlot === null ? float64(inPeriods) : inPeriodsSlot;
-  if (inPeriodsSlot !== null) {
+  if (inPeriodsSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inPeriodsSlot[i] = inPeriods[i];
     }

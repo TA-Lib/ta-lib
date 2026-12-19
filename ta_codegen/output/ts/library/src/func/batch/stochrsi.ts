@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { rsiLookbackPositional } from '../shared/rsi.ts';
 import { rsiPositional } from '../batch/rsi.ts';
 import { stochfLookbackPositional } from '../shared/stochf.ts';
@@ -345,7 +345,7 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
   const inRealSlot = inputSlot(0, inReal, endIdx + 1);
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
-  if (inRealSlot !== null) {
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inRealSlot[i] = inReal[i];
     }

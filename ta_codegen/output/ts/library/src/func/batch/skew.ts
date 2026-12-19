@@ -21,7 +21,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, skewLookbackPositional, skewOptionsOf } from '../shared/skew.ts';
 import type { SkewOptions, SkewResult, skewLookback } from '../shared/skew.ts';
 
@@ -393,7 +393,7 @@ export function skew(real: ArrayLike<number>, options?: SkewOptions): SkewResult
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealSlot = inputSlot(0, inReal, endIdx + 1);
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
-  if (inRealSlot !== null) {
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inRealSlot[i] = inReal[i];
     }

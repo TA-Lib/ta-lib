@@ -19,7 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, qstickLookbackPositional, qstickOptionsOf } from '../shared/qstick.ts';
 import type { QstickOptions, QstickResult, qstickLookback } from '../shared/qstick.ts';
 
@@ -274,14 +274,14 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
   const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
-  if (inOpenSlot !== null) {
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inOpenSlot[i] = inOpen[i];
     }
   }
   const inCloseSlot = inputSlot(1, inClose, endIdx + 1);
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
-  if (inCloseSlot !== null) {
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }

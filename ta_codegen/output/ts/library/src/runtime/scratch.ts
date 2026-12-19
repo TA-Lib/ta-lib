@@ -47,20 +47,41 @@ const inputSlots: (Float64Array | null)[] = new Array<Float64Array | null>(INPUT
 const ARRAY_VALUES = Array.prototype[Symbol.iterator];
 
 /**
- * @internal Slot `k`'s array, for a public batch call to copy the first `bars`
- * values of input `array` into by index, or null when the call converts
- * `array` whole: `Float64Array.from` iterates, and only an array left with its
- * own iterator is sure to give its indices. The array arrives dirty, so the
- * body reads no bar past the ones copied. The copy can run caller code that
- * calls back in, so the slot stays empty until {@link returnInput}.
+ * @internal The most bars a public batch call copies into its slot itself, by
+ * index; past it {@link inputSlot} has filled the slot with `set`. A loop in
+ * the call beats `set` on a short input, and loses to it on a long one.
+ */
+export const INPUT_LOOP_BARS = 64;
+
+/**
+ * @internal Slot `k`'s array for the first `bars` values of input `array` of a
+ * public batch call, or null when the call converts `array` whole:
+ * `Float64Array.from` iterates, and only an array left with its own iterator
+ * is sure to give its indices. The array arrives dirty, so the body reads no
+ * bar past the ones copied, and a `set` that left the last bar unwritten gives
+ * the slot up: `length` can answer `set` less than it answered the call. The
+ * copy can run caller code that calls back in, so the slot stays empty until
+ * {@link returnInput}.
  */
 export function inputSlot(k: number, array: ArrayLike<number>, bars: number): Float64Array | null {
   if (bars > SCRATCH_MAX || !Array.isArray(array) || array[Symbol.iterator] !== ARRAY_VALUES) {
     return null;
   }
-  const buf = inputSlots[k];
+  const whole = bars > INPUT_LOOP_BARS;
+  if (whole && array.length > SCRATCH_MAX) {
+    return null;
+  }
+  const buf = inputSlots[k] ?? new Float64Array(SCRATCH_MAX);
   inputSlots[k] = null;
-  return buf ?? new Float64Array(SCRATCH_MAX);
+  if (whole) {
+    buf[bars - 1] = NaN;
+    buf.set(array);
+    if (buf[bars - 1] !== buf[bars - 1]) {
+      inputSlots[k] = buf;
+      return null;
+    }
+  }
+  return buf;
 }
 
 /** @internal Gives slot `k` back what {@link inputSlot} answered. */
