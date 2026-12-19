@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { rsiLookbackPositional } from '../shared/rsi.ts';
 import { rsiPositional } from '../batch/rsi.ts';
 import { stochfLookbackPositional } from '../shared/stochf.ts';
@@ -293,11 +293,11 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inRealF64 = float64(inReal);
-  if (outFastKArg !== undefined && overlapsPartly(outFastK, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outFastKArg !== undefined && inRealF64 === inReal && overlapsPartly(outFastK, inRealF64)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'real');
   }
-  if (outFastDArg !== undefined && overlapsPartly(outFastD, inRealF64)) {
+  if (outFastDArg !== undefined && inRealF64 === inReal && overlapsPartly(outFastD, inRealF64)) {
     throw sharedMemory('STOCHRSI', 'outFastD', 'real');
   }
   if (outFastKArg !== undefined && outFastDArg !== undefined && overlaps(outFastK, outFastD)) {
@@ -306,6 +306,7 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = stochrsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHRSI', retCode);
   }

@@ -23,6 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { cdl3outsideLookbackPositional, cdl3outsideOptionsOf } from '../shared/cdl3outside.ts';
 import type { Cdl3outsideOptions, Cdl3outsideResult, cdl3outsideLookback } from '../shared/cdl3outside.ts';
 
@@ -231,25 +232,29 @@ export function cdl3outside(prices: { open: ArrayLike<number>; high: ArrayLike<n
     requireOutput('CDL3OUTSIDE', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+  const inOpenF64 = batchInput(0, inOpen);
+  const inHighF64 = batchInput(1, inHigh);
+  const inLowF64 = batchInput(2, inLow);
+  const inCloseF64 = batchInput(3, inClose);
+  if (outIntegerArg !== undefined && inOpenF64 === inOpen && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDL3OUTSIDE', 'outInteger', 'prices.open');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && inHighF64 === inHigh && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDL3OUTSIDE', 'outInteger', 'prices.high');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && inLowF64 === inLow && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDL3OUTSIDE', 'outInteger', 'prices.low');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && inCloseF64 === inClose && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDL3OUTSIDE', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cdl3outsideImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inOpenF64, inOpen);
+  returnInput(1, inHighF64, inHigh);
+  returnInput(2, inLowF64, inLow);
+  returnInput(3, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CDL3OUTSIDE', retCode);
   }

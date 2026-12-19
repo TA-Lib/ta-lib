@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, aroonLookbackPositional, aroonOptionsOf } from '../shared/aroon.ts';
 import type { AroonOptions, AroonResult, aroonLookback } from '../shared/aroon.ts';
 
@@ -281,18 +282,18 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outAroonDown = outAroonDownArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonDownArg;
   const outAroonUp = outAroonUpArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonUpArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outAroonDownArg !== undefined && overlapsPartly(outAroonDown, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outAroonDownArg !== undefined && inHighF64 === inHigh && overlapsPartly(outAroonDown, inHighF64)) {
     throw sharedMemory('AROON', 'outAroonDown', 'prices.high');
   }
-  if (outAroonDownArg !== undefined && overlapsPartly(outAroonDown, inLowF64)) {
+  if (outAroonDownArg !== undefined && inLowF64 === inLow && overlapsPartly(outAroonDown, inLowF64)) {
     throw sharedMemory('AROON', 'outAroonDown', 'prices.low');
   }
-  if (outAroonUpArg !== undefined && overlapsPartly(outAroonUp, inHighF64)) {
+  if (outAroonUpArg !== undefined && inHighF64 === inHigh && overlapsPartly(outAroonUp, inHighF64)) {
     throw sharedMemory('AROON', 'outAroonUp', 'prices.high');
   }
-  if (outAroonUpArg !== undefined && overlapsPartly(outAroonUp, inLowF64)) {
+  if (outAroonUpArg !== undefined && inLowF64 === inLow && overlapsPartly(outAroonUp, inLowF64)) {
     throw sharedMemory('AROON', 'outAroonUp', 'prices.low');
   }
   if (outAroonDownArg !== undefined && outAroonUpArg !== undefined && overlaps(outAroonDown, outAroonUp)) {
@@ -301,6 +302,8 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = aroonImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AROON', retCode);
   }

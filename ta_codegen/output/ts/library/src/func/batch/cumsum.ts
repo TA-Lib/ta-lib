@@ -19,6 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { cumsumLookbackPositional, cumsumOptionsOf } from '../shared/cumsum.ts';
 import type { CumsumOptions, CumsumResult, cumsumLookback } from '../shared/cumsum.ts';
 
@@ -168,13 +169,14 @@ export function cumsum(real: ArrayLike<number>, options?: CumsumOptions): Cumsum
     requireOutput('CUMSUM', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('CUMSUM', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cumsumImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CUMSUM', retCode);
   }

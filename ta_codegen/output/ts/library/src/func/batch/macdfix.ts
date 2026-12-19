@@ -27,6 +27,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, macdfixLookbackPositional, macdfixOptionsOf } from '../shared/macdfix.ts';
 import type { MacdfixOptions, MacdfixResult, macdfixLookback } from '../shared/macdfix.ts';
@@ -550,14 +551,14 @@ export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): Macd
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
   const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
   const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
-  const inRealF64 = float64(inReal);
-  if (outMACDArg !== undefined && overlapsPartly(outMACD, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outMACDArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACD, inRealF64)) {
     throw sharedMemory('MACDFIX', 'outMacd', 'real');
   }
-  if (outMACDSignalArg !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
+  if (outMACDSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDSignal, inRealF64)) {
     throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
   }
-  if (outMACDHistArg !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
+  if (outMACDHistArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDHist, inRealF64)) {
     throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
   }
   if (outMACDArg !== undefined && outMACDSignalArg !== undefined && overlaps(outMACD, outMACDSignal)) {
@@ -572,6 +573,7 @@ export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): Macd
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = macdfixImpl(core, startIdx, endIdx, inRealF64, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDFIX', retCode);
   }

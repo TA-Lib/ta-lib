@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
@@ -355,24 +355,24 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;
   const outTeeth = outTeethArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTeethArg;
   const outLips = outLipsArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLipsArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outJawArg !== undefined && overlapsPartly(outJaw, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outJawArg !== undefined && inHighF64 === inHigh && overlapsPartly(outJaw, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
   }
-  if (outJawArg !== undefined && overlapsPartly(outJaw, inLowF64)) {
+  if (outJawArg !== undefined && inLowF64 === inLow && overlapsPartly(outJaw, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
   }
-  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inHighF64)) {
+  if (outTeethArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTeeth, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
   }
-  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inLowF64)) {
+  if (outTeethArg !== undefined && inLowF64 === inLow && overlapsPartly(outTeeth, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
   }
-  if (outLipsArg !== undefined && overlapsPartly(outLips, inHighF64)) {
+  if (outLipsArg !== undefined && inHighF64 === inHigh && overlapsPartly(outLips, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
   }
-  if (outLipsArg !== undefined && overlapsPartly(outLips, inLowF64)) {
+  if (outLipsArg !== undefined && inLowF64 === inLow && overlapsPartly(outLips, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
   }
   if (outJawArg !== undefined && outTeethArg !== undefined && overlaps(outJaw, outTeeth)) {
@@ -387,6 +387,8 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ALLIGATOR', retCode);
   }

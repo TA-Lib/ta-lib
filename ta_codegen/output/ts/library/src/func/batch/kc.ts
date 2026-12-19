@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { atrPositional } from '../batch/atr.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { emaPositional } from '../batch/ema.ts';
@@ -355,34 +355,34 @@ export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
     throw sharedMemory('KC', 'outUpperBand', 'prices.high');
   }
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealUpperBand, inLowF64)) {
     throw sharedMemory('KC', 'outUpperBand', 'prices.low');
   }
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+  if (outRealUpperBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealUpperBand, inCloseF64)) {
     throw sharedMemory('KC', 'outUpperBand', 'prices.close');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealMiddleBand, inHighF64)) {
     throw sharedMemory('KC', 'outMiddleBand', 'prices.high');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealMiddleBand, inLowF64)) {
     throw sharedMemory('KC', 'outMiddleBand', 'prices.low');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+  if (outRealMiddleBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealMiddleBand, inCloseF64)) {
     throw sharedMemory('KC', 'outMiddleBand', 'prices.close');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLowerBand, inHighF64)) {
     throw sharedMemory('KC', 'outLowerBand', 'prices.high');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLowerBand, inLowF64)) {
     throw sharedMemory('KC', 'outLowerBand', 'prices.low');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+  if (outRealLowerBandArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealLowerBand, inCloseF64)) {
     throw sharedMemory('KC', 'outLowerBand', 'prices.close');
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
@@ -397,6 +397,9 @@ export function kc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kcImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KC', retCode);
   }

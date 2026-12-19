@@ -19,6 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, qstickLookbackPositional, qstickOptionsOf } from '../shared/qstick.ts';
 import type { QstickOptions, QstickResult, qstickLookback } from '../shared/qstick.ts';
 
@@ -233,17 +234,19 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
     requireOutput('QSTICK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = float64(inOpen);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  const inOpenF64 = batchInput(0, inOpen);
+  const inCloseF64 = batchInput(1, inClose);
+  if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('QSTICK', 'outReal', 'prices.open');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('QSTICK', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inOpenF64, inOpen);
+  returnInput(1, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('QSTICK', retCode);
   }

@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { midpricePositional } from '../batch/midprice.ts';
 import { PARAM_RANGES, ichimokuLookbackPositional, ichimokuOptionsOf } from '../shared/ichimoku.ts';
@@ -341,30 +341,30 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   const outKijunSen = outKijunSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKijunSenArg;
   const outSenkouSpanA = outSenkouSpanAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanAArg;
   const outSenkouSpanB = outSenkouSpanBArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanBArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outTenkanSenArg !== undefined && overlapsPartly(outTenkanSen, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outTenkanSenArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTenkanSen, inHighF64)) {
     throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
   }
-  if (outTenkanSenArg !== undefined && overlapsPartly(outTenkanSen, inLowF64)) {
+  if (outTenkanSenArg !== undefined && inLowF64 === inLow && overlapsPartly(outTenkanSen, inLowF64)) {
     throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.low');
   }
-  if (outKijunSenArg !== undefined && overlapsPartly(outKijunSen, inHighF64)) {
+  if (outKijunSenArg !== undefined && inHighF64 === inHigh && overlapsPartly(outKijunSen, inHighF64)) {
     throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.high');
   }
-  if (outKijunSenArg !== undefined && overlapsPartly(outKijunSen, inLowF64)) {
+  if (outKijunSenArg !== undefined && inLowF64 === inLow && overlapsPartly(outKijunSen, inLowF64)) {
     throw sharedMemory('ICHIMOKU', 'outKijunSen', 'prices.low');
   }
-  if (outSenkouSpanAArg !== undefined && overlapsPartly(outSenkouSpanA, inHighF64)) {
+  if (outSenkouSpanAArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSenkouSpanA, inHighF64)) {
     throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.high');
   }
-  if (outSenkouSpanAArg !== undefined && overlapsPartly(outSenkouSpanA, inLowF64)) {
+  if (outSenkouSpanAArg !== undefined && inLowF64 === inLow && overlapsPartly(outSenkouSpanA, inLowF64)) {
     throw sharedMemory('ICHIMOKU', 'outSenkouSpanA', 'prices.low');
   }
-  if (outSenkouSpanBArg !== undefined && overlapsPartly(outSenkouSpanB, inHighF64)) {
+  if (outSenkouSpanBArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSenkouSpanB, inHighF64)) {
     throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.high');
   }
-  if (outSenkouSpanBArg !== undefined && overlapsPartly(outSenkouSpanB, inLowF64)) {
+  if (outSenkouSpanBArg !== undefined && inLowF64 === inLow && overlapsPartly(outSenkouSpanB, inLowF64)) {
     throw sharedMemory('ICHIMOKU', 'outSenkouSpanB', 'prices.low');
   }
   if (outTenkanSenArg !== undefined && outKijunSenArg !== undefined && overlaps(outTenkanSen, outKijunSen)) {
@@ -388,6 +388,8 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ICHIMOKU', retCode);
   }

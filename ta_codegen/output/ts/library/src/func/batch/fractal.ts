@@ -21,6 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, fractalLookbackPositional, fractalOptionsOf } from '../shared/fractal.ts';
 import type { FractalOptions, FractalResult, fractalLookback } from '../shared/fractal.ts';
 
@@ -284,18 +285,18 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   }
   const outSwingHigh = outSwingHighArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingHighArg;
   const outSwingLow = outSwingLowArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingLowArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outSwingHighArg !== undefined && inHighF64 === inHigh && overlaps(outSwingHigh, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.high');
   }
-  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inLowF64)) {
+  if (outSwingHighArg !== undefined && inLowF64 === inLow && overlaps(outSwingHigh, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.low');
   }
-  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inHighF64)) {
+  if (outSwingLowArg !== undefined && inHighF64 === inHigh && overlaps(outSwingLow, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.high');
   }
-  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inLowF64)) {
+  if (outSwingLowArg !== undefined && inLowF64 === inLow && overlaps(outSwingLow, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.low');
   }
   if (outSwingHighArg !== undefined && outSwingLowArg !== undefined && overlaps(outSwingHigh, outSwingLow)) {
@@ -304,6 +305,8 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = fractalImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FRACTAL', retCode);
   }

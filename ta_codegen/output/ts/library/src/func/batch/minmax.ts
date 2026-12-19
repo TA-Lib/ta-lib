@@ -19,6 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minmaxLookbackPositional, minmaxOptionsOf } from '../shared/minmax.ts';
 import type { MinmaxOptions, MinmaxResult, minmaxLookback } from '../shared/minmax.ts';
 
@@ -375,11 +376,11 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   }
   const outMin = outMinArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinArg;
   const outMax = outMaxArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxArg;
-  const inRealF64 = float64(inReal);
-  if (outMinArg !== undefined && overlapsPartly(outMin, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outMinArg !== undefined && inRealF64 === inReal && overlapsPartly(outMin, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMin', 'real');
   }
-  if (outMaxArg !== undefined && overlapsPartly(outMax, inRealF64)) {
+  if (outMaxArg !== undefined && inRealF64 === inReal && overlapsPartly(outMax, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMax', 'real');
   }
   if (outMinArg !== undefined && outMaxArg !== undefined && overlaps(outMin, outMax)) {
@@ -388,6 +389,7 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = minmaxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAX', retCode);
   }

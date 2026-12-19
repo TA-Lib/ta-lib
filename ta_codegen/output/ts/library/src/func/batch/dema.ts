@@ -27,6 +27,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, demaLookbackPositional, demaOptionsOf } from '../shared/dema.ts';
 import type { DemaOptions, DemaResult, demaLookback } from '../shared/dema.ts';
@@ -416,13 +417,14 @@ export function dema(real: ArrayLike<number>, options?: DemaOptions): DemaResult
     requireOutput('DEMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('DEMA', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = demaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DEMA', retCode);
   }

@@ -23,6 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, cmfLookbackPositional, cmfOptionsOf } from '../shared/cmf.ts';
 import type { CmfOptions, CmfResult, cmfLookback } from '../shared/cmf.ts';
 
@@ -380,25 +381,29 @@ export function cmf(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireOutput('CMF', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  const inVolumeF64 = batchInput(3, inVolume);
+  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.high');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.low');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.close');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cmfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
+  returnInput(3, inVolumeF64, inVolume);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CMF', retCode);
   }

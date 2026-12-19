@@ -32,6 +32,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { htTrendmodeLookbackPositional, htTrendmodeOptionsOf } from '../shared/htTrendmode.ts';
 import type { HtTrendmodeOptions, HtTrendmodeResult, htTrendmodeLookback } from '../shared/htTrendmode.ts';
 
@@ -771,13 +772,14 @@ export function htTrendmode(real: ArrayLike<number>, options?: HtTrendmodeOption
     requireOutput('HT_TRENDMODE', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inRealF64 = float64(inReal);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outIntegerArg !== undefined && inRealF64 === inReal && overlaps(outInteger, inRealF64)) {
     throw sharedMemory('HT_TRENDMODE', 'outInteger', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = htTrendmodeImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_TRENDMODE', retCode);
   }

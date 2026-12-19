@@ -38,6 +38,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, stochfLookbackPositional, stochfOptionsOf } from '../shared/stochf.ts';
@@ -439,25 +440,25 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outFastKArg !== undefined && overlapsPartly(outFastK, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outFastKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFastK, inHighF64)) {
     throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
   }
-  if (outFastKArg !== undefined && overlapsPartly(outFastK, inLowF64)) {
+  if (outFastKArg !== undefined && inLowF64 === inLow && overlapsPartly(outFastK, inLowF64)) {
     throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
   }
-  if (outFastKArg !== undefined && overlapsPartly(outFastK, inCloseF64)) {
+  if (outFastKArg !== undefined && inCloseF64 === inClose && overlapsPartly(outFastK, inCloseF64)) {
     throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
   }
-  if (outFastDArg !== undefined && overlapsPartly(outFastD, inHighF64)) {
+  if (outFastDArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFastD, inHighF64)) {
     throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
   }
-  if (outFastDArg !== undefined && overlapsPartly(outFastD, inLowF64)) {
+  if (outFastDArg !== undefined && inLowF64 === inLow && overlapsPartly(outFastD, inLowF64)) {
     throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
   }
-  if (outFastDArg !== undefined && overlapsPartly(outFastD, inCloseF64)) {
+  if (outFastDArg !== undefined && inCloseF64 === inClose && overlapsPartly(outFastD, inCloseF64)) {
     throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
   }
   if (outFastKArg !== undefined && outFastDArg !== undefined && overlaps(outFastK, outFastD)) {
@@ -466,6 +467,9 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = stochfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHF', retCode);
   }

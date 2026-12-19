@@ -23,6 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
 import type { ZlemaOptions, ZlemaResult, zlemaLookback } from '../shared/zlema.ts';
 
@@ -304,13 +305,14 @@ export function zlema(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaRes
     requireOutput('ZLEMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('ZLEMA', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = zlemaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ZLEMA', retCode);
   }

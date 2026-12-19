@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, zigzagLookbackPositional, zigzagOptionsOf } from '../shared/zigzag.ts';
 import type { ZigzagOptions, ZigzagResult, zigzagLookback } from '../shared/zigzag.ts';
 
@@ -358,24 +359,24 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outZigZag = outZigZagArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outZigZagArg;
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
   const outPivotIdx = outPivotIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outPivotIdxArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outZigZagArg !== undefined && inHighF64 === inHigh && overlapsPartly(outZigZag, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
   }
-  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inLowF64)) {
+  if (outZigZagArg !== undefined && inLowF64 === inLow && overlapsPartly(outZigZag, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inHighF64)) {
+  if (outTrendArg !== undefined && inHighF64 === inHigh && overlaps(outTrend, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.high');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inLowF64)) {
+  if (outTrendArg !== undefined && inLowF64 === inLow && overlaps(outTrend, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.low');
   }
-  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inHighF64)) {
+  if (outPivotIdxArg !== undefined && inHighF64 === inHigh && overlaps(outPivotIdx, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.high');
   }
-  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inLowF64)) {
+  if (outPivotIdxArg !== undefined && inLowF64 === inLow && overlaps(outPivotIdx, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.low');
   }
   if (outZigZagArg !== undefined && outTrendArg !== undefined && overlaps(outZigZag, outTrend)) {
@@ -390,6 +391,8 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = zigzagImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ZIGZAG', retCode);
   }

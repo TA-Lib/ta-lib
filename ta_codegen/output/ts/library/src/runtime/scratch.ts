@@ -13,6 +13,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 MF,CC  First Version
+ *  121926 MF,CC  Batch inputs converted into slots (#741).
  */
 
 /** Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
@@ -36,4 +37,41 @@ export function scratchI32(pooled: Int32Array | null, n: number): Int32Array {
 /** @internal What a slot keeps once `buf` is freed: the longer of the two, up to {@link SCRATCH_MAX}. */
 export function keepScratch<T extends Float64Array | Int32Array>(pooled: T | null, buf: T): T | null {
   return buf.length <= SCRATCH_MAX && (pooled === null || pooled.length < buf.length) ? buf : pooled;
+}
+
+/** @internal Inputs a batch call converts through a slot; the generator refuses a function with more. */
+export const INPUT_SLOTS = 8;
+
+const inputSlots: (Float64Array | null)[] = new Array<Float64Array | null>(INPUT_SLOTS).fill(null);
+
+/**
+ * @internal Input `k` of a public batch call as the body reads it. A
+ * `Float64Array` is read in place, so an input that is also an output stays
+ * one. Any other form is copied once, which applies ToNumber to every element:
+ * into slot `k`'s array when that holds it, so the copy is dirty past the
+ * input's length and the body never reads its `.length`. The copy can run
+ * caller code that calls back in, so the slot stays empty until
+ * {@link returnInput}.
+ */
+export function batchInput(k: number, array: ArrayLike<number>): Float64Array {
+  if (array instanceof Float64Array) {
+    return array;
+  }
+  if (!(array.length <= SCRATCH_MAX)) {
+    return Float64Array.from(array);
+  }
+  let buf = inputSlots[k];
+  inputSlots[k] = null;
+  if (buf === null) {
+    buf = new Float64Array(SCRATCH_MAX);
+  }
+  buf.set(array);
+  return buf;
+}
+
+/** @internal Gives slot `k` back the array {@link batchInput} took from it; `buf` may be anything that call returned. */
+export function returnInput(k: number, buf: Float64Array, array: ArrayLike<number>): void {
+  if (buf !== array && buf.length === SCRATCH_MAX) {
+    inputSlots[k] = buf;
+  }
 }

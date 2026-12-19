@@ -24,6 +24,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { obvLookbackPositional, obvOptionsOf } from '../shared/obv.ts';
 import type { ObvOptions, ObvResult, obvLookback } from '../shared/obv.ts';
 
@@ -169,17 +170,19 @@ export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> 
     requireOutput('OBV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  const inVolumeF64 = batchInput(1, inVolume);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('OBV', 'outReal', 'real');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('OBV', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = obvImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
+  returnInput(1, inVolumeF64, inVolume);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('OBV', retCode);
   }

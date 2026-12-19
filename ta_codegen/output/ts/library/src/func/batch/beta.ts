@@ -31,6 +31,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, betaLookbackPositional, betaOptionsOf } from '../shared/beta.ts';
 import type { BetaOptions, BetaResult, betaLookback } from '../shared/beta.ts';
 
@@ -511,17 +512,19 @@ export function beta(real0: ArrayLike<number>, real1: ArrayLike<number>, options
     requireOutput('BETA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inReal0F64 = float64(inReal0);
-  const inReal1F64 = float64(inReal1);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal0F64)) {
+  const inReal0F64 = batchInput(0, inReal0);
+  const inReal1F64 = batchInput(1, inReal1);
+  if (outRealArg !== undefined && inReal0F64 === inReal0 && overlapsPartly(outReal, inReal0F64)) {
     throw sharedMemory('BETA', 'outReal', 'real0');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal1F64)) {
+  if (outRealArg !== undefined && inReal1F64 === inReal1 && overlapsPartly(outReal, inReal1F64)) {
     throw sharedMemory('BETA', 'outReal', 'real1');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = betaImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inReal0F64, inReal0);
+  returnInput(1, inReal1F64, inReal1);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BETA', retCode);
   }

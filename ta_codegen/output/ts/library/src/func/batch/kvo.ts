@@ -23,6 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, kvoLookbackPositional, kvoOptionsOf } from '../shared/kvo.ts';
 import type { KvoOptions, KvoResult, kvoLookback } from '../shared/kvo.ts';
 
@@ -524,32 +525,32 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outKVO = outKVOArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOArg;
   const outKVOSignal = outKVOSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOSignalArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  const inVolumeF64 = float64(inVolume);
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  const inVolumeF64 = batchInput(3, inVolume);
+  if (outKVOArg !== undefined && inHighF64 === inHigh && overlapsPartly(outKVO, inHighF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.high');
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inLowF64)) {
+  if (outKVOArg !== undefined && inLowF64 === inLow && overlapsPartly(outKVO, inLowF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.low');
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inCloseF64)) {
+  if (outKVOArg !== undefined && inCloseF64 === inClose && overlapsPartly(outKVO, inCloseF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.close');
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inVolumeF64)) {
+  if (outKVOArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outKVO, inVolumeF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.volume');
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inHighF64)) {
+  if (outKVOSignalArg !== undefined && inHighF64 === inHigh && overlapsPartly(outKVOSignal, inHighF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inLowF64)) {
+  if (outKVOSignalArg !== undefined && inLowF64 === inLow && overlapsPartly(outKVOSignal, inLowF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inCloseF64)) {
+  if (outKVOSignalArg !== undefined && inCloseF64 === inClose && overlapsPartly(outKVOSignal, inCloseF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inVolumeF64)) {
+  if (outKVOSignalArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outKVOSignal, inVolumeF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
   }
   if (outKVOArg !== undefined && outKVOSignalArg !== undefined && overlaps(outKVO, outKVOSignal)) {
@@ -558,6 +559,10 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kvoImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
+  returnInput(3, inVolumeF64, inVolume);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KVO', retCode);
   }

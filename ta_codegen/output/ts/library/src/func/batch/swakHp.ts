@@ -24,6 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, swakHpLookbackPositional, swakHpOptionsOf } from '../shared/swakHp.ts';
 import type { SwakHpOptions, SwakHpResult, swakHpLookback } from '../shared/swakHp.ts';
 
@@ -242,13 +243,14 @@ export function swakHp(real: ArrayLike<number>, options?: SwakHpOptions): SwakHp
     requireOutput('SWAK_HP', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('SWAK_HP', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = swakHpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SWAK_HP', retCode);
   }

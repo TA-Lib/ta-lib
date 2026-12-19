@@ -23,6 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, mamaLookbackPositional, mamaOptionsOf } from '../shared/mama.ts';
 import type { MamaOptions, MamaResult, mamaLookback } from '../shared/mama.ts';
 
@@ -703,11 +704,11 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   }
   const outMAMA = outMAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMAMAArg;
   const outFAMA = outFAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFAMAArg;
-  const inRealF64 = float64(inReal);
-  if (outMAMAArg !== undefined && overlapsPartly(outMAMA, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outMAMAArg !== undefined && inRealF64 === inReal && overlapsPartly(outMAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outMama', 'real');
   }
-  if (outFAMAArg !== undefined && overlapsPartly(outFAMA, inRealF64)) {
+  if (outFAMAArg !== undefined && inRealF64 === inReal && overlapsPartly(outFAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outFama', 'real');
   }
   if (outMAMAArg !== undefined && outFAMAArg !== undefined && overlaps(outMAMA, outFAMA)) {
@@ -716,6 +717,7 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);
   }

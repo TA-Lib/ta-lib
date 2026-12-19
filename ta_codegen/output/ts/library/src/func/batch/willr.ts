@@ -26,6 +26,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, willrLookbackPositional, willrOptionsOf } from '../shared/willr.ts';
 import type { WillrOptions, WillrResult, willrLookback } from '../shared/willr.ts';
 
@@ -424,21 +425,24 @@ export function willr(prices: { open?: ArrayLike<number> | undefined; high: Arra
     requireOutput('WILLR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('WILLR', 'outReal', 'prices.high');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('WILLR', 'outReal', 'prices.low');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('WILLR', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = willrImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('WILLR', retCode);
   }

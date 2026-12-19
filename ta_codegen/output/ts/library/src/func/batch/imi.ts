@@ -30,6 +30,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, imiLookbackPositional, imiOptionsOf } from '../shared/imi.ts';
 import type { ImiOptions, ImiResult, imiLookback } from '../shared/imi.ts';
 
@@ -208,17 +209,19 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
     requireOutput('IMI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = float64(inOpen);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  const inOpenF64 = batchInput(0, inOpen);
+  const inCloseF64 = batchInput(1, inClose);
+  if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('IMI', 'outReal', 'prices.open');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('IMI', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = imiImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inOpenF64, inOpen);
+  returnInput(1, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('IMI', retCode);
   }

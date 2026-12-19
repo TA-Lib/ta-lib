@@ -21,6 +21,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, ceLookbackPositional, ceOptionsOf } from '../shared/ce.ts';
 import type { CeOptions, CeResult, ceLookback } from '../shared/ce.ts';
 
@@ -496,25 +497,25 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const outRealLong = outRealLongArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLongArg;
   const outRealShort = outRealShortArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealShortArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outRealLongArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLong, inHighF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.high');
   }
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inLowF64)) {
+  if (outRealLongArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLong, inLowF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.low');
   }
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inCloseF64)) {
+  if (outRealLongArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealLong, inCloseF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.close');
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inHighF64)) {
+  if (outRealShortArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealShort, inHighF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.high');
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inLowF64)) {
+  if (outRealShortArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealShort, inLowF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.low');
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inCloseF64)) {
+  if (outRealShortArg !== undefined && inCloseF64 === inClose && overlapsPartly(outRealShort, inCloseF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.close');
   }
   if (outRealLongArg !== undefined && outRealShortArg !== undefined && overlaps(outRealLong, outRealShort)) {
@@ -523,6 +524,9 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CE', retCode);
   }

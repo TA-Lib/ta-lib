@@ -22,6 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { htPhasorLookbackPositional, htPhasorOptionsOf } from '../shared/htPhasor.ts';
 import type { HtPhasorOptions, HtPhasorResult, htPhasorLookback } from '../shared/htPhasor.ts';
 
@@ -613,11 +614,11 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   }
   const outInPhase = outInPhaseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outInPhaseArg;
   const outQuadrature = outQuadratureArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outQuadratureArg;
-  const inRealF64 = float64(inReal);
-  if (outInPhaseArg !== undefined && overlapsPartly(outInPhase, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outInPhaseArg !== undefined && inRealF64 === inReal && overlapsPartly(outInPhase, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outInPhase', 'real');
   }
-  if (outQuadratureArg !== undefined && overlapsPartly(outQuadrature, inRealF64)) {
+  if (outQuadratureArg !== undefined && inRealF64 === inReal && overlapsPartly(outQuadrature, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outQuadrature', 'real');
   }
   if (outInPhaseArg !== undefined && outQuadratureArg !== undefined && overlaps(outInPhase, outQuadrature)) {
@@ -626,6 +627,7 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = htPhasorImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outInPhase, outQuadrature);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_PHASOR', retCode);
   }

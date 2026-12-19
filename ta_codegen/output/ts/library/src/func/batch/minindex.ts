@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minindexLookbackPositional, minindexOptionsOf } from '../shared/minindex.ts';
 import type { MinindexOptions, MinindexResult, minindexLookback } from '../shared/minindex.ts';
 
@@ -216,13 +217,14 @@ export function minindex(real: ArrayLike<number>, options?: MinindexOptions): Mi
     requireOutput('MININDEX', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inRealF64 = float64(inReal);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outIntegerArg !== undefined && inRealF64 === inReal && overlaps(outInteger, inRealF64)) {
     throw sharedMemory('MININDEX', 'outInteger', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = minindexImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MININDEX', retCode);
   }

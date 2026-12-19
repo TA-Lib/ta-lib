@@ -20,6 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, aoLookbackPositional, aoOptionsOf } from '../shared/ao.ts';
 import type { AoOptions, AoResult, aoLookback } from '../shared/ao.ts';
 
@@ -289,17 +290,19 @@ export function ao(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     requireOutput('AO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('AO', 'outReal', 'prices.high');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('AO', 'outReal', 'prices.low');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = aoImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AO', retCode);
   }

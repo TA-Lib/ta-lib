@@ -21,6 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, maenvLookbackPositional, maenvOptionsOf } from '../shared/maenv.ts';
@@ -263,14 +264,14 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inRealF64 = float64(inReal);
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outRealUpperBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealUpperBand, inRealF64)) {
     throw sharedMemory('MAENV', 'outUpperBand', 'real');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inRealF64)) {
+  if (outRealMiddleBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealMiddleBand, inRealF64)) {
     throw sharedMemory('MAENV', 'outMiddleBand', 'real');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inRealF64)) {
+  if (outRealLowerBandArg !== undefined && inRealF64 === inReal && overlapsPartly(outRealLowerBand, inRealF64)) {
     throw sharedMemory('MAENV', 'outLowerBand', 'real');
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
@@ -285,6 +286,7 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = maenvImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAENV', retCode);
   }

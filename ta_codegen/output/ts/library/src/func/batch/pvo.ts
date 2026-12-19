@@ -30,7 +30,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
@@ -627,13 +627,14 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
     requireOutput('PVO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  const inVolumeF64 = batchInput(0, inVolume);
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('PVO', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = pvoImpl(core, startIdx, endIdx, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  returnInput(0, inVolumeF64, inVolume);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PVO', retCode);
   }

@@ -25,6 +25,7 @@ import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { cdlkickingLookbackPositional, cdlkickingOptionsOf } from '../shared/cdlkicking.ts';
 import type { CdlkickingOptions, CdlkickingResult, cdlkickingLookback } from '../shared/cdlkicking.ts';
 
@@ -291,25 +292,29 @@ export function cdlkicking(prices: { open: ArrayLike<number>; high: ArrayLike<nu
     requireOutput('CDLKICKING', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+  const inOpenF64 = batchInput(0, inOpen);
+  const inHighF64 = batchInput(1, inHigh);
+  const inLowF64 = batchInput(2, inLow);
+  const inCloseF64 = batchInput(3, inClose);
+  if (outIntegerArg !== undefined && inOpenF64 === inOpen && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLKICKING', 'outInteger', 'prices.open');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && inHighF64 === inHigh && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLKICKING', 'outInteger', 'prices.high');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && inLowF64 === inLow && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLKICKING', 'outInteger', 'prices.low');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && inCloseF64 === inClose && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLKICKING', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cdlkickingImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inOpenF64, inOpen);
+  returnInput(1, inHighF64, inHigh);
+  returnInput(2, inLowF64, inLow);
+  returnInput(3, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CDLKICKING', retCode);
   }

@@ -23,6 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { atrLookbackPositional } from '../shared/atr.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, macdvLookbackPositional, macdvOptionsOf } from '../shared/macdv.ts';
@@ -848,34 +849,34 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outMACDV = outMACDVArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVArg;
   const outMACDVSignal = outMACDVSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVSignalArg;
   const outMACDVHist = outMACDVHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVHistArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outMACDVArg !== undefined && overlapsPartly(outMACDV, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outMACDVArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDV, inHighF64)) {
     throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
   }
-  if (outMACDVArg !== undefined && overlapsPartly(outMACDV, inLowF64)) {
+  if (outMACDVArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDV, inLowF64)) {
     throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
   }
-  if (outMACDVArg !== undefined && overlapsPartly(outMACDV, inCloseF64)) {
+  if (outMACDVArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDV, inCloseF64)) {
     throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
   }
-  if (outMACDVSignalArg !== undefined && overlapsPartly(outMACDVSignal, inHighF64)) {
+  if (outMACDVSignalArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDVSignal, inHighF64)) {
     throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
   }
-  if (outMACDVSignalArg !== undefined && overlapsPartly(outMACDVSignal, inLowF64)) {
+  if (outMACDVSignalArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDVSignal, inLowF64)) {
     throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
   }
-  if (outMACDVSignalArg !== undefined && overlapsPartly(outMACDVSignal, inCloseF64)) {
+  if (outMACDVSignalArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDVSignal, inCloseF64)) {
     throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
   }
-  if (outMACDVHistArg !== undefined && overlapsPartly(outMACDVHist, inHighF64)) {
+  if (outMACDVHistArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDVHist, inHighF64)) {
     throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
   }
-  if (outMACDVHistArg !== undefined && overlapsPartly(outMACDVHist, inLowF64)) {
+  if (outMACDVHistArg !== undefined && inLowF64 === inLow && overlapsPartly(outMACDVHist, inLowF64)) {
     throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
   }
-  if (outMACDVHistArg !== undefined && overlapsPartly(outMACDVHist, inCloseF64)) {
+  if (outMACDVHistArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMACDVHist, inCloseF64)) {
     throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
   }
   if (outMACDVArg !== undefined && outMACDVSignalArg !== undefined && overlaps(outMACDV, outMACDVSignal)) {
@@ -890,6 +891,9 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = macdvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDV', retCode);
   }

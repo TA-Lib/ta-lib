@@ -14,6 +14,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110226 MF,CC  First Version
+ *  121926 MF,CC  The public batch call's input slots (#741).
  */
 
 // D5/D7: any ArrayLike input gives exactly the bits its Float64Array form
@@ -103,4 +104,60 @@ test('number[], numeric strings and Float32Array give the Float64Array bits on e
   }
   assert.deepEqual(SPECS.map((s) => s.name).filter((n) => !covered.has(n)), [], 'functions with no produced value');
   assert.ok(filled >= SPECS.length, `only ${filled} OpenAndFill comparisons`);
+});
+
+/** The public batch call over `ins`, bars `0..last`, its outputs in registry order. */
+function publicBatch(spec: Spec, ins: readonly unknown[], last: number): Result {
+  const r = spec.api.batch(...spec.args(ins), { endIdx: last }) as Record<string, unknown>;
+  const outs = spec.params.filter((p) => p.kind === 'output').map((p) => r[p.result as string] as Arr);
+  return { range: `${String(r.begIdx)}+${outs[0].length}`, outs };
+}
+
+test('the public batch call gives a number[] the Float64Array bits from a dirty input slot, through a re-entrant conversion and past a slot\'s length', () => {
+  const data = series(12);
+  // The slots hold 2048 bars: one more is converted without one.
+  const LONG = 2049;
+  const long: Record<string, Float64Array> = {};
+  for (const [k, v] of Object.entries(data)) long[k] = Float64Array.from({ length: LONG }, (_, i) => v[i % N]);
+  const short = 48;
+  let shortValues = 0;
+  let reentered = 0;
+  for (const spec of SPECS) {
+    const inputs = spec.params.filter((p) => p.kind === 'input');
+    const f64 = inputs.map((p) => data[p.name]);
+    const numbers = f64.map((a) => Array.from(a));
+    // Very different values, left in the slots by the call before each compared one.
+    const wild = f64.map((a, k) => (inputs[k].name === 'inPeriods' ? Array.from(a) : Array.from(a, (x, i) => (i % 2 === 0 ? -1e12 : 3e11) * x)));
+    const dirty = (): void => {
+      publicBatch(spec, wild, N - 1);
+    };
+
+    const want = publicBatch(spec, f64, N - 1);
+    dirty();
+    sameBits(spec, 'number[]', publicBatch(spec, numbers, N - 1), want);
+
+    // A shorter call finds the longer one's bars past its own last one.
+    const wantShort = publicBatch(spec, f64, short - 1);
+    dirty();
+    sameBits(spec, 'number[] of fewer bars', publicBatch(spec, numbers.map((a) => a.slice(0, short)), short - 1), wantShort);
+    if (wantShort.outs[0].length > 0) shortValues++;
+
+    // An element whose conversion calls back in must not find the slot its caller is filling.
+    const calling = numbers.map((a) => a.slice()) as unknown[][];
+    calling[0][N >> 1] = {
+      valueOf: (): number => {
+        reentered++;
+        dirty();
+        return numbers[0][N >> 1];
+      },
+    };
+    sameBits(spec, 'number[] converted around a call', publicBatch(spec, calling, N - 1), want);
+
+    const wantLong = publicBatch(spec, inputs.map((p) => long[p.name]), LONG - 1);
+    dirty();
+    sameBits(spec, 'number[] longer than a slot', publicBatch(spec, inputs.map((p) => Array.from(long[p.name])), LONG - 1), wantLong);
+    sameBits(spec, 'number[] after one longer than a slot', publicBatch(spec, numbers, N - 1), want);
+  }
+  assert.ok(reentered >= SPECS.length, `only ${reentered} conversions called back in`);
+  assert.ok(shortValues * 2 > SPECS.length, `only ${shortValues} functions produced a value on ${short} bars`);
 });

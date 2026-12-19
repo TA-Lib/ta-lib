@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { macdPositional } from '../batch/macd.ts';
@@ -390,14 +390,14 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
   const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
   const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
-  const inRealF64 = float64(inReal);
-  if (outMACDArg !== undefined && overlapsPartly(outMACD, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outMACDArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACD, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'real');
   }
-  if (outMACDSignalArg !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
+  if (outMACDSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDSignal, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
   }
-  if (outMACDHistArg !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
+  if (outMACDHistArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACDHist, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
   }
   if (outMACDArg !== undefined && outMACDSignalArg !== undefined && overlaps(outMACD, outMACDSignal)) {
@@ -412,6 +412,7 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = macdextImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDEXT', retCode);
   }

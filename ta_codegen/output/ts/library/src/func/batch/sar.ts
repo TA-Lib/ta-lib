@@ -25,6 +25,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarLookbackPositional, sarOptionsOf } from '../shared/sar.ts';
 import type { SarOptions, SarResult, sarLookback } from '../shared/sar.ts';
@@ -473,17 +474,19 @@ export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireOutput('SAR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('SAR', 'outReal', 'prices.high');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('SAR', 'outReal', 'prices.low');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = sarImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SAR', retCode);
   }

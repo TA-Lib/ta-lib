@@ -22,6 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { htSineLookbackPositional, htSineOptionsOf } from '../shared/htSine.ts';
 import type { HtSineOptions, HtSineResult, htSineLookback } from '../shared/htSine.ts';
 
@@ -699,11 +700,11 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   }
   const outSine = outSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSineArg;
   const outLeadSine = outLeadSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLeadSineArg;
-  const inRealF64 = float64(inReal);
-  if (outSineArg !== undefined && overlapsPartly(outSine, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outSineArg !== undefined && inRealF64 === inReal && overlapsPartly(outSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outSine', 'real');
   }
-  if (outLeadSineArg !== undefined && overlapsPartly(outLeadSine, inRealF64)) {
+  if (outLeadSineArg !== undefined && inRealF64 === inReal && overlapsPartly(outLeadSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
   }
   if (outSineArg !== undefined && outLeadSineArg !== undefined && overlaps(outSine, outLeadSine)) {
@@ -712,6 +713,7 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);
   }

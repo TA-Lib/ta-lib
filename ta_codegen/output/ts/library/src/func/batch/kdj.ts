@@ -21,6 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { stochPositional } from '../batch/stoch.ts';
 import { PARAM_RANGES, kdjLookbackPositional, kdjOptionsOf } from '../shared/kdj.ts';
 import type { KdjOptions, KdjResult, kdjLookback } from '../shared/kdj.ts';
@@ -322,34 +323,34 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outK = outKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKArg;
   const outD = outDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outDArg;
   const outJ = outJArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outKArg !== undefined && overlapsPartly(outK, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outK, inHighF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.high');
   }
-  if (outKArg !== undefined && overlapsPartly(outK, inLowF64)) {
+  if (outKArg !== undefined && inLowF64 === inLow && overlapsPartly(outK, inLowF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.low');
   }
-  if (outKArg !== undefined && overlapsPartly(outK, inCloseF64)) {
+  if (outKArg !== undefined && inCloseF64 === inClose && overlapsPartly(outK, inCloseF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.close');
   }
-  if (outDArg !== undefined && overlapsPartly(outD, inHighF64)) {
+  if (outDArg !== undefined && inHighF64 === inHigh && overlapsPartly(outD, inHighF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.high');
   }
-  if (outDArg !== undefined && overlapsPartly(outD, inLowF64)) {
+  if (outDArg !== undefined && inLowF64 === inLow && overlapsPartly(outD, inLowF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.low');
   }
-  if (outDArg !== undefined && overlapsPartly(outD, inCloseF64)) {
+  if (outDArg !== undefined && inCloseF64 === inClose && overlapsPartly(outD, inCloseF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.close');
   }
-  if (outJArg !== undefined && overlapsPartly(outJ, inHighF64)) {
+  if (outJArg !== undefined && inHighF64 === inHigh && overlapsPartly(outJ, inHighF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.high');
   }
-  if (outJArg !== undefined && overlapsPartly(outJ, inLowF64)) {
+  if (outJArg !== undefined && inLowF64 === inLow && overlapsPartly(outJ, inLowF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.low');
   }
-  if (outJArg !== undefined && overlapsPartly(outJ, inCloseF64)) {
+  if (outJArg !== undefined && inCloseF64 === inClose && overlapsPartly(outJ, inCloseF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.close');
   }
   if (outKArg !== undefined && outDArg !== undefined && overlaps(outK, outD)) {
@@ -364,6 +365,9 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kdjImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KDJ', retCode);
   }

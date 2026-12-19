@@ -26,6 +26,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, vortexLookbackPositional, vortexOptionsOf } from '../shared/vortex.ts';
 import type { VortexOptions, VortexResult, vortexLookback } from '../shared/vortex.ts';
 
@@ -435,25 +436,25 @@ export function vortex(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outPlusVI = outPlusVIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outPlusVIArg;
   const outMinusVI = outMinusVIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinusVIArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outPlusVIArg !== undefined && overlapsPartly(outPlusVI, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outPlusVIArg !== undefined && inHighF64 === inHigh && overlapsPartly(outPlusVI, inHighF64)) {
     throw sharedMemory('VORTEX', 'outPlusVi', 'prices.high');
   }
-  if (outPlusVIArg !== undefined && overlapsPartly(outPlusVI, inLowF64)) {
+  if (outPlusVIArg !== undefined && inLowF64 === inLow && overlapsPartly(outPlusVI, inLowF64)) {
     throw sharedMemory('VORTEX', 'outPlusVi', 'prices.low');
   }
-  if (outPlusVIArg !== undefined && overlapsPartly(outPlusVI, inCloseF64)) {
+  if (outPlusVIArg !== undefined && inCloseF64 === inClose && overlapsPartly(outPlusVI, inCloseF64)) {
     throw sharedMemory('VORTEX', 'outPlusVi', 'prices.close');
   }
-  if (outMinusVIArg !== undefined && overlapsPartly(outMinusVI, inHighF64)) {
+  if (outMinusVIArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMinusVI, inHighF64)) {
     throw sharedMemory('VORTEX', 'outMinusVi', 'prices.high');
   }
-  if (outMinusVIArg !== undefined && overlapsPartly(outMinusVI, inLowF64)) {
+  if (outMinusVIArg !== undefined && inLowF64 === inLow && overlapsPartly(outMinusVI, inLowF64)) {
     throw sharedMemory('VORTEX', 'outMinusVi', 'prices.low');
   }
-  if (outMinusVIArg !== undefined && overlapsPartly(outMinusVI, inCloseF64)) {
+  if (outMinusVIArg !== undefined && inCloseF64 === inClose && overlapsPartly(outMinusVI, inCloseF64)) {
     throw sharedMemory('VORTEX', 'outMinusVi', 'prices.close');
   }
   if (outPlusVIArg !== undefined && outMinusVIArg !== undefined && overlaps(outPlusVI, outMinusVI)) {
@@ -462,6 +463,9 @@ export function vortex(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = vortexImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('VORTEX', retCode);
   }

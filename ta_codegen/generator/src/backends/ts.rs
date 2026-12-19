@@ -576,6 +576,8 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("scratchF64", "../runtime/scratch.ts"),
     ("scratchI32", "../runtime/scratch.ts"),
     ("keepScratch", "../runtime/scratch.ts"),
+    ("batchInput", "../runtime/scratch.ts"),
+    ("returnInput", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
     ("clampedStart", "../runtime/checks.ts"),
     ("failure", "../runtime/checks.ts"),
@@ -1876,11 +1878,25 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             }
         }
     }
-    for i in &func.inputs {
-        let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
+    assert!(func.inputs.len() <= INPUT_SLOTS, "{}: more inputs than runtime/scratch.ts has slots", func.name);
+    for (k, i) in func.inputs.iter().enumerate() {
+        match buffers {
+            Buffers::Given => {
+                let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
+            }
+            Buffers::Optional => {
+                let _ = writeln!(b, "  const {0}F64 = batchInput({k}, {0});", i.name);
+            }
+        }
     }
     for (test, a, b_arr, a_label, b_label) in batch_overlap_pairs(func) {
         let mut cond: Vec<String> = [&a, &b_arr].iter().filter_map(|n| caller_buffer(n)).map(|g| format!("{g} !== undefined")).collect();
+        // A converted input is the call's own copy: nothing of the caller's shares its memory.
+        if buffers == Buffers::Optional {
+            if let Some(input) = b_arr.strip_suffix("F64").filter(|n| func.inputs.iter().any(|i| &i.name == n)) {
+                cond.push(format!("{b_arr} === {input}"));
+            }
+        }
         cond.push(format!("{test}({a}, {b_arr})"));
         let _ = writeln!(b, "  if ({}) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}", cond.join(" && "));
     }
@@ -1893,8 +1909,13 @@ fn given_buffer(name: &str) -> String {
     format!("{name}Arg")
 }
 
+/// Mirrors `INPUT_SLOTS` of `runtime/scratch.ts`.
+const INPUT_SLOTS: usize = 8;
+
 /// The body call after [`positional_checks`], and a throw for its rejection.
-fn checked_body_call(func: &FuncDef) -> String {
+/// With [`Buffers::Optional`] each input slot is given back first: a rejection
+/// must not cost the next call its slot.
+fn checked_body_call(func: &FuncDef, buffers: Buffers) -> String {
     let names = ts_names(&func.name);
     let mut b = String::from("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
     let mut args = vec!["core".to_string(), "startIdx".to_string(), "endIdx".to_string()];
@@ -1906,6 +1927,11 @@ fn checked_body_call(func: &FuncDef) -> String {
     args.push("outNBElement".to_string());
     args.extend(func.outputs.iter().map(|o| o.name.clone()));
     let _ = writeln!(b, "  const retCode = {}({});", names.body, args.join(", "));
+    if buffers == Buffers::Optional {
+        for (k, i) in func.inputs.iter().enumerate() {
+            let _ = writeln!(b, "  returnInput({k}, {0}F64, {0});", i.name);
+        }
+    }
     let _ = writeln!(b, "  if (retCode !== RetCode.SUCCESS) {{\n    throw failure('{}', retCode);\n  }}", func.name);
     b
 }
@@ -1915,7 +1941,7 @@ fn gen_public(func: &FuncDef) -> String {
     let names = ts_names(&func.name);
     let params = positional_params(func);
     let mut b = positional_checks(func, Buffers::Given);
-    b.push_str(&checked_body_call(func));
+    b.push_str(&checked_body_call(func, Buffers::Given));
     b.push_str("  return new OutRange(outBegIdx.value, outNBElement.value);\n");
     format!("\n/** @internal */\nexport function {}(\n  {},\n): OutRange {{\n{b}}}\n", names.positional, params.join(",\n  "))
 }
@@ -2133,7 +2159,7 @@ fn gen_api_batch(func: &FuncDef, svc: &Services) -> String {
         let _ = writeln!(b, "  const {} = o.{};", given_buffer(&out.name), buffer_key(func, out));
     }
     b.push_str(&positional_checks(func, Buffers::Optional));
-    b.push_str(&checked_body_call(func));
+    b.push_str(&checked_body_call(func, Buffers::Optional));
     b.push_str("  const count = outNBElement.value;\n");
     let mut fields = vec!["begIdx: outBegIdx.value".to_string()];
     fields.extend(api_result_fields(func, "count"));

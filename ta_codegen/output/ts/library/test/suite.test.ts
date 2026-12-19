@@ -38,7 +38,7 @@ const TESTS: Record<string, number> = {
   'engineParity.test.ts': 5,
   'engineRouting.test.ts': 2,
   'engineTraps.test.ts': 3,
-  'inputForms.test.ts': 1,
+  'inputForms.test.ts': 2,
   'mavpBank.test.ts': 2,
   'options.test.ts': 11,
   'phantomIo.test.ts': 5,

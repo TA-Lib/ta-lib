@@ -19,6 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { divLookbackPositional, divOptionsOf } from '../shared/div.ts';
 import type { DivOptions, DivResult, divLookback } from '../shared/div.ts';
 
@@ -167,17 +168,19 @@ export function div(real0: ArrayLike<number>, real1: ArrayLike<number>, options?
     requireOutput('DIV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inReal0F64 = float64(inReal0);
-  const inReal1F64 = float64(inReal1);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal0F64)) {
+  const inReal0F64 = batchInput(0, inReal0);
+  const inReal1F64 = batchInput(1, inReal1);
+  if (outRealArg !== undefined && inReal0F64 === inReal0 && overlapsPartly(outReal, inReal0F64)) {
     throw sharedMemory('DIV', 'outReal', 'real0');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal1F64)) {
+  if (outRealArg !== undefined && inReal1F64 === inReal1 && overlapsPartly(outReal, inReal1F64)) {
     throw sharedMemory('DIV', 'outReal', 'real1');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = divImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  returnInput(0, inReal0F64, inReal0);
+  returnInput(1, inReal1F64, inReal1);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DIV', retCode);
   }

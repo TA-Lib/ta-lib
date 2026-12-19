@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { avgpriceLookbackPositional, avgpriceOptionsOf } from '../shared/avgprice.ts';
 import type { AvgpriceOptions, AvgpriceResult, avgpriceLookback } from '../shared/avgprice.ts';
 
@@ -195,25 +196,29 @@ export function avgprice(prices: { open: ArrayLike<number>; high: ArrayLike<numb
     requireOutput('AVGPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  const inOpenF64 = batchInput(0, inOpen);
+  const inHighF64 = batchInput(1, inHigh);
+  const inLowF64 = batchInput(2, inLow);
+  const inCloseF64 = batchInput(3, inClose);
+  if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('AVGPRICE', 'outReal', 'prices.open');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('AVGPRICE', 'outReal', 'prices.high');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && inLowF64 === inLow && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('AVGPRICE', 'outReal', 'prices.low');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('AVGPRICE', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = avgpriceImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  returnInput(0, inOpenF64, inOpen);
+  returnInput(1, inHighF64, inHigh);
+  returnInput(2, inLowF64, inLow);
+  returnInput(3, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AVGPRICE', retCode);
   }

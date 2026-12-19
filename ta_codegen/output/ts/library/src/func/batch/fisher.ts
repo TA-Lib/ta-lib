@@ -24,6 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, fisherLookbackPositional, fisherOptionsOf } from '../shared/fisher.ts';
 import type { FisherOptions, FisherResult, fisherLookback } from '../shared/fisher.ts';
 
@@ -412,18 +413,18 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outFisher = outFisherArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFisherArg;
   const outTrigger = outTriggerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTriggerArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outFisherArg !== undefined && overlapsPartly(outFisher, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outFisherArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFisher, inHighF64)) {
     throw sharedMemory('FISHER', 'outFisher', 'prices.high');
   }
-  if (outFisherArg !== undefined && overlapsPartly(outFisher, inLowF64)) {
+  if (outFisherArg !== undefined && inLowF64 === inLow && overlapsPartly(outFisher, inLowF64)) {
     throw sharedMemory('FISHER', 'outFisher', 'prices.low');
   }
-  if (outTriggerArg !== undefined && overlapsPartly(outTrigger, inHighF64)) {
+  if (outTriggerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTrigger, inHighF64)) {
     throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
   }
-  if (outTriggerArg !== undefined && overlapsPartly(outTrigger, inLowF64)) {
+  if (outTriggerArg !== undefined && inLowF64 === inLow && overlapsPartly(outTrigger, inLowF64)) {
     throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
   }
   if (outFisherArg !== undefined && outTriggerArg !== undefined && overlaps(outFisher, outTrigger)) {
@@ -432,6 +433,8 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FISHER', retCode);
   }

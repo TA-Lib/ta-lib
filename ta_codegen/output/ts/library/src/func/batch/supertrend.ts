@@ -22,6 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, supertrendLookbackPositional, supertrendOptionsOf } from '../shared/supertrend.ts';
 import type { SupertrendOptions, SupertrendResult, supertrendLookback } from '../shared/supertrend.ts';
 
@@ -418,25 +419,25 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   }
   const outSupertrend = outSupertrendArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSupertrendArg;
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outSupertrendArg !== undefined && overlapsPartly(outSupertrend, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outSupertrendArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSupertrend, inHighF64)) {
     throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.high');
   }
-  if (outSupertrendArg !== undefined && overlapsPartly(outSupertrend, inLowF64)) {
+  if (outSupertrendArg !== undefined && inLowF64 === inLow && overlapsPartly(outSupertrend, inLowF64)) {
     throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.low');
   }
-  if (outSupertrendArg !== undefined && overlapsPartly(outSupertrend, inCloseF64)) {
+  if (outSupertrendArg !== undefined && inCloseF64 === inClose && overlapsPartly(outSupertrend, inCloseF64)) {
     throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.close');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inHighF64)) {
+  if (outTrendArg !== undefined && inHighF64 === inHigh && overlaps(outTrend, inHighF64)) {
     throw sharedMemory('SUPERTREND', 'outTrend', 'prices.high');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inLowF64)) {
+  if (outTrendArg !== undefined && inLowF64 === inLow && overlaps(outTrend, inLowF64)) {
     throw sharedMemory('SUPERTREND', 'outTrend', 'prices.low');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inCloseF64)) {
+  if (outTrendArg !== undefined && inCloseF64 === inClose && overlaps(outTrend, inCloseF64)) {
     throw sharedMemory('SUPERTREND', 'outTrend', 'prices.close');
   }
   if (outSupertrendArg !== undefined && outTrendArg !== undefined && overlaps(outSupertrend, outTrend)) {
@@ -445,6 +446,9 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = supertrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SUPERTREND', retCode);
   }

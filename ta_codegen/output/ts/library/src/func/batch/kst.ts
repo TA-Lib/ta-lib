@@ -21,6 +21,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, kstLookbackPositional, kstOptionsOf } from '../shared/kst.ts';
 import type { KstOptions, KstResult, kstLookback } from '../shared/kst.ts';
 
@@ -641,11 +642,11 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
   const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
-  const inRealF64 = float64(inReal);
-  if (outKSTArg !== undefined && overlapsPartly(outKST, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KST', 'outKst', 'real');
   }
-  if (outKSTSignalArg !== undefined && overlapsPartly(outKSTSignal, inRealF64)) {
+  if (outKSTSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outKSTSignal, inRealF64)) {
     throw sharedMemory('KST', 'outKstSignal', 'real');
   }
   if (outKSTArg !== undefined && outKSTSignalArg !== undefined && overlaps(outKST, outKSTSignal)) {
@@ -654,6 +655,7 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kstImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KST', retCode);
   }

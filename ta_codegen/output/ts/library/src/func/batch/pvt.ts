@@ -20,6 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { pvtLookbackPositional, pvtOptionsOf } from '../shared/pvt.ts';
 import type { PvtOptions, PvtResult, pvtLookback } from '../shared/pvt.ts';
 
@@ -189,17 +190,19 @@ export function pvt(prices: { open?: ArrayLike<number> | undefined; high?: Array
     requireOutput('PVT', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inCloseF64 = float64(inClose);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  const inCloseF64 = batchInput(0, inClose);
+  const inVolumeF64 = batchInput(1, inVolume);
+  if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('PVT', 'outReal', 'prices.close');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('PVT', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = pvtImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  returnInput(0, inCloseF64, inClose);
+  returnInput(1, inVolumeF64, inVolume);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PVT', retCode);
   }

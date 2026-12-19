@@ -21,6 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, donchianLookbackPositional, donchianOptionsOf } from '../shared/donchian.ts';
 import type { DonchianOptions, DonchianResult, donchianLookback } from '../shared/donchian.ts';
 
@@ -334,24 +335,24 @@ export function donchian(prices: { open?: ArrayLike<number> | undefined; high: A
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
     throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
   }
-  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+  if (outRealUpperBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealUpperBand, inLowF64)) {
     throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+  if (outRealMiddleBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealMiddleBand, inHighF64)) {
     throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
   }
-  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+  if (outRealMiddleBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealMiddleBand, inLowF64)) {
     throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+  if (outRealLowerBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLowerBand, inHighF64)) {
     throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
   }
-  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+  if (outRealLowerBandArg !== undefined && inLowF64 === inLow && overlapsPartly(outRealLowerBand, inLowF64)) {
     throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
   }
   if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
@@ -366,6 +367,8 @@ export function donchian(prices: { open?: ArrayLike<number> | undefined; high: A
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = donchianImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DONCHIAN', retCode);
   }

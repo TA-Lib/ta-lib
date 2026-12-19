@@ -33,7 +33,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, mavpLookbackPositional, mavpOptionsOf } from '../shared/mavp.ts';
@@ -442,17 +442,19 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
     requireOutput('MAVP', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  const inPeriodsF64 = float64(inPeriods);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  const inPeriodsF64 = batchInput(1, inPeriods);
+  if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('MAVP', 'outReal', 'real');
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inPeriodsF64)) {
+  if (outRealArg !== undefined && inPeriodsF64 === inPeriods && overlapsPartly(outReal, inPeriodsF64)) {
     throw sharedMemory('MAVP', 'outReal', 'periods');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = mavpImpl(core, startIdx, endIdx, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealF64, inReal);
+  returnInput(1, inPeriodsF64, inPeriods);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAVP', retCode);
   }

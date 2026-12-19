@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, gatorLookbackPositional, gatorOptionsOf } from '../shared/gator.ts';
@@ -362,18 +362,18 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
   const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outUpperArg !== undefined && overlapsPartly(outUpper, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  if (outUpperArg !== undefined && inHighF64 === inHigh && overlapsPartly(outUpper, inHighF64)) {
     throw sharedMemory('GATOR', 'outUpper', 'prices.high');
   }
-  if (outUpperArg !== undefined && overlapsPartly(outUpper, inLowF64)) {
+  if (outUpperArg !== undefined && inLowF64 === inLow && overlapsPartly(outUpper, inLowF64)) {
     throw sharedMemory('GATOR', 'outUpper', 'prices.low');
   }
-  if (outLowerArg !== undefined && overlapsPartly(outLower, inHighF64)) {
+  if (outLowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outLower, inHighF64)) {
     throw sharedMemory('GATOR', 'outLower', 'prices.high');
   }
-  if (outLowerArg !== undefined && overlapsPartly(outLower, inLowF64)) {
+  if (outLowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outLower, inLowF64)) {
     throw sharedMemory('GATOR', 'outLower', 'prices.low');
   }
   if (outUpperArg !== undefined && outLowerArg !== undefined && overlaps(outUpper, outLower)) {
@@ -382,6 +382,8 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('GATOR', retCode);
   }

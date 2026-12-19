@@ -22,6 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, eriLookbackPositional, eriOptionsOf } from '../shared/eri.ts';
 import type { EriOptions, EriResult, eriLookback } from '../shared/eri.ts';
 
@@ -344,25 +345,25 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outBullPower = outBullPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBullPowerArg;
   const outBearPower = outBearPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBearPowerArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inHighF64)) {
+  const inHighF64 = batchInput(0, inHigh);
+  const inLowF64 = batchInput(1, inLow);
+  const inCloseF64 = batchInput(2, inClose);
+  if (outBullPowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outBullPower, inHighF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.high');
   }
-  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inLowF64)) {
+  if (outBullPowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outBullPower, inLowF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.low');
   }
-  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inCloseF64)) {
+  if (outBullPowerArg !== undefined && inCloseF64 === inClose && overlapsPartly(outBullPower, inCloseF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.close');
   }
-  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inHighF64)) {
+  if (outBearPowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outBearPower, inHighF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.high');
   }
-  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inLowF64)) {
+  if (outBearPowerArg !== undefined && inLowF64 === inLow && overlapsPartly(outBearPower, inLowF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.low');
   }
-  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inCloseF64)) {
+  if (outBearPowerArg !== undefined && inCloseF64 === inClose && overlapsPartly(outBearPower, inCloseF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.close');
   }
   if (outBullPowerArg !== undefined && outBearPowerArg !== undefined && overlaps(outBullPower, outBearPower)) {
@@ -371,6 +372,9 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = eriImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
+  returnInput(0, inHighF64, inHigh);
+  returnInput(1, inLowF64, inLow);
+  returnInput(2, inCloseF64, inClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ERI', retCode);
   }

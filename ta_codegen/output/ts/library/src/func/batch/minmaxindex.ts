@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { batchInput, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minmaxindexLookbackPositional, minmaxindexOptionsOf } from '../shared/minmaxindex.ts';
 import type { MinmaxindexOptions, MinmaxindexResult, minmaxindexLookback } from '../shared/minmaxindex.ts';
 
@@ -261,11 +262,11 @@ export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOption
   }
   const outMinIdx = outMinIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinIdxArg;
   const outMaxIdx = outMaxIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxIdxArg;
-  const inRealF64 = float64(inReal);
-  if (outMinIdxArg !== undefined && overlaps(outMinIdx, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outMinIdxArg !== undefined && inRealF64 === inReal && overlaps(outMinIdx, inRealF64)) {
     throw sharedMemory('MINMAXINDEX', 'outMinIdx', 'real');
   }
-  if (outMaxIdxArg !== undefined && overlaps(outMaxIdx, inRealF64)) {
+  if (outMaxIdxArg !== undefined && inRealF64 === inReal && overlaps(outMaxIdx, inRealF64)) {
     throw sharedMemory('MINMAXINDEX', 'outMaxIdx', 'real');
   }
   if (outMinIdxArg !== undefined && outMaxIdxArg !== undefined && overlaps(outMinIdx, outMaxIdx)) {
@@ -274,6 +275,7 @@ export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOption
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = minmaxindexImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAXINDEX', retCode);
   }

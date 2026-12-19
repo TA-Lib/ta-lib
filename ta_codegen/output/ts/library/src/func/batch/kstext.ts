@@ -24,7 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { rocPositional } from '../batch/roc.ts';
@@ -458,11 +458,11 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
   const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
-  const inRealF64 = float64(inReal);
-  if (outKSTArg !== undefined && overlapsPartly(outKST, inRealF64)) {
+  const inRealF64 = batchInput(0, inReal);
+  if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKst', 'real');
   }
-  if (outKSTSignalArg !== undefined && overlapsPartly(outKSTSignal, inRealF64)) {
+  if (outKSTSignalArg !== undefined && inRealF64 === inReal && overlapsPartly(outKSTSignal, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
   }
   if (outKSTArg !== undefined && outKSTSignalArg !== undefined && overlaps(outKST, outKSTSignal)) {
@@ -471,6 +471,7 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kstextImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
+  returnInput(0, inRealF64, inReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KSTEXT', retCode);
   }
