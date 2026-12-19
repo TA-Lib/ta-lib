@@ -30,7 +30,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
@@ -543,7 +543,7 @@ export function pvoPositional(
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('PVO', 'prices.volume', inVolume, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('PVO', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inVolumeF64 = float64(inVolume);
@@ -667,18 +667,24 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('PVO', 'prices.volume', inVolume, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('PVO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inVolumeF64 = batchInput(0, inVolume);
+  const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
   if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('PVO', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = pvoImpl(core, startIdx, endIdx, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
-  returnInput(0, inVolumeF64, inVolume);
+  returnInput(0, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PVO', retCode);
   }

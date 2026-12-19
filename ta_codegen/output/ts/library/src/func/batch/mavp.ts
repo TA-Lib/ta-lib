@@ -33,7 +33,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64, scratchI32 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, mavpLookbackPositional, mavpOptionsOf } from '../shared/mavp.ts';
@@ -358,7 +358,7 @@ export function mavpPositional(
   if (inPeriods == null || typeof inPeriods !== 'object' || !(inPeriods.length >= guardInLen) || !Number.isInteger(inPeriods.length)) {
     requireLength('MAVP', 'periods', inPeriods, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('MAVP', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -486,12 +486,24 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
   if (inPeriods == null || typeof inPeriods !== 'object' || !(inPeriods.length >= guardInLen) || !Number.isInteger(inPeriods.length)) {
     requireLength('MAVP', 'periods', inPeriods, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('MAVP', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = batchInput(0, inReal);
-  const inPeriodsF64 = batchInput(1, inPeriods);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  const inPeriodsSlot = inputSlot(1, inPeriods, endIdx + 1);
+  const inPeriodsF64 = inPeriodsSlot === null ? float64(inPeriods) : inPeriodsSlot;
+  if (inPeriodsSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inPeriodsSlot[i] = inPeriods[i];
+    }
+  }
   if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('MAVP', 'outReal', 'real');
   }
@@ -501,8 +513,8 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = mavpImpl(core, startIdx, endIdx, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
-  returnInput(0, inRealF64, inReal);
-  returnInput(1, inPeriodsF64, inPeriods);
+  returnInput(0, inRealSlot);
+  returnInput(1, inPeriodsSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAVP', retCode);
   }

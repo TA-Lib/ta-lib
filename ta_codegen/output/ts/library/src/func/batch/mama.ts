@@ -23,7 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, mamaLookbackPositional, mamaOptionsOf } from '../shared/mama.ts';
 import type { MamaOptions, MamaResult, mamaLookback } from '../shared/mama.ts';
 
@@ -617,10 +617,10 @@ export function mamaPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MAMA', 'real', inReal, guardInLen);
   }
-  if (!(outMAMA instanceof Float64Array && outMAMA.length >= guardOutLen && outMAMA.length > 0)) {
+  if (!(outMAMA instanceof Float64Array && outMAMA.length >= guardOutLen && outMAMA.length > 0 && Number.isInteger(outMAMA.length))) {
     requireOutput('MAMA', 'outMama', outMAMA, guardOutLen, Float64Array);
   }
-  if (!(outFAMA instanceof Float64Array && outFAMA.length >= guardOutLen && outFAMA.length > 0)) {
+  if (!(outFAMA instanceof Float64Array && outFAMA.length >= guardOutLen && outFAMA.length > 0 && Number.isInteger(outFAMA.length))) {
     requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -730,15 +730,21 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MAMA', 'real', inReal, guardInLen);
   }
-  if (outMAMAArg !== undefined && !(outMAMAArg instanceof Float64Array && outMAMAArg.length >= guardOutLen && outMAMAArg.length > 0)) {
+  if (outMAMAArg !== undefined && !(outMAMAArg instanceof Float64Array && outMAMAArg.length >= guardOutLen && outMAMAArg.length > 0 && Number.isInteger(outMAMAArg.length))) {
     requireOutput('MAMA', 'outMama', outMAMAArg, guardOutLen, Float64Array);
   }
-  if (outFAMAArg !== undefined && !(outFAMAArg instanceof Float64Array && outFAMAArg.length >= guardOutLen && outFAMAArg.length > 0)) {
+  if (outFAMAArg !== undefined && !(outFAMAArg instanceof Float64Array && outFAMAArg.length >= guardOutLen && outFAMAArg.length > 0 && Number.isInteger(outFAMAArg.length))) {
     requireOutput('MAMA', 'outFama', outFAMAArg, guardOutLen, Float64Array);
   }
   const outMAMA = outMAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMAMAArg;
   const outFAMA = outFAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFAMAArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outMAMAArg !== undefined && inRealF64 === inReal && overlapsPartly(outMAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outMama', 'real');
   }
@@ -751,7 +757,7 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);
   }

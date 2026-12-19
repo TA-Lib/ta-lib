@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, gatorLookbackPositional, gatorOptionsOf } from '../shared/gator.ts';
@@ -249,10 +249,10 @@ export function gatorPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('GATOR', 'prices.low', inLow, guardInLen);
   }
-  if (!(outUpper instanceof Float64Array && outUpper.length >= guardOutLen && outUpper.length > 0)) {
+  if (!(outUpper instanceof Float64Array && outUpper.length >= guardOutLen && outUpper.length > 0 && Number.isInteger(outUpper.length))) {
     requireOutput('GATOR', 'outUpper', outUpper, guardOutLen, Float64Array);
   }
-  if (!(outLower instanceof Float64Array && outLower.length >= guardOutLen && outLower.length > 0)) {
+  if (!(outLower instanceof Float64Array && outLower.length >= guardOutLen && outLower.length > 0 && Number.isInteger(outLower.length))) {
     requireOutput('GATOR', 'outLower', outLower, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -424,16 +424,28 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('GATOR', 'prices.low', inLow, guardInLen);
   }
-  if (outUpperArg !== undefined && !(outUpperArg instanceof Float64Array && outUpperArg.length >= guardOutLen && outUpperArg.length > 0)) {
+  if (outUpperArg !== undefined && !(outUpperArg instanceof Float64Array && outUpperArg.length >= guardOutLen && outUpperArg.length > 0 && Number.isInteger(outUpperArg.length))) {
     requireOutput('GATOR', 'outUpper', outUpperArg, guardOutLen, Float64Array);
   }
-  if (outLowerArg !== undefined && !(outLowerArg instanceof Float64Array && outLowerArg.length >= guardOutLen && outLowerArg.length > 0)) {
+  if (outLowerArg !== undefined && !(outLowerArg instanceof Float64Array && outLowerArg.length >= guardOutLen && outLowerArg.length > 0 && Number.isInteger(outLowerArg.length))) {
     requireOutput('GATOR', 'outLower', outLowerArg, guardOutLen, Float64Array);
   }
   const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
   const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outUpperArg !== undefined && inHighF64 === inHigh && overlapsPartly(outUpper, inHighF64)) {
     throw sharedMemory('GATOR', 'outUpper', 'prices.high');
   }
@@ -452,8 +464,8 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('GATOR', retCode);
   }

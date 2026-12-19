@@ -38,7 +38,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, stochfLookbackPositional, stochfOptionsOf } from '../shared/stochf.ts';
@@ -331,10 +331,10 @@ export function stochfPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('STOCHF', 'prices.close', inClose, guardInLen);
   }
-  if (!(outFastK instanceof Float64Array && outFastK.length >= guardOutLen && outFastK.length > 0)) {
+  if (!(outFastK instanceof Float64Array && outFastK.length >= guardOutLen && outFastK.length > 0 && Number.isInteger(outFastK.length))) {
     requireOutput('STOCHF', 'outFastK', outFastK, guardOutLen, Float64Array);
   }
-  if (!(outFastD instanceof Float64Array && outFastD.length >= guardOutLen && outFastD.length > 0)) {
+  if (!(outFastD instanceof Float64Array && outFastD.length >= guardOutLen && outFastD.length > 0 && Number.isInteger(outFastD.length))) {
     requireOutput('STOCHF', 'outFastD', outFastD, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -490,17 +490,35 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('STOCHF', 'prices.close', inClose, guardInLen);
   }
-  if (outFastKArg !== undefined && !(outFastKArg instanceof Float64Array && outFastKArg.length >= guardOutLen && outFastKArg.length > 0)) {
+  if (outFastKArg !== undefined && !(outFastKArg instanceof Float64Array && outFastKArg.length >= guardOutLen && outFastKArg.length > 0 && Number.isInteger(outFastKArg.length))) {
     requireOutput('STOCHF', 'outFastK', outFastKArg, guardOutLen, Float64Array);
   }
-  if (outFastDArg !== undefined && !(outFastDArg instanceof Float64Array && outFastDArg.length >= guardOutLen && outFastDArg.length > 0)) {
+  if (outFastDArg !== undefined && !(outFastDArg instanceof Float64Array && outFastDArg.length >= guardOutLen && outFastDArg.length > 0 && Number.isInteger(outFastDArg.length))) {
     requireOutput('STOCHF', 'outFastD', outFastDArg, guardOutLen, Float64Array);
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outFastKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFastK, inHighF64)) {
     throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
   }
@@ -525,9 +543,9 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = stochfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHF', retCode);
   }

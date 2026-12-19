@@ -21,7 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { stochPositional } from '../batch/stoch.ts';
 import { PARAM_RANGES, kdjLookbackPositional, kdjOptionsOf } from '../shared/kdj.ts';
 import type { KdjOptions, KdjResult, kdjLookback } from '../shared/kdj.ts';
@@ -174,13 +174,13 @@ export function kdjPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('KDJ', 'prices.close', inClose, guardInLen);
   }
-  if (!(outK instanceof Float64Array && outK.length >= guardOutLen && outK.length > 0)) {
+  if (!(outK instanceof Float64Array && outK.length >= guardOutLen && outK.length > 0 && Number.isInteger(outK.length))) {
     requireOutput('KDJ', 'outK', outK, guardOutLen, Float64Array);
   }
-  if (!(outD instanceof Float64Array && outD.length >= guardOutLen && outD.length > 0)) {
+  if (!(outD instanceof Float64Array && outD.length >= guardOutLen && outD.length > 0 && Number.isInteger(outD.length))) {
     requireOutput('KDJ', 'outD', outD, guardOutLen, Float64Array);
   }
-  if (!(outJ instanceof Float64Array && outJ.length >= guardOutLen && outJ.length > 0)) {
+  if (!(outJ instanceof Float64Array && outJ.length >= guardOutLen && outJ.length > 0 && Number.isInteger(outJ.length))) {
     requireOutput('KDJ', 'outJ', outJ, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -383,21 +383,39 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('KDJ', 'prices.close', inClose, guardInLen);
   }
-  if (outKArg !== undefined && !(outKArg instanceof Float64Array && outKArg.length >= guardOutLen && outKArg.length > 0)) {
+  if (outKArg !== undefined && !(outKArg instanceof Float64Array && outKArg.length >= guardOutLen && outKArg.length > 0 && Number.isInteger(outKArg.length))) {
     requireOutput('KDJ', 'outK', outKArg, guardOutLen, Float64Array);
   }
-  if (outDArg !== undefined && !(outDArg instanceof Float64Array && outDArg.length >= guardOutLen && outDArg.length > 0)) {
+  if (outDArg !== undefined && !(outDArg instanceof Float64Array && outDArg.length >= guardOutLen && outDArg.length > 0 && Number.isInteger(outDArg.length))) {
     requireOutput('KDJ', 'outD', outDArg, guardOutLen, Float64Array);
   }
-  if (outJArg !== undefined && !(outJArg instanceof Float64Array && outJArg.length >= guardOutLen && outJArg.length > 0)) {
+  if (outJArg !== undefined && !(outJArg instanceof Float64Array && outJArg.length >= guardOutLen && outJArg.length > 0 && Number.isInteger(outJArg.length))) {
     requireOutput('KDJ', 'outJ', outJArg, guardOutLen, Float64Array);
   }
   const outK = outKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKArg;
   const outD = outDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outDArg;
   const outJ = outJArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outK, inHighF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.high');
   }
@@ -437,9 +455,9 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kdjImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KDJ', retCode);
   }

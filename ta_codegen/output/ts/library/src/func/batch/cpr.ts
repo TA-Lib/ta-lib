@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { cprLookbackPositional, cprOptionsOf } from '../shared/cpr.ts';
 import type { CprOptions, CprResult, cprLookback } from '../shared/cpr.ts';
 
@@ -171,13 +171,13 @@ export function cprPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CPR', 'prices.close', inClose, guardInLen);
   }
-  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0 && Number.isInteger(outRealUpperBand.length))) {
     requireOutput('CPR', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
   }
-  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0 && Number.isInteger(outRealMiddleBand.length))) {
     requireOutput('CPR', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
   }
-  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0 && Number.isInteger(outRealLowerBand.length))) {
     requireOutput('CPR', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -339,21 +339,39 @@ export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CPR', 'prices.close', inClose, guardInLen);
   }
-  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0 && Number.isInteger(outRealUpperBandArg.length))) {
     requireOutput('CPR', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0 && Number.isInteger(outRealMiddleBandArg.length))) {
     requireOutput('CPR', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0 && Number.isInteger(outRealLowerBandArg.length))) {
     requireOutput('CPR', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
     throw sharedMemory('CPR', 'outUpperBand', 'prices.high');
   }
@@ -393,9 +411,9 @@ export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cprImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CPR', retCode);
   }

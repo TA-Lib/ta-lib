@@ -32,7 +32,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { smaLookbackPositional } from '../shared/sma.ts';
 import { PARAM_RANGES, accbandsLookbackPositional, accbandsOptionsOf } from '../shared/accbands.ts';
 import type { AccbandsOptions, AccbandsResult, accbandsLookback } from '../shared/accbands.ts';
@@ -224,13 +224,13 @@ export function accbandsPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ACCBANDS', 'prices.close', inClose, guardInLen);
   }
-  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0)) {
+  if (!(outRealUpperBand instanceof Float64Array && outRealUpperBand.length >= guardOutLen && outRealUpperBand.length > 0 && Number.isInteger(outRealUpperBand.length))) {
     requireOutput('ACCBANDS', 'outUpperBand', outRealUpperBand, guardOutLen, Float64Array);
   }
-  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0)) {
+  if (!(outRealMiddleBand instanceof Float64Array && outRealMiddleBand.length >= guardOutLen && outRealMiddleBand.length > 0 && Number.isInteger(outRealMiddleBand.length))) {
     requireOutput('ACCBANDS', 'outMiddleBand', outRealMiddleBand, guardOutLen, Float64Array);
   }
-  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0)) {
+  if (!(outRealLowerBand instanceof Float64Array && outRealLowerBand.length >= guardOutLen && outRealLowerBand.length > 0 && Number.isInteger(outRealLowerBand.length))) {
     requireOutput('ACCBANDS', 'outLowerBand', outRealLowerBand, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -395,21 +395,39 @@ export function accbands(prices: { open?: ArrayLike<number> | undefined; high: A
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ACCBANDS', 'prices.close', inClose, guardInLen);
   }
-  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0)) {
+  if (outRealUpperBandArg !== undefined && !(outRealUpperBandArg instanceof Float64Array && outRealUpperBandArg.length >= guardOutLen && outRealUpperBandArg.length > 0 && Number.isInteger(outRealUpperBandArg.length))) {
     requireOutput('ACCBANDS', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0)) {
+  if (outRealMiddleBandArg !== undefined && !(outRealMiddleBandArg instanceof Float64Array && outRealMiddleBandArg.length >= guardOutLen && outRealMiddleBandArg.length > 0 && Number.isInteger(outRealMiddleBandArg.length))) {
     requireOutput('ACCBANDS', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0)) {
+  if (outRealLowerBandArg !== undefined && !(outRealLowerBandArg instanceof Float64Array && outRealLowerBandArg.length >= guardOutLen && outRealLowerBandArg.length > 0 && Number.isInteger(outRealLowerBandArg.length))) {
     requireOutput('ACCBANDS', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealUpperBandArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealUpperBand, inHighF64)) {
     throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.high');
   }
@@ -449,9 +467,9 @@ export function accbands(prices: { open?: ArrayLike<number> | undefined; high: A
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = accbandsImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ACCBANDS', retCode);
   }

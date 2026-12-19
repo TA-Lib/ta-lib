@@ -27,7 +27,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { adxPositional } from '../batch/adx.ts';
 import { PARAM_RANGES, adxrLookbackPositional, adxrOptionsOf } from '../shared/adxr.ts';
 import type { AdxrOptions, AdxrResult, adxrLookback } from '../shared/adxr.ts';
@@ -152,7 +152,7 @@ export function adxrPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ADXR', 'prices.close', inClose, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('ADXR', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -279,13 +279,31 @@ export function adxr(prices: { open?: ArrayLike<number> | undefined; high: Array
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ADXR', 'prices.close', inClose, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('ADXR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealArg !== undefined && inHighF64 === inHigh && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('ADXR', 'outReal', 'prices.high');
   }
@@ -298,9 +316,9 @@ export function adxr(prices: { open?: ArrayLike<number> | undefined; high: Array
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = adxrImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ADXR', retCode);
   }

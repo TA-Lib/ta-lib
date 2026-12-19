@@ -25,7 +25,7 @@ import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { cdlupsidegap2crowsLookbackPositional, cdlupsidegap2crowsOptionsOf } from '../shared/cdlupsidegap2crows.ts';
 import type { Cdlupsidegap2crowsOptions, Cdlupsidegap2crowsResult, cdlupsidegap2crowsLookback } from '../shared/cdlupsidegap2crows.ts';
 
@@ -171,7 +171,7 @@ export function cdlupsidegap2crowsPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CDLUPSIDEGAP2CROWS', 'prices.close', inClose, guardInLen);
   }
-  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0)) {
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0 && Number.isInteger(outInteger.length))) {
     requireOutput('CDLUPSIDEGAP2CROWS', 'outInteger', outInteger, guardOutLen, Int32Array);
   }
   const inOpenF64 = float64(inOpen);
@@ -309,14 +309,38 @@ export function cdlupsidegap2crows(prices: { open: ArrayLike<number>; high: Arra
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CDLUPSIDEGAP2CROWS', 'prices.close', inClose, guardInLen);
   }
-  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0)) {
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0 && Number.isInteger(outIntegerArg.length))) {
     requireOutput('CDLUPSIDEGAP2CROWS', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inOpenF64 = batchInput(0, inOpen);
-  const inHighF64 = batchInput(1, inHigh);
-  const inLowF64 = batchInput(2, inLow);
-  const inCloseF64 = batchInput(3, inClose);
+  const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inHighSlot = inputSlot(1, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(2, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(3, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outIntegerArg !== undefined && inOpenF64 === inOpen && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLUPSIDEGAP2CROWS', 'outInteger', 'prices.open');
   }
@@ -332,10 +356,10 @@ export function cdlupsidegap2crows(prices: { open: ArrayLike<number>; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cdlupsidegap2crowsImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
-  returnInput(0, inOpenF64, inOpen);
-  returnInput(1, inHighF64, inHigh);
-  returnInput(2, inLowF64, inLow);
-  returnInput(3, inCloseF64, inClose);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CDLUPSIDEGAP2CROWS', retCode);
   }

@@ -28,7 +28,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, smiLookbackPositional, smiOptionsOf } from '../shared/smi.ts';
 import type { SmiOptions, SmiResult, smiLookback } from '../shared/smi.ts';
@@ -696,10 +696,10 @@ export function smiPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SMI', 'prices.close', inClose, guardInLen);
   }
-  if (!(outSMI instanceof Float64Array && outSMI.length >= guardOutLen && outSMI.length > 0)) {
+  if (!(outSMI instanceof Float64Array && outSMI.length >= guardOutLen && outSMI.length > 0 && Number.isInteger(outSMI.length))) {
     requireOutput('SMI', 'outSmi', outSMI, guardOutLen, Float64Array);
   }
-  if (!(outSMISignal instanceof Float64Array && outSMISignal.length >= guardOutLen && outSMISignal.length > 0)) {
+  if (!(outSMISignal instanceof Float64Array && outSMISignal.length >= guardOutLen && outSMISignal.length > 0 && Number.isInteger(outSMISignal.length))) {
     requireOutput('SMI', 'outSmiSignal', outSMISignal, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -880,17 +880,35 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SMI', 'prices.close', inClose, guardInLen);
   }
-  if (outSMIArg !== undefined && !(outSMIArg instanceof Float64Array && outSMIArg.length >= guardOutLen && outSMIArg.length > 0)) {
+  if (outSMIArg !== undefined && !(outSMIArg instanceof Float64Array && outSMIArg.length >= guardOutLen && outSMIArg.length > 0 && Number.isInteger(outSMIArg.length))) {
     requireOutput('SMI', 'outSmi', outSMIArg, guardOutLen, Float64Array);
   }
-  if (outSMISignalArg !== undefined && !(outSMISignalArg instanceof Float64Array && outSMISignalArg.length >= guardOutLen && outSMISignalArg.length > 0)) {
+  if (outSMISignalArg !== undefined && !(outSMISignalArg instanceof Float64Array && outSMISignalArg.length >= guardOutLen && outSMISignalArg.length > 0 && Number.isInteger(outSMISignalArg.length))) {
     requireOutput('SMI', 'outSmiSignal', outSMISignalArg, guardOutLen, Float64Array);
   }
   const outSMI = outSMIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMIArg;
   const outSMISignal = outSMISignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMISignalArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outSMIArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSMI, inHighF64)) {
     throw sharedMemory('SMI', 'outSmi', 'prices.high');
   }
@@ -915,9 +933,9 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = smiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SMI', retCode);
   }

@@ -21,7 +21,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, ceLookbackPositional, ceOptionsOf } from '../shared/ce.ts';
 import type { CeOptions, CeResult, ceLookback } from '../shared/ce.ts';
 
@@ -363,10 +363,10 @@ export function cePositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CE', 'prices.close', inClose, guardInLen);
   }
-  if (!(outRealLong instanceof Float64Array && outRealLong.length >= guardOutLen && outRealLong.length > 0)) {
+  if (!(outRealLong instanceof Float64Array && outRealLong.length >= guardOutLen && outRealLong.length > 0 && Number.isInteger(outRealLong.length))) {
     requireOutput('CE', 'outLong', outRealLong, guardOutLen, Float64Array);
   }
-  if (!(outRealShort instanceof Float64Array && outRealShort.length >= guardOutLen && outRealShort.length > 0)) {
+  if (!(outRealShort instanceof Float64Array && outRealShort.length >= guardOutLen && outRealShort.length > 0 && Number.isInteger(outRealShort.length))) {
     requireOutput('CE', 'outShort', outRealShort, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -539,17 +539,35 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CE', 'prices.close', inClose, guardInLen);
   }
-  if (outRealLongArg !== undefined && !(outRealLongArg instanceof Float64Array && outRealLongArg.length >= guardOutLen && outRealLongArg.length > 0)) {
+  if (outRealLongArg !== undefined && !(outRealLongArg instanceof Float64Array && outRealLongArg.length >= guardOutLen && outRealLongArg.length > 0 && Number.isInteger(outRealLongArg.length))) {
     requireOutput('CE', 'outLong', outRealLongArg, guardOutLen, Float64Array);
   }
-  if (outRealShortArg !== undefined && !(outRealShortArg instanceof Float64Array && outRealShortArg.length >= guardOutLen && outRealShortArg.length > 0)) {
+  if (outRealShortArg !== undefined && !(outRealShortArg instanceof Float64Array && outRealShortArg.length >= guardOutLen && outRealShortArg.length > 0 && Number.isInteger(outRealShortArg.length))) {
     requireOutput('CE', 'outShort', outRealShortArg, guardOutLen, Float64Array);
   }
   const outRealLong = outRealLongArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLongArg;
   const outRealShort = outRealShortArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealShortArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealLongArg !== undefined && inHighF64 === inHigh && overlapsPartly(outRealLong, inHighF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.high');
   }
@@ -574,9 +592,9 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CE', retCode);
   }

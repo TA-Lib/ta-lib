@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, supertrendLookbackPositional, supertrendOptionsOf } from '../shared/supertrend.ts';
 import type { SupertrendOptions, SupertrendResult, supertrendLookback } from '../shared/supertrend.ts';
 
@@ -276,10 +276,10 @@ export function supertrendPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
   }
-  if (!(outSupertrend instanceof Float64Array && outSupertrend.length >= guardOutLen && outSupertrend.length > 0)) {
+  if (!(outSupertrend instanceof Float64Array && outSupertrend.length >= guardOutLen && outSupertrend.length > 0 && Number.isInteger(outSupertrend.length))) {
     requireOutput('SUPERTREND', 'outSupertrend', outSupertrend, guardOutLen, Float64Array);
   }
-  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0)) {
+  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0 && Number.isInteger(outTrend.length))) {
     requireOutput('SUPERTREND', 'outTrend', outTrend, guardOutLen, Int32Array);
   }
   const inHighF64 = float64(inHigh);
@@ -461,17 +461,35 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
   }
-  if (outSupertrendArg !== undefined && !(outSupertrendArg instanceof Float64Array && outSupertrendArg.length >= guardOutLen && outSupertrendArg.length > 0)) {
+  if (outSupertrendArg !== undefined && !(outSupertrendArg instanceof Float64Array && outSupertrendArg.length >= guardOutLen && outSupertrendArg.length > 0 && Number.isInteger(outSupertrendArg.length))) {
     requireOutput('SUPERTREND', 'outSupertrend', outSupertrendArg, guardOutLen, Float64Array);
   }
-  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0)) {
+  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0 && Number.isInteger(outTrendArg.length))) {
     requireOutput('SUPERTREND', 'outTrend', outTrendArg, guardOutLen, Int32Array);
   }
   const outSupertrend = outSupertrendArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSupertrendArg;
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outSupertrendArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSupertrend, inHighF64)) {
     throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.high');
   }
@@ -496,9 +514,9 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = supertrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SUPERTREND', retCode);
   }

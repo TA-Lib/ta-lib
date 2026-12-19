@@ -30,7 +30,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { wmaLookbackPositional } from '../shared/wma.ts';
 import { PARAM_RANGES, hmaLookbackPositional, hmaOptionsOf } from '../shared/hma.ts';
 import type { HmaOptions, HmaResult, hmaLookback } from '../shared/hma.ts';
@@ -486,7 +486,7 @@ export function hmaPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HMA', 'real', inReal, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('HMA', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -601,18 +601,24 @@ export function hma(real: ArrayLike<number>, options?: HmaOptions): HmaResult {
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HMA', 'real', inReal, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('HMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('HMA', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = hmaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HMA', retCode);
   }

@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { macdPositional } from '../batch/macd.ts';
@@ -269,13 +269,13 @@ export function macdextPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MACDEXT', 'real', inReal, guardInLen);
   }
-  if (!(outMACD instanceof Float64Array && outMACD.length >= guardOutLen && outMACD.length > 0)) {
+  if (!(outMACD instanceof Float64Array && outMACD.length >= guardOutLen && outMACD.length > 0 && Number.isInteger(outMACD.length))) {
     requireOutput('MACDEXT', 'outMacd', outMACD, guardOutLen, Float64Array);
   }
-  if (!(outMACDSignal instanceof Float64Array && outMACDSignal.length >= guardOutLen && outMACDSignal.length > 0)) {
+  if (!(outMACDSignal instanceof Float64Array && outMACDSignal.length >= guardOutLen && outMACDSignal.length > 0 && Number.isInteger(outMACDSignal.length))) {
     requireOutput('MACDEXT', 'outMacdSignal', outMACDSignal, guardOutLen, Float64Array);
   }
-  if (!(outMACDHist instanceof Float64Array && outMACDHist.length >= guardOutLen && outMACDHist.length > 0)) {
+  if (!(outMACDHist instanceof Float64Array && outMACDHist.length >= guardOutLen && outMACDHist.length > 0 && Number.isInteger(outMACDHist.length))) {
     requireOutput('MACDEXT', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -442,19 +442,25 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MACDEXT', 'real', inReal, guardInLen);
   }
-  if (outMACDArg !== undefined && !(outMACDArg instanceof Float64Array && outMACDArg.length >= guardOutLen && outMACDArg.length > 0)) {
+  if (outMACDArg !== undefined && !(outMACDArg instanceof Float64Array && outMACDArg.length >= guardOutLen && outMACDArg.length > 0 && Number.isInteger(outMACDArg.length))) {
     requireOutput('MACDEXT', 'outMacd', outMACDArg, guardOutLen, Float64Array);
   }
-  if (outMACDSignalArg !== undefined && !(outMACDSignalArg instanceof Float64Array && outMACDSignalArg.length >= guardOutLen && outMACDSignalArg.length > 0)) {
+  if (outMACDSignalArg !== undefined && !(outMACDSignalArg instanceof Float64Array && outMACDSignalArg.length >= guardOutLen && outMACDSignalArg.length > 0 && Number.isInteger(outMACDSignalArg.length))) {
     requireOutput('MACDEXT', 'outMacdSignal', outMACDSignalArg, guardOutLen, Float64Array);
   }
-  if (outMACDHistArg !== undefined && !(outMACDHistArg instanceof Float64Array && outMACDHistArg.length >= guardOutLen && outMACDHistArg.length > 0)) {
+  if (outMACDHistArg !== undefined && !(outMACDHistArg instanceof Float64Array && outMACDHistArg.length >= guardOutLen && outMACDHistArg.length > 0 && Number.isInteger(outMACDHistArg.length))) {
     requireOutput('MACDEXT', 'outMacdHist', outMACDHistArg, guardOutLen, Float64Array);
   }
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
   const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
   const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outMACDArg !== undefined && inRealF64 === inReal && overlapsPartly(outMACD, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'real');
   }
@@ -476,7 +482,7 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = macdextImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDEXT', retCode);
   }

@@ -23,7 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, rvolLookbackPositional, rvolOptionsOf } from '../shared/rvol.ts';
 import type { RvolOptions, RvolResult, rvolLookback } from '../shared/rvol.ts';
 
@@ -153,7 +153,7 @@ export function rvolPositional(
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('RVOL', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inVolumeF64 = float64(inVolume);
@@ -268,18 +268,24 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('RVOL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inVolumeF64 = batchInput(0, inVolume);
+  const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
   if (outRealArg !== undefined && inVolumeF64 === inVolume && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('RVOL', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = rvolImpl(core, startIdx, endIdx, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inVolumeF64, inVolume);
+  returnInput(0, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('RVOL', retCode);
   }

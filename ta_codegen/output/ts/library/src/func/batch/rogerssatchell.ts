@@ -23,7 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, rogerssatchellLookbackPositional, rogerssatchellOptionsOf } from '../shared/rogerssatchell.ts';
 import type { RogerssatchellOptions, RogerssatchellResult, rogerssatchellLookback } from '../shared/rogerssatchell.ts';
 
@@ -277,7 +277,7 @@ export function rogerssatchellPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ROGERSSATCHELL', 'prices.close', inClose, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('ROGERSSATCHELL', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inOpenF64 = float64(inOpen);
@@ -429,14 +429,38 @@ export function rogerssatchell(prices: { open: ArrayLike<number>; high: ArrayLik
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ROGERSSATCHELL', 'prices.close', inClose, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('ROGERSSATCHELL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = batchInput(0, inOpen);
-  const inHighF64 = batchInput(1, inHigh);
-  const inLowF64 = batchInput(2, inLow);
-  const inCloseF64 = batchInput(3, inClose);
+  const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inHighSlot = inputSlot(1, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(2, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(3, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('ROGERSSATCHELL', 'outReal', 'prices.open');
   }
@@ -452,10 +476,10 @@ export function rogerssatchell(prices: { open: ArrayLike<number>; high: ArrayLik
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = rogerssatchellImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
-  returnInput(0, inOpenF64, inOpen);
-  returnInput(1, inHighF64, inHigh);
-  returnInput(2, inLowF64, inLow);
-  returnInput(3, inCloseF64, inClose);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ROGERSSATCHELL', retCode);
   }

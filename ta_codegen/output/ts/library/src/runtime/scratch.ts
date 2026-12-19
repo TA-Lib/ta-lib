@@ -16,8 +16,8 @@
  *  121926 MF,CC  Batch inputs converted into slots (#741).
  */
 
-/** Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
-const SCRATCH_MAX = 2048;
+/** @internal Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
+export const SCRATCH_MAX = 2048;
 
 /**
  * @internal A batch body's `n`-element scratch: `pooled` when it holds `n`,
@@ -44,34 +44,28 @@ export const INPUT_SLOTS = 8;
 
 const inputSlots: (Float64Array | null)[] = new Array<Float64Array | null>(INPUT_SLOTS).fill(null);
 
+const ARRAY_VALUES = Array.prototype[Symbol.iterator];
+
 /**
- * @internal Input `k` of a public batch call as the body reads it. A
- * `Float64Array` is read in place, so an input that is also an output stays
- * one. Any other form is copied once, which applies ToNumber to every element:
- * into slot `k`'s array when that holds it, so the copy is dirty past the
- * input's length and the body never reads its `.length`. The copy can run
- * caller code that calls back in, so the slot stays empty until
- * {@link returnInput}.
+ * @internal Slot `k`'s array, for a public batch call to copy the first `bars`
+ * values of input `array` into by index, or null when the call converts
+ * `array` whole: `Float64Array.from` iterates, and only an array left with its
+ * own iterator is sure to give its indices. The array arrives dirty, so the
+ * body reads no bar past the ones copied. The copy can run caller code that
+ * calls back in, so the slot stays empty until {@link returnInput}.
  */
-export function batchInput(k: number, array: ArrayLike<number>): Float64Array {
-  if (array instanceof Float64Array) {
-    return array;
+export function inputSlot(k: number, array: ArrayLike<number>, bars: number): Float64Array | null {
+  if (bars > SCRATCH_MAX || !Array.isArray(array) || array[Symbol.iterator] !== ARRAY_VALUES) {
+    return null;
   }
-  if (!(array.length <= SCRATCH_MAX)) {
-    return Float64Array.from(array);
-  }
-  let buf = inputSlots[k];
+  const buf = inputSlots[k];
   inputSlots[k] = null;
-  if (buf === null) {
-    buf = new Float64Array(SCRATCH_MAX);
-  }
-  buf.set(array);
-  return buf;
+  return buf ?? new Float64Array(SCRATCH_MAX);
 }
 
-/** @internal Gives slot `k` back the array {@link batchInput} took from it; `buf` may be anything that call returned. */
-export function returnInput(k: number, buf: Float64Array, array: ArrayLike<number>): void {
-  if (buf !== array && buf.length === SCRATCH_MAX) {
-    inputSlots[k] = buf;
+/** @internal Gives slot `k` back what {@link inputSlot} answered. */
+export function returnInput(k: number, slot: Float64Array | null): void {
+  if (slot !== null) {
+    inputSlots[k] = slot;
   }
 }

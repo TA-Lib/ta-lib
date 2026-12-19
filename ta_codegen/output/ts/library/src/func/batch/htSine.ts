@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { htSineLookbackPositional, htSineOptionsOf } from '../shared/htSine.ts';
 import type { HtSineOptions, HtSineResult, htSineLookback } from '../shared/htSine.ts';
 
@@ -620,10 +620,10 @@ export function htSinePositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HT_SINE', 'real', inReal, guardInLen);
   }
-  if (!(outSine instanceof Float64Array && outSine.length >= guardOutLen && outSine.length > 0)) {
+  if (!(outSine instanceof Float64Array && outSine.length >= guardOutLen && outSine.length > 0 && Number.isInteger(outSine.length))) {
     requireOutput('HT_SINE', 'outSine', outSine, guardOutLen, Float64Array);
   }
-  if (!(outLeadSine instanceof Float64Array && outLeadSine.length >= guardOutLen && outLeadSine.length > 0)) {
+  if (!(outLeadSine instanceof Float64Array && outLeadSine.length >= guardOutLen && outLeadSine.length > 0 && Number.isInteger(outLeadSine.length))) {
     requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -718,15 +718,21 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HT_SINE', 'real', inReal, guardInLen);
   }
-  if (outSineArg !== undefined && !(outSineArg instanceof Float64Array && outSineArg.length >= guardOutLen && outSineArg.length > 0)) {
+  if (outSineArg !== undefined && !(outSineArg instanceof Float64Array && outSineArg.length >= guardOutLen && outSineArg.length > 0 && Number.isInteger(outSineArg.length))) {
     requireOutput('HT_SINE', 'outSine', outSineArg, guardOutLen, Float64Array);
   }
-  if (outLeadSineArg !== undefined && !(outLeadSineArg instanceof Float64Array && outLeadSineArg.length >= guardOutLen && outLeadSineArg.length > 0)) {
+  if (outLeadSineArg !== undefined && !(outLeadSineArg instanceof Float64Array && outLeadSineArg.length >= guardOutLen && outLeadSineArg.length > 0 && Number.isInteger(outLeadSineArg.length))) {
     requireOutput('HT_SINE', 'outLeadSine', outLeadSineArg, guardOutLen, Float64Array);
   }
   const outSine = outSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSineArg;
   const outLeadSine = outLeadSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLeadSineArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outSineArg !== undefined && inRealF64 === inReal && overlapsPartly(outSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outSine', 'real');
   }
@@ -739,7 +745,7 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);
   }

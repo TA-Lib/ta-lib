@@ -1123,7 +1123,10 @@ fn every_declared_input_is_checked_in_every_backend() {
                 (
                     "ts",
                     &ts,
-                    format!("requireLength('{f}', '{}', {n}, guardInLen);", backends::ts::input_label(&func, n)),
+                    format!(
+                        "if ({n} == null || typeof {n} !== 'object' || !({n}.length >= guardInLen) || !Number.isInteger({n}.length)) {{\n    requireLength('{f}', '{}', {n}, guardInLen);\n  }}",
+                        backends::ts::input_label(&func, n)
+                    ),
                     1,
                 ),
                 // The public function reads a length only after a check that the
@@ -1133,7 +1136,9 @@ fn every_declared_input_is_checked_in_every_backend() {
                     &ts_api,
                     {
                         let leg = &backends::ts::api_leg_args(&func, std::slice::from_ref(n))[0];
-                        format!("requireSeries('{f}', '{leg}', {leg});")
+                        format!(
+                            "if ({leg} == null || typeof {leg} !== 'object' || !({leg}.length >= 1) || !Number.isInteger({leg}.length)) {{\n      requireSeries('{f}', '{leg}', {leg});\n    }}"
+                        )
                     },
                     1,
                 ),
@@ -1220,7 +1225,10 @@ fn every_declared_input_is_checked_in_every_backend() {
                 "csharp: {f}.{leg}"
             );
             assert!(
-                ts.contains(&format!("requireLength('{f}', '{}', {leg}, guardInLen);", backends::ts::input_label(&func, leg))),
+                ts.contains(&format!(
+                    "if ({leg} == null || typeof {leg} !== 'object' || !({leg}.length >= guardInLen) || !Number.isInteger({leg}.length)) {{\n    requireLength('{f}', '{}', {leg}, guardInLen);\n  }}",
+                    backends::ts::input_label(&func, leg)
+                )),
                 "ts: {f}.{leg}"
             );
             assert!(go.contains(&format!("if len({leg}) < endIdx+1 {{")), "go: {f}.{leg}");

@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
 import type { EfiOptions, EfiResult, efiLookback } from '../shared/efi.ts';
 
@@ -211,7 +211,7 @@ export function efiPositional(
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('EFI', 'prices.volume', inVolume, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('EFI', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inCloseF64 = float64(inClose);
@@ -332,12 +332,24 @@ export function efi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('EFI', 'prices.volume', inVolume, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('EFI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inCloseF64 = batchInput(0, inClose);
-  const inVolumeF64 = batchInput(1, inVolume);
+  const inCloseSlot = inputSlot(0, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  const inVolumeSlot = inputSlot(1, inVolume, endIdx + 1);
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
   if (outRealArg !== undefined && inCloseF64 === inClose && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('EFI', 'outReal', 'prices.close');
   }
@@ -347,8 +359,8 @@ export function efi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = efiImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inCloseF64, inClose);
-  returnInput(1, inVolumeF64, inVolume);
+  returnInput(0, inCloseSlot);
+  returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EFI', retCode);
   }

@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { htPhasorLookbackPositional, htPhasorOptionsOf } from '../shared/htPhasor.ts';
 import type { HtPhasorOptions, HtPhasorResult, htPhasorLookback } from '../shared/htPhasor.ts';
 
@@ -531,10 +531,10 @@ export function htPhasorPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HT_PHASOR', 'real', inReal, guardInLen);
   }
-  if (!(outInPhase instanceof Float64Array && outInPhase.length >= guardOutLen && outInPhase.length > 0)) {
+  if (!(outInPhase instanceof Float64Array && outInPhase.length >= guardOutLen && outInPhase.length > 0 && Number.isInteger(outInPhase.length))) {
     requireOutput('HT_PHASOR', 'outInPhase', outInPhase, guardOutLen, Float64Array);
   }
-  if (!(outQuadrature instanceof Float64Array && outQuadrature.length >= guardOutLen && outQuadrature.length > 0)) {
+  if (!(outQuadrature instanceof Float64Array && outQuadrature.length >= guardOutLen && outQuadrature.length > 0 && Number.isInteger(outQuadrature.length))) {
     requireOutput('HT_PHASOR', 'outQuadrature', outQuadrature, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -632,15 +632,21 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('HT_PHASOR', 'real', inReal, guardInLen);
   }
-  if (outInPhaseArg !== undefined && !(outInPhaseArg instanceof Float64Array && outInPhaseArg.length >= guardOutLen && outInPhaseArg.length > 0)) {
+  if (outInPhaseArg !== undefined && !(outInPhaseArg instanceof Float64Array && outInPhaseArg.length >= guardOutLen && outInPhaseArg.length > 0 && Number.isInteger(outInPhaseArg.length))) {
     requireOutput('HT_PHASOR', 'outInPhase', outInPhaseArg, guardOutLen, Float64Array);
   }
-  if (outQuadratureArg !== undefined && !(outQuadratureArg instanceof Float64Array && outQuadratureArg.length >= guardOutLen && outQuadratureArg.length > 0)) {
+  if (outQuadratureArg !== undefined && !(outQuadratureArg instanceof Float64Array && outQuadratureArg.length >= guardOutLen && outQuadratureArg.length > 0 && Number.isInteger(outQuadratureArg.length))) {
     requireOutput('HT_PHASOR', 'outQuadrature', outQuadratureArg, guardOutLen, Float64Array);
   }
   const outInPhase = outInPhaseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outInPhaseArg;
   const outQuadrature = outQuadratureArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outQuadratureArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outInPhaseArg !== undefined && inRealF64 === inReal && overlapsPartly(outInPhase, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outInPhase', 'real');
   }
@@ -653,7 +659,7 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = htPhasorImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outInPhase, outQuadrature);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_PHASOR', retCode);
   }

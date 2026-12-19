@@ -22,7 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, eriLookbackPositional, eriOptionsOf } from '../shared/eri.ts';
 import type { EriOptions, EriResult, eriLookback } from '../shared/eri.ts';
 
@@ -231,10 +231,10 @@ export function eriPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ERI', 'prices.close', inClose, guardInLen);
   }
-  if (!(outBullPower instanceof Float64Array && outBullPower.length >= guardOutLen && outBullPower.length > 0)) {
+  if (!(outBullPower instanceof Float64Array && outBullPower.length >= guardOutLen && outBullPower.length > 0 && Number.isInteger(outBullPower.length))) {
     requireOutput('ERI', 'outBullPower', outBullPower, guardOutLen, Float64Array);
   }
-  if (!(outBearPower instanceof Float64Array && outBearPower.length >= guardOutLen && outBearPower.length > 0)) {
+  if (!(outBearPower instanceof Float64Array && outBearPower.length >= guardOutLen && outBearPower.length > 0 && Number.isInteger(outBearPower.length))) {
     requireOutput('ERI', 'outBearPower', outBearPower, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -383,17 +383,35 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('ERI', 'prices.close', inClose, guardInLen);
   }
-  if (outBullPowerArg !== undefined && !(outBullPowerArg instanceof Float64Array && outBullPowerArg.length >= guardOutLen && outBullPowerArg.length > 0)) {
+  if (outBullPowerArg !== undefined && !(outBullPowerArg instanceof Float64Array && outBullPowerArg.length >= guardOutLen && outBullPowerArg.length > 0 && Number.isInteger(outBullPowerArg.length))) {
     requireOutput('ERI', 'outBullPower', outBullPowerArg, guardOutLen, Float64Array);
   }
-  if (outBearPowerArg !== undefined && !(outBearPowerArg instanceof Float64Array && outBearPowerArg.length >= guardOutLen && outBearPowerArg.length > 0)) {
+  if (outBearPowerArg !== undefined && !(outBearPowerArg instanceof Float64Array && outBearPowerArg.length >= guardOutLen && outBearPowerArg.length > 0 && Number.isInteger(outBearPowerArg.length))) {
     requireOutput('ERI', 'outBearPower', outBearPowerArg, guardOutLen, Float64Array);
   }
   const outBullPower = outBullPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBullPowerArg;
   const outBearPower = outBearPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBearPowerArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outBullPowerArg !== undefined && inHighF64 === inHigh && overlapsPartly(outBullPower, inHighF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.high');
   }
@@ -418,9 +436,9 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = eriImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ERI', retCode);
   }

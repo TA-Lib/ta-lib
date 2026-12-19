@@ -23,7 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, kvoLookbackPositional, kvoOptionsOf } from '../shared/kvo.ts';
 import type { KvoOptions, KvoResult, kvoLookback } from '../shared/kvo.ts';
 
@@ -382,10 +382,10 @@ export function kvoPositional(
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('KVO', 'prices.volume', inVolume, guardInLen);
   }
-  if (!(outKVO instanceof Float64Array && outKVO.length >= guardOutLen && outKVO.length > 0)) {
+  if (!(outKVO instanceof Float64Array && outKVO.length >= guardOutLen && outKVO.length > 0 && Number.isInteger(outKVO.length))) {
     requireOutput('KVO', 'outKvo', outKVO, guardOutLen, Float64Array);
   }
-  if (!(outKVOSignal instanceof Float64Array && outKVOSignal.length >= guardOutLen && outKVOSignal.length > 0)) {
+  if (!(outKVOSignal instanceof Float64Array && outKVOSignal.length >= guardOutLen && outKVOSignal.length > 0 && Number.isInteger(outKVOSignal.length))) {
     requireOutput('KVO', 'outKvoSignal', outKVOSignal, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -581,18 +581,42 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('KVO', 'prices.volume', inVolume, guardInLen);
   }
-  if (outKVOArg !== undefined && !(outKVOArg instanceof Float64Array && outKVOArg.length >= guardOutLen && outKVOArg.length > 0)) {
+  if (outKVOArg !== undefined && !(outKVOArg instanceof Float64Array && outKVOArg.length >= guardOutLen && outKVOArg.length > 0 && Number.isInteger(outKVOArg.length))) {
     requireOutput('KVO', 'outKvo', outKVOArg, guardOutLen, Float64Array);
   }
-  if (outKVOSignalArg !== undefined && !(outKVOSignalArg instanceof Float64Array && outKVOSignalArg.length >= guardOutLen && outKVOSignalArg.length > 0)) {
+  if (outKVOSignalArg !== undefined && !(outKVOSignalArg instanceof Float64Array && outKVOSignalArg.length >= guardOutLen && outKVOSignalArg.length > 0 && Number.isInteger(outKVOSignalArg.length))) {
     requireOutput('KVO', 'outKvoSignal', outKVOSignalArg, guardOutLen, Float64Array);
   }
   const outKVO = outKVOArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOArg;
   const outKVOSignal = outKVOSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOSignalArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
-  const inVolumeF64 = batchInput(3, inVolume);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  const inVolumeSlot = inputSlot(3, inVolume, endIdx + 1);
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
   if (outKVOArg !== undefined && inHighF64 === inHigh && overlapsPartly(outKVO, inHighF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.high');
   }
@@ -623,10 +647,10 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kvoImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
-  returnInput(3, inVolumeF64, inVolume);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
+  returnInput(3, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KVO', retCode);
   }

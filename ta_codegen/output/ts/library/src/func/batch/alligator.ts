@@ -20,7 +20,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
@@ -220,13 +220,13 @@ export function alligatorPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
   }
-  if (!(outJaw instanceof Float64Array && outJaw.length >= guardOutLen && outJaw.length > 0)) {
+  if (!(outJaw instanceof Float64Array && outJaw.length >= guardOutLen && outJaw.length > 0 && Number.isInteger(outJaw.length))) {
     requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
   }
-  if (!(outTeeth instanceof Float64Array && outTeeth.length >= guardOutLen && outTeeth.length > 0)) {
+  if (!(outTeeth instanceof Float64Array && outTeeth.length >= guardOutLen && outTeeth.length > 0 && Number.isInteger(outTeeth.length))) {
     requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
   }
-  if (!(outLips instanceof Float64Array && outLips.length >= guardOutLen && outLips.length > 0)) {
+  if (!(outLips instanceof Float64Array && outLips.length >= guardOutLen && outLips.length > 0 && Number.isInteger(outLips.length))) {
     requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -415,20 +415,32 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
   }
-  if (outJawArg !== undefined && !(outJawArg instanceof Float64Array && outJawArg.length >= guardOutLen && outJawArg.length > 0)) {
+  if (outJawArg !== undefined && !(outJawArg instanceof Float64Array && outJawArg.length >= guardOutLen && outJawArg.length > 0 && Number.isInteger(outJawArg.length))) {
     requireOutput('ALLIGATOR', 'outJaw', outJawArg, guardOutLen, Float64Array);
   }
-  if (outTeethArg !== undefined && !(outTeethArg instanceof Float64Array && outTeethArg.length >= guardOutLen && outTeethArg.length > 0)) {
+  if (outTeethArg !== undefined && !(outTeethArg instanceof Float64Array && outTeethArg.length >= guardOutLen && outTeethArg.length > 0 && Number.isInteger(outTeethArg.length))) {
     requireOutput('ALLIGATOR', 'outTeeth', outTeethArg, guardOutLen, Float64Array);
   }
-  if (outLipsArg !== undefined && !(outLipsArg instanceof Float64Array && outLipsArg.length >= guardOutLen && outLipsArg.length > 0)) {
+  if (outLipsArg !== undefined && !(outLipsArg instanceof Float64Array && outLipsArg.length >= guardOutLen && outLipsArg.length > 0 && Number.isInteger(outLipsArg.length))) {
     requireOutput('ALLIGATOR', 'outLips', outLipsArg, guardOutLen, Float64Array);
   }
   const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;
   const outTeeth = outTeethArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTeethArg;
   const outLips = outLipsArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLipsArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outJawArg !== undefined && inHighF64 === inHigh && overlapsPartly(outJaw, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
   }
@@ -459,8 +471,8 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ALLIGATOR', retCode);
   }

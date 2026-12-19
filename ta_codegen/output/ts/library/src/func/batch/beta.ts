@@ -31,7 +31,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, betaLookbackPositional, betaOptionsOf } from '../shared/beta.ts';
 import type { BetaOptions, BetaResult, betaLookback } from '../shared/beta.ts';
 
@@ -429,7 +429,7 @@ export function betaPositional(
   if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
     requireLength('BETA', 'real1', inReal1, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('BETA', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inReal0F64 = float64(inReal0);
@@ -544,12 +544,24 @@ export function beta(real0: ArrayLike<number>, real1: ArrayLike<number>, options
   if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
     requireLength('BETA', 'real1', inReal1, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('BETA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inReal0F64 = batchInput(0, inReal0);
-  const inReal1F64 = batchInput(1, inReal1);
+  const inReal0Slot = inputSlot(0, inReal0, endIdx + 1);
+  const inReal0F64 = inReal0Slot === null ? float64(inReal0) : inReal0Slot;
+  if (inReal0Slot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inReal0Slot[i] = inReal0[i];
+    }
+  }
+  const inReal1Slot = inputSlot(1, inReal1, endIdx + 1);
+  const inReal1F64 = inReal1Slot === null ? float64(inReal1) : inReal1Slot;
+  if (inReal1Slot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inReal1Slot[i] = inReal1[i];
+    }
+  }
   if (outRealArg !== undefined && inReal0F64 === inReal0 && overlapsPartly(outReal, inReal0F64)) {
     throw sharedMemory('BETA', 'outReal', 'real0');
   }
@@ -559,8 +571,8 @@ export function beta(real0: ArrayLike<number>, real1: ArrayLike<number>, options
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = betaImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inReal0F64, inReal0);
-  returnInput(1, inReal1F64, inReal1);
+  returnInput(0, inReal0Slot);
+  returnInput(1, inReal1Slot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BETA', retCode);
   }

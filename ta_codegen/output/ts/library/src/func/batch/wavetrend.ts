@@ -27,7 +27,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, wavetrendLookbackPositional, wavetrendOptionsOf } from '../shared/wavetrend.ts';
 import type { WavetrendOptions, WavetrendResult, wavetrendLookback } from '../shared/wavetrend.ts';
@@ -551,10 +551,10 @@ export function wavetrendPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
   }
-  if (!(outWT1 instanceof Float64Array && outWT1.length >= guardOutLen && outWT1.length > 0)) {
+  if (!(outWT1 instanceof Float64Array && outWT1.length >= guardOutLen && outWT1.length > 0 && Number.isInteger(outWT1.length))) {
     requireOutput('WAVETREND', 'outWt1', outWT1, guardOutLen, Float64Array);
   }
-  if (!(outWT2 instanceof Float64Array && outWT2.length >= guardOutLen && outWT2.length > 0)) {
+  if (!(outWT2 instanceof Float64Array && outWT2.length >= guardOutLen && outWT2.length > 0 && Number.isInteger(outWT2.length))) {
     requireOutput('WAVETREND', 'outWt2', outWT2, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -734,17 +734,35 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
   }
-  if (outWT1Arg !== undefined && !(outWT1Arg instanceof Float64Array && outWT1Arg.length >= guardOutLen && outWT1Arg.length > 0)) {
+  if (outWT1Arg !== undefined && !(outWT1Arg instanceof Float64Array && outWT1Arg.length >= guardOutLen && outWT1Arg.length > 0 && Number.isInteger(outWT1Arg.length))) {
     requireOutput('WAVETREND', 'outWt1', outWT1Arg, guardOutLen, Float64Array);
   }
-  if (outWT2Arg !== undefined && !(outWT2Arg instanceof Float64Array && outWT2Arg.length >= guardOutLen && outWT2Arg.length > 0)) {
+  if (outWT2Arg !== undefined && !(outWT2Arg instanceof Float64Array && outWT2Arg.length >= guardOutLen && outWT2Arg.length > 0 && Number.isInteger(outWT2Arg.length))) {
     requireOutput('WAVETREND', 'outWt2', outWT2Arg, guardOutLen, Float64Array);
   }
   const outWT1 = outWT1Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT1Arg;
   const outWT2 = outWT2Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT2Arg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outWT1Arg !== undefined && inHighF64 === inHigh && overlapsPartly(outWT1, inHighF64)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
   }
@@ -769,9 +787,9 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('WAVETREND', retCode);
   }

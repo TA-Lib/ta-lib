@@ -19,7 +19,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minmaxLookbackPositional, minmaxOptionsOf } from '../shared/minmax.ts';
 import type { MinmaxOptions, MinmaxResult, minmaxLookback } from '../shared/minmax.ts';
 
@@ -292,10 +292,10 @@ export function minmaxPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MINMAX', 'real', inReal, guardInLen);
   }
-  if (!(outMin instanceof Float64Array && outMin.length >= guardOutLen && outMin.length > 0)) {
+  if (!(outMin instanceof Float64Array && outMin.length >= guardOutLen && outMin.length > 0 && Number.isInteger(outMin.length))) {
     requireOutput('MINMAX', 'outMin', outMin, guardOutLen, Float64Array);
   }
-  if (!(outMax instanceof Float64Array && outMax.length >= guardOutLen && outMax.length > 0)) {
+  if (!(outMax instanceof Float64Array && outMax.length >= guardOutLen && outMax.length > 0 && Number.isInteger(outMax.length))) {
     requireOutput('MINMAX', 'outMax', outMax, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -400,15 +400,21 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MINMAX', 'real', inReal, guardInLen);
   }
-  if (outMinArg !== undefined && !(outMinArg instanceof Float64Array && outMinArg.length >= guardOutLen && outMinArg.length > 0)) {
+  if (outMinArg !== undefined && !(outMinArg instanceof Float64Array && outMinArg.length >= guardOutLen && outMinArg.length > 0 && Number.isInteger(outMinArg.length))) {
     requireOutput('MINMAX', 'outMin', outMinArg, guardOutLen, Float64Array);
   }
-  if (outMaxArg !== undefined && !(outMaxArg instanceof Float64Array && outMaxArg.length >= guardOutLen && outMaxArg.length > 0)) {
+  if (outMaxArg !== undefined && !(outMaxArg instanceof Float64Array && outMaxArg.length >= guardOutLen && outMaxArg.length > 0 && Number.isInteger(outMaxArg.length))) {
     requireOutput('MINMAX', 'outMax', outMaxArg, guardOutLen, Float64Array);
   }
   const outMin = outMinArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinArg;
   const outMax = outMaxArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outMinArg !== undefined && inRealF64 === inReal && overlapsPartly(outMin, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMin', 'real');
   }
@@ -421,7 +427,7 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = minmaxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAX', retCode);
   }

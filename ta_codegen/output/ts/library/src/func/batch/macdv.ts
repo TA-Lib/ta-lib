@@ -23,7 +23,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { atrLookbackPositional } from '../shared/atr.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, macdvLookbackPositional, macdvOptionsOf } from '../shared/macdv.ts';
@@ -693,13 +693,13 @@ export function macdvPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('MACDV', 'prices.close', inClose, guardInLen);
   }
-  if (!(outMACDV instanceof Float64Array && outMACDV.length >= guardOutLen && outMACDV.length > 0)) {
+  if (!(outMACDV instanceof Float64Array && outMACDV.length >= guardOutLen && outMACDV.length > 0 && Number.isInteger(outMACDV.length))) {
     requireOutput('MACDV', 'outMacdv', outMACDV, guardOutLen, Float64Array);
   }
-  if (!(outMACDVSignal instanceof Float64Array && outMACDVSignal.length >= guardOutLen && outMACDVSignal.length > 0)) {
+  if (!(outMACDVSignal instanceof Float64Array && outMACDVSignal.length >= guardOutLen && outMACDVSignal.length > 0 && Number.isInteger(outMACDVSignal.length))) {
     requireOutput('MACDV', 'outMacdvSignal', outMACDVSignal, guardOutLen, Float64Array);
   }
-  if (!(outMACDVHist instanceof Float64Array && outMACDVHist.length >= guardOutLen && outMACDVHist.length > 0)) {
+  if (!(outMACDVHist instanceof Float64Array && outMACDVHist.length >= guardOutLen && outMACDVHist.length > 0 && Number.isInteger(outMACDVHist.length))) {
     requireOutput('MACDV', 'outMacdvHist', outMACDVHist, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -897,21 +897,39 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('MACDV', 'prices.close', inClose, guardInLen);
   }
-  if (outMACDVArg !== undefined && !(outMACDVArg instanceof Float64Array && outMACDVArg.length >= guardOutLen && outMACDVArg.length > 0)) {
+  if (outMACDVArg !== undefined && !(outMACDVArg instanceof Float64Array && outMACDVArg.length >= guardOutLen && outMACDVArg.length > 0 && Number.isInteger(outMACDVArg.length))) {
     requireOutput('MACDV', 'outMacdv', outMACDVArg, guardOutLen, Float64Array);
   }
-  if (outMACDVSignalArg !== undefined && !(outMACDVSignalArg instanceof Float64Array && outMACDVSignalArg.length >= guardOutLen && outMACDVSignalArg.length > 0)) {
+  if (outMACDVSignalArg !== undefined && !(outMACDVSignalArg instanceof Float64Array && outMACDVSignalArg.length >= guardOutLen && outMACDVSignalArg.length > 0 && Number.isInteger(outMACDVSignalArg.length))) {
     requireOutput('MACDV', 'outMacdvSignal', outMACDVSignalArg, guardOutLen, Float64Array);
   }
-  if (outMACDVHistArg !== undefined && !(outMACDVHistArg instanceof Float64Array && outMACDVHistArg.length >= guardOutLen && outMACDVHistArg.length > 0)) {
+  if (outMACDVHistArg !== undefined && !(outMACDVHistArg instanceof Float64Array && outMACDVHistArg.length >= guardOutLen && outMACDVHistArg.length > 0 && Number.isInteger(outMACDVHistArg.length))) {
     requireOutput('MACDV', 'outMacdvHist', outMACDVHistArg, guardOutLen, Float64Array);
   }
   const outMACDV = outMACDVArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVArg;
   const outMACDVSignal = outMACDVSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVSignalArg;
   const outMACDVHist = outMACDVHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVHistArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outMACDVArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMACDV, inHighF64)) {
     throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
   }
@@ -951,9 +969,9 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = macdvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDV', retCode);
   }

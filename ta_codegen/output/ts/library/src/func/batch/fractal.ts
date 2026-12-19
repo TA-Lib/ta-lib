@@ -21,7 +21,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, fractalLookbackPositional, fractalOptionsOf } from '../shared/fractal.ts';
 import type { FractalOptions, FractalResult, fractalLookback } from '../shared/fractal.ts';
 
@@ -168,10 +168,10 @@ export function fractalPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
   }
-  if (!(outSwingHigh instanceof Int32Array && outSwingHigh.length >= guardOutLen && outSwingHigh.length > 0)) {
+  if (!(outSwingHigh instanceof Int32Array && outSwingHigh.length >= guardOutLen && outSwingHigh.length > 0 && Number.isInteger(outSwingHigh.length))) {
     requireOutput('FRACTAL', 'outSwingHigh', outSwingHigh, guardOutLen, Int32Array);
   }
-  if (!(outSwingLow instanceof Int32Array && outSwingLow.length >= guardOutLen && outSwingLow.length > 0)) {
+  if (!(outSwingLow instanceof Int32Array && outSwingLow.length >= guardOutLen && outSwingLow.length > 0 && Number.isInteger(outSwingLow.length))) {
     requireOutput('FRACTAL', 'outSwingLow', outSwingLow, guardOutLen, Int32Array);
   }
   const inHighF64 = float64(inHigh);
@@ -323,16 +323,28 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
   }
-  if (outSwingHighArg !== undefined && !(outSwingHighArg instanceof Int32Array && outSwingHighArg.length >= guardOutLen && outSwingHighArg.length > 0)) {
+  if (outSwingHighArg !== undefined && !(outSwingHighArg instanceof Int32Array && outSwingHighArg.length >= guardOutLen && outSwingHighArg.length > 0 && Number.isInteger(outSwingHighArg.length))) {
     requireOutput('FRACTAL', 'outSwingHigh', outSwingHighArg, guardOutLen, Int32Array);
   }
-  if (outSwingLowArg !== undefined && !(outSwingLowArg instanceof Int32Array && outSwingLowArg.length >= guardOutLen && outSwingLowArg.length > 0)) {
+  if (outSwingLowArg !== undefined && !(outSwingLowArg instanceof Int32Array && outSwingLowArg.length >= guardOutLen && outSwingLowArg.length > 0 && Number.isInteger(outSwingLowArg.length))) {
     requireOutput('FRACTAL', 'outSwingLow', outSwingLowArg, guardOutLen, Int32Array);
   }
   const outSwingHigh = outSwingHighArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingHighArg;
   const outSwingLow = outSwingLowArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingLowArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outSwingHighArg !== undefined && inHighF64 === inHigh && overlaps(outSwingHigh, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.high');
   }
@@ -351,8 +363,8 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = fractalImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FRACTAL', retCode);
   }

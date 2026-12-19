@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minmaxindexLookbackPositional, minmaxindexOptionsOf } from '../shared/minmaxindex.ts';
 import type { MinmaxindexOptions, MinmaxindexResult, minmaxindexLookback } from '../shared/minmaxindex.ts';
 
@@ -173,10 +173,10 @@ export function minmaxindexPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MINMAXINDEX', 'real', inReal, guardInLen);
   }
-  if (!(outMinIdx instanceof Int32Array && outMinIdx.length >= guardOutLen && outMinIdx.length > 0)) {
+  if (!(outMinIdx instanceof Int32Array && outMinIdx.length >= guardOutLen && outMinIdx.length > 0 && Number.isInteger(outMinIdx.length))) {
     requireOutput('MINMAXINDEX', 'outMinIdx', outMinIdx, guardOutLen, Int32Array);
   }
-  if (!(outMaxIdx instanceof Int32Array && outMaxIdx.length >= guardOutLen && outMaxIdx.length > 0)) {
+  if (!(outMaxIdx instanceof Int32Array && outMaxIdx.length >= guardOutLen && outMaxIdx.length > 0 && Number.isInteger(outMaxIdx.length))) {
     requireOutput('MINMAXINDEX', 'outMaxIdx', outMaxIdx, guardOutLen, Int32Array);
   }
   const inRealF64 = float64(inReal);
@@ -286,15 +286,21 @@ export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOption
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('MINMAXINDEX', 'real', inReal, guardInLen);
   }
-  if (outMinIdxArg !== undefined && !(outMinIdxArg instanceof Int32Array && outMinIdxArg.length >= guardOutLen && outMinIdxArg.length > 0)) {
+  if (outMinIdxArg !== undefined && !(outMinIdxArg instanceof Int32Array && outMinIdxArg.length >= guardOutLen && outMinIdxArg.length > 0 && Number.isInteger(outMinIdxArg.length))) {
     requireOutput('MINMAXINDEX', 'outMinIdx', outMinIdxArg, guardOutLen, Int32Array);
   }
-  if (outMaxIdxArg !== undefined && !(outMaxIdxArg instanceof Int32Array && outMaxIdxArg.length >= guardOutLen && outMaxIdxArg.length > 0)) {
+  if (outMaxIdxArg !== undefined && !(outMaxIdxArg instanceof Int32Array && outMaxIdxArg.length >= guardOutLen && outMaxIdxArg.length > 0 && Number.isInteger(outMaxIdxArg.length))) {
     requireOutput('MINMAXINDEX', 'outMaxIdx', outMaxIdxArg, guardOutLen, Int32Array);
   }
   const outMinIdx = outMinIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinIdxArg;
   const outMaxIdx = outMaxIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxIdxArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outMinIdxArg !== undefined && inRealF64 === inReal && overlaps(outMinIdx, inRealF64)) {
     throw sharedMemory('MINMAXINDEX', 'outMinIdx', 'real');
   }
@@ -307,7 +313,7 @@ export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOption
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = minmaxindexImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MINMAXINDEX', retCode);
   }

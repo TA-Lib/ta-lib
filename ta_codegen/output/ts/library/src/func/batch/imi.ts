@@ -30,7 +30,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, imiLookbackPositional, imiOptionsOf } from '../shared/imi.ts';
 import type { ImiOptions, ImiResult, imiLookback } from '../shared/imi.ts';
 
@@ -135,7 +135,7 @@ export function imiPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('IMI', 'prices.close', inClose, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('IMI', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inOpenF64 = float64(inOpen);
@@ -243,12 +243,24 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('IMI', 'prices.close', inClose, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('IMI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = batchInput(0, inOpen);
-  const inCloseF64 = batchInput(1, inClose);
+  const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inCloseSlot = inputSlot(1, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outRealArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('IMI', 'outReal', 'prices.open');
   }
@@ -258,8 +270,8 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = imiImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
-  returnInput(0, inOpenF64, inOpen);
-  returnInput(1, inCloseF64, inClose);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('IMI', retCode);
   }

@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { midpricePositional } from '../batch/midprice.ts';
 import { PARAM_RANGES, ichimokuLookbackPositional, ichimokuOptionsOf } from '../shared/ichimoku.ts';
@@ -173,16 +173,16 @@ export function ichimokuPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ICHIMOKU', 'prices.low', inLow, guardInLen);
   }
-  if (!(outTenkanSen instanceof Float64Array && outTenkanSen.length >= guardOutLen && outTenkanSen.length > 0)) {
+  if (!(outTenkanSen instanceof Float64Array && outTenkanSen.length >= guardOutLen && outTenkanSen.length > 0 && Number.isInteger(outTenkanSen.length))) {
     requireOutput('ICHIMOKU', 'outTenkanSen', outTenkanSen, guardOutLen, Float64Array);
   }
-  if (!(outKijunSen instanceof Float64Array && outKijunSen.length >= guardOutLen && outKijunSen.length > 0)) {
+  if (!(outKijunSen instanceof Float64Array && outKijunSen.length >= guardOutLen && outKijunSen.length > 0 && Number.isInteger(outKijunSen.length))) {
     requireOutput('ICHIMOKU', 'outKijunSen', outKijunSen, guardOutLen, Float64Array);
   }
-  if (!(outSenkouSpanA instanceof Float64Array && outSenkouSpanA.length >= guardOutLen && outSenkouSpanA.length > 0)) {
+  if (!(outSenkouSpanA instanceof Float64Array && outSenkouSpanA.length >= guardOutLen && outSenkouSpanA.length > 0 && Number.isInteger(outSenkouSpanA.length))) {
     requireOutput('ICHIMOKU', 'outSenkouSpanA', outSenkouSpanA, guardOutLen, Float64Array);
   }
-  if (!(outSenkouSpanB instanceof Float64Array && outSenkouSpanB.length >= guardOutLen && outSenkouSpanB.length > 0)) {
+  if (!(outSenkouSpanB instanceof Float64Array && outSenkouSpanB.length >= guardOutLen && outSenkouSpanB.length > 0 && Number.isInteger(outSenkouSpanB.length))) {
     requireOutput('ICHIMOKU', 'outSenkouSpanB', outSenkouSpanB, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -381,24 +381,36 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ICHIMOKU', 'prices.low', inLow, guardInLen);
   }
-  if (outTenkanSenArg !== undefined && !(outTenkanSenArg instanceof Float64Array && outTenkanSenArg.length >= guardOutLen && outTenkanSenArg.length > 0)) {
+  if (outTenkanSenArg !== undefined && !(outTenkanSenArg instanceof Float64Array && outTenkanSenArg.length >= guardOutLen && outTenkanSenArg.length > 0 && Number.isInteger(outTenkanSenArg.length))) {
     requireOutput('ICHIMOKU', 'outTenkanSen', outTenkanSenArg, guardOutLen, Float64Array);
   }
-  if (outKijunSenArg !== undefined && !(outKijunSenArg instanceof Float64Array && outKijunSenArg.length >= guardOutLen && outKijunSenArg.length > 0)) {
+  if (outKijunSenArg !== undefined && !(outKijunSenArg instanceof Float64Array && outKijunSenArg.length >= guardOutLen && outKijunSenArg.length > 0 && Number.isInteger(outKijunSenArg.length))) {
     requireOutput('ICHIMOKU', 'outKijunSen', outKijunSenArg, guardOutLen, Float64Array);
   }
-  if (outSenkouSpanAArg !== undefined && !(outSenkouSpanAArg instanceof Float64Array && outSenkouSpanAArg.length >= guardOutLen && outSenkouSpanAArg.length > 0)) {
+  if (outSenkouSpanAArg !== undefined && !(outSenkouSpanAArg instanceof Float64Array && outSenkouSpanAArg.length >= guardOutLen && outSenkouSpanAArg.length > 0 && Number.isInteger(outSenkouSpanAArg.length))) {
     requireOutput('ICHIMOKU', 'outSenkouSpanA', outSenkouSpanAArg, guardOutLen, Float64Array);
   }
-  if (outSenkouSpanBArg !== undefined && !(outSenkouSpanBArg instanceof Float64Array && outSenkouSpanBArg.length >= guardOutLen && outSenkouSpanBArg.length > 0)) {
+  if (outSenkouSpanBArg !== undefined && !(outSenkouSpanBArg instanceof Float64Array && outSenkouSpanBArg.length >= guardOutLen && outSenkouSpanBArg.length > 0 && Number.isInteger(outSenkouSpanBArg.length))) {
     requireOutput('ICHIMOKU', 'outSenkouSpanB', outSenkouSpanBArg, guardOutLen, Float64Array);
   }
   const outTenkanSen = outTenkanSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTenkanSenArg;
   const outKijunSen = outKijunSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKijunSenArg;
   const outSenkouSpanA = outSenkouSpanAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanAArg;
   const outSenkouSpanB = outSenkouSpanBArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanBArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outTenkanSenArg !== undefined && inHighF64 === inHigh && overlapsPartly(outTenkanSen, inHighF64)) {
     throw sharedMemory('ICHIMOKU', 'outTenkanSen', 'prices.high');
   }
@@ -444,8 +456,8 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = ichimokuImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ICHIMOKU', retCode);
   }

@@ -24,7 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, ckspLookbackPositional, ckspOptionsOf } from '../shared/cksp.ts';
 import type { CkspOptions, CkspResult, ckspLookback } from '../shared/cksp.ts';
 
@@ -624,10 +624,10 @@ export function ckspPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CKSP', 'prices.close', inClose, guardInLen);
   }
-  if (!(outHighStop instanceof Float64Array && outHighStop.length >= guardOutLen && outHighStop.length > 0)) {
+  if (!(outHighStop instanceof Float64Array && outHighStop.length >= guardOutLen && outHighStop.length > 0 && Number.isInteger(outHighStop.length))) {
     requireOutput('CKSP', 'outHighStop', outHighStop, guardOutLen, Float64Array);
   }
-  if (!(outLowStop instanceof Float64Array && outLowStop.length >= guardOutLen && outLowStop.length > 0)) {
+  if (!(outLowStop instanceof Float64Array && outLowStop.length >= guardOutLen && outLowStop.length > 0 && Number.isInteger(outLowStop.length))) {
     requireOutput('CKSP', 'outLowStop', outLowStop, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -802,17 +802,35 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('CKSP', 'prices.close', inClose, guardInLen);
   }
-  if (outHighStopArg !== undefined && !(outHighStopArg instanceof Float64Array && outHighStopArg.length >= guardOutLen && outHighStopArg.length > 0)) {
+  if (outHighStopArg !== undefined && !(outHighStopArg instanceof Float64Array && outHighStopArg.length >= guardOutLen && outHighStopArg.length > 0 && Number.isInteger(outHighStopArg.length))) {
     requireOutput('CKSP', 'outHighStop', outHighStopArg, guardOutLen, Float64Array);
   }
-  if (outLowStopArg !== undefined && !(outLowStopArg instanceof Float64Array && outLowStopArg.length >= guardOutLen && outLowStopArg.length > 0)) {
+  if (outLowStopArg !== undefined && !(outLowStopArg instanceof Float64Array && outLowStopArg.length >= guardOutLen && outLowStopArg.length > 0 && Number.isInteger(outLowStopArg.length))) {
     requireOutput('CKSP', 'outLowStop', outLowStopArg, guardOutLen, Float64Array);
   }
   const outHighStop = outHighStopArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHighStopArg;
   const outLowStop = outLowStopArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowStopArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outHighStopArg !== undefined && inHighF64 === inHigh && overlapsPartly(outHighStop, inHighF64)) {
     throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
   }
@@ -837,9 +855,9 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = ckspImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CKSP', retCode);
   }

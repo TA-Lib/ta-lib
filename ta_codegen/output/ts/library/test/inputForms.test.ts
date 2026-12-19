@@ -25,6 +25,7 @@ import { test } from 'node:test';
 
 import { type Arr, isBadParam, N, type Spec, series, specs } from './corpus.ts';
 import { Core } from '../src/index.ts';
+import { SCRATCH_MAX } from '../src/runtime/scratch.ts';
 
 const SPECS = specs();
 
@@ -115,8 +116,7 @@ function publicBatch(spec: Spec, ins: readonly unknown[], last: number): Result 
 
 test('the public batch call gives a number[] the Float64Array bits from a dirty input slot, through a re-entrant conversion and past a slot\'s length', () => {
   const data = series(12);
-  // The slots hold 2048 bars: one more is converted without one.
-  const LONG = 2049;
+  const LONG = SCRATCH_MAX + 1;
   const long: Record<string, Float64Array> = {};
   for (const [k, v] of Object.entries(data)) long[k] = Float64Array.from({ length: LONG }, (_, i) => v[i % N]);
   const short = 48;
@@ -152,6 +152,10 @@ test('the public batch call gives a number[] the Float64Array bits from a dirty 
       },
     };
     sameBits(spec, 'number[] converted around a call', publicBatch(spec, calling, N - 1), want);
+
+    // Only its iterator gives this one's values: a copy by index would read none.
+    const iterated = f64.map((a) => ({ length: a.length, [Symbol.iterator]: () => a[Symbol.iterator]() }));
+    sameBits(spec, 'an iterable without indices', publicBatch(spec, iterated, N - 1), want);
 
     const wantLong = publicBatch(spec, inputs.map((p) => long[p.name]), LONG - 1);
     dirty();

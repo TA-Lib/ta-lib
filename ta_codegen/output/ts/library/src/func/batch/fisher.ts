@@ -24,7 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, fisherLookbackPositional, fisherOptionsOf } from '../shared/fisher.ts';
 import type { FisherOptions, FisherResult, fisherLookback } from '../shared/fisher.ts';
 
@@ -307,10 +307,10 @@ export function fisherPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('FISHER', 'prices.low', inLow, guardInLen);
   }
-  if (!(outFisher instanceof Float64Array && outFisher.length >= guardOutLen && outFisher.length > 0)) {
+  if (!(outFisher instanceof Float64Array && outFisher.length >= guardOutLen && outFisher.length > 0 && Number.isInteger(outFisher.length))) {
     requireOutput('FISHER', 'outFisher', outFisher, guardOutLen, Float64Array);
   }
-  if (!(outTrigger instanceof Float64Array && outTrigger.length >= guardOutLen && outTrigger.length > 0)) {
+  if (!(outTrigger instanceof Float64Array && outTrigger.length >= guardOutLen && outTrigger.length > 0 && Number.isInteger(outTrigger.length))) {
     requireOutput('FISHER', 'outTrigger', outTrigger, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -445,16 +445,28 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('FISHER', 'prices.low', inLow, guardInLen);
   }
-  if (outFisherArg !== undefined && !(outFisherArg instanceof Float64Array && outFisherArg.length >= guardOutLen && outFisherArg.length > 0)) {
+  if (outFisherArg !== undefined && !(outFisherArg instanceof Float64Array && outFisherArg.length >= guardOutLen && outFisherArg.length > 0 && Number.isInteger(outFisherArg.length))) {
     requireOutput('FISHER', 'outFisher', outFisherArg, guardOutLen, Float64Array);
   }
-  if (outTriggerArg !== undefined && !(outTriggerArg instanceof Float64Array && outTriggerArg.length >= guardOutLen && outTriggerArg.length > 0)) {
+  if (outTriggerArg !== undefined && !(outTriggerArg instanceof Float64Array && outTriggerArg.length >= guardOutLen && outTriggerArg.length > 0 && Number.isInteger(outTriggerArg.length))) {
     requireOutput('FISHER', 'outTrigger', outTriggerArg, guardOutLen, Float64Array);
   }
   const outFisher = outFisherArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFisherArg;
   const outTrigger = outTriggerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTriggerArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outFisherArg !== undefined && inHighF64 === inHigh && overlapsPartly(outFisher, inHighF64)) {
     throw sharedMemory('FISHER', 'outFisher', 'prices.high');
   }
@@ -473,8 +485,8 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FISHER', retCode);
   }

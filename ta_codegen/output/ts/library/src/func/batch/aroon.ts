@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, aroonLookbackPositional, aroonOptionsOf } from '../shared/aroon.ts';
 import type { AroonOptions, AroonResult, aroonLookback } from '../shared/aroon.ts';
 
@@ -184,10 +184,10 @@ export function aroonPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('AROON', 'prices.low', inLow, guardInLen);
   }
-  if (!(outAroonDown instanceof Float64Array && outAroonDown.length >= guardOutLen && outAroonDown.length > 0)) {
+  if (!(outAroonDown instanceof Float64Array && outAroonDown.length >= guardOutLen && outAroonDown.length > 0 && Number.isInteger(outAroonDown.length))) {
     requireOutput('AROON', 'outAroonDown', outAroonDown, guardOutLen, Float64Array);
   }
-  if (!(outAroonUp instanceof Float64Array && outAroonUp.length >= guardOutLen && outAroonUp.length > 0)) {
+  if (!(outAroonUp instanceof Float64Array && outAroonUp.length >= guardOutLen && outAroonUp.length > 0 && Number.isInteger(outAroonUp.length))) {
     requireOutput('AROON', 'outAroonUp', outAroonUp, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -314,16 +314,28 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('AROON', 'prices.low', inLow, guardInLen);
   }
-  if (outAroonDownArg !== undefined && !(outAroonDownArg instanceof Float64Array && outAroonDownArg.length >= guardOutLen && outAroonDownArg.length > 0)) {
+  if (outAroonDownArg !== undefined && !(outAroonDownArg instanceof Float64Array && outAroonDownArg.length >= guardOutLen && outAroonDownArg.length > 0 && Number.isInteger(outAroonDownArg.length))) {
     requireOutput('AROON', 'outAroonDown', outAroonDownArg, guardOutLen, Float64Array);
   }
-  if (outAroonUpArg !== undefined && !(outAroonUpArg instanceof Float64Array && outAroonUpArg.length >= guardOutLen && outAroonUpArg.length > 0)) {
+  if (outAroonUpArg !== undefined && !(outAroonUpArg instanceof Float64Array && outAroonUpArg.length >= guardOutLen && outAroonUpArg.length > 0 && Number.isInteger(outAroonUpArg.length))) {
     requireOutput('AROON', 'outAroonUp', outAroonUpArg, guardOutLen, Float64Array);
   }
   const outAroonDown = outAroonDownArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonDownArg;
   const outAroonUp = outAroonUpArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonUpArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outAroonDownArg !== undefined && inHighF64 === inHigh && overlapsPartly(outAroonDown, inHighF64)) {
     throw sharedMemory('AROON', 'outAroonDown', 'prices.high');
   }
@@ -342,8 +354,8 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = aroonImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AROON', retCode);
   }

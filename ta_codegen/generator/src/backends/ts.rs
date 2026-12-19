@@ -576,7 +576,7 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("scratchF64", "../runtime/scratch.ts"),
     ("scratchI32", "../runtime/scratch.ts"),
     ("keepScratch", "../runtime/scratch.ts"),
-    ("batchInput", "../runtime/scratch.ts"),
+    ("inputSlot", "../runtime/scratch.ts"),
     ("returnInput", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
     ("clampedStart", "../runtime/checks.ts"),
@@ -1466,8 +1466,8 @@ pub(crate) fn require_arg_types(func: &FuncDef, entry: &str) -> String {
 }
 
 /// [`require_arg_types`] for the batch tiers, each helper's test written out
-/// ahead of its call: on a short series these calls cost as much as the body.
-/// A test may be wider than its helper's, never narrower: the helper decides.
+/// ahead of its call. A test may be wider than its helper's, never narrower:
+/// the helper decides.
 fn batch_arg_types(func: &FuncDef, entry: &str) -> String {
     let mut out = String::new();
     for o in &func.optional_inputs {
@@ -1902,7 +1902,7 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             };
             let _ = writeln!(
                 b,
-                "  if ({guard}!({given} instanceof {ty} && {given}.length >= guardOutLen && {given}.length > 0)) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}"
+                "  if ({guard}!({given} instanceof {ty} && {given}.length >= guardOutLen && {given}.length > 0 && Number.isInteger({given}.length))) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}"
             );
         }
         if buffers == Buffers::Optional {
@@ -1924,8 +1924,14 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             Buffers::Given => {
                 let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
             }
+            // The slot is filled here, not in a shared helper: a loop every function runs sees
+            // every kind of array and its element loads stop being specialised.
             Buffers::Optional => {
-                let _ = writeln!(b, "  const {0}F64 = batchInput({k}, {0});", i.name);
+                let _ = writeln!(
+                    b,
+                    "  const {0}Slot = inputSlot({k}, {0}, endIdx + 1);\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
+                    i.name
+                );
             }
         }
     }
@@ -1953,8 +1959,6 @@ fn given_buffer(name: &str) -> String {
 const INPUT_SLOTS: usize = 8;
 
 /// The body call after [`positional_checks`], and a throw for its rejection.
-/// With [`Buffers::Optional`] each input slot is given back first: a rejection
-/// must not cost the next call its slot.
 fn checked_body_call(func: &FuncDef, buffers: Buffers) -> String {
     let names = ts_names(&func.name);
     let mut b = String::from("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
@@ -1969,7 +1973,7 @@ fn checked_body_call(func: &FuncDef, buffers: Buffers) -> String {
     let _ = writeln!(b, "  const retCode = {}({});", names.body, args.join(", "));
     if buffers == Buffers::Optional {
         for (k, i) in func.inputs.iter().enumerate() {
-            let _ = writeln!(b, "  returnInput({k}, {0}F64, {0});", i.name);
+            let _ = writeln!(b, "  returnInput({k}, {0}Slot);", i.name);
         }
     }
     let _ = writeln!(b, "  if (retCode !== RetCode.SUCCESS) {{\n    throw failure('{}', retCode);\n  }}", func.name);

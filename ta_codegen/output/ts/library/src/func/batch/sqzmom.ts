@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { linearregLookbackPositional } from '../shared/linearreg.ts';
 import { linearregPositional } from '../batch/linearreg.ts';
 import { midpricePositional } from '../batch/midprice.ts';
@@ -319,10 +319,10 @@ export function sqzmomPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SQZMOM', 'prices.close', inClose, guardInLen);
   }
-  if (!(outMomentum instanceof Float64Array && outMomentum.length >= guardOutLen && outMomentum.length > 0)) {
+  if (!(outMomentum instanceof Float64Array && outMomentum.length >= guardOutLen && outMomentum.length > 0 && Number.isInteger(outMomentum.length))) {
     requireOutput('SQZMOM', 'outMomentum', outMomentum, guardOutLen, Float64Array);
   }
-  if (!(outSqueeze instanceof Int32Array && outSqueeze.length >= guardOutLen && outSqueeze.length > 0)) {
+  if (!(outSqueeze instanceof Int32Array && outSqueeze.length >= guardOutLen && outSqueeze.length > 0 && Number.isInteger(outSqueeze.length))) {
     requireOutput('SQZMOM', 'outSqueeze', outSqueeze, guardOutLen, Int32Array);
   }
   const inHighF64 = float64(inHigh);
@@ -518,17 +518,35 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('SQZMOM', 'prices.close', inClose, guardInLen);
   }
-  if (outMomentumArg !== undefined && !(outMomentumArg instanceof Float64Array && outMomentumArg.length >= guardOutLen && outMomentumArg.length > 0)) {
+  if (outMomentumArg !== undefined && !(outMomentumArg instanceof Float64Array && outMomentumArg.length >= guardOutLen && outMomentumArg.length > 0 && Number.isInteger(outMomentumArg.length))) {
     requireOutput('SQZMOM', 'outMomentum', outMomentumArg, guardOutLen, Float64Array);
   }
-  if (outSqueezeArg !== undefined && !(outSqueezeArg instanceof Int32Array && outSqueezeArg.length >= guardOutLen && outSqueezeArg.length > 0)) {
+  if (outSqueezeArg !== undefined && !(outSqueezeArg instanceof Int32Array && outSqueezeArg.length >= guardOutLen && outSqueezeArg.length > 0 && Number.isInteger(outSqueezeArg.length))) {
     requireOutput('SQZMOM', 'outSqueeze', outSqueezeArg, guardOutLen, Int32Array);
   }
   const outMomentum = outMomentumArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMomentumArg;
   const outSqueeze = outSqueezeArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSqueezeArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outMomentumArg !== undefined && inHighF64 === inHigh && overlapsPartly(outMomentum, inHighF64)) {
     throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
   }
@@ -553,9 +571,9 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = sqzmomImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SQZMOM', retCode);
   }

@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, zigzagLookbackPositional, zigzagOptionsOf } from '../shared/zigzag.ts';
 import type { ZigzagOptions, ZigzagResult, zigzagLookback } from '../shared/zigzag.ts';
 
@@ -193,13 +193,13 @@ export function zigzagPositional(
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
   }
-  if (!(outZigZag instanceof Float64Array && outZigZag.length >= guardOutLen && outZigZag.length > 0)) {
+  if (!(outZigZag instanceof Float64Array && outZigZag.length >= guardOutLen && outZigZag.length > 0 && Number.isInteger(outZigZag.length))) {
     requireOutput('ZIGZAG', 'outZigZag', outZigZag, guardOutLen, Float64Array);
   }
-  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0)) {
+  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0 && Number.isInteger(outTrend.length))) {
     requireOutput('ZIGZAG', 'outTrend', outTrend, guardOutLen, Int32Array);
   }
-  if (!(outPivotIdx instanceof Int32Array && outPivotIdx.length >= guardOutLen && outPivotIdx.length > 0)) {
+  if (!(outPivotIdx instanceof Int32Array && outPivotIdx.length >= guardOutLen && outPivotIdx.length > 0 && Number.isInteger(outPivotIdx.length))) {
     requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdx, guardOutLen, Int32Array);
   }
   const inHighF64 = float64(inHigh);
@@ -393,20 +393,32 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
     requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
   }
-  if (outZigZagArg !== undefined && !(outZigZagArg instanceof Float64Array && outZigZagArg.length >= guardOutLen && outZigZagArg.length > 0)) {
+  if (outZigZagArg !== undefined && !(outZigZagArg instanceof Float64Array && outZigZagArg.length >= guardOutLen && outZigZagArg.length > 0 && Number.isInteger(outZigZagArg.length))) {
     requireOutput('ZIGZAG', 'outZigZag', outZigZagArg, guardOutLen, Float64Array);
   }
-  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0)) {
+  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0 && Number.isInteger(outTrendArg.length))) {
     requireOutput('ZIGZAG', 'outTrend', outTrendArg, guardOutLen, Int32Array);
   }
-  if (outPivotIdxArg !== undefined && !(outPivotIdxArg instanceof Int32Array && outPivotIdxArg.length >= guardOutLen && outPivotIdxArg.length > 0)) {
+  if (outPivotIdxArg !== undefined && !(outPivotIdxArg instanceof Int32Array && outPivotIdxArg.length >= guardOutLen && outPivotIdxArg.length > 0 && Number.isInteger(outPivotIdxArg.length))) {
     requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdxArg, guardOutLen, Int32Array);
   }
   const outZigZag = outZigZagArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outZigZagArg;
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
   const outPivotIdx = outPivotIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outPivotIdxArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
   if (outZigZagArg !== undefined && inHighF64 === inHigh && overlapsPartly(outZigZag, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
   }
@@ -437,8 +449,8 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = zigzagImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ZIGZAG', retCode);
   }

@@ -39,7 +39,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, stochLookbackPositional, stochOptionsOf } from '../shared/stoch.ts';
@@ -339,10 +339,10 @@ export function stochPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('STOCH', 'prices.close', inClose, guardInLen);
   }
-  if (!(outSlowK instanceof Float64Array && outSlowK.length >= guardOutLen && outSlowK.length > 0)) {
+  if (!(outSlowK instanceof Float64Array && outSlowK.length >= guardOutLen && outSlowK.length > 0 && Number.isInteger(outSlowK.length))) {
     requireOutput('STOCH', 'outSlowK', outSlowK, guardOutLen, Float64Array);
   }
-  if (!(outSlowD instanceof Float64Array && outSlowD.length >= guardOutLen && outSlowD.length > 0)) {
+  if (!(outSlowD instanceof Float64Array && outSlowD.length >= guardOutLen && outSlowD.length > 0 && Number.isInteger(outSlowD.length))) {
     requireOutput('STOCH', 'outSlowD', outSlowD, guardOutLen, Float64Array);
   }
   const inHighF64 = float64(inHigh);
@@ -511,17 +511,35 @@ export function stoch(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('STOCH', 'prices.close', inClose, guardInLen);
   }
-  if (outSlowKArg !== undefined && !(outSlowKArg instanceof Float64Array && outSlowKArg.length >= guardOutLen && outSlowKArg.length > 0)) {
+  if (outSlowKArg !== undefined && !(outSlowKArg instanceof Float64Array && outSlowKArg.length >= guardOutLen && outSlowKArg.length > 0 && Number.isInteger(outSlowKArg.length))) {
     requireOutput('STOCH', 'outSlowK', outSlowKArg, guardOutLen, Float64Array);
   }
-  if (outSlowDArg !== undefined && !(outSlowDArg instanceof Float64Array && outSlowDArg.length >= guardOutLen && outSlowDArg.length > 0)) {
+  if (outSlowDArg !== undefined && !(outSlowDArg instanceof Float64Array && outSlowDArg.length >= guardOutLen && outSlowDArg.length > 0 && Number.isInteger(outSlowDArg.length))) {
     requireOutput('STOCH', 'outSlowD', outSlowDArg, guardOutLen, Float64Array);
   }
   const outSlowK = outSlowKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSlowKArg;
   const outSlowD = outSlowDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSlowDArg;
-  const inHighF64 = batchInput(0, inHigh);
-  const inLowF64 = batchInput(1, inLow);
-  const inCloseF64 = batchInput(2, inClose);
+  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outSlowKArg !== undefined && inHighF64 === inHigh && overlapsPartly(outSlowK, inHighF64)) {
     throw sharedMemory('STOCH', 'outSlowK', 'prices.high');
   }
@@ -546,9 +564,9 @@ export function stoch(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = stochImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD);
-  returnInput(0, inHighF64, inHigh);
-  returnInput(1, inLowF64, inLow);
-  returnInput(2, inCloseF64, inClose);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCH', retCode);
   }

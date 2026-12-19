@@ -22,7 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { haLookbackPositional, haOptionsOf } from '../shared/ha.ts';
 import type { HaOptions, HaResult, haLookback } from '../shared/ha.ts';
 
@@ -198,16 +198,16 @@ export function haPositional(
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('HA', 'prices.close', inClose, guardInLen);
   }
-  if (!(outHAOpen instanceof Float64Array && outHAOpen.length >= guardOutLen && outHAOpen.length > 0)) {
+  if (!(outHAOpen instanceof Float64Array && outHAOpen.length >= guardOutLen && outHAOpen.length > 0 && Number.isInteger(outHAOpen.length))) {
     requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
   }
-  if (!(outHAHigh instanceof Float64Array && outHAHigh.length >= guardOutLen && outHAHigh.length > 0)) {
+  if (!(outHAHigh instanceof Float64Array && outHAHigh.length >= guardOutLen && outHAHigh.length > 0 && Number.isInteger(outHAHigh.length))) {
     requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
   }
-  if (!(outHALow instanceof Float64Array && outHALow.length >= guardOutLen && outHALow.length > 0)) {
+  if (!(outHALow instanceof Float64Array && outHALow.length >= guardOutLen && outHALow.length > 0 && Number.isInteger(outHALow.length))) {
     requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
   }
-  if (!(outHAClose instanceof Float64Array && outHAClose.length >= guardOutLen && outHAClose.length > 0)) {
+  if (!(outHAClose instanceof Float64Array && outHAClose.length >= guardOutLen && outHAClose.length > 0 && Number.isInteger(outHAClose.length))) {
     requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
   }
   const inOpenF64 = float64(inOpen);
@@ -424,26 +424,50 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
     requireLength('HA', 'prices.close', inClose, guardInLen);
   }
-  if (outHAOpenArg !== undefined && !(outHAOpenArg instanceof Float64Array && outHAOpenArg.length >= guardOutLen && outHAOpenArg.length > 0)) {
+  if (outHAOpenArg !== undefined && !(outHAOpenArg instanceof Float64Array && outHAOpenArg.length >= guardOutLen && outHAOpenArg.length > 0 && Number.isInteger(outHAOpenArg.length))) {
     requireOutput('HA', 'outHaOpen', outHAOpenArg, guardOutLen, Float64Array);
   }
-  if (outHAHighArg !== undefined && !(outHAHighArg instanceof Float64Array && outHAHighArg.length >= guardOutLen && outHAHighArg.length > 0)) {
+  if (outHAHighArg !== undefined && !(outHAHighArg instanceof Float64Array && outHAHighArg.length >= guardOutLen && outHAHighArg.length > 0 && Number.isInteger(outHAHighArg.length))) {
     requireOutput('HA', 'outHaHigh', outHAHighArg, guardOutLen, Float64Array);
   }
-  if (outHALowArg !== undefined && !(outHALowArg instanceof Float64Array && outHALowArg.length >= guardOutLen && outHALowArg.length > 0)) {
+  if (outHALowArg !== undefined && !(outHALowArg instanceof Float64Array && outHALowArg.length >= guardOutLen && outHALowArg.length > 0 && Number.isInteger(outHALowArg.length))) {
     requireOutput('HA', 'outHaLow', outHALowArg, guardOutLen, Float64Array);
   }
-  if (outHACloseArg !== undefined && !(outHACloseArg instanceof Float64Array && outHACloseArg.length >= guardOutLen && outHACloseArg.length > 0)) {
+  if (outHACloseArg !== undefined && !(outHACloseArg instanceof Float64Array && outHACloseArg.length >= guardOutLen && outHACloseArg.length > 0 && Number.isInteger(outHACloseArg.length))) {
     requireOutput('HA', 'outHaClose', outHACloseArg, guardOutLen, Float64Array);
   }
   const outHAOpen = outHAOpenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAOpenArg;
   const outHAHigh = outHAHighArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAHighArg;
   const outHALow = outHALowArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHALowArg;
   const outHAClose = outHACloseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHACloseArg;
-  const inOpenF64 = batchInput(0, inOpen);
-  const inHighF64 = batchInput(1, inHigh);
-  const inLowF64 = batchInput(2, inLow);
-  const inCloseF64 = batchInput(3, inClose);
+  const inOpenSlot = inputSlot(0, inOpen, endIdx + 1);
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inHighSlot = inputSlot(1, inHigh, endIdx + 1);
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = inputSlot(2, inLow, endIdx + 1);
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = inputSlot(3, inClose, endIdx + 1);
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
   if (outHAOpenArg !== undefined && inOpenF64 === inOpen && overlapsPartly(outHAOpen, inOpenF64)) {
     throw sharedMemory('HA', 'outHaOpen', 'prices.open');
   }
@@ -513,10 +537,10 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
-  returnInput(0, inOpenF64, inOpen);
-  returnInput(1, inHighF64, inHigh);
-  returnInput(2, inLowF64, inLow);
-  returnInput(3, inCloseF64, inClose);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HA', retCode);
   }

@@ -24,7 +24,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { rocPositional } from '../batch/roc.ts';
@@ -351,10 +351,10 @@ export function kstextPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('KSTEXT', 'real', inReal, guardInLen);
   }
-  if (!(outKST instanceof Float64Array && outKST.length >= guardOutLen && outKST.length > 0)) {
+  if (!(outKST instanceof Float64Array && outKST.length >= guardOutLen && outKST.length > 0 && Number.isInteger(outKST.length))) {
     requireOutput('KSTEXT', 'outKst', outKST, guardOutLen, Float64Array);
   }
-  if (!(outKSTSignal instanceof Float64Array && outKSTSignal.length >= guardOutLen && outKSTSignal.length > 0)) {
+  if (!(outKSTSignal instanceof Float64Array && outKSTSignal.length >= guardOutLen && outKSTSignal.length > 0 && Number.isInteger(outKSTSignal.length))) {
     requireOutput('KSTEXT', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -542,15 +542,21 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('KSTEXT', 'real', inReal, guardInLen);
   }
-  if (outKSTArg !== undefined && !(outKSTArg instanceof Float64Array && outKSTArg.length >= guardOutLen && outKSTArg.length > 0)) {
+  if (outKSTArg !== undefined && !(outKSTArg instanceof Float64Array && outKSTArg.length >= guardOutLen && outKSTArg.length > 0 && Number.isInteger(outKSTArg.length))) {
     requireOutput('KSTEXT', 'outKst', outKSTArg, guardOutLen, Float64Array);
   }
-  if (outKSTSignalArg !== undefined && !(outKSTSignalArg instanceof Float64Array && outKSTSignalArg.length >= guardOutLen && outKSTSignalArg.length > 0)) {
+  if (outKSTSignalArg !== undefined && !(outKSTSignalArg instanceof Float64Array && outKSTSignalArg.length >= guardOutLen && outKSTSignalArg.length > 0 && Number.isInteger(outKSTSignalArg.length))) {
     requireOutput('KSTEXT', 'outKstSignal', outKSTSignalArg, guardOutLen, Float64Array);
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
   const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKst', 'real');
   }
@@ -563,7 +569,7 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kstextImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KSTEXT', retCode);
   }

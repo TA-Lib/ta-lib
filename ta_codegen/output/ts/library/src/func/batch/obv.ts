@@ -24,7 +24,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { obvLookbackPositional, obvOptionsOf } from '../shared/obv.ts';
 import type { ObvOptions, ObvResult, obvLookback } from '../shared/obv.ts';
 
@@ -96,7 +96,7 @@ export function obvPositional(
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('OBV', 'prices.volume', inVolume, guardInLen);
   }
-  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0)) {
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
     requireOutput('OBV', 'outReal', outReal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -198,12 +198,24 @@ export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> 
   if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
     requireLength('OBV', 'prices.volume', inVolume, guardInLen);
   }
-  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0)) {
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('OBV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = batchInput(0, inReal);
-  const inVolumeF64 = batchInput(1, inVolume);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  const inVolumeSlot = inputSlot(1, inVolume, endIdx + 1);
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
   if (outRealArg !== undefined && inRealF64 === inReal && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('OBV', 'outReal', 'real');
   }
@@ -213,8 +225,8 @@ export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> 
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = obvImpl(core, startIdx, endIdx, inRealF64, inVolumeF64, outBegIdx, outNBElement, outReal);
-  returnInput(0, inRealF64, inReal);
-  returnInput(1, inVolumeF64, inVolume);
+  returnInput(0, inRealSlot);
+  returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('OBV', retCode);
   }

@@ -21,7 +21,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, returnInput } from '../../runtime/scratch.ts';
+import { inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, kstLookbackPositional, kstOptionsOf } from '../shared/kst.ts';
 import type { KstOptions, KstResult, kstLookback } from '../shared/kst.ts';
 
@@ -532,10 +532,10 @@ export function kstPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('KST', 'real', inReal, guardInLen);
   }
-  if (!(outKST instanceof Float64Array && outKST.length >= guardOutLen && outKST.length > 0)) {
+  if (!(outKST instanceof Float64Array && outKST.length >= guardOutLen && outKST.length > 0 && Number.isInteger(outKST.length))) {
     requireOutput('KST', 'outKst', outKST, guardOutLen, Float64Array);
   }
-  if (!(outKSTSignal instanceof Float64Array && outKSTSignal.length >= guardOutLen && outKSTSignal.length > 0)) {
+  if (!(outKSTSignal instanceof Float64Array && outKSTSignal.length >= guardOutLen && outKSTSignal.length > 0 && Number.isInteger(outKSTSignal.length))) {
     requireOutput('KST', 'outKstSignal', outKSTSignal, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -714,15 +714,21 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('KST', 'real', inReal, guardInLen);
   }
-  if (outKSTArg !== undefined && !(outKSTArg instanceof Float64Array && outKSTArg.length >= guardOutLen && outKSTArg.length > 0)) {
+  if (outKSTArg !== undefined && !(outKSTArg instanceof Float64Array && outKSTArg.length >= guardOutLen && outKSTArg.length > 0 && Number.isInteger(outKSTArg.length))) {
     requireOutput('KST', 'outKst', outKSTArg, guardOutLen, Float64Array);
   }
-  if (outKSTSignalArg !== undefined && !(outKSTSignalArg instanceof Float64Array && outKSTSignalArg.length >= guardOutLen && outKSTSignalArg.length > 0)) {
+  if (outKSTSignalArg !== undefined && !(outKSTSignalArg instanceof Float64Array && outKSTSignalArg.length >= guardOutLen && outKSTSignalArg.length > 0 && Number.isInteger(outKSTSignalArg.length))) {
     requireOutput('KST', 'outKstSignal', outKSTSignalArg, guardOutLen, Float64Array);
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
   const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outKSTArg !== undefined && inRealF64 === inReal && overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KST', 'outKst', 'real');
   }
@@ -735,7 +741,7 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = kstImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KST', retCode);
   }

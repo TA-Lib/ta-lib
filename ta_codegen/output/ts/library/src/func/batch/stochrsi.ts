@@ -25,7 +25,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { batchInput, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
+import { inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { rsiLookbackPositional } from '../shared/rsi.ts';
 import { rsiPositional } from '../batch/rsi.ts';
 import { stochfLookbackPositional } from '../shared/stochf.ts';
@@ -202,10 +202,10 @@ export function stochrsiPositional(
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('STOCHRSI', 'real', inReal, guardInLen);
   }
-  if (!(outFastK instanceof Float64Array && outFastK.length >= guardOutLen && outFastK.length > 0)) {
+  if (!(outFastK instanceof Float64Array && outFastK.length >= guardOutLen && outFastK.length > 0 && Number.isInteger(outFastK.length))) {
     requireOutput('STOCHRSI', 'outFastK', outFastK, guardOutLen, Float64Array);
   }
-  if (!(outFastD instanceof Float64Array && outFastD.length >= guardOutLen && outFastD.length > 0)) {
+  if (!(outFastD instanceof Float64Array && outFastD.length >= guardOutLen && outFastD.length > 0 && Number.isInteger(outFastD.length))) {
     requireOutput('STOCHRSI', 'outFastD', outFastD, guardOutLen, Float64Array);
   }
   const inRealF64 = float64(inReal);
@@ -335,15 +335,21 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
     requireLength('STOCHRSI', 'real', inReal, guardInLen);
   }
-  if (outFastKArg !== undefined && !(outFastKArg instanceof Float64Array && outFastKArg.length >= guardOutLen && outFastKArg.length > 0)) {
+  if (outFastKArg !== undefined && !(outFastKArg instanceof Float64Array && outFastKArg.length >= guardOutLen && outFastKArg.length > 0 && Number.isInteger(outFastKArg.length))) {
     requireOutput('STOCHRSI', 'outFastK', outFastKArg, guardOutLen, Float64Array);
   }
-  if (outFastDArg !== undefined && !(outFastDArg instanceof Float64Array && outFastDArg.length >= guardOutLen && outFastDArg.length > 0)) {
+  if (outFastDArg !== undefined && !(outFastDArg instanceof Float64Array && outFastDArg.length >= guardOutLen && outFastDArg.length > 0 && Number.isInteger(outFastDArg.length))) {
     requireOutput('STOCHRSI', 'outFastD', outFastDArg, guardOutLen, Float64Array);
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inRealF64 = batchInput(0, inReal);
+  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
   if (outFastKArg !== undefined && inRealF64 === inReal && overlapsPartly(outFastK, inRealF64)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'real');
   }
@@ -356,7 +362,7 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = stochrsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
-  returnInput(0, inRealF64, inReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('STOCHRSI', retCode);
   }
