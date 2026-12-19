@@ -43,9 +43,11 @@
      whole module the packed one exports must type-check where the published
      one's type is expected. A name listed under `// breaks accepted since the
      last publish` may fail that, and must, and VERSION must then be a MINOR
-     above the pinned version. Two breaks planted in copies of the
-     declarations, a required option and a narrowed stream-method parameter,
-     must each fail it.
+     above the pinned version, as it must when the snapshot's sections differ
+     from the publish's. Two breaks planted in copies of the declarations, a
+     required option and a narrowed stream-method parameter, must each fail
+     it, the first also with every name it breaks, or just one, left out of
+     the name lists.
 
   3. Consumer. scripts/ts_consumer_check/ installs the tarball into a throwaway
      project, type-checks a TypeScript caller against the packed declarations
@@ -421,9 +423,9 @@ def fetch_published(spec, integrity, work):
 
 
 def write_snapshot(entries):
-    """The publish of the packed name@version, as the registry serves it, and not
-    the pack: the snapshot describes that publish, and the compatibility check
-    fetches it."""
+    """Writes SNAPSHOT from the registry's publish of the packed name@version,
+    pinned to its sha512, so it fails until that version is published: every
+    later run compares the pack with that publish."""
     manifest = json.loads(entries["package/package.json"])
     spec = "%s@%s" % (manifest["name"], manifest["version"])
     r = run([NPM, "view", spec, "dist.integrity"], capture=True)
@@ -485,31 +487,40 @@ def major_minor(ver):
 
 def compatibility_failures(entries):
     """The packed declarations type-checked where those of the publish the
-    snapshot's pin names did, then the two controls."""
+    snapshot's pin names did, then the controls."""
     snapshot = os.path.relpath(SNAPSHOT, ROOT)
-    pin, _shipped, accepted, _stray = read_snapshot()
+    pin, sections, accepted, _stray = read_snapshot()
     m = PIN.match(pin or "")
     if not m:
         return ["API snapshot: %s does not open with `# published <name>@<version> <sha512 integrity>`, the publish "
                 "it describes; --write-api-snapshot writes it" % snapshot]
     spec, integrity = "%s@%s" % m.group(1, 2), m.group(3)
     failures = []
-    have, pinned = major_minor(version()), major_minor(m.group(2))
-    if accepted and not (have and pinned and have > pinned):
-        failures.append("%s lists %s under `// %s`, and VERSION %s is not a MINOR above the pinned %s"
-                        % (snapshot, ", ".join(accepted), ACCEPTED, version(), m.group(2)))
+    unnamable = [name for name in accepted if name == MODULE]
+    if unnamable:
+        failures.append("%s lists `%s` under `// %s`, which names no export: a break no name shows cannot be "
+                        "accepted, restore it" % (snapshot, MODULE, ACCEPTED))
     work = tempfile.mkdtemp(prefix="talib-ts-compat-")
     try:
         shipped, why = fetch_published(spec, integrity, work)
         if why:
             return ["the compatibility check %s; the pin in %s names that publish" % (why, snapshot)]
+        published = shipped_api(shipped)
+        edited = sorted(name for name in set(sections) | set(published) if sections.get(name) != published.get(name))
+        have, pinned = major_minor(version()), major_minor(m.group(2))
+        if (edited or accepted) and not (have and pinned and have > pinned):
+            failures.append("%s accepts a break, and VERSION %s is not a MINOR above the pinned %s: %s"
+                            % (snapshot, version(), m.group(2), " and ".join(filter(None, (
+                                edited and "its sections differ from %s's in %s" % (spec, ", ".join(
+                                    edited[:3]) + (" and %d more" % (len(edited) - 3) if len(edited) > 3 else "")),
+                                accepted and "it lists %s under `// %s`" % (", ".join(accepted), ACCEPTED))))))
         _targets, empty = compat_targets(shipped)
         for subpath in empty:
             failures.append("the compatibility check finds no \"types\" file to check under %s's exports %r"
                             % (spec, subpath))
         broken, checked = compatibility(shipped, entries, os.path.join(work, "check"))
         print("--- compatibility with %s: %d exported values on %d targets" % (spec, *checked))
-        reported = [name for name in broken if name not in accepted]
+        reported = [name for name in broken if name not in accepted or name in unnamable]
         for name in reported[:10]:
             labels, message = broken[name]
             where = ", ".join(labels[:5]) + (" and %d more" % (len(labels) - 5) if len(labels) > 5 else "")
@@ -520,7 +531,10 @@ def compatibility_failures(entries):
         if set(reported) - {MODULE}:
             failures.append("Restore what shipped, or, if the break is intended, list each name under `// %s` in %s"
                             ", with VERSION a MINOR above the last publish" % (ACCEPTED, snapshot))
-        stale = [name for name in accepted if name not in broken]
+        elif reported:
+            failures.append("Restore what shipped: a break no exported name shows has no name to list under `// %s`"
+                            % ACCEPTED)
+        stale = [name for name in accepted if name not in broken and name not in unnamable]
         if stale:
             failures.append("%s, under `// %s` in %s, no longer breaks: delete it"
                             % (", ".join(stale), ACCEPTED, snapshot))
@@ -674,14 +688,14 @@ TSC_ERROR = re.compile(r"^(.*?)\((\d+),\d+\): error TS\d+: (.*)$")
 MODULE = "*"
 
 
-def compatibility(shipped, entries, proj):
+def compatibility(shipped, entries, proj, unlisted=frozenset()):
     """({name: ([targets it broke on], tsc's innermost line)}, (values, targets))
-    for `entries` installed as ta-lib where `shipped` was. Each target's whole
-    module first, `const _: typeof Old = New`, which needs no reading of its
-    export names; then, for each target that fails it, each exported value,
-    `const _: typeof Old.name = New.name`, and last the module less the names
-    that failed, which is reported as MODULE. A key that is no export is a
-    target that did not resolve, or a file of a package with an error."""
+    for `entries` installed as ta-lib where `shipped` was, the names in
+    `unlisted` left out of every target's name list. MODULE is a break in a
+    target that no name it lists shows; a key that is no export is a target
+    that did not resolve, or a file of a package with an error. The whole
+    module is checked because a name list can miss an export; by name, to say
+    which broke; and less the names that broke, so that one hides no other."""
     write_compat_package(shipped, os.path.join(proj, "node_modules", "ta-lib-shipped"), "ta-lib-shipped")
     write_compat_package(entries, os.path.join(proj, "node_modules", "ta-lib"), "ta-lib")
     with open(os.path.join(CONSUMER_DIR, "tsconfig.json")) as f:
@@ -691,7 +705,7 @@ def compatibility(shipped, entries, proj):
     cut = re.compile("|".join(re.escape(p) for p in {proj + os.sep, proj.replace(os.sep, "/") + "/", "node_modules/"}))
     targets, _empty = compat_targets(shipped)
     cache = {}
-    names = [sorted(value_names(shipped, path, cache)) for _label, _old, _new, path in targets]
+    names = [sorted(value_names(shipped, path, cache) - set(unlisted)) for _label, _old, _new, path in targets]
     broken = {}
 
     def check(plan):
@@ -760,7 +774,9 @@ def control_failures(shipped, entries, work):
     """Two planted breaks, each in a copy of `entries`, that the check must report
     on the export they were planted in: a required member in the options
     interface a shipped function takes, and a narrowed parameter of a shipped
-    class's method, which only comparing methods as properties exposes."""
+    class's method, which only comparing methods as properties exposes. The
+    first must also break "." as a whole with every name it breaks left out of
+    the name lists, and with only one left out, beside the others by name."""
     root = json.loads(shipped["package/package.json"])["exports"]["."]["types"].removeprefix("./")
     exported = value_names(shipped, root, {})
     dts = sorted(e for e in entries if e.endswith(".d.ts"))
@@ -802,13 +818,39 @@ def control_failures(shipped, entries, work):
     if len(plants) != 2:
         failures.append("the compatibility check's controls found %s to plant a break in; they no longer match the "
                         "declarations" % (" and ".join(p[1] for p in plants) or "nothing"))
+    found = []
     for i, (name, what, path, text) in enumerate(plants):
         broken, _checked = compatibility(shipped, {**entries, path: text.encode("utf-8")},
                                          os.path.join(work, "control-%d" % i))
         if name not in broken:
             failures.append("the compatibility check is blind: with %s (%s), it still passes %s"
                             % (what, path.removeprefix("package/"), name))
-    print("--- compatibility controls: %s" % "; ".join("%s breaks %s" % (p[1], p[0]) for p in plants))
+        found.append(broken)
+    done = ["%s breaks %s" % (p[1], p[0]) for p in plants]
+    if plants and plants[0][0] in found[0]:
+        name, what, path, text = plants[0]
+        planted = {**entries, path: text.encode("utf-8")}
+        names = sorted(set(found[0]) - {MODULE})
+        others = [n for n in names if n != name]
+        broken, _checked = compatibility(shipped, planted, os.path.join(work, "control-unlisted"), names)
+        if "." not in broken.get(MODULE, ([], ""))[0]:
+            failures.append("the compatibility check is blind to a break no listed name shows: with %s (%s) and %s "
+                            "left out of its name lists, it reports no break of \".\" as a whole"
+                            % (what, path.removeprefix("package/"), ", ".join(names)))
+        if not others:
+            failures.append("the compatibility check's controls need %s to break a name beside %s, and it breaks "
+                            "only %s; they no longer match the declarations" % (what, name, name))
+        else:
+            broken, _checked = compatibility(shipped, planted, os.path.join(work, "control-beside"), [name])
+            missing = [want for want, seen in (
+                ("none of " + ", ".join(others), set(others) & set(broken)),
+                ("no break of \".\" as a whole", "." in broken.get(MODULE, ([], ""))[0])) if not seen]
+            if missing:
+                failures.append("the compatibility check is blind to a break beside a failing name: with %s (%s) "
+                                "and only %s left out of its name lists, it reports %s"
+                                % (what, path.removeprefix("package/"), name, " and ".join(missing)))
+        done.append("%s with %s, then only %s, left out of the name lists" % (what, ", ".join(names), name))
+    print("--- compatibility controls: %s" % "; ".join(done))
     return failures
 
 
@@ -1293,7 +1335,7 @@ def main():
         checked = None
         if not failures:
             failures, checked = check_package(out_dir, ver, not args.write_api_snapshot)
-        if checked and args.write_api_snapshot:
+        if checked and args.write_api_snapshot and not failures:
             failures += write_snapshot(checked[1])
         if checked and not failures:
             failures = consume(out_dir, checked[0], checked[2])
