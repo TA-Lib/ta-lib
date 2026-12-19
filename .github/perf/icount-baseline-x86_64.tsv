@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	592f060efeaaec6ffaa4c377ba30228dfc8e78a2
-#generated	2026-12-13T19:11:02Z
+#commit	d89f786607da471fb2ac339b0e9ba5673a7a054e
+#generated	2026-12-19T10:26:18Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -888,11 +888,11 @@ MULT	open	0	142
 MULT	openfill	0	30166
 MULT	peek	0	33807
 MULT	update	0	43022
-NATR	batch	0	439948
-NATR	open	0	420025
-NATR	openfill	0	440023
-NATR	peek	0	59406
-NATR	update	0	70671
+NATR	batch	0	439945
+NATR	open	0	420024
+NATR	openfill	0	440021
+NATR	peek	0	57358
+NATR	update	0	69647
 NVI	batch	0	399404
 NVI	open	0	329130
 NVI	openfill	0	349130
