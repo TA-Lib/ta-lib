@@ -14537,6 +14537,38 @@ public static class FunctionDescription
 	</FinancialFunction>
 
 
+	<!-- SWMA -->
+	<FinancialFunction>
+		<Abbreviation>SWMA</Abbreviation>
+		<ShortDescription>Symmetrically Weighted Moving Average</ShortDescription>
+		<GroupId>Overlap Studies</GroupId>
+		<Flags>
+			<Flag>Overlap</Flag>
+			<Flag>Streaming</Flag>
+		</Flags>
+		<RequiredInputArguments>
+			<RequiredInputArgument>
+				<Type>Double Array</Type>
+				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
+			</RequiredInputArgument>
+		</RequiredInputArguments>
+		<OutputArguments>
+			<OutputArgument>
+				<Type>Double Array</Type>
+				<Name>outReal</Name>
+				<Flags>
+					<Flag>Line</Flag>
+				</Flags>
+			</OutputArgument>
+		</OutputArguments>
+	</FinancialFunction>
+
+
 	<!-- T3 -->
 	<FinancialFunction>
 		<Abbreviation>T3</Abbreviation>

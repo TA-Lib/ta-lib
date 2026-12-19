@@ -238,6 +238,7 @@ import * as SWAK_BP from '../library/src/func/swakBp.ts';
 import * as SWAK_BUTTER from '../library/src/func/swakButter.ts';
 import * as SWAK_GAUSS from '../library/src/func/swakGauss.ts';
 import * as SWAK_HP from '../library/src/func/swakHp.ts';
+import * as SWMA from '../library/src/func/swma.ts';
 import * as T3 from '../library/src/func/t3.ts';
 import * as TAN from '../library/src/func/tan.ts';
 import * as TANH from '../library/src/func/tanh.ts';
@@ -1093,6 +1094,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['SWAK_BUTTER', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
   ['SWAK_GAUSS', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
   ['SWAK_HP', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
+  ['SWMA', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['T3', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['TAN', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
   ['TANH', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
@@ -1367,6 +1369,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_SWAK_BUTTER"',
   '"TA_SWAK_GAUSS"',
   '"TA_SWAK_HP"',
+  '"TA_SWMA"',
   '"TA_T3"',
   '"TA_TAN"',
   '"TA_TANH"',
@@ -23115,6 +23118,97 @@ function handle_SWAK_HP(p: Params): string {
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
 }
 
+function handle_SWMA(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inReal = pre ? refClose.slice(0, refN) : f64Array(p, 'inReal');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inReal = benchMode === 0 ? inReal : warmView(inReal, endIdx + 1);
+  const outLen = outLength(p, startIdx, endIdx, SWMA.swmaLookback({ core }));
+  const out0 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('SWMA') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          SWMA.swmaOpen(warm_inReal, { core });
+        } else {
+          const wh = SWMA.swmaOpenAndFill(warm_inReal, { core, outReal: out0 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.values.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.swma(inReal, { startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.swma(inReal, { startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = SWMA.swma(inReal, { startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.swma(Float32Array.from(inReal), { startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.swma(Float32Array.from(inReal), { startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+      } else {
+        const r = SWMA.swma(Float32Array.from(inReal), { startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideSwma(core, p, endIdx, inReal);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
 function handle_T3(p: Params): string {
   const startIdx = int(p, 'startIdx', 0);
   const endIdx = int(p, 'endIdx', 0);
@@ -25885,6 +25979,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_SWAK_BUTTER', handle_SWAK_BUTTER],
   ['TA_SWAK_GAUSS', handle_SWAK_GAUSS],
   ['TA_SWAK_HP', handle_SWAK_HP],
+  ['TA_SWMA', handle_SWMA],
   ['TA_T3', handle_T3],
   ['TA_TAN', handle_TAN],
   ['TA_TANH', handle_TANH],
@@ -65544,6 +65639,171 @@ function sv_SWAK_HP(p: Params): string {
   return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
 }
 
+function sv_SWMA(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    const c2 = Core.builder().emaVariation(core.emaVariation()).build();
+    let rc: number;
+    try { const _svr = SWMA.swma(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = SWMA.swmaLookback({ core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { SWMA.swmaOpen(fz_c, { core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = SWMA.swmaOpenAndFill(fz_c, { core: c2, outReal: f0 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.values.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { SWMA.swmaOpenAndFill(fz_c, { core: c2, outReal: fz_c }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: SWMA.SwmaStream;
+      try { st = SWMA.swmaOpen(fz_c.slice(0, P), { core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      if (svXtierNe(st.value(), b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        let pk = 0;
+        try { pk = st.peek(fz_c[t]); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+          let rp = 0;
+          try { rp = st.peek(fz_c[t]); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp, pk)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        const up = st.update(fz_c[t]);
+        if (pkTook && svBne(pk, up)) peekAll = false;
+        try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+        if (svBne(st.value(), up)) allOk = false;
+        if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = SWMA.swmaOpenAndFill(fz_c.slice(0, p0), { core: c2, outReal: f0 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          for (let t = p0; t < mid; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            const uB = sB.update(fz_c[t]);
+            fk0[t] = uB;
+            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { SWMA.swmaOpen(fz_c.slice(0, lb), { core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { SWMA.swmaOpenAndFill(fz_c.slice(0, lb), { core: c2, outReal: f0 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { const _svr = SWMA.swma(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = SWMA.swmaOpenInternal(c2, fz_c.slice(0, svN), Sidx);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
 function sv_T3(p: Params): string {
   const svShape = int(p, 'gen_shape', 0);
   const svSeed = int(p, 'gen_seed', 0);
@@ -70476,6 +70736,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_SWAK_BUTTER': return sv_SWAK_BUTTER(p);
     case 'TA_SWAK_GAUSS': return sv_SWAK_GAUSS(p);
     case 'TA_SWAK_HP': return sv_SWAK_HP(p);
+    case 'TA_SWMA': return sv_SWMA(p);
     case 'TA_T3': return sv_T3(p);
     case 'TA_TAN': return sv_TAN(p);
     case 'TA_TANH': return sv_TANH(p);
@@ -93787,6 +94048,103 @@ function rideBodySwakHp(core: Core, p: Params, endIdx: number, inReal: Float64Ar
     const fb0 = new Float64Array(m);
     try {
       const f2 = SWAK_HP.swakHpOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideSwma(core: Core, p: Params, endIdx: number, inReal: Float64Array): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodySwma(core, p, endIdx, inReal, r);
+  return r.emit();
+}
+
+function rideBodySwma(core: Core, p: Params, endIdx: number, inReal: Float64Array, r: RideResult): void {
+  r.lb = SWMA.swmaLookback({ core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inReal.length < navail) navail = inReal.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_SWMA');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMixArr(hash, inReal, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = SWMA.swma(inReal.slice(0, m), { startIdx: 0, endIdx: m - 1, core, outReal: rb0 }); beg = _rr.begIdx; nb = _rr.values.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { SWMA.swmaOpen(inReal.slice(0, m), { core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    try { SWMA.swmaOpenAndFill(inReal.slice(0, m), { core, outReal: fb0 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = SWMA.swmaOpen(inReal.slice(0, lb + 1), { core });
+    let uv = st.value();
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uv); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      uv = st.update(inReal[t]);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uv); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    try {
+      const f2 = SWMA.swmaOpenAndFill(inReal.slice(0, m), { core, outReal: fb0 });
       const st2 = f2.stream;
       if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
       if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }

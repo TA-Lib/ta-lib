@@ -1452,6 +1452,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["SWMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.SwmaImpl(
+                startIdx, endIdx, c.Series(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["T3"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.T3Impl(
@@ -2981,6 +2987,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["SWMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.SwmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["T3"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.T3Impl(
@@ -3375,6 +3387,7 @@ internal static class NoPhantomIoBinder
         ["SWAK_BUTTER"] = static (core, c) => core.SwakButterOpen(c.Series(0), c.IntOpt(0)),
         ["SWAK_GAUSS"] = static (core, c) => core.SwakGaussOpen(c.Series(0), c.IntOpt(0)),
         ["SWAK_HP"] = static (core, c) => core.SwakHpOpen(c.Series(0), c.IntOpt(0)),
+        ["SWMA"] = static (core, c) => core.SwmaOpen(c.Series(0)),
         ["T3"] = static (core, c) => core.T3Open(c.Series(0), c.IntOpt(0), c.RealOpt(1)),
         ["TAN"] = static (core, c) => core.TanOpen(c.Series(0)),
         ["TANH"] = static (core, c) => core.TanhOpen(c.Series(0)),

@@ -18,7 +18,7 @@
    #include "ta_func.h"
 #endif
 
-#define TA_META_FRAME_SIZE 254
+#define TA_META_FRAME_SIZE 255
 
 TA_RetCode TA_AC_MetaRide( int startIdx, int endIdx, const double inHigh[], const double inLow[], int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_S_AC_MetaRide( int startIdx, int endIdx, const float inHigh[], const float inLow[], int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
@@ -474,6 +474,8 @@ TA_RetCode TA_SWAK_GAUSS_MetaRide( int startIdx, int endIdx, const double inReal
 TA_RetCode TA_S_SWAK_GAUSS_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_SWAK_HP_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_S_SWAK_HP_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_SWMA_MetaRide( int startIdx, int endIdx, const double inReal[], int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_S_SWMA_MetaRide( int startIdx, int endIdx, const float inReal[], int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_T3_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, double optInVFactor, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_S_T3_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, double optInVFactor, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_TAN_MetaRide( int startIdx, int endIdx, const double inReal[], int *outBegIdx, int *outNBElement, double outReal[] );
@@ -759,6 +761,7 @@ const char *const TA_MetaFrameName[TA_META_FRAME_SIZE] = {
    "SWAK_BUTTER",
    "SWAK_GAUSS",
    "SWAK_HP",
+   "SWMA",
    "T3",
    "TAN",
    "TANH",
@@ -7371,6 +7374,35 @@ TA_RetCode TA_S_SWAK_HP_MetaRide( int startIdx, int endIdx, const float inReal[]
    return retCode;
 }
 
+TA_RetCode TA_SWMA_MetaRide( int startIdx, int endIdx, const double inReal[], int *outBegIdx, int *outNBElement, double outReal[] )
+{
+   TA_RetCode retCode = TA_SWMA( startIdx, endIdx, inReal, outBegIdx, outNBElement, outReal );
+   if( retCode == TA_SUCCESS )
+   {
+      const void *in[] = { inReal };
+      const void *out[] = { outReal };
+      int shift[] = { TA_SWMA_DisplayShift( 0 ) };
+      meta_ride_check( 227, 0, startIdx, endIdx, in, 1,
+                       *outBegIdx, *outNBElement,
+                       TA_SWMA_Lookback(  ), shift, out );
+   }
+   return retCode;
+}
+TA_RetCode TA_S_SWMA_MetaRide( int startIdx, int endIdx, const float inReal[], int *outBegIdx, int *outNBElement, double outReal[] )
+{
+   TA_RetCode retCode = TA_S_SWMA( startIdx, endIdx, inReal, outBegIdx, outNBElement, outReal );
+   if( retCode == TA_SUCCESS )
+   {
+      const void *in[] = { inReal };
+      const void *out[] = { outReal };
+      int shift[] = { TA_SWMA_DisplayShift( 0 ) };
+      meta_ride_check( 227, 1, startIdx, endIdx, in, 1,
+                       *outBegIdx, *outNBElement,
+                       TA_SWMA_Lookback(  ), shift, out );
+   }
+   return retCode;
+}
+
 TA_RetCode TA_T3_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, double optInVFactor, int *outBegIdx, int *outNBElement, double outReal[] )
 {
    TA_RetCode retCode = TA_T3( startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal );
@@ -7379,7 +7411,7 @@ TA_RetCode TA_T3_MetaRide( int startIdx, int endIdx, const double inReal[], int 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_T3_DisplayShift( optInTimePeriod, optInVFactor, 0 ) };
-      meta_ride_check( 227, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 228, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_T3_Lookback( optInTimePeriod, optInVFactor ), shift, out );
    }
@@ -7393,7 +7425,7 @@ TA_RetCode TA_S_T3_MetaRide( int startIdx, int endIdx, const float inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_T3_DisplayShift( optInTimePeriod, optInVFactor, 0 ) };
-      meta_ride_check( 227, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 228, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_T3_Lookback( optInTimePeriod, optInVFactor ), shift, out );
    }
@@ -7408,7 +7440,7 @@ TA_RetCode TA_TAN_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TAN_DisplayShift( 0 ) };
-      meta_ride_check( 228, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 229, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TAN_Lookback(  ), shift, out );
    }
@@ -7422,7 +7454,7 @@ TA_RetCode TA_S_TAN_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TAN_DisplayShift( 0 ) };
-      meta_ride_check( 228, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 229, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TAN_Lookback(  ), shift, out );
    }
@@ -7437,7 +7469,7 @@ TA_RetCode TA_TANH_MetaRide( int startIdx, int endIdx, const double inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TANH_DisplayShift( 0 ) };
-      meta_ride_check( 229, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 230, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TANH_Lookback(  ), shift, out );
    }
@@ -7451,7 +7483,7 @@ TA_RetCode TA_S_TANH_MetaRide( int startIdx, int endIdx, const float inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TANH_DisplayShift( 0 ) };
-      meta_ride_check( 229, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 230, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TANH_Lookback(  ), shift, out );
    }
@@ -7466,7 +7498,7 @@ TA_RetCode TA_TEMA_MetaRide( int startIdx, int endIdx, const double inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TEMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 230, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 231, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TEMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7480,7 +7512,7 @@ TA_RetCode TA_S_TEMA_MetaRide( int startIdx, int endIdx, const float inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TEMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 230, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 231, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TEMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7495,7 +7527,7 @@ TA_RetCode TA_TRANGE_MetaRide( int startIdx, int endIdx, const double inHigh[], 
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_TRANGE_DisplayShift( 0 ) };
-      meta_ride_check( 231, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 232, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_TRANGE_Lookback(  ), shift, out );
    }
@@ -7509,7 +7541,7 @@ TA_RetCode TA_S_TRANGE_MetaRide( int startIdx, int endIdx, const float inHigh[],
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_TRANGE_DisplayShift( 0 ) };
-      meta_ride_check( 231, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 232, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_TRANGE_Lookback(  ), shift, out );
    }
@@ -7524,7 +7556,7 @@ TA_RetCode TA_TRIMA_MetaRide( int startIdx, int endIdx, const double inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TRIMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 232, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 233, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TRIMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7538,7 +7570,7 @@ TA_RetCode TA_S_TRIMA_MetaRide( int startIdx, int endIdx, const float inReal[], 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TRIMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 232, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 233, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TRIMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7553,7 +7585,7 @@ TA_RetCode TA_TRIX_MetaRide( int startIdx, int endIdx, const double inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TRIX_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 233, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 234, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TRIX_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7567,7 +7599,7 @@ TA_RetCode TA_S_TRIX_MetaRide( int startIdx, int endIdx, const float inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TRIX_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 233, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 234, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TRIX_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7582,7 +7614,7 @@ TA_RetCode TA_TSF_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TSF_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 234, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 235, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TSF_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7596,7 +7628,7 @@ TA_RetCode TA_S_TSF_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TSF_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 234, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 235, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TSF_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7611,7 +7643,7 @@ TA_RetCode TA_TSI_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TSI_DisplayShift( optInFirstPeriod, optInSecondPeriod, 0 ) };
-      meta_ride_check( 235, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 236, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TSI_Lookback( optInFirstPeriod, optInSecondPeriod ), shift, out );
    }
@@ -7625,7 +7657,7 @@ TA_RetCode TA_S_TSI_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_TSI_DisplayShift( optInFirstPeriod, optInSecondPeriod, 0 ) };
-      meta_ride_check( 235, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 236, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_TSI_Lookback( optInFirstPeriod, optInSecondPeriod ), shift, out );
    }
@@ -7640,7 +7672,7 @@ TA_RetCode TA_TYPPRICE_MetaRide( int startIdx, int endIdx, const double inHigh[]
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_TYPPRICE_DisplayShift( 0 ) };
-      meta_ride_check( 236, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 237, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_TYPPRICE_Lookback(  ), shift, out );
    }
@@ -7654,7 +7686,7 @@ TA_RetCode TA_S_TYPPRICE_MetaRide( int startIdx, int endIdx, const float inHigh[
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_TYPPRICE_DisplayShift( 0 ) };
-      meta_ride_check( 236, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 237, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_TYPPRICE_Lookback(  ), shift, out );
    }
@@ -7669,7 +7701,7 @@ TA_RetCode TA_ULCER_MetaRide( int startIdx, int endIdx, const double inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ULCER_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 237, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 238, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ULCER_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7683,7 +7715,7 @@ TA_RetCode TA_S_ULCER_MetaRide( int startIdx, int endIdx, const float inReal[], 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ULCER_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 237, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 238, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ULCER_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7698,7 +7730,7 @@ TA_RetCode TA_ULCER_ROLL_MetaRide( int startIdx, int endIdx, const double inReal
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ULCER_ROLL_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 238, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 239, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ULCER_ROLL_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7712,7 +7744,7 @@ TA_RetCode TA_S_ULCER_ROLL_MetaRide( int startIdx, int endIdx, const float inRea
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ULCER_ROLL_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 238, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 239, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ULCER_ROLL_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7727,7 +7759,7 @@ TA_RetCode TA_ULTOSC_MetaRide( int startIdx, int endIdx, const double inHigh[], 
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_ULTOSC_DisplayShift( optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, 0 ) };
-      meta_ride_check( 239, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 240, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_ULTOSC_Lookback( optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 ), shift, out );
    }
@@ -7741,7 +7773,7 @@ TA_RetCode TA_S_ULTOSC_MetaRide( int startIdx, int endIdx, const float inHigh[],
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_ULTOSC_DisplayShift( optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, 0 ) };
-      meta_ride_check( 239, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 240, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_ULTOSC_Lookback( optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 ), shift, out );
    }
@@ -7756,7 +7788,7 @@ TA_RetCode TA_VAR_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VAR_DisplayShift( optInTimePeriod, optInNbDev, 0 ) };
-      meta_ride_check( 240, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 241, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VAR_Lookback( optInTimePeriod, optInNbDev ), shift, out );
    }
@@ -7770,7 +7802,7 @@ TA_RetCode TA_S_VAR_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VAR_DisplayShift( optInTimePeriod, optInNbDev, 0 ) };
-      meta_ride_check( 240, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 241, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VAR_Lookback( optInTimePeriod, optInNbDev ), shift, out );
    }
@@ -7785,7 +7817,7 @@ TA_RetCode TA_VHF_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VHF_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 241, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 242, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VHF_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7799,7 +7831,7 @@ TA_RetCode TA_S_VHF_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VHF_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 241, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 242, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VHF_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7814,7 +7846,7 @@ TA_RetCode TA_VIDYA_MetaRide( int startIdx, int endIdx, const double inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VIDYA_DisplayShift( optInTimePeriod, optInCMOPeriod, 0 ) };
-      meta_ride_check( 242, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 243, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VIDYA_Lookback( optInTimePeriod, optInCMOPeriod ), shift, out );
    }
@@ -7828,7 +7860,7 @@ TA_RetCode TA_S_VIDYA_MetaRide( int startIdx, int endIdx, const float inReal[], 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_VIDYA_DisplayShift( optInTimePeriod, optInCMOPeriod, 0 ) };
-      meta_ride_check( 242, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 243, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_VIDYA_Lookback( optInTimePeriod, optInCMOPeriod ), shift, out );
    }
@@ -7843,7 +7875,7 @@ TA_RetCode TA_VORTEX_MetaRide( int startIdx, int endIdx, const double inHigh[], 
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outPlusVI, outMinusVI };
       int shift[] = { TA_VORTEX_DisplayShift( optInTimePeriod, 0 ), TA_VORTEX_DisplayShift( optInTimePeriod, 1 ) };
-      meta_ride_check( 243, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 244, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_VORTEX_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7857,7 +7889,7 @@ TA_RetCode TA_S_VORTEX_MetaRide( int startIdx, int endIdx, const float inHigh[],
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outPlusVI, outMinusVI };
       int shift[] = { TA_VORTEX_DisplayShift( optInTimePeriod, 0 ), TA_VORTEX_DisplayShift( optInTimePeriod, 1 ) };
-      meta_ride_check( 243, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 244, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_VORTEX_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7872,7 +7904,7 @@ TA_RetCode TA_VWAP_MetaRide( int startIdx, int endIdx, const double inHigh[], co
       const void *in[] = { inHigh, inLow, inClose, inVolume };
       const void *out[] = { outReal };
       int shift[] = { TA_VWAP_DisplayShift( 0 ) };
-      meta_ride_check( 244, 0, startIdx, endIdx, in, 4,
+      meta_ride_check( 245, 0, startIdx, endIdx, in, 4,
                        *outBegIdx, *outNBElement,
                        TA_VWAP_Lookback(  ), shift, out );
    }
@@ -7886,7 +7918,7 @@ TA_RetCode TA_S_VWAP_MetaRide( int startIdx, int endIdx, const float inHigh[], c
       const void *in[] = { inHigh, inLow, inClose, inVolume };
       const void *out[] = { outReal };
       int shift[] = { TA_VWAP_DisplayShift( 0 ) };
-      meta_ride_check( 244, 1, startIdx, endIdx, in, 4,
+      meta_ride_check( 245, 1, startIdx, endIdx, in, 4,
                        *outBegIdx, *outNBElement,
                        TA_VWAP_Lookback(  ), shift, out );
    }
@@ -7901,7 +7933,7 @@ TA_RetCode TA_VWMA_MetaRide( int startIdx, int endIdx, const double inReal[], co
       const void *in[] = { inReal, inVolume };
       const void *out[] = { outReal };
       int shift[] = { TA_VWMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 245, 0, startIdx, endIdx, in, 2,
+      meta_ride_check( 246, 0, startIdx, endIdx, in, 2,
                        *outBegIdx, *outNBElement,
                        TA_VWMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7915,7 +7947,7 @@ TA_RetCode TA_S_VWMA_MetaRide( int startIdx, int endIdx, const float inReal[], c
       const void *in[] = { inReal, inVolume };
       const void *out[] = { outReal };
       int shift[] = { TA_VWMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 245, 1, startIdx, endIdx, in, 2,
+      meta_ride_check( 246, 1, startIdx, endIdx, in, 2,
                        *outBegIdx, *outNBElement,
                        TA_VWMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -7930,7 +7962,7 @@ TA_RetCode TA_WAD_MetaRide( int startIdx, int endIdx, const double inHigh[], con
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WAD_DisplayShift( 0 ) };
-      meta_ride_check( 246, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 247, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WAD_Lookback(  ), shift, out );
    }
@@ -7944,7 +7976,7 @@ TA_RetCode TA_S_WAD_MetaRide( int startIdx, int endIdx, const float inHigh[], co
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WAD_DisplayShift( 0 ) };
-      meta_ride_check( 246, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 247, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WAD_Lookback(  ), shift, out );
    }
@@ -7959,7 +7991,7 @@ TA_RetCode TA_WAVETREND_MetaRide( int startIdx, int endIdx, const double inHigh[
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outWT1, outWT2 };
       int shift[] = { TA_WAVETREND_DisplayShift( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, 0 ), TA_WAVETREND_DisplayShift( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, 1 ) };
-      meta_ride_check( 247, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 248, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WAVETREND_Lookback( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod ), shift, out );
    }
@@ -7973,7 +8005,7 @@ TA_RetCode TA_S_WAVETREND_MetaRide( int startIdx, int endIdx, const float inHigh
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outWT1, outWT2 };
       int shift[] = { TA_WAVETREND_DisplayShift( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, 0 ), TA_WAVETREND_DisplayShift( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, 1 ) };
-      meta_ride_check( 247, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 248, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WAVETREND_Lookback( optInChannelPeriod, optInAveragePeriod, optInSignalPeriod ), shift, out );
    }
@@ -7988,7 +8020,7 @@ TA_RetCode TA_WCLPRICE_MetaRide( int startIdx, int endIdx, const double inHigh[]
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WCLPRICE_DisplayShift( 0 ) };
-      meta_ride_check( 248, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 249, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WCLPRICE_Lookback(  ), shift, out );
    }
@@ -8002,7 +8034,7 @@ TA_RetCode TA_S_WCLPRICE_MetaRide( int startIdx, int endIdx, const float inHigh[
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WCLPRICE_DisplayShift( 0 ) };
-      meta_ride_check( 248, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 249, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WCLPRICE_Lookback(  ), shift, out );
    }
@@ -8017,7 +8049,7 @@ TA_RetCode TA_WILLR_MetaRide( int startIdx, int endIdx, const double inHigh[], c
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WILLR_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 249, 0, startIdx, endIdx, in, 3,
+      meta_ride_check( 250, 0, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WILLR_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8031,7 +8063,7 @@ TA_RetCode TA_S_WILLR_MetaRide( int startIdx, int endIdx, const float inHigh[], 
       const void *in[] = { inHigh, inLow, inClose };
       const void *out[] = { outReal };
       int shift[] = { TA_WILLR_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 249, 1, startIdx, endIdx, in, 3,
+      meta_ride_check( 250, 1, startIdx, endIdx, in, 3,
                        *outBegIdx, *outNBElement,
                        TA_WILLR_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8046,7 +8078,7 @@ TA_RetCode TA_WMA_MetaRide( int startIdx, int endIdx, const double inReal[], int
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_WMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 250, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 251, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_WMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8060,7 +8092,7 @@ TA_RetCode TA_S_WMA_MetaRide( int startIdx, int endIdx, const float inReal[], in
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_WMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 250, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 251, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_WMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8075,7 +8107,7 @@ TA_RetCode TA_ZIGZAG_MetaRide( int startIdx, int endIdx, const double inHigh[], 
       const void *in[] = { inHigh, inLow };
       const void *out[] = { outZigZag, outTrend, outPivotIdx };
       int shift[] = { TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 0 ), TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 1 ), TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 2 ) };
-      meta_ride_check( 251, 0, startIdx, endIdx, in, 2,
+      meta_ride_check( 252, 0, startIdx, endIdx, in, 2,
                        *outBegIdx, *outNBElement,
                        TA_ZIGZAG_Lookback( optInSensitivity, optInMinTrendLength ), shift, out );
    }
@@ -8089,7 +8121,7 @@ TA_RetCode TA_S_ZIGZAG_MetaRide( int startIdx, int endIdx, const float inHigh[],
       const void *in[] = { inHigh, inLow };
       const void *out[] = { outZigZag, outTrend, outPivotIdx };
       int shift[] = { TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 0 ), TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 1 ), TA_ZIGZAG_DisplayShift( optInSensitivity, optInMinTrendLength, 2 ) };
-      meta_ride_check( 251, 1, startIdx, endIdx, in, 2,
+      meta_ride_check( 252, 1, startIdx, endIdx, in, 2,
                        *outBegIdx, *outNBElement,
                        TA_ZIGZAG_Lookback( optInSensitivity, optInMinTrendLength ), shift, out );
    }
@@ -8104,7 +8136,7 @@ TA_RetCode TA_ZLEMA_MetaRide( int startIdx, int endIdx, const double inReal[], i
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ZLEMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 252, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 253, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ZLEMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8118,7 +8150,7 @@ TA_RetCode TA_S_ZLEMA_MetaRide( int startIdx, int endIdx, const float inReal[], 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ZLEMA_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 252, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 253, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ZLEMA_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8133,7 +8165,7 @@ TA_RetCode TA_ZSCORE_MetaRide( int startIdx, int endIdx, const double inReal[], 
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ZSCORE_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 253, 0, startIdx, endIdx, in, 1,
+      meta_ride_check( 254, 0, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ZSCORE_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8147,7 +8179,7 @@ TA_RetCode TA_S_ZSCORE_MetaRide( int startIdx, int endIdx, const float inReal[],
       const void *in[] = { inReal };
       const void *out[] = { outReal };
       int shift[] = { TA_ZSCORE_DisplayShift( optInTimePeriod, 0 ) };
-      meta_ride_check( 253, 1, startIdx, endIdx, in, 1,
+      meta_ride_check( 254, 1, startIdx, endIdx, in, 1,
                        *outBegIdx, *outNBElement,
                        TA_ZSCORE_Lookback( optInTimePeriod ), shift, out );
    }
@@ -8610,6 +8642,8 @@ TA_RetCode TA_S_ZSCORE_MetaRide( int startIdx, int endIdx, const float inReal[],
 #define TA_S_SWAK_GAUSS TA_S_SWAK_GAUSS_MetaRide
 #define TA_SWAK_HP TA_SWAK_HP_MetaRide
 #define TA_S_SWAK_HP TA_S_SWAK_HP_MetaRide
+#define TA_SWMA TA_SWMA_MetaRide
+#define TA_S_SWMA TA_S_SWMA_MetaRide
 #define TA_T3 TA_T3_MetaRide
 #define TA_S_T3 TA_S_T3_MetaRide
 #define TA_TAN TA_TAN_MetaRide

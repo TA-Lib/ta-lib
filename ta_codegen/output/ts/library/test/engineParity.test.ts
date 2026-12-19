@@ -2661,6 +2661,14 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'SWMA', fn: 'swma', pos: 'swmaPositional', lookback: 'swmaLookback', stem: 'swma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [],
+    vectors: [
+      ['defaults'],
+    ],
+  },
+  {
     name: 'T3', fn: 't3', pos: 't3Positional', lookback: 't3Lookback', stem: 't3', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [

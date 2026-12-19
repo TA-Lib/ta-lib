@@ -262,7 +262,7 @@
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (39)
+//! ## Overlap Studies (40)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
@@ -295,6 +295,7 @@
 //! * [`SUPERTREND`](Core::supertrend) — SuperTrend
 //! * [`SWAK_BUTTER`](Core::swak_butter) — Swiss Army Knife - Butterworth Filter
 //! * [`SWAK_GAUSS`](Core::swak_gauss) — Swiss Army Knife - Gaussian Filter
+//! * [`SWMA`](Core::swma) — Symmetrically Weighted Moving Average
 //! * [`T3`](Core::t3) — Triple Exponential Moving Average (T3)
 //! * [`TEMA`](Core::tema) — Triple Exponential Moving Average
 //! * [`TRIMA`](Core::trima) — Triangular Moving Average

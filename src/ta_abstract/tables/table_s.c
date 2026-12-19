@@ -1840,6 +1840,29 @@ DEF_FUNCTION( SWAK_HP,
              );
 /* SWAK_HP END */
 
+/* SWMA BEGIN */
+static const TA_InputParameterInfo    *TA_SWMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_SWMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_SWMA_OptInputs[] =
+{ NULL };
+
+DEF_FUNCTION( SWMA,
+              TA_GroupId_OverlapStudies,
+              "Symmetrically Weighted Moving Average",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM
+             );
+/* SWMA END */
+
 /****************************************************************************
  * Step 2 - Add your TA function to the table.
  *          Keep in alphabetical order. Must be NULL terminated.
@@ -1872,6 +1895,7 @@ const TA_FuncDef *TA_DEF_TableS[] =
    ADD_TO_TABLE(SWAK_BUTTER),
    ADD_TO_TABLE(SWAK_GAUSS),
    ADD_TO_TABLE(SWAK_HP),
+   ADD_TO_TABLE(SWMA),
    NULL
 };
 

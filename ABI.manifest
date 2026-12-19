@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3346
+function-count 3359
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -2494,6 +2494,16 @@ function TA_RetCode TA_SWAK_HP_OutRange(const TA_SWAK_HP_Stream *, int *, int *)
 function TA_RetCode TA_SWAK_HP_Peek(const TA_SWAK_HP_Stream *, double, double *)
 function TA_RetCode TA_SWAK_HP_Update(TA_SWAK_HP_Stream *, double, double *)
 function TA_RetCode TA_SWAK_HP_Value(const TA_SWAK_HP_Stream *, double *)
+function TA_RetCode TA_SWMA(int, int, const double *, int *, int *, double *)
+function TA_RetCode TA_SWMA_Advance(TA_SWMA_Stream *)
+function TA_RetCode TA_SWMA_Clone(const TA_SWMA_Stream *, TA_SWMA_Stream **)
+function TA_RetCode TA_SWMA_Close(TA_SWMA_Stream *)
+function TA_RetCode TA_SWMA_Open(TA_SWMA_Stream **, const double *, int, double *)
+function TA_RetCode TA_SWMA_OpenAndFill(TA_SWMA_Stream **, const double *, int, int *, int *, double *)
+function TA_RetCode TA_SWMA_OutRange(const TA_SWMA_Stream *, int *, int *)
+function TA_RetCode TA_SWMA_Peek(const TA_SWMA_Stream *, double, double *)
+function TA_RetCode TA_SWMA_Update(TA_SWMA_Stream *, double, double *)
+function TA_RetCode TA_SWMA_Value(const TA_SWMA_Stream *, double *)
 function TA_RetCode TA_S_AC(int, int, const float *, const float *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_S_ACCBANDS(int, int, const float *, const float *, const float *, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_S_ACOS(int, int, const float *, int *, int *, double *)
@@ -2721,6 +2731,7 @@ function TA_RetCode TA_S_SWAK_BP(int, int, const float *, int, double, int *, in
 function TA_RetCode TA_S_SWAK_BUTTER(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_SWAK_GAUSS(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_SWAK_HP(int, int, const float *, int, int *, int *, double *)
+function TA_RetCode TA_S_SWMA(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_T3(int, int, const float *, int, double, int *, int *, double *)
 function TA_RetCode TA_S_TAN(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_TANH(int, int, const float *, int *, int *, double *)
@@ -3493,6 +3504,8 @@ function int TA_SWAK_GAUSS_DisplayShift(int, int)
 function int TA_SWAK_GAUSS_Lookback(int)
 function int TA_SWAK_HP_DisplayShift(int, int)
 function int TA_SWAK_HP_Lookback(int)
+function int TA_SWMA_DisplayShift(int)
+function int TA_SWMA_Lookback(void)
 function int TA_T3_DisplayShift(int, double, int)
 function int TA_T3_Lookback(int, double)
 function int TA_TANH_DisplayShift(int)

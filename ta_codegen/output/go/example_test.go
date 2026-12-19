@@ -5130,6 +5130,22 @@ func ExampleCore_swak_hp() {
 	// Output: 252 values from bar 0: [0.0000, ..., -3.4618]
 }
 
+func ExampleCore_SWMA() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.SWMA(0, len(series)-1, series, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 249 values from bar 3: [107.1583, ..., 95.5583]
+}
+
 func ExampleCore_T3() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {

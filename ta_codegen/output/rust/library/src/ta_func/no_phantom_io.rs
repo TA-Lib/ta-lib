@@ -19326,6 +19326,61 @@ fn legs_SWAK_HP(r: &mut Report) {
     r.legs_done("SWAK_HP", 1);
 }
 
+const V_SWMA: &[&str] = &[
+    "defaults",
+];
+
+fn sub_SWMA(r: &mut Report) {
+    let core = Core::new();
+    for &label in V_SWMA {
+        let Ok(lb) = core.swma_lookback() else { continue; };
+        r.control("SWMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.swma_impl(0, lb, &inReal, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("SWMA", label); continue; }
+        r.quiet("SWMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.swma_impl(0, lb - 1, &inReal, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_SWMA(r: &mut Report) {
+    let core = Core::new();
+    let Ok(lb) = core.swma_lookback() else { r.no_legs("SWMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("SWMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.swma_impl(startIdx, endIdx, &inReal, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("SWMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.swma_impl(startIdx, endIdx, &inReal, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("SWMA", 1);
+}
+
 const V_T3: &[(&str, i32, f64)] = &[
     ("defaults", i32::MIN, Core::REAL_DEFAULT),
     ("minimums", 1i32, 0.0f64),
@@ -21450,6 +21505,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("SWAK_BUTTER", sub_SWAK_BUTTER, legs_SWAK_BUTTER),
     ("SWAK_GAUSS", sub_SWAK_GAUSS, legs_SWAK_GAUSS),
     ("SWAK_HP", sub_SWAK_HP, legs_SWAK_HP),
+    ("SWMA", sub_SWMA, legs_SWMA),
     ("T3", sub_T3, legs_T3),
     ("TAN", sub_TAN, legs_TAN),
     ("TANH", sub_TANH, legs_TANH),
@@ -21515,7 +21571,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 254, "probe count");
+    assert_eq!(PROBES.len(), 255, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

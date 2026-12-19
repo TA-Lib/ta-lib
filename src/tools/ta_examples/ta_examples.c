@@ -4778,6 +4778,24 @@ static int example_SWAK_HP( void )
    return 0;
 }
 
+static int example_SWMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_SWMA( 0, n - 1, series, &outBegIdx, &outNBElement, out );
+   if( !check( "SWMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "SWMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_T3( void )
 {
    int n = 252;
@@ -5543,6 +5561,7 @@ int main( void )
    example_SWAK_BUTTER();
    example_SWAK_GAUSS();
    example_SWAK_HP();
+   example_SWMA();
    example_T3();
    example_TAN();
    example_TANH();
@@ -5570,6 +5589,6 @@ int main( void )
    example_ZIGZAG();
    example_ZLEMA();
    example_ZSCORE();
-   printf( "ta_examples: %d examples, %d failures\n", 254, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 255, failures );
    return failures == 0 ? 0 : 1;
 }

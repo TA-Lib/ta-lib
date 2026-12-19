@@ -230,6 +230,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_SWAK_BUTTER.c \
 	ta_SWAK_GAUSS.c \
 	ta_SWAK_HP.c \
+	ta_SWMA.c \
 	ta_T3.c \
 	ta_TAN.c \
 	ta_TANH.c \

@@ -233,6 +233,7 @@ import * as SWAK_BP from '../func/swakBp.ts';
 import * as SWAK_BUTTER from '../func/swakButter.ts';
 import * as SWAK_GAUSS from '../func/swakGauss.ts';
 import * as SWAK_HP from '../func/swakHp.ts';
+import * as SWMA from '../func/swma.ts';
 import * as T3 from '../func/t3.ts';
 import * as TAN from '../func/tan.ts';
 import * as TANH from '../func/tanh.ts';
@@ -1404,6 +1405,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => SWAK_HP.swakHpLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => SWAK_HP.swakHpDisplayShiftPositional(h.opts[0], o, h.core),
     call: (h, s, e) => SWAK_HP.swakHpPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['SWMA', {
+    lookback: (h) => SWMA.swmaLookbackPositional(h.core),
+    displayShift: (h, o) => SWMA.swmaDisplayShiftPositional(o, h.core),
+    call: (h, s, e) => SWMA.swmaPositional(s, e, h.inputs[0]!, h.outputs[0] as Float64Array, h.core),
   }],
   ['T3', {
     lookback: (h) => T3.t3LookbackPositional(h.opts[0], h.opts[1], h.core),

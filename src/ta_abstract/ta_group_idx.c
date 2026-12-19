@@ -238,6 +238,7 @@ extern const TA_FuncDef TA_DEF_SWAK_BP;
 extern const TA_FuncDef TA_DEF_SWAK_BUTTER;
 extern const TA_FuncDef TA_DEF_SWAK_GAUSS;
 extern const TA_FuncDef TA_DEF_SWAK_HP;
+extern const TA_FuncDef TA_DEF_SWMA;
 extern const TA_FuncDef TA_DEF_T3;
 extern const TA_FuncDef TA_DEF_TAN;
 extern const TA_FuncDef TA_DEF_TANH;
@@ -333,6 +334,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_SUPERTREND,
 &TA_DEF_SWAK_BUTTER,
 &TA_DEF_SWAK_GAUSS,
+&TA_DEF_SWMA,
 &TA_DEF_T3,
 &TA_DEF_TEMA,
 &TA_DEF_TRIMA,

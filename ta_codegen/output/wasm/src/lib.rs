@@ -4554,6 +4554,26 @@ pub unsafe extern "C" fn supertrend_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn swma_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.swma(startIdx, endIdx, inReal, outReal))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn t3_batch(
     startIdx: usize,
     endIdx: usize,

@@ -2536,6 +2536,15 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{}', FuncUnstId.SWAK_HP, dispatch),
+    FuncInfo.of('SWMA', 'Overlap Studies', 'Symmetrically Weighted Moving Average', 0x03000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('T3', 'Overlap Studies', 'Triple Exponential Moving Average (T3)', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

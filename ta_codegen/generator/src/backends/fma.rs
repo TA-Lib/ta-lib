@@ -42,7 +42,7 @@ pub const FUSING_INVENTORY: &[&str] = &[
     "ht_trendline", "ht_trendmode", "kama", "kst", "kstext", "kurtosis", "kvo", "linearreg", "macd",
     "macdfix", "macdv", "mama", "massi", "natr", "percentb", "ppo", "pso", "pvo", "rma", "rvi",
     "sar", "sarext", "skew", "smi", "ssf", "stc", "supertrend",
-    "swak_2php", "swak_bp", "swak_butter", "swak_gauss", "swak_hp",
+    "swak_2php", "swak_bp", "swak_butter", "swak_gauss", "swak_hp", "swma",
     "t3", "tema", "trix", "tsf", "tsi", "vidya", "wavetrend", "wclprice", "zlema",
 ];
 

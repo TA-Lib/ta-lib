@@ -2552,6 +2552,15 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackSWAK_HP, displayShiftSWAK_HP, callSWAK_HP},
+	{"SWMA", GroupOverlapStudies, "Symmetrically Weighted Moving Average", 0x03000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		nil,
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000001},
+		},
+		"{}", lookbackSWMA, displayShiftSWMA, callSWMA},
 	{"T3", GroupOverlapStudies, "Triple Exponential Moving Average (T3)", 0x0B000001, talib.FuncUnstIdT3,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -5573,6 +5582,18 @@ func displayShiftSWAK_HP(c *talib.Core, h *ParamHolder, outputIdx int) (int, err
 
 func callSWAK_HP(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.SWAK_HP(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
+}
+
+func lookbackSWMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.SWMALookback()
+}
+
+func displayShiftSWMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.SWMADisplayShift(outputIdx)
+}
+
+func callSWMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.SWMA(startIdx, endIdx, h.reals[0], h.realOuts[0])
 }
 
 func lookbackT3(c *talib.Core, h *ParamHolder) (int, error) {

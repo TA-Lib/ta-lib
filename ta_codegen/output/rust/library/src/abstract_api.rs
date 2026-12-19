@@ -555,11 +555,13 @@ pub enum FuncId {
     HV,
     /// Disparity Index — [`Core::disparity`](crate::Core::disparity).
     DISPARITY,
+    /// Symmetrically Weighted Moving Average — [`Core::swma`](crate::Core::swma).
+    SWMA,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 254;
+    pub const COUNT: usize = 255;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -937,7 +939,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 254] = [
+static FUNC_TABLE: [FuncInfo; 255] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3732,10 +3734,21 @@ static FUNC_TABLE: [FuncInfo; 254] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::SWMA,
+        name: "SWMA",
+        group: Group::OverlapStudies,
+        hint: "Symmetrically Weighted Moving Average",
+        flags: FuncFlags(0x03000000),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 254] = [
+static ATTRIBUTES: [&str; 255] = [
     "{}",
     "{}",
     "{}",
@@ -3988,6 +4001,7 @@ static ATTRIBUTES: [&str; 254] = [
     "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
     "{}",
     "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}",
+    "{}",
     "{}",
     "{}",
 ];
@@ -4262,6 +4276,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "ZSCORE" => FuncId::ZSCORE,
         "HV" => FuncId::HV,
         "DISPARITY" => FuncId::DISPARITY,
+        "SWMA" => FuncId::SWMA,
         _ => return None,
     })
 }
@@ -4781,6 +4796,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ZSCORE => self.core.zscore_lookback(self.int_opt[0]),
             FuncId::HV => self.core.hv_lookback(self.int_opt[0], self.real_opt[1]),
             FuncId::DISPARITY => self.core.disparity_lookback(self.int_opt[0], MAType::try_from(self.int_opt[1])?),
+            FuncId::SWMA => self.core.swma_lookback(),
         }
     }
 
@@ -5048,6 +5064,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ZSCORE => self.core.zscore_display_shift(self.int_opt[0], output_idx),
             FuncId::HV => self.core.hv_display_shift(self.int_opt[0], self.real_opt[1], output_idx),
             FuncId::DISPARITY => self.core.disparity_display_shift(self.int_opt[0], MAType::try_from(self.int_opt[1])?, output_idx),
+            FuncId::SWMA => self.core.swma_display_shift(output_idx),
         }
     }
 
@@ -8579,6 +8596,18 @@ impl<'a> ParamHolder<'a> {
                 let e1 = MAType::try_from(self.int_opt[1])?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.disparity(start_idx, end_idx, i0, self.int_opt[0], e1, &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::SWMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.swma(start_idx, end_idx, i0, &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

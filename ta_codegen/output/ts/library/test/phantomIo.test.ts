@@ -238,6 +238,7 @@ import * as m_swakBp from '../src/func/swakBp.ts';
 import * as m_swakButter from '../src/func/swakButter.ts';
 import * as m_swakGauss from '../src/func/swakGauss.ts';
 import * as m_swakHp from '../src/func/swakHp.ts';
+import * as m_swma from '../src/func/swma.ts';
 import * as m_t3 from '../src/func/t3.ts';
 import * as m_tan from '../src/func/tan.ts';
 import * as m_tanh from '../src/func/tanh.ts';
@@ -4269,6 +4270,19 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'SWMA',
+    batch: m_swma.swmaPositional,
+    body: m_swma.swmaImpl,
+    lookback: m_swma.swmaLookbackPositional,
+    open: m_swma.swmaOpenPositional,
+    fill: m_swma.swmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults'],
+    ],
+  },
+  {
     name: 'T3',
     batch: m_t3.t3Positional,
     body: m_t3.t3Impl,
@@ -4641,7 +4655,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 254;
+const CORPUS = 255;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

@@ -2427,7 +2427,7 @@ static TA_RangeStability stability_class(const TA_FuncInfo *funcInfo)
         "MIN", "MAX", "MINMAX", "MIDPOINT", "MIDPRICE", "WILLR", "AROON", "AROONOSC",
         "ICHIMOKU",
         /* fresh per-bar rescan (window re-summed in bar-absolute order each output) */
-        "AVGDEV", "ALMA", "ULCER_ROLL",
+        "AVGDEV", "ALMA", "ULCER_ROLL", "SWMA",
         /* running sums held exactly, so no rounding is carried across bars */
         "CG",
         /* fresh per-bar rescan, integer count -- no FP total carried across bars */

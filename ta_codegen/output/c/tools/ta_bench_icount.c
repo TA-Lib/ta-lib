@@ -11948,6 +11948,57 @@ static void icount_SWAK_HP(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_SWMA(int iters) {
+    const char *nm = "SWMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_SWMA_Stream *st = NULL;
+    TA_SWMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_SWMA(0, g_nPoints - 1, g_close, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("SWMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_SWMA_OpenAndFill(&stf, g_close, g_nPoints, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("SWMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_SWMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_SWMA_Open(&st, g_close, g_nPoints, &v0);
+    ICOUNT_DUMP("SWMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_SWMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("SWMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_SWMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("SWMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_SWMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_T3(int iters) {
     const char *nm = "T3";
     int outBegIdx = 0, outNBElement = 0;
@@ -13573,6 +13624,7 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "SWAK_BUTTER") ) { icount_SWAK_BUTTER(iters); fflush(stdout); }
     if( func_matches(filter, "SWAK_GAUSS") ) { icount_SWAK_GAUSS(iters); fflush(stdout); }
     if( func_matches(filter, "SWAK_HP") ) { icount_SWAK_HP(iters); fflush(stdout); }
+    if( func_matches(filter, "SWMA") ) { icount_SWMA(iters); fflush(stdout); }
     if( func_matches(filter, "T3") ) { icount_T3(iters); fflush(stdout); }
     if( func_matches(filter, "TAN") ) { icount_TAN(iters); fflush(stdout); }
     if( func_matches(filter, "TANH") ) { icount_TANH(iters); fflush(stdout); }

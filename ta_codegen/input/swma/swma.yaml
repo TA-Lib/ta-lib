@@ -1,0 +1,11 @@
+name: SWMA
+group: Overlap Studies
+hint: Symmetrically Weighted Moving Average
+flags: [overlap, stream]
+inputs:
+  - name: inReal
+    type: real
+outputs:
+  - name: outReal
+    type: real
+    flags: [line]

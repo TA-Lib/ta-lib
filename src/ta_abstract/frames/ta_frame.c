@@ -6174,6 +6174,31 @@ int TA_SWAK_HP_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_SWAK_HP_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_SWMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_SWMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_SWMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   (void)params;
+   return TA_SWMA_Lookback( );
+}
+int TA_SWMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   (void)params;
+   return TA_SWMA_DisplayShift( outputIdx );
+}
 TA_RetCode TA_T3_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

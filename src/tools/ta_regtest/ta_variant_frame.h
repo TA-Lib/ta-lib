@@ -9769,6 +9769,42 @@ static const TA_VOptSpec TA_VOpt_SWAK_HP[] = {
    { "optInTimePeriod", TA_VOPT_INT, 5.0, 100000.0, 20.0 },
 };
 
+static TA_RetCode TA_SWMA_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_SWMA(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SWMA_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_S_SWMA(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_SWMA[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_SWMA[] = { 0 };
+
 static TA_RetCode TA_T3_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11331,6 +11367,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_SWAK_GAUSS, 1, TA_VOpt_SWAK_GAUSS, 1, TA_VOutIsInt_SWAK_GAUSS, 0 },
    { "SWAK_HP", TA_SWAK_HP_VFrameD, TA_SWAK_HP_VFrameS,
      1, TA_VIn_SWAK_HP, 1, TA_VOpt_SWAK_HP, 1, TA_VOutIsInt_SWAK_HP, 0 },
+   { "SWMA", TA_SWMA_VFrameD, TA_SWMA_VFrameS,
+     1, TA_VIn_SWMA, 0, NULL, 1, TA_VOutIsInt_SWMA, 0 },
    { "T3", TA_T3_VFrameD, TA_T3_VFrameS,
      1, TA_VIn_T3, 2, TA_VOpt_T3, 1, TA_VOutIsInt_T3, 0 },
    { "TAN", TA_TAN_VFrameD, TA_TAN_VFrameS,
@@ -11387,6 +11425,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 254
+#define TA_VARIANT_TABLE_SIZE 255
 
 #endif /* TA_VARIANT_FRAME_H */

@@ -395,6 +395,7 @@ public final class Functions {
       put(m, f_SWAK_BUTTER());
       put(m, f_SWAK_GAUSS());
       put(m, f_SWAK_HP());
+      put(m, f_SWMA());
       put(m, f_T3());
       put(m, f_TAN());
       put(m, f_TANH());
@@ -4414,6 +4415,18 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_SWMA() {
+      return new FuncInfo(
+         "SWMA", "Overlap Studies", "Symmetrically Weighted Moving Average", 0x03000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
          ));
    }
 

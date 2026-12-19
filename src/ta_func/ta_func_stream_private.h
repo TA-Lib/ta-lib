@@ -246,6 +246,7 @@ struct TA_SWAK_BP_Stream;
 struct TA_SWAK_BUTTER_Stream;
 struct TA_SWAK_GAUSS_Stream;
 struct TA_SWAK_HP_Stream;
+struct TA_SWMA_Stream;
 struct TA_T3_Stream;
 struct TA_TAN_Stream;
 struct TA_TANH_Stream;
@@ -500,6 +501,7 @@ TA_RetCode TA_SWAK_BP_OpenInternal( struct TA_SWAK_BP_Stream **stream, const dou
 TA_RetCode TA_SWAK_BUTTER_OpenInternal( struct TA_SWAK_BUTTER_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_SWAK_GAUSS_OpenInternal( struct TA_SWAK_GAUSS_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_SWAK_HP_OpenInternal( struct TA_SWAK_HP_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
+TA_RetCode TA_SWMA_OpenInternal( struct TA_SWMA_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_T3_OpenInternal( struct TA_T3_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInVFactor, double *outReal );
 TA_RetCode TA_TAN_OpenInternal( struct TA_TAN_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_TANH_OpenInternal( struct TA_TANH_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
@@ -755,6 +757,7 @@ TA_RetCode TA_SWAK_BP_OpenAndFillInternal( struct TA_SWAK_BP_Stream **stream, co
 TA_RetCode TA_SWAK_BUTTER_OpenAndFillInternal( struct TA_SWAK_BUTTER_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_SWAK_GAUSS_OpenAndFillInternal( struct TA_SWAK_GAUSS_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_SWAK_HP_OpenAndFillInternal( struct TA_SWAK_HP_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_SWMA_OpenAndFillInternal( struct TA_SWMA_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_T3_OpenAndFillInternal( struct TA_T3_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInVFactor, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_TAN_OpenAndFillInternal( struct TA_TAN_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_TANH_OpenAndFillInternal( struct TA_TANH_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );

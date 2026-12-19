@@ -314,6 +314,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeSwakButter(),
             MakeSwakGauss(),
             MakeSwakHp(),
+            MakeSwma(),
             MakeT3(),
             MakeTan(),
             MakeTanh(),
@@ -5976,6 +5977,28 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.SwakHp(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeSwma() => new(
+        name: "SWMA",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Symmetrically Weighted Moving Average",
+        flags: FuncFlags.Overlap | FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs: [],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.SwmaLookback(),
+        displayShift: static (core, c, outputIdx) => core.SwmaDisplayShift(outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Swma(
+                startIdx, endIdx, c.Series(0), c.RealOut(0)));
 
     private static FuncInfo MakeT3() => new(
         name: "T3",

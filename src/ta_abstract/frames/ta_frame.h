@@ -2515,6 +2515,17 @@ unsigned int TA_SWAK_HP_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_SWAK_HP_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_SWMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_SWMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_SWMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_T3_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

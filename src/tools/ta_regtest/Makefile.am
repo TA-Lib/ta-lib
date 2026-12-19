@@ -126,6 +126,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_ema_variation.c \
 	ta_test_func/test_adr.c \
 	ta_test_func/test_rvol.c \
+	ta_test_func/test_swma.c \
 	ta_test_func/test_ulcer_roll.c \
 	ta_test_func/test_ulcer.c \
 	ta_test_func/test_maxdd.c \
