@@ -138,9 +138,11 @@ publish is registry lag: retry in a minute.
 python3 scripts/ts_package_check.py --write-api-snapshot
 ```
 
-It **rewrites** `ta_codegen/output/ts/PublicAPI.Shipped.txt` from the packed declarations.
-Without this, a declaration added since the previous publish can later be dropped with no gate
-failing.
+It **rewrites** `ta_codegen/output/ts/PublicAPI.Shipped.txt` from the packed declarations,
+with a first line pinning `ta-lib@<version>` and the registry's sha512 for it, and without the
+`// breaks accepted since the last publish` section. It fails unless that version is on the
+registry. Without this, a declaration added since the previous publish can later be dropped
+with no gate failing, and the gate's type check keeps comparing with the previous publish.
 
 Bring the change to dev as a patch, not a copy, so whatever dev changed in the file since the
 release survives: in the worktree, `git add -N` the file and

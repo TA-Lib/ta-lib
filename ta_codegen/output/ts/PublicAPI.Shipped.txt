@@ -1,3 +1,4 @@
+# published ta-lib@0.8.4 sha512-PAyDeaQMaDdgJE4ljg/Y3jD/wUdaajIIR+UaMdyCW+hCl72Seae3Od+gQvQ4aO39bzXQ3/iD0Aq7b4iuhnn6Wg==
 // decl const InputType
 export declare const InputType: Readonly<{
     readonly PRICE: 0;
