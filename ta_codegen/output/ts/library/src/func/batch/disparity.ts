@@ -43,6 +43,9 @@ export function disparityImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let tempBuffer!: Float64Array;
   let x = 0;
   let average = 0;

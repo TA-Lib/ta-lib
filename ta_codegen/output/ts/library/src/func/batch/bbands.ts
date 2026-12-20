@@ -75,6 +75,9 @@ export function bbandsImpl(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outRealUpperBand.length + outRealMiddleBand.length + outRealLowerBand.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let retCode: RetCode = RetCode.SUCCESS;
   let i = 0;
   let maBegIdx = 0;

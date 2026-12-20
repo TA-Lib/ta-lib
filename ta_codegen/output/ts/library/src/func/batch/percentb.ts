@@ -49,6 +49,9 @@ export function percentbImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let i = 0;
   const maBegIdx = new MInteger();
   const maNbElement = new MInteger();

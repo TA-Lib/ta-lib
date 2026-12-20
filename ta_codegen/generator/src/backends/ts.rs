@@ -1718,6 +1718,26 @@ pub(crate) fn same_start(a: &str, b: &str) -> String {
     format!("({a} === {b})")
 }
 
+/// Whether the body's own statements compare two arrays by identity.
+fn compares_arrays(body: &[Statement], ctx: &TsCtx) -> bool {
+    let mut found = false;
+    for s in body {
+        crate::streaming::walk_stmt_exprs(s, &mut |top| {
+            crate::streaming::walk_expr(top, &mut |e| {
+                found |= matches!(e, Expr::BinOp(l, BinOp::Eq | BinOp::NotEq, _) if ctx.ty(l).is_pointer());
+            });
+        });
+    }
+    found
+}
+
+/// A rejection no array can trigger, reading the length of every array
+/// parameter in signature order.
+fn array_entry_guard(func: &FuncDef) -> String {
+    let lengths: Vec<String> = func.inputs.iter().map(|i| &i.name).chain(func.outputs.iter().map(|o| &o.name)).map(|n| format!("{n}.length")).collect();
+    format!("  if (!({} >= 0)) {{\n    return RetCode.BAD_PARAM;\n  }}\n", lengths.join(" + "))
+}
+
 /// The tier's local for the array the body reads input `name` from.
 fn body_input(func: &FuncDef, name: &str) -> String {
     let in_place = func.outputs.iter().any(|o| o.param_type == ParamType::Real);
@@ -1775,6 +1795,11 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
     }
     ctx.pool = pool;
     let _ = writeln!(out, "/** @internal */\nexport function {name}(\n  {},\n): RetCode {{", impl_params(func, private).join(",\n  "));
+    // Reading every array's length first has V8 check each array's type once, at entry;
+    // without it a body that picks its buffers by identity runs BBANDS ~15% slower on Node.
+    if compares_arrays(body, &ctx) {
+        out.push_str(&array_entry_guard(func));
+    }
 
     for stmt in body {
         if let Statement::CircBuf(CircBuf::Prolog { id, layout, static_size }) = stmt {

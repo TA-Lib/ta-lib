@@ -58,6 +58,9 @@ export function mavpImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + inPeriods.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let i = 0;
   let lookbackTotal = 0;
   let outputSize = 0;

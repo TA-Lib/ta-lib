@@ -295,3 +295,27 @@ fn ts_renders_an_exact_product_unfused() {
 fn an_untyped_name_stops_generation() {
     render(&assign(var("undeclared"), var("x"), false));
 }
+
+/// A body whose own statements compare two arrays by identity opens with one
+/// guard reading every array parameter's length, inputs then outputs; any
+/// other body does not, the shared-output rejection included.
+#[test]
+fn a_body_comparing_arrays_opens_by_reading_every_array_length() {
+    const GUARD: &str = ".length >= 0)) {\n    return RetCode.BAD_PARAM;\n  }\n";
+    let (mut func, enums) = load_indicator("atr");
+    let plain = ts::generate(&func, &enums, make_registry(), make_helpers());
+    assert!(plain.contains("export function atrImpl(") && !plain.contains(GUARD), "{plain}");
+
+    let at = |n: &str| Expr::ArrayAccess(n.to_string(), Box::new(Expr::IntLiteral(0)));
+    let alias = bin(var("inLow"), BinOp::Eq, var("outReal"));
+    func.body.push(Statement::If { condition: alias, then_body: vec![assign(at("outReal"), at("inLow"), false)], else_body: vec![], cond_comments: vec![] });
+    let text = ts::generate(&func, &enums, make_registry(), make_helpers());
+    assert!(text.contains("(inLow === outReal)"), "{text}");
+    let first = format!("  outReal: Float64Array,\n): RetCode {{\n  if (!(inHigh.length + inLow.length + inClose.length + outReal{GUARD}");
+    assert!(text.contains(&first), "{text}");
+    assert_eq!(text.matches(GUARD).count(), 1, "{text}");
+
+    let (macd, enums) = load_indicator("macd");
+    let text = ts::generate(&macd, &enums, make_registry(), make_helpers());
+    assert!(text.contains("(outMACD === outMACDSignal)") && !text.contains(GUARD), "{text}");
+}

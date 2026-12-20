@@ -58,6 +58,9 @@ export function ppoImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let tempBuffer!: Float64Array;
   let tempReal = 0;
   let tempInteger = 0;

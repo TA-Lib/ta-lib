@@ -60,6 +60,9 @@ export function stochfImpl(
   outFastK: Float64Array,
   outFastD: Float64Array,
 ): RetCode {
+  if (!(inHigh.length + inLow.length + inClose.length + outFastK.length + outFastD.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let retCode: RetCode = RetCode.SUCCESS;
   let lowest = 0;
   let highest = 0;
