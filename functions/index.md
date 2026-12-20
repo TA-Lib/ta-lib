@@ -155,6 +155,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [SUPERTREND](/functions/supertrend.md) — SuperTrend
 * [SWAK_BUTTER](/functions/swak_butter.md) — Swiss Army Knife - Butterworth Filter
 * [SWAK_GAUSS](/functions/swak_gauss.md) — Swiss Army Knife - Gaussian Filter
+* [SWMA](/functions/swma.md) — Symmetrically Weighted Moving Average
 * [T3](/functions/t3.md) — Triple Exponential Moving Average (T3)
 * [TEMA](/functions/tema.md) — Triple Exponential Moving Average
 * [TRIMA](/functions/trima.md) — Triangular Moving Average
