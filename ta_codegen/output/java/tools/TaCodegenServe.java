@@ -112498,7 +112498,7 @@ class Core {
         * <li>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</li>
         * <li>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</li>
         * <li>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply {@code EMA} to this function's output at a period of 1.</li>
-        * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from {@code SMA} applied to the period-1 output.</li>
+        * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last digits from {@code SMA} applied to the period-1 output.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -112583,7 +112583,7 @@ class Core {
         * <li>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</li>
         * <li>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</li>
         * <li>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply {@code EMA} to this function's output at a period of 1.</li>
-        * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from {@code SMA} applied to the period-1 output.</li>
+        * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last digits from {@code SMA} applied to the period-1 output.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -263966,7 +263966,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "643ab1060476cb8e";
+    static final String SPLICED_GENCODE_DIGEST = "35b971ea0c6aca76";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

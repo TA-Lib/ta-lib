@@ -356,7 +356,7 @@ public partial class Core
    /// <item><description>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</description></item>
    /// <item><description>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</description></item>
    /// <item><description>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply <c>EMA</c> to this function's output at a period of 1.</description></item>
-   /// <item><description>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from <c>SMA</c> applied to the period-1 output.</description></item>
+   /// <item><description>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last digits from <c>SMA</c> applied to the period-1 output.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -455,7 +455,7 @@ public partial class Core
    /// <item><description>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</description></item>
    /// <item><description>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</description></item>
    /// <item><description>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply <c>EMA</c> to this function's output at a period of 1.</description></item>
-   /// <item><description>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from <c>SMA</c> applied to the period-1 output.</description></item>
+   /// <item><description>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last digits from <c>SMA</c> applied to the period-1 output.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to

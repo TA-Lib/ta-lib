@@ -256,7 +256,7 @@ export function emvPositional(
  * - A one-bar value multiplies two price differences, so a bad tick is squared in
  *   the window's sum. The sum is carried together with its rounding error, so such
  *   a bar does not cost the bars after it their digits. The result can differ in
- *   the last place from `SMA` applied to the period-1 output.
+ *   the last digits from `SMA` applied to the period-1 output.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
