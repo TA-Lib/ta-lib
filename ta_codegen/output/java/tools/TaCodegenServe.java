@@ -112299,11 +112299,11 @@ class Core {
            * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
            *
            * The one-bar value is a product of two price differences, so one bad tick
-           * is squared in the sum. periodError is the exact rounding error of every
-           * add and subtract on periodTotal, and the two together are the window's
-           * sum to about twice the digits. Each error term is zero in real
-           * arithmetic: write it in another order, or build with a flag that lets
-           * the compiler reorder it, and it becomes zero silently.
+           * is squared in the sum. periodError accumulates the rounding error of
+           * every add and subtract on periodTotal, each one exact, so what such a
+           * bar leaves behind is the rounding of periodError alone. Each error term
+           * is zero in real arithmetic: write it in another order, or build with a
+           * flag that lets the compiler reorder it, and it becomes zero silently.
            *
            * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
            * scale follows the volume and the divisor, so no absolute band fits. A
@@ -112923,11 +112923,11 @@ class Core {
            * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
            *
            * The one-bar value is a product of two price differences, so one bad tick
-           * is squared in the sum. periodError is the exact rounding error of every
-           * add and subtract on periodTotal, and the two together are the window's
-           * sum to about twice the digits. Each error term is zero in real
-           * arithmetic: write it in another order, or build with a flag that lets
-           * the compiler reorder it, and it becomes zero silently.
+           * is squared in the sum. periodError accumulates the rounding error of
+           * every add and subtract on periodTotal, each one exact, so what such a
+           * bar leaves behind is the rounding of periodError alone. Each error term
+           * is zero in real arithmetic: write it in another order, or build with a
+           * flag that lets the compiler reorder it, and it becomes zero silently.
            *
            * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
            * scale follows the volume and the divisor, so no absolute band fits. A
@@ -263966,7 +263966,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "35b971ea0c6aca76";
+    static final String SPLICED_GENCODE_DIGEST = "486bd4512b8782da";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
