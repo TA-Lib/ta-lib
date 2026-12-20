@@ -49,6 +49,8 @@ An MA-type parameter accepts every `MAType` member, and a release may add member
 
 <a id="rw5"></a>**rW5** A function whose [metadata flags](/spec/abstract/#flags) include `TA_FUNC_FLG_NAN_INF_OUT` ("Can Output NaN or ±Inf" on its function page) can write NaN or ±Inf in a successful call on ordinary finite input. The Notes on its function page say when.
 
+<a id="rw8"></a>**rW8** A spike degrades the outputs after it. A spike is a bar far larger than its neighbours, such as a bad tick. A running sum keeps the spike's rounding error after the spike has left the window, so every later output is off by an amount that grows with the spike. Many libraries ignore the effect and carry the error. TA-Lib has built-in mitigation where the effect is largest, and is measured for spikes up to 1e6 times the previous bars: the worst edge case is then an error of 2e-6 of the output's typical value ([ER](/functions/er) at a period of 2). Beyond 1e6 nothing is promised.
+
 ## Computing in place {#aliasing}
 
 <a id="rw6"></a>**rW6** In a batch call, an output may be the same buffer as an input of the same element type: in C the same pointer, in Java the same array, in C# a span and in Go a slice of the same start and length, in TypeScript a `Float64Array` of the same buffer, start and length. Rust's safe code cannot express it. The outputs are bit-identical to a call with separate buffers. Afterwards, in that buffer, the elements at `[0, count)` hold the output, the elements at `[count, endIdx]` may hold any value, because the call may use them as scratch space for intermediate results, and the elements after `endIdx` keep their input values.
