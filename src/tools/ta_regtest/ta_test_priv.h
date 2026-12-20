@@ -28,6 +28,8 @@ typedef struct
 
 ErrorNumber test_internals( void );
 ErrorNumber test_abstract( void );
+ErrorNumber test_spike( TA_History *history );
+ErrorNumber test_spike_report( const char *functionFilter );
 
 /* Set optional codegen server for abstract verification.
  * Pass NULL to disable. When set, test_abstract() also verifies

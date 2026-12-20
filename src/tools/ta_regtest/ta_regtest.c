@@ -57,6 +57,7 @@ static const char *functionFilter = NULL;
 static int doCodegenTest = 0;
 static const char *refVersion = NULL;
 static int doXlangHash = 0;
+static int doSpikeReport = 0;
 static const char *codegenLanguageFilter = NULL;
 static unsigned int randSeed = 0;   /* 0 = pick one from the clock */
 
@@ -257,6 +258,10 @@ static ErrorNumber regtest_main( int argc, char **argv )
          {
             doXlangHash = 1;
          }
+         else if( strcmp(argv[i], "--spike-report") == 0 )
+         {
+            doSpikeReport = 1;
+         }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
             randSeed = (unsigned int)strtoul( argv[i] + 7, NULL, 10 );
@@ -282,12 +287,17 @@ static ErrorNumber regtest_main( int argc, char **argv )
     * winner: making them additive would put the whole C suite inside the
     * nightly's xlang-hash job, which is not what that job is for.
     */
-   if( ((refVersion != NULL) + doXlangHash + doCodegenTest) > 1 )
+   if( ((refVersion != NULL) + doXlangHash + doCodegenTest + doSpikeReport) > 1 )
    {
-      printf( "Error: --codegen, --ref and --xlang-hash are separate runs.\n" );
-      printf( "       --ref and --xlang-hash each return before anything\n" );
+      printf( "Error: --codegen, --ref, --xlang-hash and --spike-report are separate runs.\n" );
+      printf( "       --ref, --xlang-hash and --spike-report each return before anything\n" );
       printf( "       else can run, so combining them silently skips the rest.\n" );
       printf( "       Use one per invocation.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+   if( doSpikeReport && codegenLanguageFilter != NULL )
+   {
+      printf( "Error: --spike-report measures the C library only; --language does not apply.\n" );
       return TA_REGTEST_BAD_USER_PARAM;
    }
 
@@ -349,6 +359,19 @@ static ErrorNumber regtest_main( int argc, char **argv )
       xlangRet = xlang_hash( functionFilter, codegenLanguageFilter );
       retValue = freeLib();
       return filterVerdict( xlangRet != TA_TEST_PASS ? xlangRet : retValue );
+   }
+
+   if( doSpikeReport )
+   {
+      ErrorNumber spikeRet;
+      if( TA_Initialize() != TA_SUCCESS )
+      {
+         printf( "TA_Initialize failed\n" );
+         return TA_TESTUTIL_INIT_FAILED;
+      }
+      spikeRet = test_spike_report( functionFilter );
+      retValue = freeLib();
+      return filterVerdict( spikeRet != TA_TEST_PASS ? spikeRet : retValue );
    }
 
    /* Test utility like List/Stack/Dictionary/Memory Allocation etc... */
@@ -1156,6 +1179,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST_LBL_NOSV( test_func_transcendental_ref,
             "TRANSCENDENTAL,GOLDEN",
             "Transcendental reference values" );
+   DO_TEST_LBL_NOSV( test_spike, "SPIKE,RW8", "Spike error bound (rW8)" );
 
    return TA_TEST_PASS; /* All tests succeeded. */
 }
@@ -1205,8 +1229,13 @@ static void printUsage(void)
       printf( "       (bin/ta_ref_X_Y_Z_serve, member ta_ref/ta_ref_X_Y_Z.c).\n" );
       printf( "       Honors --function. Run from the bin directory.\n" );
       printf( "\n" );
-      printf( "    --codegen, --ref and --xlang-hash are SEPARATE runs and\n" );
-      printf( "    cannot be combined: the last two return before anything else,\n" );
+      printf( "    --spike-report\n" );
+      printf( "       Print each function's worst error after a spike, the\n" );
+      printf( "       figure spec rule rW8 quotes, and exit, non-zero on any\n" );
+      printf( "       failure the gate prints. Honors --function.\n" );
+      printf( "\n" );
+      printf( "    --codegen, --ref, --xlang-hash and --spike-report are SEPARATE runs\n" );
+      printf( "    and cannot be combined: the last three return before anything else,\n" );
       printf( "    so a combination would silently skip what it did not reach.\n" );
       printf( "\n" );
       printf( "    --seed=N\n" );

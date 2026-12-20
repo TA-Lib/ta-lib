@@ -664,6 +664,11 @@ typedef enum
   /* (#687) HV legs that ran while comparing nothing. */
   TA_HV_VACUOUS                = 1745,
 
+  /* (#742) The spike gate, test_spike.c. */
+  TA_SPIKE_BOUND               = 1746,
+  TA_SPIKE_VACUOUS             = 1747,
+  TA_SPIKE_SETUP               = 1748,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,
