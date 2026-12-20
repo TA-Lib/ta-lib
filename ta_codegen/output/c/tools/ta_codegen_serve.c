@@ -4185,6 +4185,7 @@ static int sv_steq_TA_EMV( const struct TA_EMV_Stream *a, const struct TA_EMV_St
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->optInVolumeDivisor, b->optInVolumeDivisor, z) ) { *w = "optInVolumeDivisor"; return 1; }
    if( sv_xtier_ne(a->periodTotal, b->periodTotal, z) ) { *w = "periodTotal"; return 1; }
+   if( sv_xtier_ne(a->periodError, b->periodError, z) ) { *w = "periodError"; return 1; }
    if( a->rawBuffer_Idx != b->rawBuffer_Idx ) { *w = "rawBuffer_Idx"; return 1; }
    if( a->maxIdx_rawBuffer != b->maxIdx_rawBuffer ) { *w = "maxIdx_rawBuffer"; return 1; }
    if( a->cbSize_rawBuffer != b->cbSize_rawBuffer ) { *w = "cbSize_rawBuffer"; return 1; }

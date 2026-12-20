@@ -11,6 +11,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
    /**
@@ -81,12 +83,15 @@
                     double outReal[] )
    {
       double periodTotal;
+      double periodError;
       double prevMid;
       double mid;
       double range;
       double boxRatio;
       double raw;
       double tempReal;
+      double virtualTerm;
+      double trailingRaw;
       int lookbackTotal;
       int outIdx;
       int i;
@@ -126,9 +131,15 @@
       rawBuffer = new double[optInTimePeriod];
       maxIdx_rawBuffer = (optInTimePeriod)-1;
       rawBuffer_Idx = 0;
-      /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-       * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-       * compares bitwise.
+      /* Keep the operand order of the one-bar value: the composite gate rebuilds
+       * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+       *
+       * The one-bar value is a product of two price differences, so one bad tick
+       * is squared in the sum. periodError is the exact rounding error of every
+       * add and subtract on periodTotal, and the two together are the window's
+       * sum to about twice the digits. Each error term is zero in real
+       * arithmetic: write it in another order, or build with a flag that lets
+       * the compiler reorder it, and it becomes zero silently.
        *
        * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
        * scale follows the volume and the divisor, so no absolute band fits. A
@@ -138,6 +149,7 @@
       prevMid = (inHigh[i] + inLow[i]) / 2.0;
       i = i + 1;
       periodTotal = 0.0;
+      periodError = 0.0;
       while( i < startIdx ) {
          mid = (inHigh[i] + inLow[i]) / 2.0;
          range = inHigh[i] - inLow[i];
@@ -151,7 +163,10 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
       }
@@ -169,12 +184,18 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
-         tempReal = periodTotal;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
+         outReal[outIdx] = (periodTotal + periodError) / (double)optInTimePeriod;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
-         periodTotal -= rawBuffer[rawBuffer_Idx];
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
+         trailingRaw = rawBuffer[rawBuffer_Idx];
+         tempReal = periodTotal - trailingRaw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+         periodTotal = tempReal;
          outIdx = outIdx + 1;
       }
       outBegIdx.value = startIdx;
@@ -193,12 +214,15 @@
                     double outReal[] )
    {
       double periodTotal;
+      double periodError;
       double prevMid;
       double mid;
       double range;
       double boxRatio;
       double raw;
       double tempReal;
+      double virtualTerm;
+      double trailingRaw;
       int lookbackTotal;
       int outIdx;
       int i;
@@ -238,6 +262,7 @@
       prevMid = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
       i = i + 1;
       periodTotal = 0.0;
+      periodError = 0.0;
       while( i < startIdx ) {
          mid = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
          range = (double)inHigh[i] - (double)inLow[i];
@@ -251,7 +276,10 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
       }
@@ -269,12 +297,18 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
-         tempReal = periodTotal;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
+         outReal[outIdx] = (periodTotal + periodError) / (double)optInTimePeriod;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
-         periodTotal -= rawBuffer[rawBuffer_Idx];
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
+         trailingRaw = rawBuffer[rawBuffer_Idx];
+         tempReal = periodTotal - trailingRaw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+         periodTotal = tempReal;
          outIdx = outIdx + 1;
       }
       outBegIdx.value = startIdx;
@@ -300,6 +334,7 @@
     * <li>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</li>
     * <li>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</li>
     * <li>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply {@code EMA} to this function's output at a period of 1.</li>
+    * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from {@code SMA} applied to the period-1 output.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -384,6 +419,7 @@
     * <li>The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.</li>
     * <li>The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.</li>
     * <li>A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply {@code EMA} to this function's output at a period of 1.</li>
+    * <li>A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last place from {@code SMA} applied to the period-1 output.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -473,6 +509,7 @@
       private int optInTimePeriod;
       private double optInVolumeDivisor;
       private double periodTotal;
+      private double periodError;
       private double prevMid;
       private int rawBuffer_Idx;
       private int maxIdx_rawBuffer;
@@ -522,6 +559,7 @@
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInVolumeDivisor = other.optInVolumeDivisor;
          this.periodTotal = other.periodTotal;
+         this.periodError = other.periodError;
          this.prevMid = other.prevMid;
          this.rawBuffer_Idx = other.rawBuffer_Idx;
          this.maxIdx_rawBuffer = other.maxIdx_rawBuffer;
@@ -576,12 +614,11 @@
          double boxRatio;
          double raw;
          double tempReal;
+         double virtualTerm;
          double cur_outReal;
+         double periodError = sp.periodError;
          double periodTotal = sp.periodTotal;
          double prevMid = sp.prevMid;
-         int rawBuffer_Idx = sp.rawBuffer_Idx;
-         int pkSlot0;
-         double pkVal0;
          mid = (inHigh + inLow) / 2.0;
          range = inHigh - inLow;
          raw = 0.0;
@@ -591,16 +628,11 @@
                raw = (mid - prevMid) / boxRatio;
             }
          }
-         pkSlot0 = rawBuffer_Idx;
-         pkVal0 = raw;
-         periodTotal += raw;
-         tempReal = periodTotal;
-         rawBuffer_Idx = rawBuffer_Idx + 1;
-         if( rawBuffer_Idx > sp.maxIdx_rawBuffer ) {
-            rawBuffer_Idx = 0;
-         }
-         periodTotal -= (rawBuffer_Idx != pkSlot0) ? sp.cb_rawBuffer[rawBuffer_Idx] : pkVal0;
-         cur_outReal = tempReal / (double)sp.optInTimePeriod;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
+         cur_outReal = (periodTotal + periodError) / (double)sp.optInTimePeriod;
          return cur_outReal;
       }
 
@@ -637,6 +669,8 @@
       double boxRatio;
       double raw;
       double tempReal;
+      double virtualTerm;
+      double trailingRaw;
       mid = (inHigh + inLow) / 2.0;
       range = inHigh - inLow;
       raw = 0.0;
@@ -648,24 +682,33 @@
       }
       sp.prevMid = mid;
       sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw;
-      sp.periodTotal += raw;
-      tempReal = sp.periodTotal;
+      tempReal = sp.periodTotal + raw;
+      virtualTerm = tempReal - sp.periodTotal;
+      sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+      sp.periodTotal = tempReal;
+      sp.cur_outReal = (sp.periodTotal + sp.periodError) / (double)sp.optInTimePeriod;
       sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
       if( sp.rawBuffer_Idx > sp.maxIdx_rawBuffer ) {
          sp.rawBuffer_Idx = 0;
       }
-      sp.periodTotal -= sp.cb_rawBuffer[sp.rawBuffer_Idx];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx];
+      tempReal = sp.periodTotal - trailingRaw;
+      virtualTerm = tempReal - sp.periodTotal;
+      sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+      sp.periodTotal = tempReal;
    }
    private RetCode emvOpenImpl( EmvStream sp, double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double periodError;
       double prevMid;
       double mid = 0;
       double range = 0;
       double boxRatio = 0;
       double raw = 0;
       double tempReal = 0;
+      double virtualTerm = 0;
+      double trailingRaw = 0;
       int lookbackTotal;
       int outIdx;
       int i;
@@ -712,9 +755,15 @@
       rawBuffer = new double[optInTimePeriod];
       maxIdx_rawBuffer = (optInTimePeriod)-1;
       rawBuffer_Idx = 0;
-      /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-       * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-       * compares bitwise.
+      /* Keep the operand order of the one-bar value: the composite gate rebuilds
+       * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+       *
+       * The one-bar value is a product of two price differences, so one bad tick
+       * is squared in the sum. periodError is the exact rounding error of every
+       * add and subtract on periodTotal, and the two together are the window's
+       * sum to about twice the digits. Each error term is zero in real
+       * arithmetic: write it in another order, or build with a flag that lets
+       * the compiler reorder it, and it becomes zero silently.
        *
        * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
        * scale follows the volume and the divisor, so no absolute band fits. A
@@ -724,6 +773,7 @@
       prevMid = (inHigh[i] + inLow[i]) / 2.0;
       i = i + 1;
       periodTotal = 0.0;
+      periodError = 0.0;
       while( i < startIdx ) {
          mid = (inHigh[i] + inLow[i]) / 2.0;
          range = inHigh[i] - inLow[i];
@@ -737,7 +787,10 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
       }
@@ -755,12 +808,18 @@
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
-         tempReal = periodTotal;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
+         outReal[outIdx * outStride] = (periodTotal + periodError) / (double)optInTimePeriod;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) { rawBuffer_Idx = 0; }
-         periodTotal -= rawBuffer[rawBuffer_Idx];
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
+         trailingRaw = rawBuffer[rawBuffer_Idx];
+         tempReal = periodTotal - trailingRaw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+         periodTotal = tempReal;
          outIdx = outIdx + 1;
       }
       outBegIdx.value = startIdx;
@@ -773,6 +832,7 @@
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInVolumeDivisor = optInVolumeDivisor;
       sp.periodTotal = periodTotal;
+      sp.periodError = periodError;
       sp.prevMid = prevMid;
       sp.rawBuffer_Idx = rawBuffer_Idx;
       sp.maxIdx_rawBuffer = maxIdx_rawBuffer;

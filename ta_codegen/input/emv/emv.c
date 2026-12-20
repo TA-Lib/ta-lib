@@ -11,6 +11,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
 int emv_lookback(int optInTimePeriod, double optInVolumeDivisor)
@@ -28,7 +30,7 @@ TA_RetCode emv(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double outReal[])
 {
-   double periodTotal, prevMid, mid, range, boxRatio, raw, tempReal;
+   double periodTotal, periodError, prevMid, mid, range, boxRatio, raw, tempReal, virtualTerm, trailingRaw;
    int lookbackTotal, outIdx, i;
 
    /* The one-bar values are kept in a ring rather than recomputed at the
@@ -51,9 +53,15 @@ TA_RetCode emv(int startIdx, int endIdx,
 
    CIRCBUF_INIT( rawBuffer, double, optInTimePeriod );
 
-   /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-    * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-    * compares bitwise.
+   /* Keep the operand order of the one-bar value: the composite gate rebuilds
+    * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+    *
+    * The one-bar value is a product of two price differences, so one bad tick
+    * is squared in the sum. periodError is the exact rounding error of every
+    * add and subtract on periodTotal, and the two together are the window's
+    * sum to about twice the digits. Each error term is zero in real
+    * arithmetic: write it in another order, or build with a flag that lets
+    * the compiler reorder it, and it becomes zero silently.
     *
     * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
     * scale follows the volume and the divisor, so no absolute band fits. A
@@ -63,6 +71,7 @@ TA_RetCode emv(int startIdx, int endIdx,
    prevMid = (inHigh[i]+inLow[i])/2.0;
    i = i + 1;
    periodTotal = 0.0;
+   periodError = 0.0;
    while( i < startIdx )
    {
       mid   = (inHigh[i]+inLow[i])/2.0;
@@ -78,7 +87,10 @@ TA_RetCode emv(int startIdx, int endIdx,
       i = i + 1;
 
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += (periodTotal - (tempReal - virtualTerm)) + (raw - virtualTerm);
+      periodTotal = tempReal;
       CIRCBUF_NEXT(rawBuffer);
    }
 
@@ -98,12 +110,19 @@ TA_RetCode emv(int startIdx, int endIdx,
       i = i + 1;
 
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
-      tempReal = periodTotal;
-      CIRCBUF_NEXT(rawBuffer);
-      periodTotal -= rawBuffer[rawBuffer_Idx];
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += (periodTotal - (tempReal - virtualTerm)) + (raw - virtualTerm);
+      periodTotal = tempReal;
 
-      outReal[outIdx] = tempReal / (double)optInTimePeriod;
+      outReal[outIdx] = (periodTotal + periodError) / (double)optInTimePeriod;
+
+      CIRCBUF_NEXT(rawBuffer);
+      trailingRaw = rawBuffer[rawBuffer_Idx];
+      tempReal = periodTotal - trailingRaw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += (periodTotal - (tempReal - virtualTerm)) - (trailingRaw + virtualTerm);
+      periodTotal = tempReal;
       outIdx = outIdx + 1;
    }
 

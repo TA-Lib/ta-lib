@@ -24,6 +24,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
 // Import types from parent module
@@ -125,12 +127,15 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
+        let mut periodError: f64 = 0.0_f64;
         let mut prevMid: f64 = 0.0_f64;
         let mut mid: f64 = 0.0_f64;
         let mut range: f64 = 0.0_f64;
         let mut boxRatio: f64 = 0.0_f64;
         let mut raw: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut virtualTerm: f64 = 0.0_f64;
+        let mut trailingRaw: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut i: usize = 0_usize;
@@ -161,9 +166,15 @@ impl Core {
             rawBuffer = &mut heap_rawBuffer;
         }
         rawBuffer_Idx = 0;
-        // Keep the operand order and sma.c's add / snapshot / subtract order: the
-        // composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-        // compares bitwise.
+        // Keep the operand order of the one-bar value: the composite gate rebuilds
+        // it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+        //
+        // The one-bar value is a product of two price differences, so one bad tick
+        // is squared in the sum. periodError is the exact rounding error of every
+        // add and subtract on periodTotal, and the two together are the window's
+        // sum to about twice the digits. Each error term is zero in real
+        // arithmetic: write it in another order, or build with a flag that lets
+        // the compiler reorder it, and it becomes zero silently.
         //
         // The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
         // scale follows the volume and the divisor, so no absolute band fits. A
@@ -172,6 +183,7 @@ impl Core {
         prevMid = (inHigh[i] + inLow[i]) / 2.0;
         i = i + 1;
         periodTotal = 0.0;
+        periodError = 0.0;
         while i < startIdx {
             mid = (inHigh[i] + inLow[i]) / 2.0;
             range = inHigh[i] - inLow[i];
@@ -189,7 +201,10 @@ impl Core {
             prevMid = mid;
             i = i + 1;
             rawBuffer[rawBuffer_Idx] = raw;
-            periodTotal += raw;
+            tempReal = periodTotal + raw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+            periodTotal = tempReal;
             rawBuffer_Idx += 1;
             if rawBuffer_Idx >= rawBuffer.len() { rawBuffer_Idx = 0; }
         }
@@ -211,12 +226,18 @@ impl Core {
             prevMid = mid;
             i = i + 1;
             rawBuffer[rawBuffer_Idx] = raw;
-            periodTotal += raw;
-            tempReal = periodTotal;
+            tempReal = periodTotal + raw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+            periodTotal = tempReal;
+            outReal[outIdx] = (periodTotal + periodError) / (optInTimePeriod as f64);
             rawBuffer_Idx += 1;
             if rawBuffer_Idx >= rawBuffer.len() { rawBuffer_Idx = 0; }
-            periodTotal -= rawBuffer[rawBuffer_Idx];
-            outReal[outIdx] = tempReal / (optInTimePeriod as f64);
+            trailingRaw = rawBuffer[rawBuffer_Idx];
+            tempReal = periodTotal - trailingRaw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+            periodTotal = tempReal;
             outIdx = outIdx + 1;
         }
         *outBegIdx = startIdx;
@@ -395,6 +416,8 @@ struct EmvStreamState {
     maxIdx_rawBuffer: usize,
     periodTotal: f64,
     cb_rawBuffer: Vec<f64>,
+    periodError: f64,
+    _pad0: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -405,6 +428,7 @@ struct EmvStreamState {
     optInTimePeriod: i32,
     optInVolumeDivisor: f64,
     periodTotal: f64,
+    periodError: f64,
     prevMid: f64,
     rawBuffer_Idx: usize,
     maxIdx_rawBuffer: usize,
@@ -421,6 +445,8 @@ impl Core {
         let mut boxRatio: f64 = 0.0_f64;
         let mut raw: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut virtualTerm: f64 = 0.0_f64;
+        let mut trailingRaw: f64 = 0.0_f64;
         mid = (inHigh + inLow) / 2.0;
         range = inHigh - inLow;
         raw = 0.0;
@@ -436,14 +462,20 @@ impl Core {
         }
         sp.prevMid = mid;
         sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw;
-        sp.periodTotal += raw;
-        tempReal = sp.periodTotal;
+        tempReal = sp.periodTotal + raw;
+        virtualTerm = tempReal - sp.periodTotal;
+        sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+        sp.periodTotal = tempReal;
+        *outReal = (sp.periodTotal + sp.periodError) / (sp.optInTimePeriod as f64);
         sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
         if sp.rawBuffer_Idx > sp.maxIdx_rawBuffer {
             sp.rawBuffer_Idx = 0;
         }
-        sp.periodTotal -= sp.cb_rawBuffer[sp.rawBuffer_Idx];
-        *outReal = tempReal / (sp.optInTimePeriod as f64);
+        trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx];
+        tempReal = sp.periodTotal - trailingRaw;
+        virtualTerm = tempReal - sp.periodTotal;
+        sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+        sp.periodTotal = tempReal;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -478,12 +510,15 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
+        let mut periodError: f64 = 0.0_f64;
         let mut prevMid: f64 = 0.0_f64;
         let mut mid: f64 = 0.0_f64;
         let mut range: f64 = 0.0_f64;
         let mut boxRatio: f64 = 0.0_f64;
         let mut raw: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut virtualTerm: f64 = 0.0_f64;
+        let mut trailingRaw: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut i: usize = 0_usize;
@@ -506,9 +541,15 @@ impl Core {
         rawBuffer = vec![0.0_f64; (optInTimePeriod) as usize];
         maxIdx_rawBuffer = (optInTimePeriod as usize) - 1;
         rawBuffer_Idx = 0;
-        // Keep the operand order and sma.c's add / snapshot / subtract order: the
-        // composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-        // compares bitwise.
+        // Keep the operand order of the one-bar value: the composite gate rebuilds
+        // it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+        //
+        // The one-bar value is a product of two price differences, so one bad tick
+        // is squared in the sum. periodError is the exact rounding error of every
+        // add and subtract on periodTotal, and the two together are the window's
+        // sum to about twice the digits. Each error term is zero in real
+        // arithmetic: write it in another order, or build with a flag that lets
+        // the compiler reorder it, and it becomes zero silently.
         //
         // The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
         // scale follows the volume and the divisor, so no absolute band fits. A
@@ -517,6 +558,7 @@ impl Core {
         prevMid = (inHigh[i] + inLow[i]) / 2.0;
         i = i + 1;
         periodTotal = 0.0;
+        periodError = 0.0;
         while i < startIdx {
             mid = (inHigh[i] + inLow[i]) / 2.0;
             range = inHigh[i] - inLow[i];
@@ -534,7 +576,10 @@ impl Core {
             prevMid = mid;
             i = i + 1;
             rawBuffer[rawBuffer_Idx] = raw;
-            periodTotal += raw;
+            tempReal = periodTotal + raw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+            periodTotal = tempReal;
             rawBuffer_Idx += 1;
             if rawBuffer_Idx > maxIdx_rawBuffer { rawBuffer_Idx = 0; }
         }
@@ -556,12 +601,18 @@ impl Core {
             prevMid = mid;
             i = i + 1;
             rawBuffer[rawBuffer_Idx] = raw;
-            periodTotal += raw;
-            tempReal = periodTotal;
+            tempReal = periodTotal + raw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+            periodTotal = tempReal;
+            outReal[outIdx * outStride] = (periodTotal + periodError) / (optInTimePeriod as f64);
             rawBuffer_Idx += 1;
             if rawBuffer_Idx > maxIdx_rawBuffer { rawBuffer_Idx = 0; }
-            periodTotal -= rawBuffer[rawBuffer_Idx];
-            outReal[outIdx * outStride] = tempReal / (optInTimePeriod as f64);
+            trailingRaw = rawBuffer[rawBuffer_Idx];
+            tempReal = periodTotal - trailingRaw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+            periodTotal = tempReal;
             outIdx = outIdx + 1;
         }
         *outBegIdx = startIdx;
@@ -576,11 +627,14 @@ impl Core {
             optInTimePeriod,
             optInVolumeDivisor,
             periodTotal,
+            periodError,
             prevMid,
             rawBuffer_Idx,
             maxIdx_rawBuffer,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_rawBuffer: rawBuffer,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(EmvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -760,6 +814,8 @@ impl EmvStream {
             let mut boxRatio: f64 = 0.0_f64;
             let mut raw: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
+            let mut virtualTerm: f64 = 0.0_f64;
+            let mut periodError = sp.periodError;
             let mut periodTotal = sp.periodTotal;
             let prevMid = sp.prevMid;
             mid = (inHigh + inLow) / 2.0;
@@ -775,9 +831,11 @@ impl EmvStream {
             } else {
                 cold_arm();
             }
-            periodTotal += raw;
-            tempReal = periodTotal;
-            *outReal = tempReal / (sp.optInTimePeriod as f64);
+            tempReal = periodTotal + raw;
+            virtualTerm = tempReal - periodTotal;
+            periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+            periodTotal = tempReal;
+            *outReal = (periodTotal + periodError) / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
     }

@@ -30,6 +30,8 @@ export class EmvStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  periodError: number = 0;
+  /** @internal */
   prevMid: number = 0;
   /** @internal */
   rawBuffer_Idx: number = 0;
@@ -122,12 +124,11 @@ export class EmvStream {
     let boxRatio = 0;
     let raw = 0;
     let tempReal = 0;
+    let virtualTerm = 0;
     let cur_outReal = 0;
+    let periodError = sp.periodError;
     let periodTotal = sp.periodTotal;
     let prevMid = sp.prevMid;
-    let rawBuffer_Idx = sp.rawBuffer_Idx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
     mid = (inHigh + inLow) / 2.0;
     range = inHigh - inLow;
     raw = 0.0;
@@ -137,16 +138,11 @@ export class EmvStream {
         raw = (mid - prevMid) / boxRatio;
       }
     }
-    pkSlot0 = rawBuffer_Idx;
-    pkVal0 = raw;
-    periodTotal += raw;
-    tempReal = periodTotal;
-    rawBuffer_Idx = rawBuffer_Idx + 1;
-    if (rawBuffer_Idx > sp.maxIdx_rawBuffer) {
-      rawBuffer_Idx = 0;
-    }
-    periodTotal -= (rawBuffer_Idx !== pkSlot0) ? sp.cb_rawBuffer[rawBuffer_Idx] : pkVal0;
-    cur_outReal = tempReal / sp.optInTimePeriod;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
+    cur_outReal = (periodTotal + periodError) / sp.optInTimePeriod;
     return cur_outReal;
   }
 
@@ -166,6 +162,7 @@ export class EmvStream {
     c.optInTimePeriod = this.optInTimePeriod;
     c.optInVolumeDivisor = this.optInVolumeDivisor;
     c.periodTotal = this.periodTotal;
+    c.periodError = this.periodError;
     c.prevMid = this.prevMid;
     c.rawBuffer_Idx = this.rawBuffer_Idx;
     c.maxIdx_rawBuffer = this.maxIdx_rawBuffer;
@@ -183,6 +180,8 @@ function emvStepImpl(sp: EmvStream, inHigh: number, inLow: number, inVolume: num
   let boxRatio = 0;
   let raw = 0;
   let tempReal = 0;
+  let virtualTerm = 0;
+  let trailingRaw = 0;
   mid = (inHigh + inLow) / 2.0;
   range = inHigh - inLow;
   raw = 0.0;
@@ -194,14 +193,20 @@ function emvStepImpl(sp: EmvStream, inHigh: number, inLow: number, inVolume: num
   }
   sp.prevMid = mid;
   sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw;
-  sp.periodTotal += raw;
-  tempReal = sp.periodTotal;
+  tempReal = sp.periodTotal + raw;
+  virtualTerm = tempReal - sp.periodTotal;
+  sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+  sp.periodTotal = tempReal;
+  sp.cur_outReal = (sp.periodTotal + sp.periodError) / sp.optInTimePeriod;
   sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
   if (sp.rawBuffer_Idx > sp.maxIdx_rawBuffer) {
     sp.rawBuffer_Idx = 0;
   }
-  sp.periodTotal -= sp.cb_rawBuffer[sp.rawBuffer_Idx];
-  sp.cur_outReal = tempReal / sp.optInTimePeriod;
+  trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx];
+  tempReal = sp.periodTotal - trailingRaw;
+  virtualTerm = tempReal - sp.periodTotal;
+  sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+  sp.periodTotal = tempReal;
 }
 
 function emvOpenImpl(
@@ -219,12 +224,15 @@ function emvOpenImpl(
 ): RetCode {
   const core = sp.core;
   let periodTotal = 0;
+  let periodError = 0;
   let prevMid = 0;
   let mid = 0;
   let range = 0;
   let boxRatio = 0;
   let raw = 0;
   let tempReal = 0;
+  let virtualTerm = 0;
+  let trailingRaw = 0;
   let lookbackTotal = 0;
   let outIdx = 0;
   let i = 0;
@@ -273,9 +281,15 @@ function emvOpenImpl(
   rawBuffer = new Float64Array(optInTimePeriod);
   maxIdx_rawBuffer = optInTimePeriod - 1;
   rawBuffer_Idx = 0;
-  /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-   * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-   * compares bitwise.
+  /* Keep the operand order of the one-bar value: the composite gate rebuilds
+   * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+   *
+   * The one-bar value is a product of two price differences, so one bad tick
+   * is squared in the sum. periodError is the exact rounding error of every
+   * add and subtract on periodTotal, and the two together are the window's
+   * sum to about twice the digits. Each error term is zero in real
+   * arithmetic: write it in another order, or build with a flag that lets
+   * the compiler reorder it, and it becomes zero silently.
    *
    * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
    * scale follows the volume and the divisor, so no absolute band fits. A
@@ -285,6 +299,7 @@ function emvOpenImpl(
   prevMid = (inHigh[i] + inLow[i]) / 2.0;
   i = i + 1;
   periodTotal = 0.0;
+  periodError = 0.0;
   while (i < startIdx) {
     mid = (inHigh[i] + inLow[i]) / 2.0;
     range = inHigh[i] - inLow[i];
@@ -298,7 +313,10 @@ function emvOpenImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
@@ -318,14 +336,20 @@ function emvOpenImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
-    tempReal = periodTotal;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
+    outReal[((outIdx * outStride) | 0)] = (periodTotal + periodError) / optInTimePeriod;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
     }
-    periodTotal -= rawBuffer[rawBuffer_Idx];
-    outReal[((outIdx * outStride) | 0)] = tempReal / optInTimePeriod;
+    trailingRaw = rawBuffer[rawBuffer_Idx];
+    tempReal = periodTotal - trailingRaw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+    periodTotal = tempReal;
     outIdx = outIdx + 1;
   }
   outBegIdx.value = startIdx;
@@ -337,6 +361,7 @@ function emvOpenImpl(
   sp.optInTimePeriod = optInTimePeriod;
   sp.optInVolumeDivisor = optInVolumeDivisor;
   sp.periodTotal = periodTotal;
+  sp.periodError = periodError;
   sp.prevMid = prevMid;
   sp.rawBuffer_Idx = rawBuffer_Idx;
   sp.maxIdx_rawBuffer = maxIdx_rawBuffer;

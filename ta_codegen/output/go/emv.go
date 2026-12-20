@@ -22,12 +22,15 @@ func (c *Core) emvLookback(optInTimePeriod int32, optInVolumeDivisor float64) in
 
 func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64, optInTimePeriod int32, optInVolumeDivisor float64, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var periodTotal float64
+	var periodError float64
 	var prevMid float64
 	var mid float64
 	var range_ float64
 	var boxRatio float64
 	var raw float64
 	var tempReal float64
+	var virtualTerm float64
+	var trailingRaw float64
 	var lookbackTotal int32
 	var outIdx int32
 	var i int32
@@ -74,6 +77,7 @@ func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64
 	prevMid = (inHigh[i] + inLow[i]) / 2.0
 	i = i + 1
 	periodTotal = 0.0
+	periodError = 0.0
 	if _n0 := int(startIdx) - int(i); _n0 > 0 {
 		_r2 := inHigh[i:][:_n0]
 		_r3 := inLow[i:][:_n0]
@@ -90,7 +94,10 @@ func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64
 			}
 			prevMid = mid
 			rawBuffer[rawBuffer_Idx] = raw
-			periodTotal += raw
+			tempReal = periodTotal + raw
+			virtualTerm = tempReal - periodTotal
+			periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+			periodTotal = tempReal
 			rawBuffer_Idx++
 			if rawBuffer_Idx > maxIdx_rawBuffer {
 				rawBuffer_Idx = 0
@@ -116,14 +123,20 @@ func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64
 			}
 			prevMid = mid
 			rawBuffer[rawBuffer_Idx] = raw
-			periodTotal += raw
-			tempReal = periodTotal
+			tempReal = periodTotal + raw
+			virtualTerm = tempReal - periodTotal
+			periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+			periodTotal = tempReal
+			_r10[_k6] = (periodTotal + periodError) / float64(optInTimePeriod)
 			rawBuffer_Idx++
 			if rawBuffer_Idx > maxIdx_rawBuffer {
 				rawBuffer_Idx = 0
 			}
-			periodTotal -= rawBuffer[rawBuffer_Idx]
-			_r10[_k6] = tempReal / float64(optInTimePeriod)
+			trailingRaw = rawBuffer[rawBuffer_Idx]
+			tempReal = periodTotal - trailingRaw
+			virtualTerm = tempReal - periodTotal
+			periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm)
+			periodTotal = tempReal
 		}
 		outIdx += int32(_n5)
 	}
@@ -252,6 +265,7 @@ type EMVStream struct {
 	optInTimePeriod    int32
 	optInVolumeDivisor float64
 	periodTotal        float64
+	periodError        float64
 	rawBuffer_Idx      int32
 	maxIdx_rawBuffer   int32
 	cb_rawBuffer       []float64
@@ -292,6 +306,8 @@ func (sp *EMVStream) Update(inHigh, inLow, inVolume float64) (float64, error) {
 	var boxRatio float64
 	var raw float64
 	var tempReal float64
+	var virtualTerm float64
+	var trailingRaw float64
 	mid = (inHigh + inLow) / 2.0
 	range_ = inHigh - inLow
 	raw = 0.0
@@ -303,14 +319,20 @@ func (sp *EMVStream) Update(inHigh, inLow, inVolume float64) (float64, error) {
 	}
 	sp.prevMid = mid
 	sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw
-	sp.periodTotal += raw
-	tempReal = sp.periodTotal
+	tempReal = sp.periodTotal + raw
+	virtualTerm = tempReal - sp.periodTotal
+	sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+	sp.periodTotal = tempReal
+	sp.cur_outReal = (sp.periodTotal + sp.periodError) / float64(sp.optInTimePeriod)
 	sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1
 	if sp.rawBuffer_Idx > sp.maxIdx_rawBuffer {
 		sp.rawBuffer_Idx = 0
 	}
-	sp.periodTotal -= sp.cb_rawBuffer[sp.rawBuffer_Idx]
-	sp.cur_outReal = tempReal / float64(sp.optInTimePeriod)
+	trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx]
+	tempReal = sp.periodTotal - trailingRaw
+	virtualTerm = tempReal - sp.periodTotal
+	sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm)
+	sp.periodTotal = tempReal
 	return sp.cur_outReal, nil
 }
 
@@ -326,12 +348,11 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 	var boxRatio float64
 	var raw float64
 	var tempReal float64
+	var virtualTerm float64
 	var cur_outReal float64
+	periodError := sp.periodError
 	periodTotal := sp.periodTotal
 	prevMid := sp.prevMid
-	rawBuffer_Idx := sp.rawBuffer_Idx
-	var pkSlot0 int32
-	var pkVal0 float64
 	mid = (inHigh + inLow) / 2.0
 	range_ = inHigh - inLow
 	raw = 0.0
@@ -341,22 +362,11 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 			raw = (mid - prevMid) / boxRatio
 		}
 	}
-	pkSlot0 = rawBuffer_Idx
-	pkVal0 = raw
-	periodTotal += raw
-	tempReal = periodTotal
-	rawBuffer_Idx = rawBuffer_Idx + 1
-	if rawBuffer_Idx > sp.maxIdx_rawBuffer {
-		rawBuffer_Idx = 0
-	}
-	var _T0 float64
-	if rawBuffer_Idx != pkSlot0 {
-		_T0 = sp.cb_rawBuffer[rawBuffer_Idx]
-	} else {
-		_T0 = pkVal0
-	}
-	periodTotal -= _T0
-	cur_outReal = tempReal / float64(sp.optInTimePeriod)
+	tempReal = periodTotal + raw
+	virtualTerm = tempReal - periodTotal
+	periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+	periodTotal = tempReal
+	cur_outReal = (periodTotal + periodError) / float64(sp.optInTimePeriod)
 	return cur_outReal, nil
 }
 
@@ -375,12 +385,15 @@ func (sp *EMVStream) Clone() *EMVStream {
 
 func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, startIdx, optInTimePeriod int32, optInVolumeDivisor float64, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var periodTotal float64
+	var periodError float64
 	var prevMid float64
 	var mid float64
 	var range_ float64
 	var boxRatio float64
 	var raw float64
 	var tempReal float64
+	var virtualTerm float64
+	var trailingRaw float64
 	var lookbackTotal int32
 	var outIdx int32
 	var i int32
@@ -429,6 +442,7 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	prevMid = (inHigh[i] + inLow[i]) / 2.0
 	i = i + 1
 	periodTotal = 0.0
+	periodError = 0.0
 	for i < startIdx {
 		mid = (inHigh[i] + inLow[i]) / 2.0
 		range_ = inHigh[i] - inLow[i]
@@ -442,7 +456,10 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 		prevMid = mid
 		i = i + 1
 		rawBuffer[rawBuffer_Idx] = raw
-		periodTotal += raw
+		tempReal = periodTotal + raw
+		virtualTerm = tempReal - periodTotal
+		periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+		periodTotal = tempReal
 		rawBuffer_Idx++
 		if rawBuffer_Idx > maxIdx_rawBuffer {
 			rawBuffer_Idx = 0
@@ -462,14 +479,20 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 		prevMid = mid
 		i = i + 1
 		rawBuffer[rawBuffer_Idx] = raw
-		periodTotal += raw
-		tempReal = periodTotal
+		tempReal = periodTotal + raw
+		virtualTerm = tempReal - periodTotal
+		periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm)
+		periodTotal = tempReal
+		outReal[outIdx*outStride] = (periodTotal + periodError) / float64(optInTimePeriod)
 		rawBuffer_Idx++
 		if rawBuffer_Idx > maxIdx_rawBuffer {
 			rawBuffer_Idx = 0
 		}
-		periodTotal -= rawBuffer[rawBuffer_Idx]
-		outReal[outIdx*outStride] = tempReal / float64(optInTimePeriod)
+		trailingRaw = rawBuffer[rawBuffer_Idx]
+		tempReal = periodTotal - trailingRaw
+		virtualTerm = tempReal - periodTotal
+		periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm)
+		periodTotal = tempReal
 		outIdx = outIdx + 1
 	}
 	*outBegIdx = startIdx
@@ -481,6 +504,7 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInVolumeDivisor = optInVolumeDivisor
 	sp.periodTotal = periodTotal
+	sp.periodError = periodError
 	sp.prevMid = prevMid
 	sp.rawBuffer_Idx = rawBuffer_Idx
 	sp.maxIdx_rawBuffer = maxIdx_rawBuffer

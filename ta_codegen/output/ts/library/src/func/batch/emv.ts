@@ -14,6 +14,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -41,12 +43,15 @@ export function emvImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
+  let periodError = 0;
   let prevMid = 0;
   let mid = 0;
   let range = 0;
   let boxRatio = 0;
   let raw = 0;
   let tempReal = 0;
+  let virtualTerm = 0;
+  let trailingRaw = 0;
   let lookbackTotal = 0;
   let outIdx = 0;
   let i = 0;
@@ -96,9 +101,15 @@ export function emvImpl(
   }
   maxIdx_rawBuffer = optInTimePeriod - 1;
   rawBuffer_Idx = 0;
-  /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-   * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-   * compares bitwise.
+  /* Keep the operand order of the one-bar value: the composite gate rebuilds
+   * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+   *
+   * The one-bar value is a product of two price differences, so one bad tick
+   * is squared in the sum. periodError is the exact rounding error of every
+   * add and subtract on periodTotal, and the two together are the window's
+   * sum to about twice the digits. Each error term is zero in real
+   * arithmetic: write it in another order, or build with a flag that lets
+   * the compiler reorder it, and it becomes zero silently.
    *
    * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
    * scale follows the volume and the divisor, so no absolute band fits. A
@@ -108,6 +119,7 @@ export function emvImpl(
   prevMid = (inHigh[i] + inLow[i]) / 2.0;
   i = i + 1;
   periodTotal = 0.0;
+  periodError = 0.0;
   while (i < startIdx) {
     mid = (inHigh[i] + inLow[i]) / 2.0;
     range = inHigh[i] - inLow[i];
@@ -121,7 +133,10 @@ export function emvImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
@@ -141,14 +156,20 @@ export function emvImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
-    tempReal = periodTotal;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
+    outReal[outIdx] = (periodTotal + periodError) / optInTimePeriod;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
     }
-    periodTotal -= rawBuffer[rawBuffer_Idx];
-    outReal[outIdx] = tempReal / optInTimePeriod;
+    trailingRaw = rawBuffer[rawBuffer_Idx];
+    tempReal = periodTotal - trailingRaw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+    periodTotal = tempReal;
     outIdx = outIdx + 1;
   }
   if (rawBuffer.length === 50) {
@@ -232,6 +253,10 @@ export function emvPositional(
  * - A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple
  *   moving average; for an exponential one, apply `EMA` to this function's output
  *   at a period of 1.
+ * - A one-bar value multiplies two price differences, so a bad tick is squared in
+ *   the window's sum. The sum is carried together with its rounding error, so such
+ *   a bar does not cost the bars after it their digits. The result can differ in
+ *   the last place from `SMA` applied to the period-1 output.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

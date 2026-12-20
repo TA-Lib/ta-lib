@@ -26,6 +26,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
 TA_LIB_API int TA_EMV_Lookback( int optInTimePeriod, double optInVolumeDivisor )
@@ -62,12 +64,15 @@ TA_LIB_API TA_RetCode TA_EMV( int    startIdx,
                               double        outReal[] )
 {
    double periodTotal;
+   double periodError;
    double prevMid;
    double mid;
    double range;
    double boxRatio;
    double raw;
    double tempReal;
+   double virtualTerm;
+   double trailingRaw;
    int lookbackTotal;
    int outIdx;
    int i;
@@ -130,9 +135,15 @@ TA_LIB_API TA_RetCode TA_EMV( int    startIdx,
    }
    maxIdx_rawBuffer = (optInTimePeriod-1);
    rawBuffer_Idx = 0;
-   /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-    * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-    * compares bitwise.
+   /* Keep the operand order of the one-bar value: the composite gate rebuilds
+    * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+    *
+    * The one-bar value is a product of two price differences, so one bad tick
+    * is squared in the sum. periodError is the exact rounding error of every
+    * add and subtract on periodTotal, and the two together are the window's
+    * sum to about twice the digits. Each error term is zero in real
+    * arithmetic: write it in another order, or build with a flag that lets
+    * the compiler reorder it, and it becomes zero silently.
     *
     * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
     * scale follows the volume and the divisor, so no absolute band fits. A
@@ -142,6 +153,7 @@ TA_LIB_API TA_RetCode TA_EMV( int    startIdx,
    prevMid = (inHigh[i] + inLow[i]) / 2.0;
    i = i + 1;
    periodTotal = 0.0;
+   periodError = 0.0;
    while( i < startIdx )
    {
       mid = (inHigh[i] + inLow[i]) / 2.0;
@@ -158,7 +170,10 @@ TA_LIB_API TA_RetCode TA_EMV( int    startIdx,
       prevMid = mid;
       i = i + 1;
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+      periodTotal = tempReal;
       rawBuffer_Idx++;
       if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
    }
@@ -179,12 +194,18 @@ TA_LIB_API TA_RetCode TA_EMV( int    startIdx,
       prevMid = mid;
       i = i + 1;
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
-      tempReal = periodTotal;
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+      periodTotal = tempReal;
+      outReal[outIdx] = (periodTotal + periodError) / (double)optInTimePeriod;
       rawBuffer_Idx++;
       if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
-      periodTotal -= rawBuffer[rawBuffer_Idx];
-      outReal[outIdx] = tempReal / (double)optInTimePeriod;
+      trailingRaw = rawBuffer[rawBuffer_Idx];
+      tempReal = periodTotal - trailingRaw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+      periodTotal = tempReal;
       outIdx = outIdx + 1;
    }
    if( rawBuffer != &local_rawBuffer[0] ) { TA_Free( rawBuffer ); rawBuffer = &local_rawBuffer[0]; }
@@ -205,12 +226,15 @@ TA_RetCode TA_S_EMV( int    startIdx,
                      double        outReal[] )
 {
    double periodTotal;
+   double periodError;
    double prevMid;
    double mid;
    double range;
    double boxRatio;
    double raw;
    double tempReal;
+   double virtualTerm;
+   double trailingRaw;
    int lookbackTotal;
    int outIdx;
    int i;
@@ -273,6 +297,7 @@ TA_RetCode TA_S_EMV( int    startIdx,
    prevMid = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
    i = i + 1;
    periodTotal = 0.0;
+   periodError = 0.0;
    while( i < startIdx )
    {
       mid = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
@@ -289,7 +314,10 @@ TA_RetCode TA_S_EMV( int    startIdx,
       prevMid = mid;
       i = i + 1;
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+      periodTotal = tempReal;
       rawBuffer_Idx++;
       if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
    }
@@ -310,12 +338,18 @@ TA_RetCode TA_S_EMV( int    startIdx,
       prevMid = mid;
       i = i + 1;
       rawBuffer[rawBuffer_Idx] = raw;
-      periodTotal += raw;
-      tempReal = periodTotal;
+      tempReal = periodTotal + raw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+      periodTotal = tempReal;
+      outReal[outIdx] = (periodTotal + periodError) / (double)optInTimePeriod;
       rawBuffer_Idx++;
       if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
-      periodTotal -= rawBuffer[rawBuffer_Idx];
-      outReal[outIdx] = tempReal / (double)optInTimePeriod;
+      trailingRaw = rawBuffer[rawBuffer_Idx];
+      tempReal = periodTotal - trailingRaw;
+      virtualTerm = tempReal - periodTotal;
+      periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+      periodTotal = tempReal;
       outIdx = outIdx + 1;
    }
    if( rawBuffer != &local_rawBuffer[0] ) { TA_Free( rawBuffer ); rawBuffer = &local_rawBuffer[0]; }
@@ -337,6 +371,7 @@ struct TA_EMV_Stream {
    double optInVolumeDivisor;
    double pad_0;
    double periodTotal;
+   double periodError;
    int rawBuffer_Idx;
    int maxIdx_rawBuffer;
    int cbSize_rawBuffer;
@@ -359,7 +394,13 @@ static void TA_EMV_StepImpl( struct TA_EMV_Stream *sp, double inHigh, double inL
    double boxRatio;
    double raw;
    double tempReal;
+   double virtualTerm;
+   double trailingRaw;
+   double periodTotal;
+   double periodError;
 
+   periodTotal = sp->periodTotal;
+   periodError = sp->periodError;
    mid = (inHigh + inLow) / 2.0;
    range = inHigh - inLow;
    raw = 0.0;
@@ -373,16 +414,24 @@ static void TA_EMV_StepImpl( struct TA_EMV_Stream *sp, double inHigh, double inL
    }
    sp->prevMid = mid;
    sp->cb_rawBuffer[sp->rawBuffer_Idx] = raw;
-   sp->periodTotal += raw;
-   tempReal = sp->periodTotal;
+   tempReal = periodTotal + raw;
+   virtualTerm = tempReal - periodTotal;
+   periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+   periodTotal = tempReal;
+   *outReal= (periodTotal + periodError) / (double)sp->optInTimePeriod;
    sp->rawBuffer_Idx = sp->rawBuffer_Idx + 1;
    if( sp->rawBuffer_Idx > sp->maxIdx_rawBuffer )
    {
       sp->rawBuffer_Idx = 0;
    }
-   sp->periodTotal -= sp->cb_rawBuffer[sp->rawBuffer_Idx];
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   trailingRaw = sp->cb_rawBuffer[sp->rawBuffer_Idx];
+   tempReal = periodTotal - trailingRaw;
+   virtualTerm = tempReal - periodTotal;
+   periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+   periodTotal = tempReal;
    sp->cur_outReal = *outReal;
+   sp->periodTotal = periodTotal;
+   sp->periodError = periodError;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream, const double inHigh[], const double inLow[], const double inVolume[], int startIdx, int historyLen, int optInTimePeriod, double optInVolumeDivisor, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -398,12 +447,15 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
 
    {
       double periodTotal = 0.0;
+      double periodError = 0.0;
       double prevMid = 0.0;
       double mid;
       double range;
       double boxRatio;
       double raw;
       double tempReal;
+      double virtualTerm;
+      double trailingRaw;
       int lookbackTotal;
       int outIdx;
       int i;
@@ -437,9 +489,15 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
       }
       maxIdx_rawBuffer = (optInTimePeriod-1);
       rawBuffer_Idx = 0;
-      /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-       * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-       * compares bitwise.
+      /* Keep the operand order of the one-bar value: the composite gate rebuilds
+       * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+       *
+       * The one-bar value is a product of two price differences, so one bad tick
+       * is squared in the sum. periodError is the exact rounding error of every
+       * add and subtract on periodTotal, and the two together are the window's
+       * sum to about twice the digits. Each error term is zero in real
+       * arithmetic: write it in another order, or build with a flag that lets
+       * the compiler reorder it, and it becomes zero silently.
        *
        * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
        * scale follows the volume and the divisor, so no absolute band fits. A
@@ -449,6 +507,7 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
       prevMid = (inHigh[i] + inLow[i]) / 2.0;
       i = i + 1;
       periodTotal = 0.0;
+      periodError = 0.0;
       while( i < startIdx )
       {
          mid = (inHigh[i] + inLow[i]) / 2.0;
@@ -465,7 +524,10 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
       }
@@ -486,12 +548,18 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
          prevMid = mid;
          i = i + 1;
          rawBuffer[rawBuffer_Idx] = raw;
-         periodTotal += raw;
-         tempReal = periodTotal;
+         tempReal = periodTotal + raw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+         periodTotal = tempReal;
+         outReal[outIdx * outStride] = (periodTotal + periodError) / (double)optInTimePeriod;
          rawBuffer_Idx++;
          if( rawBuffer_Idx > maxIdx_rawBuffer ) rawBuffer_Idx = 0;
-         periodTotal -= rawBuffer[rawBuffer_Idx];
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
+         trailingRaw = rawBuffer[rawBuffer_Idx];
+         tempReal = periodTotal - trailingRaw;
+         virtualTerm = tempReal - periodTotal;
+         periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+         periodTotal = tempReal;
          outIdx = outIdx + 1;
       }
       *outBegIdx= startIdx;
@@ -504,6 +572,7 @@ static TA_OPEN_INLINE TA_RetCode TA_EMV_OpenBody( struct TA_EMV_Stream **stream,
       sp->optInTimePeriod = optInTimePeriod;
       sp->optInVolumeDivisor = optInVolumeDivisor;
       sp->periodTotal = periodTotal;
+      sp->periodError = periodError;
       sp->prevMid = prevMid;
       sp->rawBuffer_Idx = rawBuffer_Idx;
       sp->maxIdx_rawBuffer = maxIdx_rawBuffer;
@@ -621,19 +690,16 @@ TA_LIB_API TA_RetCode TA_EMV_Peek( const TA_EMV_Stream *stream, double inHigh, d
    double boxRatio;
    double raw;
    double tempReal;
+   double virtualTerm;
+   double periodError;
    double periodTotal;
    double prevMid;
-   int rawBuffer_Idx;
-   double *cb_rawBuffer;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
+   periodError = sp->periodError;
    periodTotal = sp->periodTotal;
    prevMid = sp->prevMid;
-   rawBuffer_Idx = sp->rawBuffer_Idx;
-   cb_rawBuffer = sp->cb_rawBuffer;
    mid = (inHigh + inLow) / 2.0;
    range = inHigh - inLow;
    raw = 0.0;
@@ -646,17 +712,11 @@ TA_LIB_API TA_RetCode TA_EMV_Peek( const TA_EMV_Stream *stream, double inHigh, d
       }
    }
    prevMid = mid;
-   pkSlot0 = rawBuffer_Idx;
-   pkVal0 = raw;
-   periodTotal += raw;
-   tempReal = periodTotal;
-   rawBuffer_Idx = rawBuffer_Idx + 1;
-   if( rawBuffer_Idx > sp->maxIdx_rawBuffer )
-   {
-      rawBuffer_Idx = 0;
-   }
-   periodTotal -= (rawBuffer_Idx != pkSlot0) ? cb_rawBuffer[rawBuffer_Idx] : pkVal0;
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   tempReal = periodTotal + raw;
+   virtualTerm = tempReal - periodTotal;
+   periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+   periodTotal = tempReal;
+   *outReal= (periodTotal + periodError) / (double)sp->optInTimePeriod;
    return TA_SUCCESS;
 }
 
