@@ -25,6 +25,9 @@ Values move in the last digits, from floating-point re-ordering (#692):
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
+EMV: a bar far out of line with its neighbours (a bad tick) no longer costs the bars after it
+their digits. Values move in the last digits. (#742)
+
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
