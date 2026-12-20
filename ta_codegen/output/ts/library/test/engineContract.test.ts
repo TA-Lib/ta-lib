@@ -387,6 +387,56 @@ test('Cores that differ in one candle factor, range type or average period, or i
   }
 });
 
+test('an instance that replaces one holding a configured Core holds the defaults: after a high-water drop, a trap or a reset, that Core and the defaults each run in WASM in strict mode with their own ta-lib/js bits', () => {
+  const core = new CoreBuilder().unstablePeriod(FuncUnstId.EMA, 7).build();
+  assert.ok(!bits(js.ema(close, { timePeriod: 10, core }).values).equals(bits(js.ema(close, { timePeriod: 10 }).values)), 'the Core gives the default output');
+  const under = (where: string, c: Core | undefined): void => {
+    hooks.setEngineMode('strict');
+    const before = hooks.fallThroughCount();
+    const entered = hooks.moduleCalls();
+    let got: Outcome;
+    try {
+      got = outcome(() => ema(close, { timePeriod: 10, core: c }));
+    } finally {
+      hooks.setEngineMode('table');
+    }
+    ranInWasm({ fellThrough: hooks.fallThroughCount() - before, ran: hooks.moduleCalls() - entered, got }, where);
+    same(got, outcome(() => js.ema(close, { timePeriod: 10, core: c })), where);
+  };
+  const replacements: [string, () => void][] = [
+    [
+      'a high-water drop',
+      () => {
+        const previous = hooks.setHighWater(0);
+        hooks.setEngineMode('force');
+        try {
+          routed.sma(close, { timePeriod: 10 });
+        } finally {
+          hooks.setEngineMode('table');
+          hooks.setHighWater(previous);
+        }
+      },
+    ],
+    ['a trap', () => void hooks.trapped(hooks.wasmFrame(8)!, new Error('a test trap'))],
+    [
+      'a reset',
+      () => {
+        hooks.resetEngine();
+        hooks.provideWasmBytes(WASM_BASE64);
+      },
+    ],
+  ];
+  for (const [what, replace] of replacements) {
+    under(`${what}: before it`, core);
+    replace();
+    assert.equal(hooks.wasmMemoryBytes(), 0, `${what}: the instance was kept`);
+    under(`${what}: the same Core after it`, core);
+    replace();
+    under(`${what}: the defaults after it`, undefined);
+  }
+  assert.deepEqual(hooks.engineStatus(), { engine: 'wasm', reason: null });
+});
+
 test('a Core subclass falls through as core without loading the engine and answers with the ta-lib/js values; a value that is not a Core throws what ta-lib/js throws', () => {
   class Shifted extends Core {
     unstableCount(): number {

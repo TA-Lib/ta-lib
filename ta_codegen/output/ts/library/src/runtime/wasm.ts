@@ -708,17 +708,16 @@ export function wasmFrame(bytes: number): WasmEngine | null {
  * @internal Puts `core`'s settings, a `core` {@link engineCore} accepts, in
  * force in `engine`'s instance, its views current as {@link wasmFrame} leaves
  * them. False once the call fell through: `engine.core` then still names the
- * settings in force.
+ * settings in force. Only what the module call throws counts as a trap.
  */
 export function installCore(engine: WasmEngine, core: Core): boolean {
+  const configured = core !== Core.DEFAULT;
+  if (configured) {
+    engine.f64.set(coreWords(core), engine.settingsAt);
+  }
   let code: number;
   try {
-    if (core === Core.DEFAULT) {
-      code = engine.x.settings(0);
-    } else {
-      engine.f64.set(coreWords(core), engine.settingsAt);
-      code = engine.x.settings(1);
-    }
+    code = engine.x.settings(configured ? 1 : 0);
   } catch (e) {
     trapped(engine, e);
     return false;

@@ -3175,11 +3175,11 @@ test('under a configured Core every routed function answers in WASM with the bit
     for (const row of ROWS) {
       const g = (js as unknown as Record<string, Fn>)[row.fn];
       if (row.core) readers++;
-      for (const { kind, label, core } of row.core ? cores : cores.slice(0, 1)) {
+      for (const { kind, label, core } of cores) {
         for (const range of RANGES) {
           const entered = hooks.moduleCalls();
           const got = everyForm(tally, row, [], range, core, `${row.name} under ${label} ${JSON.stringify(range)}`);
-          ran.set(kind, ran.get(kind)! + hooks.moduleCalls() - entered);
+          if (row.core) ran.set(kind, ran.get(kind)! + hooks.moduleCalls() - entered);
           const plain = outcome(g, [...row.args(DATA), range]);
           if (row.core && got !== null && plain.value !== undefined && !sameBits(got, plain.value)) moved.get(kind)!.add(row.name);
         }
@@ -3188,7 +3188,7 @@ test('under a configured Core every routed function answers in WASM with the bit
     assert.equal(hooks.fallThroughCount(), tally.rejected, `a call ta-lib/js accepts fell through as '${hooks.lastFallThrough()}'`);
     for (const [kind, names] of moved) {
       assert.ok(names.size > 0, `no function's output under a configured ${kind} differs from its default-settings output: the setting never reached the module`);
-      assert.ok(ran.get(kind)! > 0, `no call under a configured ${kind} ran in WASM`);
+      assert.ok(ran.get(kind)! > 0, `no call that reads a configured ${kind} ran in WASM`);
     }
     console.log(`${readers} of ${ROWS.length} functions take the settings, ${tally.compared} calls compared under configured Cores, ${tally.rejected} rejected by both; outputs moved: ${[...moved].map(([kind, names]) => `${kind} ${names.size}`).join(', ')}`);
   } finally {

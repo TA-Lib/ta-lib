@@ -109,12 +109,8 @@ fn wasm_export_parameters_match_the_rust_public_signature() {
     assert!(checked > 0);
 }
 
-/// Every export reads the settings in force, which only the runtime's
-/// `settings` export changes, so a function that reads a setting takes none
-/// as an argument. The fronts that install them are exactly the functions
-/// whose TypeScript body reads its `core`; one whose body never reads it but
-/// calls a callee that does is a reader too, which only a sweep over the
-/// corpus shows.
+/// A front installs the settings exactly when its function's TypeScript body
+/// reads its `core`, through a callee included.
 #[test]
 fn wasm_exports_read_the_settings_in_force_and_readers_are_the_bodies_that_read_core() {
     if crate::common::sweep_filtered() {
@@ -346,14 +342,9 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     assert!(!plain.contains("shiftInts"), "EMA holds no bar position:\n{plain}");
 }
 
-/// A configured `Core` runs in WASM: each front checks it ahead of the
-/// lookback and the engine, computes the lookback with it and copies from bar
-/// 0 under FIRST_BAR_SEED wherever the function reads its settings (rT16).
-/// Such a front installs them after its one scratch call, before any copy,
-/// only when they are not the ones the instance holds, and maps an omitted
-/// `core` to `Core.DEFAULT` first, so the defaults never reach the installer.
-/// A function that cannot read a setting checks the `Core` alike and installs
-/// none.
+/// An omitted `core` becomes `Core.DEFAULT` so that the compare with the
+/// instance's settings holds: a call under the settings in force, the
+/// defaults included, installs nothing.
 #[test]
 fn ts_engine_installs_a_configured_core() {
     if crate::common::sweep_filtered() {
