@@ -517,11 +517,15 @@ export function htPhasorPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('HT_PHASOR', startIdx, endIdx);
   }
@@ -625,11 +629,15 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('HT_PHASOR', startIdx, endIdx);
   }
@@ -647,7 +655,7 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   }
   const outInPhase = outInPhaseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outInPhaseArg;
   const outQuadrature = outQuadratureArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outQuadratureArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

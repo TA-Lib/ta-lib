@@ -657,23 +657,33 @@ export function macdvPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MACDV', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MACDV', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('MACDV', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('MACDV', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('MACDV', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MACDV', startIdx, endIdx);
   }
@@ -891,23 +901,33 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MACDV', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MACDV', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('MACDV', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('MACDV', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('MACDV', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MACDV', startIdx, endIdx);
   }
@@ -939,21 +959,21 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const outMACDV = outMACDVArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVArg;
   const outMACDVSignal = outMACDVSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVSignalArg;
   const outMACDVHist = outMACDVHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDVHistArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
-  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
   if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

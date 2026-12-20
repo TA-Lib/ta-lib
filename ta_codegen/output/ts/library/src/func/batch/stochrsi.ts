@@ -168,27 +168,39 @@ export function stochrsiPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STOCHRSI', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STOCHRSI', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('STOCHRSI', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
     optInFastK_Period = requireInt32('STOCHRSI', 'fastKPeriod', optInFastK_Period);
   }
-  optInFastK_Period |= 0;
+  if (optInFastK_Period === 0) {
+    optInFastK_Period = 0;
+  }
   if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
     optInFastD_Period = requireInt32('STOCHRSI', 'fastDPeriod', optInFastD_Period);
   }
-  optInFastD_Period |= 0;
+  if (optInFastD_Period === 0) {
+    optInFastD_Period = 0;
+  }
   if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
     optInFastD_MAType = requireInt32('STOCHRSI', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastD_MAType === 0) {
+    optInFastD_MAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STOCHRSI', startIdx, endIdx);
   }
@@ -308,27 +320,39 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STOCHRSI', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STOCHRSI', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('STOCHRSI', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
     optInFastK_Period = requireInt32('STOCHRSI', 'fastKPeriod', optInFastK_Period);
   }
-  optInFastK_Period |= 0;
+  if (optInFastK_Period === 0) {
+    optInFastK_Period = 0;
+  }
   if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
     optInFastD_Period = requireInt32('STOCHRSI', 'fastDPeriod', optInFastD_Period);
   }
-  optInFastD_Period |= 0;
+  if (optInFastD_Period === 0) {
+    optInFastD_Period = 0;
+  }
   if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
     optInFastD_MAType = requireInt32('STOCHRSI', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastD_MAType === 0) {
+    optInFastD_MAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STOCHRSI', startIdx, endIdx);
   }
@@ -350,7 +374,7 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

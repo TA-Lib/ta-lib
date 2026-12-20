@@ -469,27 +469,39 @@ export function doscPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('DOSC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('DOSC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
     optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
   }
-  optInFirstPeriod |= 0;
+  if (optInFirstPeriod === 0) {
+    optInFirstPeriod = 0;
+  }
   if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
     optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
   }
-  optInSecondPeriod |= 0;
+  if (optInSecondPeriod === 0) {
+    optInSecondPeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('DOSC', startIdx, endIdx);
   }
@@ -615,27 +627,39 @@ export function dosc(real: ArrayLike<number>, options?: DoscOptions): DoscResult
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('DOSC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('DOSC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
     optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
   }
-  optInFirstPeriod |= 0;
+  if (optInFirstPeriod === 0) {
+    optInFirstPeriod = 0;
+  }
   if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
     optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
   }
-  optInSecondPeriod |= 0;
+  if (optInSecondPeriod === 0) {
+    optInSecondPeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('DOSC', startIdx, endIdx);
   }
@@ -653,7 +677,7 @@ export function dosc(real: ArrayLike<number>, options?: DoscOptions): DoscResult
     requireOutput('DOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

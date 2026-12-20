@@ -719,23 +719,33 @@ export function stcPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('STC', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('STC', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInCyclePeriod !== 'number' || (optInCyclePeriod | 0) !== optInCyclePeriod) {
     optInCyclePeriod = requireInt32('STC', 'cyclePeriod', optInCyclePeriod);
   }
-  optInCyclePeriod |= 0;
+  if (optInCyclePeriod === 0) {
+    optInCyclePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STC', startIdx, endIdx);
   }
@@ -843,23 +853,33 @@ export function stc(real: ArrayLike<number>, options?: StcOptions): StcResult {
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('STC', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('STC', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInCyclePeriod !== 'number' || (optInCyclePeriod | 0) !== optInCyclePeriod) {
     optInCyclePeriod = requireInt32('STC', 'cyclePeriod', optInCyclePeriod);
   }
-  optInCyclePeriod |= 0;
+  if (optInCyclePeriod === 0) {
+    optInCyclePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STC', startIdx, endIdx);
   }
@@ -877,7 +897,7 @@ export function stc(real: ArrayLike<number>, options?: StcOptions): StcResult {
     requireOutput('STC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

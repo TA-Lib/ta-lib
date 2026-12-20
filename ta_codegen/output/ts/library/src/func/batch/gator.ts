@@ -204,35 +204,51 @@ export function gatorPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('GATOR', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('GATOR', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
     optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
   }
-  optInJawPeriod |= 0;
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
   if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
     optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
   }
-  optInJawShift |= 0;
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
   if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
     optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
   }
-  optInTeethPeriod |= 0;
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
   if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
     optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
   }
-  optInTeethShift |= 0;
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
   if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
     optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
   }
-  optInLipsPeriod |= 0;
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
   if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
     optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
   }
-  optInLipsShift |= 0;
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('GATOR', startIdx, endIdx);
   }
@@ -393,35 +409,51 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('GATOR', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('GATOR', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
     optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
   }
-  optInJawPeriod |= 0;
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
   if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
     optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
   }
-  optInJawShift |= 0;
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
   if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
     optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
   }
-  optInTeethPeriod |= 0;
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
   if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
     optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
   }
-  optInTeethShift |= 0;
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
   if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
     optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
   }
-  optInLipsPeriod |= 0;
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
   if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
     optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
   }
-  optInLipsShift |= 0;
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('GATOR', startIdx, endIdx);
   }
@@ -446,14 +478,14 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
   const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

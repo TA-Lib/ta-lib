@@ -30,7 +30,7 @@ const TESTS: Record<string, number> = {
   'abstract.test.ts': 13,
   'abstractEngine.test.ts': 1,
   'abstractSweep.test.ts': 6,
-  'batchArgs.test.ts': 10,
+  'batchArgs.test.ts': 11,
   'batchContract.test.ts': 10,
   'engineBytes.test.ts': 2,
   'engineContract.test.ts': 27,

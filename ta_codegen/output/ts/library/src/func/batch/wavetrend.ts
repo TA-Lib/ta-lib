@@ -515,23 +515,33 @@ export function wavetrendPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
     optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
   }
-  optInChannelPeriod |= 0;
+  if (optInChannelPeriod === 0) {
+    optInChannelPeriod = 0;
+  }
   if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
     optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
   }
-  optInAveragePeriod |= 0;
+  if (optInAveragePeriod === 0) {
+    optInAveragePeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('WAVETREND', startIdx, endIdx);
   }
@@ -719,23 +729,33 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
     optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
   }
-  optInChannelPeriod |= 0;
+  if (optInChannelPeriod === 0) {
+    optInChannelPeriod = 0;
+  }
   if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
     optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
   }
-  optInAveragePeriod |= 0;
+  if (optInAveragePeriod === 0) {
+    optInAveragePeriod = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('WAVETREND', startIdx, endIdx);
   }
@@ -763,21 +783,21 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   }
   const outWT1 = outWT1Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT1Arg;
   const outWT2 = outWT2Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT2Arg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
-  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
   if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

@@ -103,11 +103,15 @@ export function pviPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('PVI', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('PVI', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('PVI', startIdx, endIdx);
   }
@@ -223,11 +227,15 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('PVI', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('PVI', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('PVI', startIdx, endIdx);
   }
@@ -244,14 +252,14 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
     requireOutput('PVI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inCloseSlot = inputSlot(0, inClose, endIdx + 1);
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(0, inClose, endIdx + 1) : null;
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
   if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inCloseSlot[i] = inClose[i];
     }
   }
-  const inVolumeSlot = inputSlot(1, inVolume, endIdx + 1);
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(1, inVolume, endIdx + 1) : null;
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
   if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

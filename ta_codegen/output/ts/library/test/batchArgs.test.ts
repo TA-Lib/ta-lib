@@ -27,6 +27,7 @@ import { test } from 'node:test';
 
 import { caught } from './contract.ts';
 import { type Arr, type Fn, isBadParam, N, type Param, type Spec, series, specs } from './corpus.ts';
+import { addPositional } from '../src/func/add.ts';
 import * as lib from '../src/index.ts';
 import { Core, TALibError } from '../src/index.ts';
 
@@ -275,6 +276,13 @@ test('a non-int32 integer parameter or index is TA_BAD_PARAM before any range ch
     throwsCode(() => spec.batch(0, Core.INDEX_MAX + 1, ...ins, ...opts, ...outs()), 'TA_OUT_OF_RANGE_END_INDEX', `${spec.name}: endIdx past INDEX_MAX`);
   }
   assert.ok(rejected > 2 * NOT_INT32.length * SPECS.length);
+});
+
+test('a -0 startIdx is 0: begIdx is never -0', () => {
+  const n = 16;
+  const a = series(30).inClose.subarray(0, n);
+  assert.ok(Object.is(lib.add(a, a, { startIdx: -0 }).begIdx, 0), 'add: startIdx -0');
+  assert.ok(Object.is(addPositional(-0, n - 1, a, a, new Float64Array(n)).begIdx, 0), 'addPositional: startIdx -0');
 });
 
 const NOT_NUMBER = ['0.02', null, true] as unknown as number[];

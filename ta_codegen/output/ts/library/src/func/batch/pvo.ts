@@ -516,23 +516,33 @@ export function pvoPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('PVO', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('PVO', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
     optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('PVO', startIdx, endIdx);
   }
@@ -644,23 +654,33 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('PVO', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('PVO', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('PVO', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('PVO', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
     optInMAType = requireInt32('PVO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('PVO', startIdx, endIdx);
   }
@@ -678,7 +698,7 @@ export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: Array
     requireOutput('PVO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(0, inVolume, endIdx + 1) : null;
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
   if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

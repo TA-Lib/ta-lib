@@ -131,15 +131,21 @@ export function rvolPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('RVOL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('RVOL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('RVOL', startIdx, endIdx);
   }
@@ -250,15 +256,21 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('RVOL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('RVOL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('RVOL', startIdx, endIdx);
   }
@@ -276,7 +288,7 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
     requireOutput('RVOL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inVolumeSlot = inputSlot(0, inVolume, endIdx + 1);
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(0, inVolume, endIdx + 1) : null;
   const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
   if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

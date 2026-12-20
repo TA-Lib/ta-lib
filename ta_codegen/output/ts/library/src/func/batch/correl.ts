@@ -328,15 +328,21 @@ export function correlPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('CORREL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('CORREL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('CORREL', startIdx, endIdx);
   }
@@ -447,15 +453,21 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('CORREL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('CORREL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('CORREL', startIdx, endIdx);
   }
@@ -476,14 +488,14 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
     requireOutput('CORREL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inReal0Slot = inputSlot(0, inReal0, endIdx + 1);
+  const inReal0Slot = Array.isArray(inReal0) ? inputSlot(0, inReal0, endIdx + 1) : null;
   const inReal0F64 = inReal0Slot === null ? float64(inReal0) : inReal0Slot;
   if (inReal0Slot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inReal0Slot[i] = inReal0[i];
     }
   }
-  const inReal1Slot = inputSlot(1, inReal1, endIdx + 1);
+  const inReal1Slot = Array.isArray(inReal1) ? inputSlot(1, inReal1, endIdx + 1) : null;
   const inReal1F64 = inReal1Slot === null ? float64(inReal1) : inReal1Slot;
   if (inReal1Slot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

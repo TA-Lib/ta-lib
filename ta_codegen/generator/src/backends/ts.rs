@@ -1485,11 +1485,13 @@ fn batch_arg_types(func: &FuncDef, entry: &str) -> String {
     out
 }
 
-/// `requireInt32`, inlined. The `| 0` after it stays: it is what turns a -0 into 0.
+/// `requireInt32`, inlined. A -0 then becomes 0 by compare-and-assign, never by `| 0`,
+/// in both tiers: behind a bound the engine knows to be an int32, an inlined body
+/// carries its indices as doubles or sign-extends them on every bar. Either form
+/// gives the same values, so only a timing shows a swap.
 fn int32_check(entry: &str, name: &str, key: &str, cast: &str) -> String {
-    let normal = if cast.is_empty() { format!("{name} |= 0;") } else { format!("{name} = ({name} | 0){cast};") };
     format!(
-        "  if (typeof {name} !== 'number' || ({name} | 0) !== {name}) {{\n    {name} = requireInt32('{entry}', '{key}', {name}){cast};\n  }}\n  {normal}\n"
+        "  if (typeof {name} !== 'number' || ({name} | 0) !== {name}) {{\n    {name} = requireInt32('{entry}', '{key}', {name}){cast};\n  }}\n  if ({name} === 0) {{\n    {name} = 0;\n  }}\n"
     )
 }
 
@@ -1958,10 +1960,12 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             }
             // The short copy is a loop here, not in a shared helper: a loop every function
             // runs sees every kind of array and its element loads stop being specialised.
+            // `inputSlot` is called only for an Array, or it takes the body's place in the
+            // caller's inlining budget for typed-array callers too.
             Buffers::Optional => {
                 let _ = writeln!(
                     b,
-                    "  const {0}Slot = inputSlot({k}, {0}, endIdx + 1);\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null && endIdx < INPUT_LOOP_BARS) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
+                    "  const {0}Slot = Array.isArray({0}) ? inputSlot({k}, {0}, endIdx + 1) : null;\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null && endIdx < INPUT_LOOP_BARS) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
                     i.name
                 );
             }

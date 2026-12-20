@@ -227,35 +227,51 @@ export function macdextPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInFastMAType !== 'number' || (optInFastMAType | 0) !== optInFastMAType) {
     optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastMAType = (optInFastMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastMAType === 0) {
+    optInFastMAType = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInSlowMAType !== 'number' || (optInSlowMAType | 0) !== optInSlowMAType) {
     optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInSlowMAType = (optInSlowMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInSlowMAType === 0) {
+    optInSlowMAType = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
     optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInSignalMAType === 0) {
+    optInSignalMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MACDEXT', startIdx, endIdx);
   }
@@ -410,35 +426,51 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
     optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
   }
-  optInFastPeriod |= 0;
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
   if (typeof optInFastMAType !== 'number' || (optInFastMAType | 0) !== optInFastMAType) {
     optInFastMAType = requireInt32('MACDEXT', 'fastMaType', optInFastMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastMAType = (optInFastMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastMAType === 0) {
+    optInFastMAType = 0;
+  }
   if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
     optInSlowPeriod = requireInt32('MACDEXT', 'slowPeriod', optInSlowPeriod);
   }
-  optInSlowPeriod |= 0;
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
   if (typeof optInSlowMAType !== 'number' || (optInSlowMAType | 0) !== optInSlowMAType) {
     optInSlowMAType = requireInt32('MACDEXT', 'slowMaType', optInSlowMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInSlowMAType = (optInSlowMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInSlowMAType === 0) {
+    optInSlowMAType = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('MACDEXT', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (typeof optInSignalMAType !== 'number' || (optInSignalMAType | 0) !== optInSignalMAType) {
     optInSignalMAType = requireInt32('MACDEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInSignalMAType = (optInSignalMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInSignalMAType === 0) {
+    optInSignalMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MACDEXT', startIdx, endIdx);
   }
@@ -464,7 +496,7 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
   const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
   const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

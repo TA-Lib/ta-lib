@@ -280,23 +280,33 @@ export function coppockPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInWMAPeriod !== 'number' || (optInWMAPeriod | 0) !== optInWMAPeriod) {
     optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
   }
-  optInWMAPeriod |= 0;
+  if (optInWMAPeriod === 0) {
+    optInWMAPeriod = 0;
+  }
   if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
     optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
   }
-  optInROC1Period |= 0;
+  if (optInROC1Period === 0) {
+    optInROC1Period = 0;
+  }
   if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
     optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
   }
-  optInROC2Period |= 0;
+  if (optInROC2Period === 0) {
+    optInROC2Period = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('COPPOCK', startIdx, endIdx);
   }
@@ -403,23 +413,33 @@ export function coppock(real: ArrayLike<number>, options?: CoppockOptions): Copp
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInWMAPeriod !== 'number' || (optInWMAPeriod | 0) !== optInWMAPeriod) {
     optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
   }
-  optInWMAPeriod |= 0;
+  if (optInWMAPeriod === 0) {
+    optInWMAPeriod = 0;
+  }
   if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
     optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
   }
-  optInROC1Period |= 0;
+  if (optInROC1Period === 0) {
+    optInROC1Period = 0;
+  }
   if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
     optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
   }
-  optInROC2Period |= 0;
+  if (optInROC2Period === 0) {
+    optInROC2Period = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('COPPOCK', startIdx, endIdx);
   }
@@ -437,7 +457,7 @@ export function coppock(real: ArrayLike<number>, options?: CoppockOptions): Copp
     requireOutput('COPPOCK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

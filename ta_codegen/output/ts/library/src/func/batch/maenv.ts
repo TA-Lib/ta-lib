@@ -111,15 +111,21 @@ export function maenvPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MAENV', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MAENV', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInPercentUp !== 'number') {
     optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
   }
@@ -129,7 +135,9 @@ export function maenvPositional(
   if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
     optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MAENV', startIdx, endIdx);
   }
@@ -278,15 +286,21 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('MAENV', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('MAENV', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
     optInTimePeriod = requireInt32('MAENV', 'timePeriod', optInTimePeriod);
   }
-  optInTimePeriod |= 0;
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
   if (typeof optInPercentUp !== 'number') {
     optInPercentUp = requireReal('MAENV', 'percentUp', optInPercentUp);
   }
@@ -296,7 +310,9 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
     optInMAType = requireInt32('MAENV', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInMAType = (optInMAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('MAENV', startIdx, endIdx);
   }
@@ -322,7 +338,7 @@ export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvRes
   const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
   const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
   const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

@@ -139,19 +139,27 @@ export function fractalPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInLeftBars !== 'number' || (optInLeftBars | 0) !== optInLeftBars) {
     optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
   }
-  optInLeftBars |= 0;
+  if (optInLeftBars === 0) {
+    optInLeftBars = 0;
+  }
   if (typeof optInRightBars !== 'number' || (optInRightBars | 0) !== optInRightBars) {
     optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
   }
-  optInRightBars |= 0;
+  if (optInRightBars === 0) {
+    optInRightBars = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('FRACTAL', startIdx, endIdx);
   }
@@ -294,19 +302,27 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInLeftBars !== 'number' || (optInLeftBars | 0) !== optInLeftBars) {
     optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
   }
-  optInLeftBars |= 0;
+  if (optInLeftBars === 0) {
+    optInLeftBars = 0;
+  }
   if (typeof optInRightBars !== 'number' || (optInRightBars | 0) !== optInRightBars) {
     optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
   }
-  optInRightBars |= 0;
+  if (optInRightBars === 0) {
+    optInRightBars = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('FRACTAL', startIdx, endIdx);
   }
@@ -331,14 +347,14 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   }
   const outSwingHigh = outSwingHighArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingHighArg;
   const outSwingLow = outSwingLowArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingLowArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

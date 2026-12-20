@@ -478,47 +478,69 @@ export function kstPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('KST', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('KST', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
     optInROC1Period = requireInt32('KST', 'roc1Period', optInROC1Period);
   }
-  optInROC1Period |= 0;
+  if (optInROC1Period === 0) {
+    optInROC1Period = 0;
+  }
   if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
     optInROC2Period = requireInt32('KST', 'roc2Period', optInROC2Period);
   }
-  optInROC2Period |= 0;
+  if (optInROC2Period === 0) {
+    optInROC2Period = 0;
+  }
   if (typeof optInROC3Period !== 'number' || (optInROC3Period | 0) !== optInROC3Period) {
     optInROC3Period = requireInt32('KST', 'roc3Period', optInROC3Period);
   }
-  optInROC3Period |= 0;
+  if (optInROC3Period === 0) {
+    optInROC3Period = 0;
+  }
   if (typeof optInROC4Period !== 'number' || (optInROC4Period | 0) !== optInROC4Period) {
     optInROC4Period = requireInt32('KST', 'roc4Period', optInROC4Period);
   }
-  optInROC4Period |= 0;
+  if (optInROC4Period === 0) {
+    optInROC4Period = 0;
+  }
   if (typeof optInSMA1Period !== 'number' || (optInSMA1Period | 0) !== optInSMA1Period) {
     optInSMA1Period = requireInt32('KST', 'sma1Period', optInSMA1Period);
   }
-  optInSMA1Period |= 0;
+  if (optInSMA1Period === 0) {
+    optInSMA1Period = 0;
+  }
   if (typeof optInSMA2Period !== 'number' || (optInSMA2Period | 0) !== optInSMA2Period) {
     optInSMA2Period = requireInt32('KST', 'sma2Period', optInSMA2Period);
   }
-  optInSMA2Period |= 0;
+  if (optInSMA2Period === 0) {
+    optInSMA2Period = 0;
+  }
   if (typeof optInSMA3Period !== 'number' || (optInSMA3Period | 0) !== optInSMA3Period) {
     optInSMA3Period = requireInt32('KST', 'sma3Period', optInSMA3Period);
   }
-  optInSMA3Period |= 0;
+  if (optInSMA3Period === 0) {
+    optInSMA3Period = 0;
+  }
   if (typeof optInSMA4Period !== 'number' || (optInSMA4Period | 0) !== optInSMA4Period) {
     optInSMA4Period = requireInt32('KST', 'sma4Period', optInSMA4Period);
   }
-  optInSMA4Period |= 0;
+  if (optInSMA4Period === 0) {
+    optInSMA4Period = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('KST', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('KST', startIdx, endIdx);
   }
@@ -667,47 +689,69 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('KST', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('KST', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInROC1Period !== 'number' || (optInROC1Period | 0) !== optInROC1Period) {
     optInROC1Period = requireInt32('KST', 'roc1Period', optInROC1Period);
   }
-  optInROC1Period |= 0;
+  if (optInROC1Period === 0) {
+    optInROC1Period = 0;
+  }
   if (typeof optInROC2Period !== 'number' || (optInROC2Period | 0) !== optInROC2Period) {
     optInROC2Period = requireInt32('KST', 'roc2Period', optInROC2Period);
   }
-  optInROC2Period |= 0;
+  if (optInROC2Period === 0) {
+    optInROC2Period = 0;
+  }
   if (typeof optInROC3Period !== 'number' || (optInROC3Period | 0) !== optInROC3Period) {
     optInROC3Period = requireInt32('KST', 'roc3Period', optInROC3Period);
   }
-  optInROC3Period |= 0;
+  if (optInROC3Period === 0) {
+    optInROC3Period = 0;
+  }
   if (typeof optInROC4Period !== 'number' || (optInROC4Period | 0) !== optInROC4Period) {
     optInROC4Period = requireInt32('KST', 'roc4Period', optInROC4Period);
   }
-  optInROC4Period |= 0;
+  if (optInROC4Period === 0) {
+    optInROC4Period = 0;
+  }
   if (typeof optInSMA1Period !== 'number' || (optInSMA1Period | 0) !== optInSMA1Period) {
     optInSMA1Period = requireInt32('KST', 'sma1Period', optInSMA1Period);
   }
-  optInSMA1Period |= 0;
+  if (optInSMA1Period === 0) {
+    optInSMA1Period = 0;
+  }
   if (typeof optInSMA2Period !== 'number' || (optInSMA2Period | 0) !== optInSMA2Period) {
     optInSMA2Period = requireInt32('KST', 'sma2Period', optInSMA2Period);
   }
-  optInSMA2Period |= 0;
+  if (optInSMA2Period === 0) {
+    optInSMA2Period = 0;
+  }
   if (typeof optInSMA3Period !== 'number' || (optInSMA3Period | 0) !== optInSMA3Period) {
     optInSMA3Period = requireInt32('KST', 'sma3Period', optInSMA3Period);
   }
-  optInSMA3Period |= 0;
+  if (optInSMA3Period === 0) {
+    optInSMA3Period = 0;
+  }
   if (typeof optInSMA4Period !== 'number' || (optInSMA4Period | 0) !== optInSMA4Period) {
     optInSMA4Period = requireInt32('KST', 'sma4Period', optInSMA4Period);
   }
-  optInSMA4Period |= 0;
+  if (optInSMA4Period === 0) {
+    optInSMA4Period = 0;
+  }
   if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
     optInSignalPeriod = requireInt32('KST', 'signalPeriod', optInSignalPeriod);
   }
-  optInSignalPeriod |= 0;
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('KST', startIdx, endIdx);
   }
@@ -729,7 +773,7 @@ export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {
   }
   const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
   const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
-  const inRealSlot = inputSlot(0, inReal, endIdx + 1);
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
   const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
   if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

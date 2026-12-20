@@ -140,23 +140,33 @@ export function ichimokuPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('ICHIMOKU', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('ICHIMOKU', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTenkanPeriod !== 'number' || (optInTenkanPeriod | 0) !== optInTenkanPeriod) {
     optInTenkanPeriod = requireInt32('ICHIMOKU', 'tenkanPeriod', optInTenkanPeriod);
   }
-  optInTenkanPeriod |= 0;
+  if (optInTenkanPeriod === 0) {
+    optInTenkanPeriod = 0;
+  }
   if (typeof optInKijunPeriod !== 'number' || (optInKijunPeriod | 0) !== optInKijunPeriod) {
     optInKijunPeriod = requireInt32('ICHIMOKU', 'kijunPeriod', optInKijunPeriod);
   }
-  optInKijunPeriod |= 0;
+  if (optInKijunPeriod === 0) {
+    optInKijunPeriod = 0;
+  }
   if (typeof optInSenkouBPeriod !== 'number' || (optInSenkouBPeriod | 0) !== optInSenkouBPeriod) {
     optInSenkouBPeriod = requireInt32('ICHIMOKU', 'senkouBPeriod', optInSenkouBPeriod);
   }
-  optInSenkouBPeriod |= 0;
+  if (optInSenkouBPeriod === 0) {
+    optInSenkouBPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('ICHIMOKU', startIdx, endIdx);
   }
@@ -374,23 +384,33 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('ICHIMOKU', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('ICHIMOKU', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTenkanPeriod !== 'number' || (optInTenkanPeriod | 0) !== optInTenkanPeriod) {
     optInTenkanPeriod = requireInt32('ICHIMOKU', 'tenkanPeriod', optInTenkanPeriod);
   }
-  optInTenkanPeriod |= 0;
+  if (optInTenkanPeriod === 0) {
+    optInTenkanPeriod = 0;
+  }
   if (typeof optInKijunPeriod !== 'number' || (optInKijunPeriod | 0) !== optInKijunPeriod) {
     optInKijunPeriod = requireInt32('ICHIMOKU', 'kijunPeriod', optInKijunPeriod);
   }
-  optInKijunPeriod |= 0;
+  if (optInKijunPeriod === 0) {
+    optInKijunPeriod = 0;
+  }
   if (typeof optInSenkouBPeriod !== 'number' || (optInSenkouBPeriod | 0) !== optInSenkouBPeriod) {
     optInSenkouBPeriod = requireInt32('ICHIMOKU', 'senkouBPeriod', optInSenkouBPeriod);
   }
-  optInSenkouBPeriod |= 0;
+  if (optInSenkouBPeriod === 0) {
+    optInSenkouBPeriod = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('ICHIMOKU', startIdx, endIdx);
   }
@@ -423,14 +443,14 @@ export function ichimoku(prices: { open?: ArrayLike<number> | undefined; high: A
   const outKijunSen = outKijunSenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKijunSenArg;
   const outSenkouSpanA = outSenkouSpanAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanAArg;
   const outSenkouSpanB = outSenkouSpanBArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSenkouSpanBArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

@@ -298,23 +298,33 @@ export function stochfPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
     optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
   }
-  optInFastK_Period |= 0;
+  if (optInFastK_Period === 0) {
+    optInFastK_Period = 0;
+  }
   if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
     optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
   }
-  optInFastD_Period |= 0;
+  if (optInFastD_Period === 0) {
+    optInFastD_Period = 0;
+  }
   if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
     optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastD_MAType === 0) {
+    optInFastD_MAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STOCHF', startIdx, endIdx);
   }
@@ -478,23 +488,33 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInFastK_Period !== 'number' || (optInFastK_Period | 0) !== optInFastK_Period) {
     optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
   }
-  optInFastK_Period |= 0;
+  if (optInFastK_Period === 0) {
+    optInFastK_Period = 0;
+  }
   if (typeof optInFastD_Period !== 'number' || (optInFastD_Period | 0) !== optInFastD_Period) {
     optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
   }
-  optInFastD_Period |= 0;
+  if (optInFastD_Period === 0) {
+    optInFastD_Period = 0;
+  }
   if (typeof optInFastD_MAType !== 'number' || (optInFastD_MAType | 0) !== optInFastD_MAType) {
     optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
   }
-  optInFastD_MAType = (optInFastD_MAType | 0) as MAType | typeof Core.INTEGER_DEFAULT;
+  if (optInFastD_MAType === 0) {
+    optInFastD_MAType = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('STOCHF', startIdx, endIdx);
   }
@@ -522,21 +542,21 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
   const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
-  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
   if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {

@@ -434,23 +434,33 @@ export function ultoscPositional(
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('ULTOSC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('ULTOSC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod1 !== 'number' || (optInTimePeriod1 | 0) !== optInTimePeriod1) {
     optInTimePeriod1 = requireInt32('ULTOSC', 'timePeriod1', optInTimePeriod1);
   }
-  optInTimePeriod1 |= 0;
+  if (optInTimePeriod1 === 0) {
+    optInTimePeriod1 = 0;
+  }
   if (typeof optInTimePeriod2 !== 'number' || (optInTimePeriod2 | 0) !== optInTimePeriod2) {
     optInTimePeriod2 = requireInt32('ULTOSC', 'timePeriod2', optInTimePeriod2);
   }
-  optInTimePeriod2 |= 0;
+  if (optInTimePeriod2 === 0) {
+    optInTimePeriod2 = 0;
+  }
   if (typeof optInTimePeriod3 !== 'number' || (optInTimePeriod3 | 0) !== optInTimePeriod3) {
     optInTimePeriod3 = requireInt32('ULTOSC', 'timePeriod3', optInTimePeriod3);
   }
-  optInTimePeriod3 |= 0;
+  if (optInTimePeriod3 === 0) {
+    optInTimePeriod3 = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('ULTOSC', startIdx, endIdx);
   }
@@ -588,23 +598,33 @@ export function ultosc(prices: { open?: ArrayLike<number> | undefined; high: Arr
   if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
     startIdx = requireInt32('ULTOSC', 'startIdx', startIdx);
   }
-  startIdx |= 0;
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
   if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
     endIdx = requireInt32('ULTOSC', 'endIdx', endIdx);
   }
-  endIdx |= 0;
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
   if (typeof optInTimePeriod1 !== 'number' || (optInTimePeriod1 | 0) !== optInTimePeriod1) {
     optInTimePeriod1 = requireInt32('ULTOSC', 'timePeriod1', optInTimePeriod1);
   }
-  optInTimePeriod1 |= 0;
+  if (optInTimePeriod1 === 0) {
+    optInTimePeriod1 = 0;
+  }
   if (typeof optInTimePeriod2 !== 'number' || (optInTimePeriod2 | 0) !== optInTimePeriod2) {
     optInTimePeriod2 = requireInt32('ULTOSC', 'timePeriod2', optInTimePeriod2);
   }
-  optInTimePeriod2 |= 0;
+  if (optInTimePeriod2 === 0) {
+    optInTimePeriod2 = 0;
+  }
   if (typeof optInTimePeriod3 !== 'number' || (optInTimePeriod3 | 0) !== optInTimePeriod3) {
     optInTimePeriod3 = requireInt32('ULTOSC', 'timePeriod3', optInTimePeriod3);
   }
-  optInTimePeriod3 |= 0;
+  if (optInTimePeriod3 === 0) {
+    optInTimePeriod3 = 0;
+  }
   if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     requireIndexRange('ULTOSC', startIdx, endIdx);
   }
@@ -628,21 +648,21 @@ export function ultosc(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireOutput('ULTOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighSlot = inputSlot(0, inHigh, endIdx + 1);
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
   const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
   if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inHighSlot[i] = inHigh[i];
     }
   }
-  const inLowSlot = inputSlot(1, inLow, endIdx + 1);
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
   const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
   if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
       inLowSlot[i] = inLow[i];
     }
   }
-  const inCloseSlot = inputSlot(2, inClose, endIdx + 1);
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
   const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
   if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
     for (let i = 0; i <= endIdx; i++) {
