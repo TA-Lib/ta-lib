@@ -8,7 +8,7 @@ import { zigzagLookbackPositional, zigzagOptionsOf } from '../../func/shared/zig
 import type { ZigzagOptions, ZigzagResult } from '../../func/shared/zigzag.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/zigzag.ts';
 export * from '../../func/batch/zigzag.ts';
@@ -87,8 +87,12 @@ function zigzagWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInSensitivityArg = o.sensitivity;
   const optInMinTrendLengthArg = o.minTrendLength;
@@ -105,16 +109,16 @@ function zigzagWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength);
+  const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outZigZag !== undefined || outTrend !== undefined || outPivotIdx !== undefined) {
-    return zigzagBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInSensitivity, optInMinTrendLength, outZigZag, outTrend, outPivotIdx);
+    return zigzagBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInSensitivity, optInMinTrendLength, outZigZag, outTrend, outPivotIdx, core);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 16)) {
     return null;
@@ -130,6 +134,9 @@ function zigzagWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -155,7 +162,7 @@ function zigzagWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   return result;
 }
 
-function zigzagBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInSensitivity: number, optInMinTrendLength: number, outZigZag: Float64Array<ArrayBuffer> | undefined, outTrend: Int32Array<ArrayBuffer> | undefined, outPivotIdx: Int32Array<ArrayBuffer> | undefined): ZigzagResult | null {
+function zigzagBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInSensitivity: number, optInMinTrendLength: number, outZigZag: Float64Array<ArrayBuffer> | undefined, outTrend: Int32Array<ArrayBuffer> | undefined, outPivotIdx: Int32Array<ArrayBuffer> | undefined, core: Core): ZigzagResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outZigZag, outTrend, outPivotIdx], [Float64Array, Int32Array, Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -171,7 +178,7 @@ function zigzagBuffered(first: number, last: number, lo: number, lookback: numbe
   const outZigZagBuf = outZigZag ?? new Float64Array(room === 0 ? 1 : room);
   const outTrendBuf = outTrend ?? new Int32Array(room === 0 ? 1 : room);
   const outPivotIdxBuf = outPivotIdx ?? new Int32Array(room === 0 ? 1 : room);
-  const range = zigzagInto(first, last, lo, inHigh, inLow, optInSensitivity, optInMinTrendLength, outZigZagBuf, outTrendBuf, outPivotIdxBuf, room);
+  const range = zigzagInto(first, last, lo, inHigh, inLow, optInSensitivity, optInMinTrendLength, outZigZagBuf, outTrendBuf, outPivotIdxBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outZigZag: outZigZagBuf.subarray(0, range.count), outTrend: outTrendBuf.subarray(0, range.count), outPivotIdx: outPivotIdxBuf.subarray(0, range.count) };
 }
 
@@ -189,8 +196,11 @@ function zigzagPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (seriesLength(inLow) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isReal(optInSensitivity) || !isInt32(optInMinTrendLength)) {
     return fellThrough('parameter');
@@ -201,11 +211,11 @@ function zigzagPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength);
+  const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -221,16 +231,19 @@ function zigzagPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return zigzagInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outZigZag, outTrend, outPivotIdx, room);
+  return zigzagInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outZigZag, outTrend, outPivotIdx, room, core);
 }
 
-function zigzagInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInSensitivity: number, optInMinTrendLength: number, outZigZag: Float64Array, outTrend: Int32Array, outPivotIdx: Int32Array, room: number): OutRange | null {
+function zigzagInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInSensitivity: number, optInMinTrendLength: number, outZigZag: Float64Array, outTrend: Int32Array, outPivotIdx: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

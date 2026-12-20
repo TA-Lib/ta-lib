@@ -8,7 +8,7 @@ import { asiLookbackPositional, asiOptionsOf } from '../../func/shared/asi.ts';
 import type { AsiOptions, AsiResult } from '../../func/shared/asi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/asi.ts';
 export * from '../../func/batch/asi.ts';
@@ -87,8 +87,12 @@ function asiWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInLimitMoveArg = o.limitMove;
   if (!optionalReal(optInLimitMoveArg)) {
@@ -101,7 +105,7 @@ function asiWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = asiLookbackPositional(optInLimitMove);
+  const lookback = asiLookbackPositional(optInLimitMove, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
@@ -183,8 +187,11 @@ function asiPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<n
   if (seriesLength(inHigh) !== n || seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isReal(optInLimitMove)) {
     return fellThrough('parameter');
@@ -195,7 +202,7 @@ function asiPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = asiLookbackPositional(optInLimitMove);
+  const lookback = asiLookbackPositional(optInLimitMove, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }

@@ -8,7 +8,7 @@ import { adoscLookbackPositional, adoscOptionsOf } from '../../func/shared/adosc
 import type { AdoscOptions, AdoscResult } from '../../func/shared/adosc.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/adosc.ts';
 export * from '../../func/batch/adosc.ts';
@@ -89,8 +89,12 @@ function adoscWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInFastPeriodArg = o.fastPeriod;
   const optInSlowPeriodArg = o.slowPeriod;
@@ -105,16 +109,16 @@ function adoscWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod);
+  const lookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return adoscBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, inVolumeArg, optInFastPeriod, optInSlowPeriod, outReal);
+    return adoscBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, inVolumeArg, optInFastPeriod, optInSlowPeriod, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 32 + (last - first + 1) * 8)) {
     return null;
@@ -134,6 +138,9 @@ function adoscWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 32 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -160,7 +167,7 @@ function adoscWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   return result;
 }
 
-function adoscBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, inVolumeArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, outReal: Float64Array<ArrayBuffer>): AdoscResult | null {
+function adoscBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, inVolumeArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, outReal: Float64Array<ArrayBuffer>, core: Core): AdoscResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inCloseArg, inVolumeArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -175,7 +182,7 @@ function adoscBuffered(first: number, last: number, lo: number, lookback: number
   if (inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n || inClose === null || inClose.length !== n || inVolume === null || inVolume.length !== n) {
     return fellThrough('input');
   }
-  const range = adoscInto(first, last, lo, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outReal, room);
+  const range = adoscInto(first, last, lo, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -193,8 +200,11 @@ function adoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (seriesLength(inLow) !== n || seriesLength(inClose) !== n || seriesLength(inVolume) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInFastPeriod) || !isInt32(optInSlowPeriod)) {
     return fellThrough('parameter');
@@ -205,11 +215,11 @@ function adoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod);
+  const lookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -227,10 +237,10 @@ function adoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n || inVolumeF64 === null || inVolumeF64.length !== n) {
     return fellThrough('input');
   }
-  return adoscInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, outReal, room);
+  return adoscInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, outReal, room, core);
 }
 
-function adoscInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, inVolume: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, outReal: Float64Array, room: number): OutRange | null {
+function adoscInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, inVolume: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -239,6 +249,9 @@ function adoscInto(first: number, last: number, lo: number, inHigh: Float64Array
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 32 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

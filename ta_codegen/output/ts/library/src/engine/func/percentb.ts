@@ -9,7 +9,7 @@ import type { PercentbOptions, PercentbResult } from '../../func/shared/percentb
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/percentb.ts';
 export * from '../../func/batch/percentb.ts';
@@ -79,8 +79,12 @@ function percentbWasm(real: ArrayLike<number>, options: PercentbOptions | undefi
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInNbDevUpArg = o.nbDevUp;
@@ -102,16 +106,16 @@ function percentbWasm(real: ArrayLike<number>, options: PercentbOptions | undefi
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+  const lookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return percentbBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal);
+    return percentbBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 8)) {
     return null;
@@ -125,6 +129,9 @@ function percentbWasm(real: ArrayLike<number>, options: PercentbOptions | undefi
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -145,7 +152,7 @@ function percentbWasm(real: ArrayLike<number>, options: PercentbOptions | undefi
   return result;
 }
 
-function percentbBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outReal: Float64Array<ArrayBuffer>): PercentbResult | null {
+function percentbBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outReal: Float64Array<ArrayBuffer>, core: Core): PercentbResult | null {
   const room = outputRoom(first, last, lookback, [real], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -157,7 +164,7 @@ function percentbBuffered(first: number, last: number, lo: number, lookback: num
   if (inReal === null || inReal.length !== n) {
     return fellThrough('input');
   }
-  const range = percentbInto(first, last, lo, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal, room);
+  const range = percentbInto(first, last, lo, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -172,8 +179,11 @@ function percentbPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isReal(optInNbDevUp) || !isReal(optInNbDevDn) || !isInt32(optInMAType)) {
     return fellThrough('parameter');
@@ -187,11 +197,11 @@ function percentbPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+  const lookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -206,15 +216,18 @@ function percentbPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return percentbInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal, room);
+  return percentbInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal, room, core);
 }
 
-function percentbInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: number, outReal: Float64Array, room: number): OutRange | null {
+function percentbInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

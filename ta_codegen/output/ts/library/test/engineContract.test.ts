@@ -26,7 +26,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 import * as routed from 'ta-lib';
-import { beta, Core, CoreBuilder, ema, FuncUnstId, ma, macd, MAType, OutRange, ready, TALibError } from 'ta-lib';
+import { beta, CandleSettingType, cdldoji, Core, CoreBuilder, EMAVariation, ema, FuncUnstId, ma, macd, MAType, OutRange, RangeType, ready, TALibError } from 'ta-lib';
 import * as js from 'ta-lib/js';
 import { hooks } from './engineHooks.ts';
 
@@ -175,6 +175,8 @@ type Positional = (...args: unknown[]) => OutRange;
 const entry = import.meta.resolve('ta-lib');
 const routedEma = (await import(new URL('./func/ema.js', entry).href)) as { emaPositional: Positional };
 const jsEma = (await import(new URL('../func/ema.js', entry).href)) as { emaPositional: Positional };
+const routedSma = (await import(new URL('./func/sma.js', entry).href)) as { smaPositional: Positional };
+const jsSma = (await import(new URL('../func/sma.js', entry).href)) as { smaPositional: Positional };
 const routedMacd = (await import(new URL('./func/macd.js', entry).href)) as { macdPositional: Positional };
 const jsMacd = (await import(new URL('../func/macd.js', entry).href)) as { macdPositional: Positional };
 const DEFAULTS = [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT];
@@ -322,17 +324,119 @@ test('the positional tier runs in WASM into the caller buffer, and falls through
   }
 });
 
-test('a Core other than Core.DEFAULT falls through without loading the engine', () => {
-  const core = new CoreBuilder().unstablePeriod(FuncUnstId.EMA, 7).build();
+test('a configured Core runs in WASM in strict mode with the ta-lib/js bits, and so does a new Core() with the default settings', () => {
+  const configured = new CoreBuilder()
+    .unstablePeriod(FuncUnstId.EMA, 7)
+    .emaVariation(EMAVariation.FIRST_BAR_SEED)
+    .candleSetting(CandleSettingType.BODY_DOJI, RangeType.REAL_BODY, 3, 0.4)
+    .build();
+  const open = close.map((c, i) => c + Math.sin(i) * 0.5);
+  const high = close.map((c, i) => Math.max(c, open[i]) + 0.3);
+  const low = close.map((c, i) => Math.min(c, open[i]) - 0.3);
+  const calls: [string, () => unknown, () => unknown][] = [
+    ['ema', () => ema(close, { timePeriod: 10, startIdx: 50, core: configured }), () => js.ema(close, { timePeriod: 10, startIdx: 50, core: configured })],
+    ['cdldoji', () => cdldoji({ open, high, low, close }, { core: configured }), () => js.cdldoji({ open, high, low, close }, { core: configured })],
+    ['ema positional', () => routedEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), configured), () => jsEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), configured)],
+    ['ema, new Core()', () => ema(close, { timePeriod: 10, core: new Core() }), () => js.ema(close, { timePeriod: 10 })],
+  ];
+  hooks.setEngineMode('strict');
+  try {
+    for (const [where, viaDefault, viaJs] of calls) {
+      const entered = hooks.moduleCalls();
+      const got = outcome(viaDefault);
+      assert.equal(hooks.moduleCalls() - entered, 1, `${where}: the module counted no batch call`);
+      same(got, outcome(viaJs), where);
+    }
+  } finally {
+    hooks.setEngineMode('table');
+  }
+  const moved = js.ema(close, { timePeriod: 10, startIdx: 50, core: configured }).values;
+  assert.ok(!bits(moved).equals(bits(js.ema(close, { timePeriod: 10, startIdx: 50 }).values)), 'the configured Core changes no EMA value');
+});
+
+test('Cores that differ in one candle factor, range type or average period, or in the EMA variation, called A, B, A, B, each run in WASM in strict mode with their own ta-lib/js bits', () => {
+  const open = close.map((c, i) => c + Math.sin(i) * 0.5);
+  const prices = { open, high: close.map((c, i) => Math.max(c, open[i]) + 0.3), low: close.map((c, i) => Math.min(c, open[i]) - 0.3), close };
+  const doji = (rangeType: RangeType, avgPeriod: number, factor: number): Core => new CoreBuilder().candleSetting(CandleSettingType.BODY_DOJI, rangeType, avgPeriod, factor).build();
+  const seeded = (variation: EMAVariation): Core => new CoreBuilder().emaVariation(variation).build();
+  const viaDoji: [(core: Core) => unknown, (core: Core) => unknown] = [(core) => cdldoji(prices, { core }), (core) => js.cdldoji(prices, { core })];
+  const viaEma: [(core: Core) => unknown, (core: Core) => unknown] = [(core) => ema(close, { timePeriod: 10, startIdx: 50, core }), (core) => js.ema(close, { timePeriod: 10, startIdx: 50, core })];
+  const pairs: [string, Core, Core, [(core: Core) => unknown, (core: Core) => unknown]][] = [
+    ['a candle factor', doji(RangeType.HIGH_LOW, 10, 0.05), doji(RangeType.HIGH_LOW, 10, 0.3), viaDoji],
+    ['a candle range type', doji(RangeType.HIGH_LOW, 10, 0.3), doji(RangeType.REAL_BODY, 10, 0.3), viaDoji],
+    ['a candle average period', doji(RangeType.HIGH_LOW, 10, 0.3), doji(RangeType.HIGH_LOW, 3, 0.3), viaDoji],
+    ['the EMA variation', seeded(EMAVariation.SMA_SEED), seeded(EMAVariation.FIRST_BAR_SEED), viaEma],
+  ];
+  hooks.setEngineMode('strict');
+  try {
+    for (const [what, a, b, [viaDefault, viaJs]] of pairs) {
+      const want = [outcome(() => viaJs(a)), outcome(() => viaJs(b))];
+      const [x, y] = want.map((w) => w.value?.values as Float64Array | Int32Array);
+      assert.ok(!bits(x).equals(bits(y)), `${what}: the two Cores give the same output`);
+      for (const [k, core] of [a, b, a, b].entries()) {
+        const where = `${what}, call ${k + 1}`;
+        const before = hooks.fallThroughCount();
+        const entered = hooks.moduleCalls();
+        const got = outcome(() => viaDefault(core));
+        ranInWasm({ fellThrough: hooks.fallThroughCount() - before, ran: hooks.moduleCalls() - entered, got }, where);
+        same(got, want[k % 2], where);
+      }
+    }
+  } finally {
+    hooks.setEngineMode('table');
+  }
+});
+
+test('a Core subclass falls through as core without loading the engine and answers with the ta-lib/js values; a value that is not a Core throws what ta-lib/js throws', () => {
+  class Shifted extends Core {
+    unstableCount(): number {
+      return 5;
+    }
+  }
+  const shifted = new Shifted();
   hooks.resetEngine();
   hooks.provideWasmBytes(WASM_BASE64);
-  const r = check('core', () => ema(close, { timePeriod: 10, core }), () => js.ema(close, { timePeriod: 10, core }));
+  const r = check('a subclass', () => ema(close, { timePeriod: 10, core: shifted }), () => js.ema(close, { timePeriod: 10, core: shifted }));
   assert.equal(r.fellThrough, 1);
-  assert.equal(hooks.lastFallThrough(), 'options');
+  assert.equal(hooks.lastFallThrough(), 'core');
+  assert.equal(r.ran, 0);
+  assert.equal((r.got.value?.values as Float64Array).length, js.ema(close, { timePeriod: 10 }).values.length - 5, 'the subclass override did not reach ta-lib/js');
   assert.deepEqual(hooks.engineStatus(), { engine: 'js', reason: 'not-loaded' }, 'a call that fell through on its core loaded the engine');
-  assert.equal(hooks.wasmMemoryBytes(), 0);
+  const notCores: [string, () => unknown, () => unknown][] = [
+    ['a plain object', () => ema(close, { core: {} as Core }), () => js.ema(close, { core: {} as Core })],
+    ['an object of no prototype', () => ema(close, { core: Object.create(null) as Core }), () => js.ema(close, { core: Object.create(null) as Core })],
+    ['an unfrozen object of the Core prototype', () => ema(close, { core: Object.create(Core.prototype) as Core }), () => js.ema(close, { core: Object.create(Core.prototype) as Core })],
+    ['a number, positional', () => routedEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), 7), () => jsEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), 7)],
+  ];
+  for (const [where, viaDefault, viaJs] of notCores) {
+    const n = check(where, viaDefault, viaJs);
+    assert.ok(n.got.error !== undefined, `${where}: ta-lib/js accepted it`);
+    assert.equal(n.fellThrough, 1, where);
+    assert.equal(hooks.lastFallThrough(), 'core', where);
+    assert.equal(n.ran, 0, where);
+  }
   ranInWasm(check('then Core.DEFAULT', () => ema(close, { timePeriod: 10 }), () => js.ema(close, { timePeriod: 10 })), 'then Core.DEFAULT');
   assert.deepEqual(hooks.engineStatus(), { engine: 'wasm', reason: null });
+});
+
+test('a frozen object of the Core prototype and a Core built for a subclass fall through as core and answer as ta-lib/js does, in both call forms', () => {
+  const forged = Object.freeze(Object.create(Core.prototype)) as Core;
+  const viaSubclass = Reflect.construct(Core, [], class extends Core {}) as Core;
+  const calls: [string, () => unknown, () => unknown][] = [];
+  for (const [what, core] of [['forged', forged], ['subclass-built', viaSubclass]] as const) {
+    calls.push(
+      [`sma, ${what}`, () => routed.sma(close, { timePeriod: 10, core }), () => js.sma(close, { timePeriod: 10, core })],
+      [`ema, ${what}`, () => ema(close, { timePeriod: 10, core }), () => js.ema(close, { timePeriod: 10, core })],
+      [`sma positional, ${what}`, () => routedSma.smaPositional(0, N - 1, close, 10, new Float64Array(N), core), () => jsSma.smaPositional(0, N - 1, close, 10, new Float64Array(N), core)],
+      [`ema positional, ${what}`, () => routedEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), core), () => jsEma.emaPositional(0, N - 1, close, 10, new Float64Array(N), core)],
+    );
+  }
+  for (const [where, viaDefault, viaJs] of calls) {
+    const r = check(where, viaDefault, viaJs);
+    assert.equal(r.fellThrough, 1, where);
+    assert.equal(hooks.lastFallThrough(), 'core', where);
+    assert.equal(r.ran, 0, where);
+  }
 });
 
 test('startIdx and endIdx are routed; out of range they are rejected as ta-lib/js rejects them', () => {

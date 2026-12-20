@@ -8,7 +8,7 @@ import { emvLookbackPositional, emvOptionsOf } from '../../func/shared/emv.ts';
 import type { EmvOptions, EmvResult } from '../../func/shared/emv.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/emv.ts';
 export * from '../../func/batch/emv.ts';
@@ -86,8 +86,12 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInVolumeDivisorArg = o.volumeDivisor;
@@ -102,13 +106,13 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor);
+  const lookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (outReal !== undefined) {
-    return emvBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inVolumeArg, optInTimePeriod, optInVolumeDivisor, outReal);
+    return emvBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inVolumeArg, optInTimePeriod, optInVolumeDivisor, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 24 + (last - first + 1) * 8)) {
     return null;
@@ -126,6 +130,9 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 24 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -150,7 +157,7 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   return result;
 }
 
-function emvBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inVolumeArg: ArrayLike<number>, optInTimePeriod: number, optInVolumeDivisor: number, outReal: Float64Array<ArrayBuffer>): EmvResult | null {
+function emvBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inVolumeArg: ArrayLike<number>, optInTimePeriod: number, optInVolumeDivisor: number, outReal: Float64Array<ArrayBuffer>, core: Core): EmvResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inVolumeArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -164,7 +171,7 @@ function emvBuffered(first: number, last: number, lo: number, lookback: number, 
   if (inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n || inVolume === null || inVolume.length !== n) {
     return fellThrough('input');
   }
-  const range = emvInto(first, last, lo, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, room);
+  const range = emvInto(first, last, lo, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -179,8 +186,11 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (seriesLength(inLow) !== n || seriesLength(inVolume) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isReal(optInVolumeDivisor)) {
     return fellThrough('parameter');
@@ -191,11 +201,11 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor);
+  const lookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -209,10 +219,10 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inVolumeF64 === null || inVolumeF64.length !== n) {
     return fellThrough('input');
   }
-  return emvInto(startIdx, endIdx, lo, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outReal, room);
+  return emvInto(startIdx, endIdx, lo, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outReal, room, core);
 }
 
-function emvInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inVolume: Float64Array, optInTimePeriod: number, optInVolumeDivisor: number, outReal: Float64Array, room: number): OutRange | null {
+function emvInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inVolume: Float64Array, optInTimePeriod: number, optInVolumeDivisor: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -220,6 +230,9 @@ function emvInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 24 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

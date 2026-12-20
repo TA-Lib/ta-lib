@@ -8,7 +8,7 @@ import { acLookbackPositional, acOptionsOf } from '../../func/shared/ac.ts';
 import type { AcOptions, AcResult } from '../../func/shared/ac.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/ac.ts';
 export * from '../../func/batch/ac.ts';
@@ -86,8 +86,12 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInFastPeriodArg = o.fastPeriod;
   const optInSlowPeriodArg = o.slowPeriod;
@@ -104,16 +108,16 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  const lookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return acBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal);
+    return acBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 8)) {
     return null;
@@ -129,6 +133,9 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -151,7 +158,7 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   return result;
 }
 
-function acBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outReal: Float64Array<ArrayBuffer>): AcResult | null {
+function acBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outReal: Float64Array<ArrayBuffer>, core: Core): AcResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -164,7 +171,7 @@ function acBuffered(first: number, last: number, lo: number, lookback: number, n
   if (inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n) {
     return fellThrough('input');
   }
-  const range = acInto(first, last, lo, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, room);
+  const range = acInto(first, last, lo, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -182,8 +189,11 @@ function acPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
   if (seriesLength(inLow) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInFastPeriod) || !isInt32(optInSlowPeriod) || !isInt32(optInSignalPeriod)) {
     return fellThrough('parameter');
@@ -194,11 +204,11 @@ function acPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  const lookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -214,16 +224,19 @@ function acPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return acInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, room);
+  return acInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, room, core);
 }
 
-function acInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outReal: Float64Array, room: number): OutRange | null {
+function acInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

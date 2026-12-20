@@ -9,7 +9,7 @@ import type { StochrsiOptions, StochrsiResult } from '../../func/shared/stochrsi
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/stochrsi.ts';
 export * from '../../func/batch/stochrsi.ts';
@@ -80,8 +80,12 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInFastK_PeriodArg = o.fastKPeriod;
@@ -104,16 +108,16 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+  const lookback = stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outFastK !== undefined || outFastD !== undefined) {
-    return stochrsiBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD);
+    return stochrsiBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 16)) {
     return null;
@@ -127,6 +131,9 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -148,7 +155,7 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   return result;
 }
 
-function stochrsiBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: MAType | typeof Core.INTEGER_DEFAULT, outFastK: Float64Array<ArrayBuffer> | undefined, outFastD: Float64Array<ArrayBuffer> | undefined): StochrsiResult | null {
+function stochrsiBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: MAType | typeof Core.INTEGER_DEFAULT, outFastK: Float64Array<ArrayBuffer> | undefined, outFastD: Float64Array<ArrayBuffer> | undefined, core: Core): StochrsiResult | null {
   const room = outputRoom(first, last, lookback, [real], [outFastK, outFastD], [Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -162,7 +169,7 @@ function stochrsiBuffered(first: number, last: number, lo: number, lookback: num
   }
   const outFastKBuf = outFastK ?? new Float64Array(room === 0 ? 1 : room);
   const outFastDBuf = outFastD ?? new Float64Array(room === 0 ? 1 : room);
-  const range = stochrsiInto(first, last, lo, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKBuf, outFastDBuf, room);
+  const range = stochrsiInto(first, last, lo, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKBuf, outFastDBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outFastK: outFastKBuf.subarray(0, range.count), outFastD: outFastDBuf.subarray(0, range.count) };
 }
 
@@ -177,8 +184,11 @@ function stochrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isInt32(optInFastK_Period) || !isInt32(optInFastD_Period) || !isInt32(optInFastD_MAType)) {
     return fellThrough('parameter');
@@ -192,11 +202,11 @@ function stochrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+  const lookback = stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -211,15 +221,18 @@ function stochrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return stochrsiInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, room);
+  return stochrsiInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, room, core);
 }
 
-function stochrsiInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: number, outFastK: Float64Array, outFastD: Float64Array, room: number): OutRange | null {
+function stochrsiInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: number, outFastK: Float64Array, outFastD: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

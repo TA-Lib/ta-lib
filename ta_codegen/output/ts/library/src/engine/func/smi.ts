@@ -8,7 +8,7 @@ import { smiLookbackPositional, smiOptionsOf } from '../../func/shared/smi.ts';
 import type { SmiOptions, SmiResult } from '../../func/shared/smi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/smi.ts';
 export * from '../../func/batch/smi.ts';
@@ -90,8 +90,12 @@ function smiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInFastPeriodArg = o.fastPeriod;
@@ -111,16 +115,16 @@ function smiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  const lookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outSMI !== undefined || outSMISignal !== undefined) {
-    return smiBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal);
+    return smiBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal, core);
   }
   if (!engineFor((last - lo + 1) * 24 + (last - first + 1) * 16)) {
     return null;
@@ -138,6 +142,9 @@ function smiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -163,7 +170,7 @@ function smiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   return result;
 }
 
-function smiBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInTimePeriod: number, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outSMI: Float64Array<ArrayBuffer> | undefined, outSMISignal: Float64Array<ArrayBuffer> | undefined): SmiResult | null {
+function smiBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInTimePeriod: number, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outSMI: Float64Array<ArrayBuffer> | undefined, outSMISignal: Float64Array<ArrayBuffer> | undefined, core: Core): SmiResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inCloseArg], [outSMI, outSMISignal], [Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -179,7 +186,7 @@ function smiBuffered(first: number, last: number, lo: number, lookback: number, 
   }
   const outSMIBuf = outSMI ?? new Float64Array(room === 0 ? 1 : room);
   const outSMISignalBuf = outSMISignal ?? new Float64Array(room === 0 ? 1 : room);
-  const range = smiInto(first, last, lo, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMIBuf, outSMISignalBuf, room);
+  const range = smiInto(first, last, lo, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMIBuf, outSMISignalBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outSmi: outSMIBuf.subarray(0, range.count), outSmiSignal: outSMISignalBuf.subarray(0, range.count) };
 }
 
@@ -197,8 +204,11 @@ function smiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isInt32(optInFastPeriod) || !isInt32(optInSlowPeriod) || !isInt32(optInSignalPeriod)) {
     return fellThrough('parameter');
@@ -209,11 +219,11 @@ function smiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  const lookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -230,10 +240,10 @@ function smiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return smiInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal, room);
+  return smiInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal, room, core);
 }
 
-function smiInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outSMI: Float64Array, outSMISignal: Float64Array, room: number): OutRange | null {
+function smiInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outSMI: Float64Array, outSMISignal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -241,6 +251,9 @@ function smiInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

@@ -9,7 +9,7 @@ import type { KstextOptions, KstextResult } from '../../func/shared/kstext.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/kstext.ts';
 export * from '../../func/batch/kstext.ts';
@@ -87,8 +87,12 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInROC1PeriodArg = o.roc1Period;
   const optInROC2PeriodArg = o.roc2Period;
@@ -125,16 +129,16 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
+  const lookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outKST !== undefined || outKSTSignal !== undefined) {
-    return kstextBuffered(first, last, lo, lookback, n, real, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal);
+    return kstextBuffered(first, last, lo, lookback, n, real, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 16)) {
     return null;
@@ -148,6 +152,9 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -169,7 +176,7 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   return result;
 }
 
-function kstextBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInMA1Period: number, optInMA2Period: number, optInMA3Period: number, optInMA4Period: number, optInSignalPeriod: number, optInROCMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSignalMAType: MAType | typeof Core.INTEGER_DEFAULT, outKST: Float64Array<ArrayBuffer> | undefined, outKSTSignal: Float64Array<ArrayBuffer> | undefined): KstextResult | null {
+function kstextBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInMA1Period: number, optInMA2Period: number, optInMA3Period: number, optInMA4Period: number, optInSignalPeriod: number, optInROCMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSignalMAType: MAType | typeof Core.INTEGER_DEFAULT, outKST: Float64Array<ArrayBuffer> | undefined, outKSTSignal: Float64Array<ArrayBuffer> | undefined, core: Core): KstextResult | null {
   const room = outputRoom(first, last, lookback, [real], [outKST, outKSTSignal], [Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -183,7 +190,7 @@ function kstextBuffered(first: number, last: number, lo: number, lookback: numbe
   }
   const outKSTBuf = outKST ?? new Float64Array(room === 0 ? 1 : room);
   const outKSTSignalBuf = outKSTSignal ?? new Float64Array(room === 0 ? 1 : room);
-  const range = kstextInto(first, last, lo, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKSTBuf, outKSTSignalBuf, room);
+  const range = kstextInto(first, last, lo, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKSTBuf, outKSTSignalBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outKst: outKSTBuf.subarray(0, range.count), outKstSignal: outKSTSignalBuf.subarray(0, range.count) };
 }
 
@@ -198,8 +205,11 @@ function kstextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInROC1Period) || !isInt32(optInROC2Period) || !isInt32(optInROC3Period) || !isInt32(optInROC4Period) || !isInt32(optInMA1Period) || !isInt32(optInMA2Period) || !isInt32(optInMA3Period) || !isInt32(optInMA4Period) || !isInt32(optInSignalPeriod) || !isInt32(optInROCMAType) || !isInt32(optInSignalMAType)) {
     return fellThrough('parameter');
@@ -213,11 +223,11 @@ function kstextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
+  const lookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -232,15 +242,18 @@ function kstextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return kstextInto(startIdx, endIdx, lo, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal, room);
+  return kstextInto(startIdx, endIdx, lo, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal, room, core);
 }
 
-function kstextInto(first: number, last: number, lo: number, inReal: Float64Array, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInMA1Period: number, optInMA2Period: number, optInMA3Period: number, optInMA4Period: number, optInSignalPeriod: number, optInROCMAType: number, optInSignalMAType: number, outKST: Float64Array, outKSTSignal: Float64Array, room: number): OutRange | null {
+function kstextInto(first: number, last: number, lo: number, inReal: Float64Array, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInMA1Period: number, optInMA2Period: number, optInMA3Period: number, optInMA4Period: number, optInSignalPeriod: number, optInROCMAType: number, optInSignalMAType: number, outKST: Float64Array, outKSTSignal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

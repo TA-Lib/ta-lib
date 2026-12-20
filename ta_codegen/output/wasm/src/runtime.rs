@@ -4,11 +4,45 @@
 //! `ta_codegen/generator/templates/wasm/runtime.rs` and is copied verbatim into
 //! the crate by `generate`.
 
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use crate::{candle_setting_type_from_int, func_unst_id_from_int, CANDLE_SLOTS, UNSTABLE_SLOTS};
+use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
-use ta_lib::{Core, OutRange, RetCode};
+use ta_lib::{CandleSetting, Core, EMAVariation, OutRange, RangeType, RetCode};
 
-pub(crate) static CORE: LazyLock<Core> = LazyLock::new(Core::new);
+/// The settings every export reads. Only [`settings`] replaces them.
+pub(crate) static CORE: InForce = InForce(LazyLock::new(|| Slot(UnsafeCell::new(Core::new()))));
+static DEFAULTS: LazyLock<Core> = LazyLock::new(Core::new);
+
+/// The settings [`settings`] reads from [`settings_words`], as 64-bit words:
+/// each candle setting's factor, then 32-bit fields, two to a word, low half
+/// first: each unstable-period slot, each candle setting's range type, each
+/// one's average period, the EMA variation. The glue writes the same layout.
+const CORE_INTS: usize = UNSTABLE_SLOTS + 2 * CANDLE_SLOTS + 1;
+const CORE_WORDS: usize = CANDLE_SLOTS + CORE_INTS.div_ceil(2);
+
+#[cfg(not(all(target_arch = "wasm32", not(target_feature = "atomics"))))]
+compile_error!("CORE is sound only in a WebAssembly module with no threads");
+
+pub(crate) struct InForce(LazyLock<Slot>);
+struct Slot(UnsafeCell<Core>);
+
+// SAFETY: a wasm32 module built without `atomics` has no shared memory, so
+// only the one thread that instantiated it can reach the slot.
+unsafe impl Sync for Slot {}
+
+impl std::ops::Deref for InForce {
+    type Target = Core;
+
+    #[inline(always)]
+    fn deref(&self) -> &Core {
+        // SAFETY: `settings` alone writes the slot, and no `&Core` lives
+        // across it: each export drops the one it takes before it returns, and
+        // nothing runs between an export's call and its return, since the
+        // module imports nothing, so a call never leaves it, and has no threads.
+        unsafe { &*self.0 .0.get() }
+    }
+}
 
 /// What an export returns when it refuses the call itself, before the crate
 /// sees it. No `RetCode` negates to it.
@@ -30,7 +64,7 @@ pub extern "C" fn out_range() -> *const u32 {
 
 static BATCH_CALLS: AtomicU32 = AtomicU32::new(0);
 
-/// The `<name>_batch` calls this instance has entered. Only the exports
+/// The `<name>_batch` calls this instance has entered. Only those exports
 /// advance it, so a move by one proves an export was entered: not that it
 /// returned, nor that the arrays the caller got back came from it.
 #[no_mangle]
@@ -79,6 +113,53 @@ pub(crate) fn refusal(outs: &[(usize, usize)], ins: &[(usize, usize)]) -> i32 {
     } else {
         DECLINED
     }
+}
+
+static SETTINGS_WORDS: [AtomicU64; CORE_WORDS] = [const { AtomicU64::new(0) }; CORE_WORDS];
+
+/// Address of the `CORE_WORDS` words [`settings`] reads. Fixed for the life
+/// of the instance.
+#[no_mangle]
+pub extern "C" fn settings_words() -> *mut u64 {
+    SETTINGS_WORDS.as_ptr().cast::<u64>().cast_mut()
+}
+
+/// Puts settings in force for every later export call: the defaults when
+/// `from_words` is 0, else the `Core` the public builder makes of
+/// [`settings_words`]. 0 once they are in force; any other return leaves the
+/// settings in force as they were.
+#[no_mangle]
+pub extern "C" fn settings(from_words: i32) -> i32 {
+    let core = if from_words == 0 {
+        DEFAULTS.clone()
+    } else if let Some(core) = configured() {
+        core
+    } else {
+        return DECLINED;
+    };
+    // SAFETY: no `&Core` taken from `CORE` is alive, as its `deref` states.
+    unsafe { *CORE.0 .0.get() = core };
+    0
+}
+
+fn configured() -> Option<Core> {
+    let word = |k: usize| SETTINGS_WORDS[k].load(Ordering::Relaxed);
+    let int = |k: usize| (word(CANDLE_SLOTS + k / 2) >> (32 * (k % 2))) as u32 as i32;
+    // Set every setting below: one left out keeps its default, with no error.
+    // Keep `DEFAULTS` as the seed: a seed of inlined defaults triples this function.
+    let mut builder = DEFAULTS.to_builder();
+    for slot in 0..UNSTABLE_SLOTS {
+        builder = builder.unstable_period(func_unst_id_from_int(slot)?, u32::try_from(int(slot)).ok()?);
+    }
+    for t in 0..CANDLE_SLOTS {
+        let setting = CandleSetting {
+            range_type: RangeType::try_from(int(UNSTABLE_SLOTS + t)).ok()?,
+            avg_period: int(UNSTABLE_SLOTS + CANDLE_SLOTS + t),
+            factor: f64::from_bits(word(t)),
+        };
+        builder = builder.candle_setting(candle_setting_type_from_int(t as i64)?, setting);
+    }
+    builder.ema_variation(EMAVariation::try_from(int(CORE_INTS - 1)).ok()?).build().ok()
 }
 
 /// `a * b + c` on run-time operands, through the instruction the crate's fused

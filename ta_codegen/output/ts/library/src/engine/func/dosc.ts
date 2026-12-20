@@ -8,7 +8,7 @@ import { doscLookbackPositional, doscOptionsOf } from '../../func/shared/dosc.ts
 import type { DoscOptions, DoscResult } from '../../func/shared/dosc.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/dosc.ts';
 export * from '../../func/batch/dosc.ts';
@@ -78,8 +78,12 @@ function doscWasm(real: ArrayLike<number>, options: DoscOptions | undefined): Do
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInFirstPeriodArg = o.firstPeriod;
@@ -98,16 +102,16 @@ function doscWasm(real: ArrayLike<number>, options: DoscOptions | undefined): Do
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
+  const lookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return doscBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal);
+    return doscBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 8)) {
     return null;
@@ -121,6 +125,9 @@ function doscWasm(real: ArrayLike<number>, options: DoscOptions | undefined): Do
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -141,7 +148,7 @@ function doscWasm(real: ArrayLike<number>, options: DoscOptions | undefined): Do
   return result;
 }
 
-function doscBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInFirstPeriod: number, optInSecondPeriod: number, optInSignalPeriod: number, outReal: Float64Array<ArrayBuffer>): DoscResult | null {
+function doscBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInFirstPeriod: number, optInSecondPeriod: number, optInSignalPeriod: number, outReal: Float64Array<ArrayBuffer>, core: Core): DoscResult | null {
   const room = outputRoom(first, last, lookback, [real], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -153,7 +160,7 @@ function doscBuffered(first: number, last: number, lo: number, lookback: number,
   if (inReal === null || inReal.length !== n) {
     return fellThrough('input');
   }
-  const range = doscInto(first, last, lo, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal, room);
+  const range = doscInto(first, last, lo, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -168,8 +175,11 @@ function doscPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isInt32(optInFirstPeriod) || !isInt32(optInSecondPeriod) || !isInt32(optInSignalPeriod)) {
     return fellThrough('parameter');
@@ -180,11 +190,11 @@ function doscPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
+  const lookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -199,15 +209,18 @@ function doscPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return doscInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal, room);
+  return doscInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outReal, room, core);
 }
 
-function doscInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInFirstPeriod: number, optInSecondPeriod: number, optInSignalPeriod: number, outReal: Float64Array, room: number): OutRange | null {
+function doscInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInFirstPeriod: number, optInSecondPeriod: number, optInSignalPeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

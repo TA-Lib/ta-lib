@@ -9,7 +9,7 @@ import type { BbandsOptions, BbandsResult } from '../../func/shared/bbands.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/bbands.ts';
 export * from '../../func/batch/bbands.ts';
@@ -80,8 +80,12 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInNbDevUpArg = o.nbDevUp;
@@ -105,13 +109,13 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+  const lookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
-    return bbandsBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+    return bbandsBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 24)) {
     return null;
@@ -125,6 +129,9 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -147,7 +154,7 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   return result;
 }
 
-function bbandsBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outRealUpperBand: Float64Array<ArrayBuffer> | undefined, outRealMiddleBand: Float64Array<ArrayBuffer> | undefined, outRealLowerBand: Float64Array<ArrayBuffer> | undefined): BbandsResult | null {
+function bbandsBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outRealUpperBand: Float64Array<ArrayBuffer> | undefined, outRealMiddleBand: Float64Array<ArrayBuffer> | undefined, outRealLowerBand: Float64Array<ArrayBuffer> | undefined, core: Core): BbandsResult | null {
   const room = outputRoom(first, last, lookback, [real], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -162,7 +169,7 @@ function bbandsBuffered(first: number, last: number, lo: number, lookback: numbe
   const outRealUpperBandBuf = outRealUpperBand ?? new Float64Array(room === 0 ? 1 : room);
   const outRealMiddleBandBuf = outRealMiddleBand ?? new Float64Array(room === 0 ? 1 : room);
   const outRealLowerBandBuf = outRealLowerBand ?? new Float64Array(room === 0 ? 1 : room);
-  const range = bbandsInto(first, last, lo, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBandBuf, outRealMiddleBandBuf, outRealLowerBandBuf, room);
+  const range = bbandsInto(first, last, lo, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBandBuf, outRealMiddleBandBuf, outRealLowerBandBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outUpperBand: outRealUpperBandBuf.subarray(0, range.count), outMiddleBand: outRealMiddleBandBuf.subarray(0, range.count), outLowerBand: outRealLowerBandBuf.subarray(0, range.count) };
 }
 
@@ -174,8 +181,11 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isReal(optInNbDevUp) || !isReal(optInNbDevDn) || !isInt32(optInMAType)) {
     return fellThrough('parameter');
@@ -189,11 +199,11 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+  const lookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -205,15 +215,18 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return bbandsInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, room);
+  return bbandsInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, room, core);
 }
 
-function bbandsInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: number, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array, room: number): OutRange | null {
+function bbandsInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: number, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

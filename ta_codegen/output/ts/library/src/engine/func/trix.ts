@@ -8,7 +8,7 @@ import { trixLookbackPositional, trixOptionsOf } from '../../func/shared/trix.ts
 import type { TrixOptions, TrixResult } from '../../func/shared/trix.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/trix.ts';
 export * from '../../func/batch/trix.ts';
@@ -75,8 +75,12 @@ function trixWasm(real: ArrayLike<number>, options: TrixOptions | undefined): Tr
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   if (!optionalInt32(optInTimePeriodArg)) {
@@ -89,16 +93,16 @@ function trixWasm(real: ArrayLike<number>, options: TrixOptions | undefined): Tr
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = trixLookbackPositional(optInTimePeriod);
+  const lookback = trixLookbackPositional(optInTimePeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return trixBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
+    return trixBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 8)) {
     return null;
@@ -112,6 +116,9 @@ function trixWasm(real: ArrayLike<number>, options: TrixOptions | undefined): Tr
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -132,7 +139,7 @@ function trixWasm(real: ArrayLike<number>, options: TrixOptions | undefined): Tr
   return result;
 }
 
-function trixBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, outReal: Float64Array<ArrayBuffer>): TrixResult | null {
+function trixBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, outReal: Float64Array<ArrayBuffer>, core: Core): TrixResult | null {
   const room = outputRoom(first, last, lookback, [real], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -144,7 +151,7 @@ function trixBuffered(first: number, last: number, lo: number, lookback: number,
   if (inReal === null || inReal.length !== n) {
     return fellThrough('input');
   }
-  const range = trixInto(first, last, lo, inReal, optInTimePeriod, outReal, room);
+  const range = trixInto(first, last, lo, inReal, optInTimePeriod, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -159,8 +166,11 @@ function trixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod)) {
     return fellThrough('parameter');
@@ -171,11 +181,11 @@ function trixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = trixLookbackPositional(optInTimePeriod);
+  const lookback = trixLookbackPositional(optInTimePeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -190,15 +200,18 @@ function trixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return trixInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, outReal, room);
+  return trixInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, outReal, room, core);
 }
 
-function trixInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
+function trixInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

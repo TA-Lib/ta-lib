@@ -8,7 +8,7 @@ import { cdltakuriLookbackPositional, cdltakuriOptionsOf } from '../../func/shar
 import type { CdltakuriOptions, CdltakuriResult } from '../../func/shared/cdltakuri.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdltakuri.ts';
 export * from '../../func/batch/cdltakuri.ts';
@@ -87,8 +87,12 @@ function cdltakuriWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const outInteger = o.outInteger;
   const first = startIdx === undefined ? 0 : startIdx;
@@ -96,16 +100,16 @@ function cdltakuriWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = cdltakuriLookbackPositional();
+  const lookback = cdltakuriLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outInteger !== undefined) {
-    return cdltakuriBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outInteger);
+    return cdltakuriBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outInteger, core);
   }
   if (!engineFor((last - lo + 1) * 32 + (last - first + 1) * 4)) {
     return null;
@@ -125,6 +129,9 @@ function cdltakuriWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -151,7 +158,7 @@ function cdltakuriWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number
   return result;
 }
 
-function cdltakuriBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, outInteger: Int32Array<ArrayBuffer>): CdltakuriResult | null {
+function cdltakuriBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, outInteger: Int32Array<ArrayBuffer>, core: Core): CdltakuriResult | null {
   const room = outputRoom(first, last, lookback, [inOpenArg, inHighArg, inLowArg, inCloseArg], [outInteger], [Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -166,7 +173,7 @@ function cdltakuriBuffered(first: number, last: number, lo: number, lookback: nu
   if (inOpen === null || inOpen.length !== n || inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n || inClose === null || inClose.length !== n) {
     return fellThrough('input');
   }
-  const range = cdltakuriInto(first, last, lo, inOpen, inHigh, inLow, inClose, outInteger, room);
+  const range = cdltakuriInto(first, last, lo, inOpen, inHigh, inLow, inClose, outInteger, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
 }
 
@@ -184,8 +191,11 @@ function cdltakuriPositionalWasm(startIdx: number, endIdx: number, inOpen: Array
   if (seriesLength(inHigh) !== n || seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (outInteger === undefined) {
     return fellThrough('buffer');
@@ -193,11 +203,11 @@ function cdltakuriPositionalWasm(startIdx: number, endIdx: number, inOpen: Array
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = cdltakuriLookbackPositional();
+  const lookback = cdltakuriLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -215,10 +225,10 @@ function cdltakuriPositionalWasm(startIdx: number, endIdx: number, inOpen: Array
   if (inOpenF64 === null || inOpenF64.length !== n || inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return cdltakuriInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, outInteger, room);
+  return cdltakuriInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, outInteger, room, core);
 }
 
-function cdltakuriInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outInteger: Int32Array, room: number): OutRange | null {
+function cdltakuriInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outInteger: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inOpenBars = seriesBars(inOpen, lo, len);
@@ -227,6 +237,9 @@ function cdltakuriInto(first: number, last: number, lo: number, inOpen: Float64A
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

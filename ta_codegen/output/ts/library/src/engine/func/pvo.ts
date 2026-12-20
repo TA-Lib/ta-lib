@@ -9,7 +9,7 @@ import type { PvoOptions, PvoResult } from '../../func/shared/pvo.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/pvo.ts';
 export * from '../../func/batch/pvo.ts';
@@ -82,8 +82,12 @@ function pvoWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInFastPeriodArg = o.fastPeriod;
   const optInSlowPeriodArg = o.slowPeriod;
@@ -103,16 +107,16 @@ function pvoWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType);
+  const lookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return pvoBuffered(first, last, lo, lookback, n, inVolumeArg, optInFastPeriod, optInSlowPeriod, optInMAType, outReal);
+    return pvoBuffered(first, last, lo, lookback, n, inVolumeArg, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 8)) {
     return null;
@@ -126,6 +130,9 @@ function pvoWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -146,7 +153,7 @@ function pvoWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   return result;
 }
 
-function pvoBuffered(first: number, last: number, lo: number, lookback: number, n: number, inVolumeArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outReal: Float64Array<ArrayBuffer>): PvoResult | null {
+function pvoBuffered(first: number, last: number, lo: number, lookback: number, n: number, inVolumeArg: ArrayLike<number>, optInFastPeriod: number, optInSlowPeriod: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, outReal: Float64Array<ArrayBuffer>, core: Core): PvoResult | null {
   const room = outputRoom(first, last, lookback, [inVolumeArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -158,7 +165,7 @@ function pvoBuffered(first: number, last: number, lo: number, lookback: number, 
   if (inVolume === null || inVolume.length !== n) {
     return fellThrough('input');
   }
-  const range = pvoInto(first, last, lo, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, room);
+  const range = pvoInto(first, last, lo, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -173,8 +180,11 @@ function pvoPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLike
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInFastPeriod) || !isInt32(optInSlowPeriod) || !isInt32(optInMAType)) {
     return fellThrough('parameter');
@@ -188,11 +198,11 @@ function pvoPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLike
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType);
+  const lookback = pvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -207,15 +217,18 @@ function pvoPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLike
   if (inVolumeF64 === null || inVolumeF64.length !== n) {
     return fellThrough('input');
   }
-  return pvoInto(startIdx, endIdx, lo, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, room);
+  return pvoInto(startIdx, endIdx, lo, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, room, core);
 }
 
-function pvoInto(first: number, last: number, lo: number, inVolume: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInMAType: number, outReal: Float64Array, room: number): OutRange | null {
+function pvoInto(first: number, last: number, lo: number, inVolume: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInMAType: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inVolumeBars = seriesBars(inVolume, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

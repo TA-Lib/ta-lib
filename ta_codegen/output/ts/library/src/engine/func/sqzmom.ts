@@ -8,7 +8,7 @@ import { sqzmomLookbackPositional, sqzmomOptionsOf } from '../../func/shared/sqz
 import type { SqzmomOptions, SqzmomResult } from '../../func/shared/sqzmom.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/sqzmom.ts';
 export * from '../../func/batch/sqzmom.ts';
@@ -92,8 +92,12 @@ function sqzmomWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInBBPeriodArg = o.bbPeriod;
   const optInNbDevArg = o.nbDev;
@@ -117,16 +121,16 @@ function sqzmomWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = sqzmomLookbackPositional(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
+  const lookback = sqzmomLookbackPositional(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outMomentum !== undefined || outSqueeze !== undefined) {
-    return sqzmomBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentum, outSqueeze);
+    return sqzmomBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentum, outSqueeze, core);
   }
   if (!engineFor((last - lo + 1) * 24 + (last - first + 1) * 12)) {
     return null;
@@ -144,6 +148,9 @@ function sqzmomWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 12);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -169,7 +176,7 @@ function sqzmomWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   return result;
 }
 
-function sqzmomBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInBBPeriod: number, optInNbDev: number, optInKCPeriod: number, optInFactorWide: number, optInFactorNormal: number, optInFactorNarrow: number, outMomentum: Float64Array<ArrayBuffer> | undefined, outSqueeze: Int32Array<ArrayBuffer> | undefined): SqzmomResult | null {
+function sqzmomBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInBBPeriod: number, optInNbDev: number, optInKCPeriod: number, optInFactorWide: number, optInFactorNormal: number, optInFactorNarrow: number, outMomentum: Float64Array<ArrayBuffer> | undefined, outSqueeze: Int32Array<ArrayBuffer> | undefined, core: Core): SqzmomResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inCloseArg], [outMomentum, outSqueeze], [Float64Array, Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -185,7 +192,7 @@ function sqzmomBuffered(first: number, last: number, lo: number, lookback: numbe
   }
   const outMomentumBuf = outMomentum ?? new Float64Array(room === 0 ? 1 : room);
   const outSqueezeBuf = outSqueeze ?? new Int32Array(room === 0 ? 1 : room);
-  const range = sqzmomInto(first, last, lo, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentumBuf, outSqueezeBuf, room);
+  const range = sqzmomInto(first, last, lo, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentumBuf, outSqueezeBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outMomentum: outMomentumBuf.subarray(0, range.count), outSqueeze: outSqueezeBuf.subarray(0, range.count) };
 }
 
@@ -203,8 +210,11 @@ function sqzmomPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInBBPeriod) || !isReal(optInNbDev) || !isInt32(optInKCPeriod) || !isReal(optInFactorWide) || !isReal(optInFactorNormal) || !isReal(optInFactorNarrow)) {
     return fellThrough('parameter');
@@ -215,11 +225,11 @@ function sqzmomPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = sqzmomLookbackPositional(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
+  const lookback = sqzmomLookbackPositional(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -236,10 +246,10 @@ function sqzmomPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return sqzmomInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentum, outSqueeze, room);
+  return sqzmomInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentum, outSqueeze, room, core);
 }
 
-function sqzmomInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInBBPeriod: number, optInNbDev: number, optInKCPeriod: number, optInFactorWide: number, optInFactorNormal: number, optInFactorNarrow: number, outMomentum: Float64Array, outSqueeze: Int32Array, room: number): OutRange | null {
+function sqzmomInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInBBPeriod: number, optInNbDev: number, optInKCPeriod: number, optInFactorWide: number, optInFactorNormal: number, optInFactorNarrow: number, outMomentum: Float64Array, outSqueeze: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -247,6 +257,9 @@ function sqzmomInto(first: number, last: number, lo: number, inHigh: Float64Arra
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 12);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

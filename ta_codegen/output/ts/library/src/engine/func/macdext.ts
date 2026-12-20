@@ -9,7 +9,7 @@ import type { MacdextOptions, MacdextResult } from '../../func/shared/macdext.ts
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/macdext.ts';
 export * from '../../func/batch/macdext.ts';
@@ -84,8 +84,12 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInFastPeriodArg = o.fastPeriod;
   const optInFastMATypeArg = o.fastMaType;
@@ -113,16 +117,16 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
+  const lookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outMACD !== undefined || outMACDSignal !== undefined || outMACDHist !== undefined) {
-    return macdextBuffered(first, last, lo, lookback, n, real, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACD, outMACDSignal, outMACDHist);
+    return macdextBuffered(first, last, lo, lookback, n, real, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACD, outMACDSignal, outMACDHist, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 24)) {
     return null;
@@ -136,6 +140,9 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -158,7 +165,7 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   return result;
 }
 
-function macdextBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInFastPeriod: number, optInFastMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSlowPeriod: number, optInSlowMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSignalPeriod: number, optInSignalMAType: MAType | typeof Core.INTEGER_DEFAULT, outMACD: Float64Array<ArrayBuffer> | undefined, outMACDSignal: Float64Array<ArrayBuffer> | undefined, outMACDHist: Float64Array<ArrayBuffer> | undefined): MacdextResult | null {
+function macdextBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInFastPeriod: number, optInFastMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSlowPeriod: number, optInSlowMAType: MAType | typeof Core.INTEGER_DEFAULT, optInSignalPeriod: number, optInSignalMAType: MAType | typeof Core.INTEGER_DEFAULT, outMACD: Float64Array<ArrayBuffer> | undefined, outMACDSignal: Float64Array<ArrayBuffer> | undefined, outMACDHist: Float64Array<ArrayBuffer> | undefined, core: Core): MacdextResult | null {
   const room = outputRoom(first, last, lookback, [real], [outMACD, outMACDSignal, outMACDHist], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -173,7 +180,7 @@ function macdextBuffered(first: number, last: number, lo: number, lookback: numb
   const outMACDBuf = outMACD ?? new Float64Array(room === 0 ? 1 : room);
   const outMACDSignalBuf = outMACDSignal ?? new Float64Array(room === 0 ? 1 : room);
   const outMACDHistBuf = outMACDHist ?? new Float64Array(room === 0 ? 1 : room);
-  const range = macdextInto(first, last, lo, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACDBuf, outMACDSignalBuf, outMACDHistBuf, room);
+  const range = macdextInto(first, last, lo, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACDBuf, outMACDSignalBuf, outMACDHistBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outMacd: outMACDBuf.subarray(0, range.count), outMacdSignal: outMACDSignalBuf.subarray(0, range.count), outMacdHist: outMACDHistBuf.subarray(0, range.count) };
 }
 
@@ -188,8 +195,11 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInFastPeriod) || !isInt32(optInFastMAType) || !isInt32(optInSlowPeriod) || !isInt32(optInSlowMAType) || !isInt32(optInSignalPeriod) || !isInt32(optInSignalMAType)) {
     return fellThrough('parameter');
@@ -203,11 +213,11 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
+  const lookback = macdextLookbackPositional(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
@@ -222,15 +232,18 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return macdextInto(startIdx, endIdx, lo, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACD, outMACDSignal, outMACDHist, room);
+  return macdextInto(startIdx, endIdx, lo, inRealF64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACD, outMACDSignal, outMACDHist, room, core);
 }
 
-function macdextInto(first: number, last: number, lo: number, inReal: Float64Array, optInFastPeriod: number, optInFastMAType: number, optInSlowPeriod: number, optInSlowMAType: number, optInSignalPeriod: number, optInSignalMAType: number, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array, room: number): OutRange | null {
+function macdextInto(first: number, last: number, lo: number, inReal: Float64Array, optInFastPeriod: number, optInFastMAType: number, optInSlowPeriod: number, optInSlowMAType: number, optInSignalPeriod: number, optInSignalMAType: number, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

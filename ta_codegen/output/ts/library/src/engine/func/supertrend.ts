@@ -8,7 +8,7 @@ import { supertrendLookbackPositional, supertrendOptionsOf } from '../../func/sh
 import type { SupertrendOptions, SupertrendResult } from '../../func/shared/supertrend.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/supertrend.ts';
 export * from '../../func/batch/supertrend.ts';
@@ -88,8 +88,12 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInMultiplierArg = o.multiplier;
@@ -105,16 +109,16 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier);
+  const lookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outSupertrend !== undefined || outTrend !== undefined) {
-    return supertrendBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, optInMultiplier, outSupertrend, outTrend);
+    return supertrendBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, optInMultiplier, outSupertrend, outTrend, core);
   }
   if (!engineFor((last - lo + 1) * 24 + (last - first + 1) * 12)) {
     return null;
@@ -132,6 +136,9 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 12);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -157,7 +164,7 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   return result;
 }
 
-function supertrendBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInTimePeriod: number, optInMultiplier: number, outSupertrend: Float64Array<ArrayBuffer> | undefined, outTrend: Int32Array<ArrayBuffer> | undefined): SupertrendResult | null {
+function supertrendBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInTimePeriod: number, optInMultiplier: number, outSupertrend: Float64Array<ArrayBuffer> | undefined, outTrend: Int32Array<ArrayBuffer> | undefined, core: Core): SupertrendResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inCloseArg], [outSupertrend, outTrend], [Float64Array, Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -173,7 +180,7 @@ function supertrendBuffered(first: number, last: number, lo: number, lookback: n
   }
   const outSupertrendBuf = outSupertrend ?? new Float64Array(room === 0 ? 1 : room);
   const outTrendBuf = outTrend ?? new Int32Array(room === 0 ? 1 : room);
-  const range = supertrendInto(first, last, lo, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outSupertrendBuf, outTrendBuf, room);
+  const range = supertrendInto(first, last, lo, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outSupertrendBuf, outTrendBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outSupertrend: outSupertrendBuf.subarray(0, range.count), outTrend: outTrendBuf.subarray(0, range.count) };
 }
 
@@ -191,8 +198,11 @@ function supertrendPositionalWasm(startIdx: number, endIdx: number, inHigh: Arra
   if (seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isReal(optInMultiplier)) {
     return fellThrough('parameter');
@@ -203,11 +213,11 @@ function supertrendPositionalWasm(startIdx: number, endIdx: number, inHigh: Arra
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier);
+  const lookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -224,10 +234,10 @@ function supertrendPositionalWasm(startIdx: number, endIdx: number, inHigh: Arra
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return supertrendInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outSupertrend, outTrend, room);
+  return supertrendInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outSupertrend, outTrend, room, core);
 }
 
-function supertrendInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInMultiplier: number, outSupertrend: Float64Array, outTrend: Int32Array, room: number): OutRange | null {
+function supertrendInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInMultiplier: number, outSupertrend: Float64Array, outTrend: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -235,6 +245,9 @@ function supertrendInto(first: number, last: number, lo: number, inHigh: Float64
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 12);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

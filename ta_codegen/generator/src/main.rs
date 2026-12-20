@@ -832,9 +832,10 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         backends::ts::generate_package_files(all_funcs, &root, &ts_lib);
         backends::ts_abstract::generate(all_funcs, &enums, &ts_lib.join("src/abstract"));
         backends::ts_doc::write_example_tests(all_funcs, &enums, &ts_lib.join("test/gen"));
-        backends::ts_engine::generate(all_funcs, &enums, &root, &ts_lib);
+        let core_readers = backends::ts_engine::core_readers(all_funcs, &enums, &registry, &helper_registry);
+        backends::ts_engine::generate(all_funcs, &enums, &core_readers, &root, &ts_lib);
         backends::ts_engine::generate_function_entries(all_funcs, &ts_lib);
-        backends::ts_engine::generate_parity_test(all_funcs, &enums, &ts_lib.join("test"));
+        backends::ts_engine::generate_parity_test(all_funcs, &enums, &core_readers, &ts_lib.join("test"));
         backends::ts_engine::generate_routing_test(all_funcs, &root, &ts_lib.join("test"));
     }
 

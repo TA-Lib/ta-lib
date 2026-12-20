@@ -8,7 +8,7 @@ import { varLookbackPositional, varOptionsOf } from '../../func/shared/var.ts';
 import type { VarOptions, VarResult } from '../../func/shared/var.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/var.ts';
 export * from '../../func/batch/var.ts';
@@ -76,8 +76,12 @@ function varWasm(real: ArrayLike<number>, options: VarOptions | undefined): VarR
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInNbDevArg = o.nbDev;
@@ -92,7 +96,7 @@ function varWasm(real: ArrayLike<number>, options: VarOptions | undefined): VarR
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = varLookbackPositional(optInTimePeriod, optInNbDev);
+  const lookback = varLookbackPositional(optInTimePeriod, optInNbDev, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
@@ -162,8 +166,11 @@ function varPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isReal(optInNbDev)) {
     return fellThrough('parameter');
@@ -174,7 +181,7 @@ function varPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = varLookbackPositional(optInTimePeriod, optInNbDev);
+  const lookback = varLookbackPositional(optInTimePeriod, optInNbDev, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }

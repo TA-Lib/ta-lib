@@ -8,7 +8,7 @@ import { rviLookbackPositional, rviOptionsOf } from '../../func/shared/rvi.ts';
 import type { RviOptions, RviResult } from '../../func/shared/rvi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/rvi.ts';
 export * from '../../func/batch/rvi.ts';
@@ -76,8 +76,12 @@ function rviWasm(real: ArrayLike<number>, options: RviOptions | undefined): RviR
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTimePeriodArg = o.timePeriod;
   const optInStdDevPeriodArg = o.stdDevPeriod;
@@ -92,16 +96,16 @@ function rviWasm(real: ArrayLike<number>, options: RviOptions | undefined): RviR
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod);
+  const lookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return rviBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInStdDevPeriod, outReal);
+    return rviBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInStdDevPeriod, outReal, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 8)) {
     return null;
@@ -115,6 +119,9 @@ function rviWasm(real: ArrayLike<number>, options: RviOptions | undefined): RviR
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -135,7 +142,7 @@ function rviWasm(real: ArrayLike<number>, options: RviOptions | undefined): RviR
   return result;
 }
 
-function rviBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInStdDevPeriod: number, outReal: Float64Array<ArrayBuffer>): RviResult | null {
+function rviBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInTimePeriod: number, optInStdDevPeriod: number, outReal: Float64Array<ArrayBuffer>, core: Core): RviResult | null {
   const room = outputRoom(first, last, lookback, [real], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -147,7 +154,7 @@ function rviBuffered(first: number, last: number, lo: number, lookback: number, 
   if (inReal === null || inReal.length !== n) {
     return fellThrough('input');
   }
-  const range = rviInto(first, last, lo, inReal, optInTimePeriod, optInStdDevPeriod, outReal, room);
+  const range = rviInto(first, last, lo, inReal, optInTimePeriod, optInStdDevPeriod, outReal, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -162,8 +169,11 @@ function rviPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTimePeriod) || !isInt32(optInStdDevPeriod)) {
     return fellThrough('parameter');
@@ -174,11 +184,11 @@ function rviPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod);
+  const lookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -193,15 +203,18 @@ function rviPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return rviInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInStdDevPeriod, outReal, room);
+  return rviInto(startIdx, endIdx, lo, inRealF64, optInTimePeriod, optInStdDevPeriod, outReal, room, core);
 }
 
-function rviInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInStdDevPeriod: number, outReal: Float64Array, room: number): OutRange | null {
+function rviInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInStdDevPeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 8);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

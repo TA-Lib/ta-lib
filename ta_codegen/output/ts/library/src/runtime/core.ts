@@ -63,6 +63,7 @@ const INDEX_MAX = 100000000;
 const UNSTABLE_AUTO_PREC_4 = 100000004;
 const UNSTABLE_AUTO_PREC_8 = 100000008;
 const FUNC_UNST_COUNT = FuncUnstIds.Count;
+const exact = new WeakSet<object>();
 
 /** One candlestick threshold: `factor` times the average of `rangeType` over `avgPeriod` previous candles. */
 export class CandleSetting {
@@ -261,7 +262,15 @@ export class Core {
     this.unstablePeriods = Object.freeze(Array.from(builder.unstablePeriods));
     this.candleSettings = Object.freeze(builder.candleSettings.slice());
     this.emaVariationSetting = builder.emaVariationSetting;
+    if (new.target === Core) {
+      exact.add(this);
+    }
     Object.freeze(this);
+  }
+
+  /** @internal Whether `value` was made by this constructor, not a subclass's, and not forged. */
+  static isExact(value: unknown): value is Core {
+    return exact.has(value as object);
   }
 
   /** A builder with the defaults of {@link Core.DEFAULT}. */
@@ -312,3 +321,4 @@ export class Core {
   }
 }
 Object.freeze(Core);
+Object.freeze(Core.prototype);

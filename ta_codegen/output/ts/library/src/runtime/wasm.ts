@@ -16,6 +16,7 @@
  */
 
 
+import { EMAVariation } from '../enums.ts';
 import { float64, overlaps } from './checks.ts';
 import { Core } from './core.ts';
 
@@ -120,15 +121,20 @@ export class WasmEngine {
   readonly x: { readonly [name: string]: WasmBatch };
   f64: Float64Array;
   base = 0;
+  /** The `Core` whose settings this instance holds in force. */
+  core: Core = Core.DEFAULT;
   private u32: Uint32Array;
   private buffer: ArrayBuffer;
   private readonly memory: WasmMemory;
   private readonly rangeAt: number;
+  /** Where the module's `settings` export reads the words, as an index into `f64`. */
+  readonly settingsAt: number;
 
-  constructor(x: { readonly [name: string]: WasmBatch }, memory: WasmMemory, rangeAddress: number) {
+  constructor(x: { readonly [name: string]: WasmBatch }, memory: WasmMemory, rangeAddress: number, settingsAddress: number) {
     this.x = x;
     this.memory = memory;
     this.rangeAt = rangeAddress / 4;
+    this.settingsAt = settingsAddress / 8;
     this.buffer = memory.buffer;
     this.f64 = new Float64Array(this.buffer);
     this.u32 = new Uint32Array(this.buffer);
@@ -450,6 +456,8 @@ function adopt(instance: WasmInstance): WasmEngine | null {
     !(memory instanceof WebAssembly.Memory) ||
     typeof x.scratch !== 'function' ||
     typeof x.out_range !== 'function' ||
+    typeof x.settings !== 'function' ||
+    typeof x.settings_words !== 'function' ||
     typeof x.batch_calls !== 'function' ||
     typeof x.fma_probe !== 'function'
   ) {
@@ -461,7 +469,7 @@ function adopt(instance: WasmInstance): WasmEngine | null {
     failure = 'fma';
     return null;
   }
-  live = new WasmEngine(exports, memory, exports.out_range() >>> 0);
+  live = new WasmEngine(exports, memory, exports.out_range() >>> 0, exports.settings_words() >>> 0);
   return live;
 }
 
@@ -491,9 +499,46 @@ export function strictFallThrough(funcName: string, _accepted: unknown): never {
   throw new StrictFallThrough(funcName, lastReason);
 }
 
-/** @internal */
-export function usesDefaultCore(core: Core | undefined): boolean {
-  return core === undefined || core === Core.DEFAULT;
+/**
+ * @internal Whether the engine may answer a call given `core`: omitted, or a
+ * `Core` the `Core` constructor made itself. A subclass may override what
+ * `ta-lib/js` calls on it, and `ta-lib/js` must be the one to answer any
+ * other value.
+ */
+export function engineCore(core: unknown): core is Core | undefined {
+  return core === undefined || core === Core.DEFAULT || Core.isExact(core);
+}
+
+const CANDLE_SLOTS = Core.DEFAULT.candleSettings.length;
+const UNSTABLE_SLOTS = Core.DEFAULT.unstablePeriods.length;
+const CORE_INTS = UNSTABLE_SLOTS + 2 * CANDLE_SLOTS + 1;
+const settingsOf = new WeakMap<Core, Float64Array>();
+
+/** The settings of `core`, laid out as the module's `settings` export reads them. Built once per `Core`: a `Core` is immutable. */
+function coreWords(core: Core): Float64Array {
+  let words = settingsOf.get(core);
+  if (words === undefined) {
+    words = new Float64Array(CANDLE_SLOTS + Math.ceil(CORE_INTS / 2));
+    const ints = new Int32Array(words.buffer);
+    const at = 2 * CANDLE_SLOTS;
+    for (let t = 0; t < CANDLE_SLOTS; t++) {
+      const setting = core.candleSettings[t];
+      words[t] = setting.factor;
+      ints[at + UNSTABLE_SLOTS + t] = setting.rangeType;
+      ints[at + UNSTABLE_SLOTS + CANDLE_SLOTS + t] = setting.avgPeriod;
+    }
+    for (let k = 0; k < UNSTABLE_SLOTS; k++) {
+      ints[at + k] = core.unstablePeriods[k];
+    }
+    ints[at + CORE_INTS - 1] = core.emaVariationSetting;
+    settingsOf.set(core, words);
+  }
+  return words;
+}
+
+/** @internal Whether a call under `core` reads its input from the first element on (rT16). */
+export function seedsFromFirstBar(core: Core): boolean {
+  return core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED;
 }
 
 /** @internal */
@@ -657,6 +702,33 @@ export function wasmFrame(bytes: number): WasmEngine | null {
   }
   engine.refresh();
   return engine;
+}
+
+/**
+ * @internal Puts `core`'s settings, a `core` {@link engineCore} accepts, in
+ * force in `engine`'s instance, its views current as {@link wasmFrame} leaves
+ * them. False once the call fell through: `engine.core` then still names the
+ * settings in force.
+ */
+export function installCore(engine: WasmEngine, core: Core): boolean {
+  let code: number;
+  try {
+    if (core === Core.DEFAULT) {
+      code = engine.x.settings(0);
+    } else {
+      engine.f64.set(coreWords(core), engine.settingsAt);
+      code = engine.x.settings(1);
+    }
+  } catch (e) {
+    trapped(engine, e);
+    return false;
+  }
+  if (code !== 0) {
+    refused(code);
+    return false;
+  }
+  engine.core = core;
+  return true;
 }
 
 /**

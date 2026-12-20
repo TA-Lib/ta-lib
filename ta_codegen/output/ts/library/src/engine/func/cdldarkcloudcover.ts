@@ -8,7 +8,7 @@ import { cdldarkcloudcoverLookbackPositional, cdldarkcloudcoverOptionsOf } from 
 import type { CdldarkcloudcoverOptions, CdldarkcloudcoverResult } from '../../func/shared/cdldarkcloudcover.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdldarkcloudcover.ts';
 export * from '../../func/batch/cdldarkcloudcover.ts';
@@ -88,8 +88,12 @@ function cdldarkcloudcoverWasm(prices: { open: ArrayLike<number>; high: ArrayLik
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInPenetrationArg = o.penetration;
   if (!optionalReal(optInPenetrationArg)) {
@@ -102,16 +106,16 @@ function cdldarkcloudcoverWasm(prices: { open: ArrayLike<number>; high: ArrayLik
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = cdldarkcloudcoverLookbackPositional(optInPenetration);
+  const lookback = cdldarkcloudcoverLookbackPositional(optInPenetration, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outInteger !== undefined) {
-    return cdldarkcloudcoverBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, optInPenetration, outInteger);
+    return cdldarkcloudcoverBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, optInPenetration, outInteger, core);
   }
   if (!engineFor((last - lo + 1) * 32 + (last - first + 1) * 4)) {
     return null;
@@ -131,6 +135,9 @@ function cdldarkcloudcoverWasm(prices: { open: ArrayLike<number>; high: ArrayLik
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -157,7 +164,7 @@ function cdldarkcloudcoverWasm(prices: { open: ArrayLike<number>; high: ArrayLik
   return result;
 }
 
-function cdldarkcloudcoverBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInPenetration: number, outInteger: Int32Array<ArrayBuffer>): CdldarkcloudcoverResult | null {
+function cdldarkcloudcoverBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInPenetration: number, outInteger: Int32Array<ArrayBuffer>, core: Core): CdldarkcloudcoverResult | null {
   const room = outputRoom(first, last, lookback, [inOpenArg, inHighArg, inLowArg, inCloseArg], [outInteger], [Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -172,7 +179,7 @@ function cdldarkcloudcoverBuffered(first: number, last: number, lo: number, look
   if (inOpen === null || inOpen.length !== n || inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n || inClose === null || inClose.length !== n) {
     return fellThrough('input');
   }
-  const range = cdldarkcloudcoverInto(first, last, lo, inOpen, inHigh, inLow, inClose, optInPenetration, outInteger, room);
+  const range = cdldarkcloudcoverInto(first, last, lo, inOpen, inHigh, inLow, inClose, optInPenetration, outInteger, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
 }
 
@@ -190,8 +197,11 @@ function cdldarkcloudcoverPositionalWasm(startIdx: number, endIdx: number, inOpe
   if (seriesLength(inHigh) !== n || seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isReal(optInPenetration)) {
     return fellThrough('parameter');
@@ -202,11 +212,11 @@ function cdldarkcloudcoverPositionalWasm(startIdx: number, endIdx: number, inOpe
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = cdldarkcloudcoverLookbackPositional(optInPenetration);
+  const lookback = cdldarkcloudcoverLookbackPositional(optInPenetration, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -224,10 +234,10 @@ function cdldarkcloudcoverPositionalWasm(startIdx: number, endIdx: number, inOpe
   if (inOpenF64 === null || inOpenF64.length !== n || inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return cdldarkcloudcoverInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, optInPenetration, outInteger, room);
+  return cdldarkcloudcoverInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, optInPenetration, outInteger, room, core);
 }
 
-function cdldarkcloudcoverInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInPenetration: number, outInteger: Int32Array, room: number): OutRange | null {
+function cdldarkcloudcoverInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInPenetration: number, outInteger: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inOpenBars = seriesBars(inOpen, lo, len);
@@ -236,6 +246,9 @@ function cdldarkcloudcoverInto(first: number, last: number, lo: number, inOpen: 
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

@@ -28,6 +28,33 @@ fn func_unst_variant_names(enums: &HashMap<String, EnumDef>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The Rust `fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId>` over
+/// every `FuncUnstId` slot, reserved ones included, in ordinal order.
+#[must_use]
+#[allow(clippy::implicit_hasher)]
+pub fn rust_func_unst_id_from_int(enums: &HashMap<String, EnumDef>) -> String {
+    let mut s = String::from("fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {\n    match id {\n");
+    for (i, name) in func_unst_variant_names(enums).iter().enumerate() {
+        let _ = writeln!(s, "        {i} => Some(FuncUnstId::{name}),");
+    }
+    s.push_str("        _ => None,\n    }\n}\n\n");
+    s
+}
+
+/// The Rust `fn candle_setting_type_from_int(id: i64) -> Option<CandleSettingType>`,
+/// in `TA_CandleSettingType` order. `AllCandleSettings` is pinned at 11, not
+/// one past the last setting: it is a legal restore selector, and
+/// `candle_setting`'s own rejection of it is what the cross-language gate reads.
+#[must_use]
+pub fn rust_candle_setting_type_from_int() -> String {
+    let mut s = String::from("fn candle_setting_type_from_int(id: i64) -> Option<CandleSettingType> {\n    Some(match id {\n");
+    for (i, name) in crate::candle_settings::CANDLE_SETTINGS.iter().enumerate() {
+        let _ = writeln!(s, "        {i} => CandleSettingType::{name},");
+    }
+    s.push_str("        11 => CandleSettingType::AllCandleSettings,\n        _ => return None,\n    })\n}\n\n");
+    s
+}
+
 /// Generate the JSON response key for an output at position `idx` among all outputs.
 ///
 /// Naming convention (matches ta_regtest expectations): the type name, then the
@@ -3766,16 +3793,7 @@ pub fn generate_rust_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     s.push_str("    s\n");
     s.push_str("}\n\n");
 
-    // Helper: FuncUnstId from integer
-    s.push_str("fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {\n");
-    s.push_str("    match id {\n");
-    // Generated from enums.yaml (source of truth), in ordinal order.
-    for (i, name) in func_unst_variant_names(enums).iter().enumerate() {
-        s.push_str(&format!("        {i} => Some(FuncUnstId::{name}),\n"));
-    }
-    s.push_str("        _ => None,\n");
-    s.push_str("    }\n");
-    s.push_str("}\n\n");
+    s.push_str(&rust_func_unst_id_from_int(enums));
 
     // apply_unstable_period — rebuild the immutable `*core` with one function's
     // unstable period changed, going through the public builder API (`Core` has no
@@ -3823,26 +3841,7 @@ pub fn generate_rust_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     s.push_str("    }\n");
     s.push_str("}\n\n");
 
-    // Helper: CandleSettingType from integer, in C TA_CandleSettingType order.
-    // 11 (AllCandleSettings) is included: it is a legal RESTORE selector, and
-    // candle_setting's own rejection of it is what the cross-language gate reads.
-    s.push_str("fn candle_setting_type_from_int(id: i64) -> Option<CandleSettingType> {\n");
-    s.push_str("    Some(match id {\n");
-    s.push_str("        0 => CandleSettingType::BodyLong,\n");
-    s.push_str("        1 => CandleSettingType::BodyVeryLong,\n");
-    s.push_str("        2 => CandleSettingType::BodyShort,\n");
-    s.push_str("        3 => CandleSettingType::BodyDoji,\n");
-    s.push_str("        4 => CandleSettingType::ShadowLong,\n");
-    s.push_str("        5 => CandleSettingType::ShadowVeryLong,\n");
-    s.push_str("        6 => CandleSettingType::ShadowShort,\n");
-    s.push_str("        7 => CandleSettingType::ShadowVeryShort,\n");
-    s.push_str("        8 => CandleSettingType::Near,\n");
-    s.push_str("        9 => CandleSettingType::Far,\n");
-    s.push_str("        10 => CandleSettingType::Equal,\n");
-    s.push_str("        11 => CandleSettingType::AllCandleSettings,\n");
-    s.push_str("        _ => return None,\n");
-    s.push_str("    })\n");
-    s.push_str("}\n\n");
+    s.push_str(&rust_candle_setting_type_from_int());
 
     // apply_candle_setting — the candle counterpart of apply_unstable_period, and
     // for the same reason: `Core` is immutable, so a settings change is a rebuild
@@ -5600,26 +5599,6 @@ if (wasmEngine) {
 
 const UNSUPPORTED_MODE = '{"retCode":0,"timing_ns":0,"unsupported_mode":1}';
 
-// Any setting off its default makes the call's Core non-default, which the
-// default entry never routes.
-function coreIsDefault(c: Core): boolean {
-  const d = Core.DEFAULT;
-  if (c.emaVariation() !== d.emaVariation()) return false;
-  for (let i = 0; i < d.unstablePeriods.length; i++) {
-    if (c.unstablePeriods[i] !== d.unstablePeriods[i]) return false;
-  }
-  for (let i = 0; i < d.candleSettings.length; i++) {
-    const a = c.candleSettings[i];
-    const b = d.candleSettings[i];
-    if (a.settingType !== b.settingType || a.rangeType !== b.rangeType || a.avgPeriod !== b.avgPeriod || !Object.is(a.factor, b.factor)) return false;
-  }
-  return true;
-}
-
-function engineCore(): Core {
-  return coreIsDefault(core) ? Core.DEFAULT : core;
-}
-
 // The calls one correctness request of a function makes are numbered back from
 // the one its reply reports, which is 0: the float leg when the request has one,
 // else the last iteration. In the k-th request of that function (k from 0) call
@@ -5653,13 +5632,12 @@ interface EngineFacts {
   readonly unbound: boolean;
 }
 
-// 'options' under the default Core is a defect unless ta-lib/js rejects the
-// call too. 'buffer' is never expected: this server's buffers are plain,
-// distinct and at least as long as the call needs.
-function expectedFallThrough(reason: string, f: EngineFacts, coreDefault: boolean, rejected: boolean): string | null {
+// 'options' is a defect unless ta-lib/js rejects the call too. 'buffer' and
+// 'core' are never expected: this server's buffers are plain, distinct and at
+// least as long as the call needs, and its Core is one the builder made.
+function expectedFallThrough(reason: string, f: EngineFacts, rejected: boolean): string | null {
   if (!f.exported) return 'no-export';
   if (reason === 'declined' && f.declined) return 'ma-type';
-  if (reason === 'options' && !coreDefault) return 'core';
   if (reason === 'input' && f.lengthsDiffer) return 'lengths';
   if (reason === 'budget' && f.bytes > BUDGET) return 'budget';
   const callShaped = ['options', 'parameter', 'input', 'range', 'rejected', 'declined'];
@@ -5681,15 +5659,13 @@ function engineTallyReset(): void {
 }
 
 function engineBatch<T>(f: EngineFacts, call: (c: Core) => T): T {
-  const coreDefault = coreIsDefault(core);
-  const c = coreDefault ? Core.DEFAULT : core;
   const before = fallThroughCount();
   const entered = moduleCalls();
   let rejected = false;
   tally.calls++;
   tally.exported = f.exported ? 1 : 0;
   try {
-    return call(c);
+    return call(core);
   } catch (e) {
     rejected = e instanceof TALibError;
     throw e;
@@ -5714,7 +5690,7 @@ function engineBatch<T>(f: EngineFacts, call: (c: Core) => T): T {
       }
     } else {
       const reason = fell === 0 ? '' : lastFallThrough();
-      why = expectedFallThrough(reason, f, coreDefault, rejected);
+      why = expectedFallThrough(reason, f, rejected);
       if (why === null) defect = reason === '' ? 'no-fall-through-reason' : reason;
     }
     if (why !== null) {
@@ -5846,7 +5822,7 @@ function absBindOpts(f: FuncInfo, h: ParamHolder, p: Params): void {
 // Binds inputs and outputs too. The output length is capped so a rejected range
 // reaches the library and is answered with its code, never with an allocation.
 function absBind(f: FuncInfo, p: Params, outs: (Float64Array | Int32Array)[]): ParamHolder {
-  const h = f.newCall(wasmEngine ? engineCore() : core);
+  const h = f.newCall(core);
   const n = Math.min(Math.max(int(p, 'endIdx', 0) - int(p, 'startIdx', 0) + 1, 1), MAX_ARRAY_SIZE);
   const skipInput = int(p, 'skipInput', 0);
   const skipOutput = int(p, 'skipOutput', 0);

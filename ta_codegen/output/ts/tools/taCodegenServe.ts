@@ -496,26 +496,6 @@ if (wasmEngine) {
 
 const UNSUPPORTED_MODE = '{"retCode":0,"timing_ns":0,"unsupported_mode":1}';
 
-// Any setting off its default makes the call's Core non-default, which the
-// default entry never routes.
-function coreIsDefault(c: Core): boolean {
-  const d = Core.DEFAULT;
-  if (c.emaVariation() !== d.emaVariation()) return false;
-  for (let i = 0; i < d.unstablePeriods.length; i++) {
-    if (c.unstablePeriods[i] !== d.unstablePeriods[i]) return false;
-  }
-  for (let i = 0; i < d.candleSettings.length; i++) {
-    const a = c.candleSettings[i];
-    const b = d.candleSettings[i];
-    if (a.settingType !== b.settingType || a.rangeType !== b.rangeType || a.avgPeriod !== b.avgPeriod || !Object.is(a.factor, b.factor)) return false;
-  }
-  return true;
-}
-
-function engineCore(): Core {
-  return coreIsDefault(core) ? Core.DEFAULT : core;
-}
-
 // The calls one correctness request of a function makes are numbered back from
 // the one its reply reports, which is 0: the float leg when the request has one,
 // else the last iteration. In the k-th request of that function (k from 0) call
@@ -549,13 +529,12 @@ interface EngineFacts {
   readonly unbound: boolean;
 }
 
-// 'options' under the default Core is a defect unless ta-lib/js rejects the
-// call too. 'buffer' is never expected: this server's buffers are plain,
-// distinct and at least as long as the call needs.
-function expectedFallThrough(reason: string, f: EngineFacts, coreDefault: boolean, rejected: boolean): string | null {
+// 'options' is a defect unless ta-lib/js rejects the call too. 'buffer' and
+// 'core' are never expected: this server's buffers are plain, distinct and at
+// least as long as the call needs, and its Core is one the builder made.
+function expectedFallThrough(reason: string, f: EngineFacts, rejected: boolean): string | null {
   if (!f.exported) return 'no-export';
   if (reason === 'declined' && f.declined) return 'ma-type';
-  if (reason === 'options' && !coreDefault) return 'core';
   if (reason === 'input' && f.lengthsDiffer) return 'lengths';
   if (reason === 'budget' && f.bytes > BUDGET) return 'budget';
   const callShaped = ['options', 'parameter', 'input', 'range', 'rejected', 'declined'];
@@ -577,15 +556,13 @@ function engineTallyReset(): void {
 }
 
 function engineBatch<T>(f: EngineFacts, call: (c: Core) => T): T {
-  const coreDefault = coreIsDefault(core);
-  const c = coreDefault ? Core.DEFAULT : core;
   const before = fallThroughCount();
   const entered = moduleCalls();
   let rejected = false;
   tally.calls++;
   tally.exported = f.exported ? 1 : 0;
   try {
-    return call(c);
+    return call(core);
   } catch (e) {
     rejected = e instanceof TALibError;
     throw e;
@@ -610,7 +587,7 @@ function engineBatch<T>(f: EngineFacts, call: (c: Core) => T): T {
       }
     } else {
       const reason = fell === 0 ? '' : lastFallThrough();
-      why = expectedFallThrough(reason, f, coreDefault, rejected);
+      why = expectedFallThrough(reason, f, rejected);
       if (why === null) defect = reason === '' ? 'no-fall-through-reason' : reason;
     }
     if (why !== null) {
@@ -750,7 +727,7 @@ function absBindOpts(f: FuncInfo, h: ParamHolder, p: Params): void {
 // Binds inputs and outputs too. The output length is capped so a rejected range
 // reaches the library and is answered with its code, never with an allocation.
 function absBind(f: FuncInfo, p: Params, outs: (Float64Array | Int32Array)[]): ParamHolder {
-  const h = f.newCall(wasmEngine ? engineCore() : core);
+  const h = f.newCall(core);
   const n = Math.min(Math.max(int(p, 'endIdx', 0) - int(p, 'startIdx', 0) + 1, 1), MAX_ARRAY_SIZE);
   const skipInput = int(p, 'skipInput', 0);
   const skipOutput = int(p, 'skipOutput', 0);

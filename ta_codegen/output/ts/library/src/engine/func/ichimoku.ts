@@ -8,7 +8,7 @@ import { ichimokuLookbackPositional, ichimokuOptionsOf } from '../../func/shared
 import type { IchimokuOptions, IchimokuResult } from '../../func/shared/ichimoku.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/ichimoku.ts';
 export * from '../../func/batch/ichimoku.ts';
@@ -89,8 +89,12 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInTenkanPeriodArg = o.tenkanPeriod;
   const optInKijunPeriodArg = o.kijunPeriod;
@@ -110,16 +114,16 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
+  const lookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outTenkanSen !== undefined || outKijunSen !== undefined || outSenkouSpanA !== undefined || outSenkouSpanB !== undefined) {
-    return ichimokuBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB);
+    return ichimokuBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, core);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 32)) {
     return null;
@@ -135,6 +139,9 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 32);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -160,7 +167,7 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   return result;
 }
 
-function ichimokuBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInTenkanPeriod: number, optInKijunPeriod: number, optInSenkouBPeriod: number, outTenkanSen: Float64Array<ArrayBuffer> | undefined, outKijunSen: Float64Array<ArrayBuffer> | undefined, outSenkouSpanA: Float64Array<ArrayBuffer> | undefined, outSenkouSpanB: Float64Array<ArrayBuffer> | undefined): IchimokuResult | null {
+function ichimokuBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInTenkanPeriod: number, optInKijunPeriod: number, optInSenkouBPeriod: number, outTenkanSen: Float64Array<ArrayBuffer> | undefined, outKijunSen: Float64Array<ArrayBuffer> | undefined, outSenkouSpanA: Float64Array<ArrayBuffer> | undefined, outSenkouSpanB: Float64Array<ArrayBuffer> | undefined, core: Core): IchimokuResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB], [Float64Array, Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -177,7 +184,7 @@ function ichimokuBuffered(first: number, last: number, lo: number, lookback: num
   const outKijunSenBuf = outKijunSen ?? new Float64Array(room === 0 ? 1 : room);
   const outSenkouSpanABuf = outSenkouSpanA ?? new Float64Array(room === 0 ? 1 : room);
   const outSenkouSpanBBuf = outSenkouSpanB ?? new Float64Array(room === 0 ? 1 : room);
-  const range = ichimokuInto(first, last, lo, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSenBuf, outKijunSenBuf, outSenkouSpanABuf, outSenkouSpanBBuf, room);
+  const range = ichimokuInto(first, last, lo, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSenBuf, outKijunSenBuf, outSenkouSpanABuf, outSenkouSpanBBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outTenkanSen: outTenkanSenBuf.subarray(0, range.count), outKijunSen: outKijunSenBuf.subarray(0, range.count), outSenkouSpanA: outSenkouSpanABuf.subarray(0, range.count), outSenkouSpanB: outSenkouSpanBBuf.subarray(0, range.count) };
 }
 
@@ -195,8 +202,11 @@ function ichimokuPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (seriesLength(inLow) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInTenkanPeriod) || !isInt32(optInKijunPeriod) || !isInt32(optInSenkouBPeriod)) {
     return fellThrough('parameter');
@@ -207,11 +217,11 @@ function ichimokuPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
+  const lookback = ichimokuLookbackPositional(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -227,16 +237,19 @@ function ichimokuPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return ichimokuInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, room);
+  return ichimokuInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, room, core);
 }
 
-function ichimokuInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTenkanPeriod: number, optInKijunPeriod: number, optInSenkouBPeriod: number, outTenkanSen: Float64Array, outKijunSen: Float64Array, outSenkouSpanA: Float64Array, outSenkouSpanB: Float64Array, room: number): OutRange | null {
+function ichimokuInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTenkanPeriod: number, optInKijunPeriod: number, optInSenkouBPeriod: number, outTenkanSen: Float64Array, outKijunSen: Float64Array, outSenkouSpanA: Float64Array, outSenkouSpanB: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 32);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

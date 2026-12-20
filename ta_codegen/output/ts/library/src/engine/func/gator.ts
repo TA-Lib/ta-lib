@@ -8,7 +8,7 @@ import { gatorLookbackPositional, gatorOptionsOf } from '../../func/shared/gator
 import type { GatorOptions, GatorResult } from '../../func/shared/gator.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/gator.ts';
 export * from '../../func/batch/gator.ts';
@@ -90,8 +90,12 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInJawPeriodArg = o.jawPeriod;
   const optInJawShiftArg = o.jawShift;
@@ -115,16 +119,16 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  const lookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outUpper !== undefined || outLower !== undefined) {
-    return gatorBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower);
+    return gatorBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower, core);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 16)) {
     return null;
@@ -140,6 +144,9 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -163,7 +170,7 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   return result;
 }
 
-function gatorBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInJawPeriod: number, optInJawShift: number, optInTeethPeriod: number, optInTeethShift: number, optInLipsPeriod: number, optInLipsShift: number, outUpper: Float64Array<ArrayBuffer> | undefined, outLower: Float64Array<ArrayBuffer> | undefined): GatorResult | null {
+function gatorBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInJawPeriod: number, optInJawShift: number, optInTeethPeriod: number, optInTeethShift: number, optInLipsPeriod: number, optInLipsShift: number, outUpper: Float64Array<ArrayBuffer> | undefined, outLower: Float64Array<ArrayBuffer> | undefined, core: Core): GatorResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outUpper, outLower], [Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -178,7 +185,7 @@ function gatorBuffered(first: number, last: number, lo: number, lookback: number
   }
   const outUpperBuf = outUpper ?? new Float64Array(room === 0 ? 1 : room);
   const outLowerBuf = outLower ?? new Float64Array(room === 0 ? 1 : room);
-  const range = gatorInto(first, last, lo, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpperBuf, outLowerBuf, room);
+  const range = gatorInto(first, last, lo, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpperBuf, outLowerBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outUpper: outUpperBuf.subarray(0, range.count), outLower: outLowerBuf.subarray(0, range.count) };
 }
 
@@ -196,8 +203,11 @@ function gatorPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (seriesLength(inLow) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInJawPeriod) || !isInt32(optInJawShift) || !isInt32(optInTeethPeriod) || !isInt32(optInTeethShift) || !isInt32(optInLipsPeriod) || !isInt32(optInLipsShift)) {
     return fellThrough('parameter');
@@ -208,11 +218,11 @@ function gatorPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  const lookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -228,16 +238,19 @@ function gatorPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return gatorInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower, room);
+  return gatorInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower, room, core);
 }
 
-function gatorInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInJawPeriod: number, optInJawShift: number, optInTeethPeriod: number, optInTeethShift: number, optInLipsPeriod: number, optInLipsShift: number, outUpper: Float64Array, outLower: Float64Array, room: number): OutRange | null {
+function gatorInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInJawPeriod: number, optInJawShift: number, optInTeethPeriod: number, optInTeethShift: number, optInLipsPeriod: number, optInLipsShift: number, outUpper: Float64Array, outLower: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(len * 16 + outLen * 16);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

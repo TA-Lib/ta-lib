@@ -4,6 +4,72 @@
 mod runtime;
 
 use runtime::{answer, entered, enum_param, input, output, refusal, span, CORE, DECLINED};
+use ta_lib::{CandleSettingType, FuncUnstId};
+
+const UNSTABLE_SLOTS: usize = 38;
+const CANDLE_SLOTS: usize = 11;
+
+fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
+    match id {
+        0 => Some(FuncUnstId::ADX),
+        1 => Some(FuncUnstId::UNUSED_1),
+        2 => Some(FuncUnstId::ATR),
+        3 => Some(FuncUnstId::CMO),
+        4 => Some(FuncUnstId::DX),
+        5 => Some(FuncUnstId::EMA),
+        6 => Some(FuncUnstId::HT_DCPERIOD),
+        7 => Some(FuncUnstId::HT_DCPHASE),
+        8 => Some(FuncUnstId::HT_PHASOR),
+        9 => Some(FuncUnstId::HT_SINE),
+        10 => Some(FuncUnstId::HT_TRENDLINE),
+        11 => Some(FuncUnstId::HT_TRENDMODE),
+        12 => Some(FuncUnstId::UNUSED_12),
+        13 => Some(FuncUnstId::KAMA),
+        14 => Some(FuncUnstId::MAMA),
+        15 => Some(FuncUnstId::UNUSED_15),
+        16 => Some(FuncUnstId::MINUS_DI),
+        17 => Some(FuncUnstId::MINUS_DM),
+        18 => Some(FuncUnstId::NATR),
+        19 => Some(FuncUnstId::PLUS_DI),
+        20 => Some(FuncUnstId::PLUS_DM),
+        21 => Some(FuncUnstId::RSI),
+        22 => Some(FuncUnstId::UNUSED_22),
+        23 => Some(FuncUnstId::T3),
+        24 => Some(FuncUnstId::RMA),
+        25 => Some(FuncUnstId::HA),
+        26 => Some(FuncUnstId::RVI),
+        27 => Some(FuncUnstId::FRAMA),
+        28 => Some(FuncUnstId::MCGD),
+        29 => Some(FuncUnstId::VIDYA),
+        30 => Some(FuncUnstId::STC),
+        31 => Some(FuncUnstId::SWAK_GAUSS),
+        32 => Some(FuncUnstId::SWAK_BUTTER),
+        33 => Some(FuncUnstId::SWAK_HP),
+        34 => Some(FuncUnstId::SWAK_2PHP),
+        35 => Some(FuncUnstId::SWAK_BP),
+        36 => Some(FuncUnstId::FISHER),
+        37 => Some(FuncUnstId::SSF),
+        _ => None,
+    }
+}
+
+fn candle_setting_type_from_int(id: i64) -> Option<CandleSettingType> {
+    Some(match id {
+        0 => CandleSettingType::BodyLong,
+        1 => CandleSettingType::BodyVeryLong,
+        2 => CandleSettingType::BodyShort,
+        3 => CandleSettingType::BodyDoji,
+        4 => CandleSettingType::ShadowLong,
+        5 => CandleSettingType::ShadowVeryLong,
+        6 => CandleSettingType::ShadowShort,
+        7 => CandleSettingType::ShadowVeryShort,
+        8 => CandleSettingType::Near,
+        9 => CandleSettingType::Far,
+        10 => CandleSettingType::Equal,
+        11 => CandleSettingType::AllCandleSettings,
+        _ => return None,
+    })
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn ac_batch(

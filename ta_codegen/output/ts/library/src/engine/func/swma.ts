@@ -8,7 +8,7 @@ import { swmaLookbackPositional, swmaOptionsOf } from '../../func/shared/swma.ts
 import type { SwmaOptions, SwmaResult } from '../../func/shared/swma.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/swma.ts';
 export * from '../../func/batch/swma.ts';
@@ -73,8 +73,12 @@ function swmaWasm(real: ArrayLike<number>, options: SwmaOptions | undefined): Sw
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const outReal = o.outReal;
   const first = startIdx === undefined ? 0 : startIdx;
@@ -82,7 +86,7 @@ function swmaWasm(real: ArrayLike<number>, options: SwmaOptions | undefined): Sw
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = swmaLookbackPositional();
+  const lookback = swmaLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
@@ -146,8 +150,11 @@ function swmaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (outReal === undefined) {
     return fellThrough('buffer');
@@ -155,7 +162,7 @@ function swmaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = swmaLookbackPositional();
+  const lookback = swmaLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }

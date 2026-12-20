@@ -8,7 +8,7 @@ import { addLookbackPositional, addOptionsOf } from '../../func/shared/add.ts';
 import type { AddOptions, AddResult } from '../../func/shared/add.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/add.ts';
 export * from '../../func/batch/add.ts';
@@ -79,8 +79,12 @@ function addWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Ad
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const outReal = o.outReal;
   const first = startIdx === undefined ? 0 : startIdx;
@@ -88,7 +92,7 @@ function addWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Ad
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = addLookbackPositional();
+  const lookback = addLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
@@ -166,8 +170,11 @@ function addPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
   if (seriesLength(inReal1) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (outReal === undefined) {
     return fellThrough('buffer');
@@ -175,7 +182,7 @@ function addPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = addLookbackPositional();
+  const lookback = addLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }

@@ -377,11 +377,13 @@ work while it is the last statement of `sweep_run_variant`.
 `tswasm` is the TypeScript server started with `--engine=wasm`, with the engine
 forced: its batch correctness calls go through the default entry's options form,
 and its abstract block through the routed `ta-lib/abstract`, whose holder calls
-each function's routed `<n>Positional`. The plain `ts` server answers the
-abstract calls from `ta-lib/js/abstract` and never loads the engine. `tswasm`
-runs in `--codegen` (abstract block included) and `--xlang-hash`; the stream
-legs and `server_verify` leave it out because what they reach is the `./js` code
-`ts` already drives, and a `"timed":1` request answers `unsupported_mode`.
+each function's routed `<n>Positional`. Every call passes the server's own
+`Core`, so a request under changed settings runs in WASM like any other. The
+plain `ts` server answers the abstract calls from `ta-lib/js/abstract` and never
+loads the engine. `tswasm` runs in `--codegen` (abstract block included) and
+`--xlang-hash`; the stream legs and `server_verify` leave it out because what
+they reach is the `./js` code `ts` already drives, and a `"timed":1` request
+answers `unsupported_mode`.
 
 **Buffered share.** The calls one correctness request of a function makes are
 numbered back from the one its reply reports, which is 0 (the float leg when

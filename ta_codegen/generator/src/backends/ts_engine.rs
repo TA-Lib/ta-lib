@@ -9,10 +9,24 @@ use super::rust_phantom_io::{leg_kind, vectors, VectorSpelling as _};
 use super::ts::{self, api_input_sig, Part, api_inputs, buffer_key, module_stem, param_key, result_key, ts_license, ts_names};
 use super::ts_phantom_io::TsSpelling;
 use super::wasm;
+use crate::helper_registry::HelperRegistry;
 use crate::ir::{EnumDef, FuncDef, OptInput, ParamType};
+use crate::registry::Registry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::Path;
+
+/// The [`wasm::exported`] functions whose TypeScript `<n>Impl` reads its
+/// `core`: exactly their fronts install the call's settings in the module.
+#[must_use]
+#[allow(clippy::implicit_hasher)]
+pub fn core_readers(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> BTreeSet<String> {
+    wasm::exported(funcs)
+        .into_iter()
+        .filter(|f| ts::impl_reads_core(f, &ts::generate_module(f, enums, registry, helpers)))
+        .map(|f| f.name.clone())
+        .collect()
+}
 
 /// The routing table's file under `ta_codegen/input/`.
 pub const ROUTING_FILE: &str = "wasm_routing.yaml";
@@ -116,10 +130,10 @@ fn plus(base: &str, terms: &[(u32, &str)]) -> String {
     s
 }
 
-/// The lookback `./js` computes for the call's parameters, over the locals
-/// that hold them with every omitted one as its sentinel.
+/// The lookback `./js` computes for the call's parameters and core, over the
+/// locals that hold them with every omitted parameter as its sentinel.
 fn lookback_call(func: &FuncDef) -> String {
-    let args: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
+    let args: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).chain(["core"]).collect();
     format!("{}({})", ts_names(&func.name).lookback_positional, args.join(", "))
 }
 
@@ -130,13 +144,15 @@ fn room_call(func: &FuncDef, first: &str, last: &str, outs: &[String], inputs: &
     format!("outputRoom({first}, {last}, lookback, [{}], [{}], [{}])", inputs.join(", "), outs.join(", "), types.join(", "))
 }
 
-/// `lookback` and `lo`, the first bar the range reads (rL1), then the table's
-/// test on the bars `lo` through `last`, the ones the call copies: an entry's
-/// counts are of whole-series calls, which copy every bar.
-fn copy_start(func: &FuncDef, first: &str, last: &str, route: Option<Route>) -> String {
+/// `lookback` and `lo`, the first bar the range reads (rL1, and rT16 for a
+/// function that may read the EMA variation), then the table's test on the
+/// bars `lo` through `last`, the ones the call copies: an entry's counts are
+/// of whole-series calls, which copy every bar.
+fn copy_start(func: &FuncDef, first: &str, last: &str, route: Option<Route>, reads_core: bool) -> String {
+    let seeded = if reads_core { "seedsFromFirstBar(core) ? 0 : " } else { "" };
     let mut s = format!(
         "  const lookback = {};\n  if (lookback < 0) {{\n    return fellThrough('parameter');\n  }}\n  \
-         const lo = ({first} > lookback ? {first} : lookback) - lookback;\n",
+         const lo = {seeded}({first} > lookback ? {first} : lookback) - lookback;\n",
         lookback_call(func)
     );
     if let Some(route) = route {
@@ -200,6 +216,9 @@ fn engine_for(func: &FuncDef, in_len: &str, out_len: &str) -> String {
     format!("  if (!engineFor({})) {{\n    return null;\n  }}\n", frame_size(func, in_len, out_len))
 }
 
+/// The check every front makes on `core`.
+const CORE_CHECK: &str = "  if (!engineCore(core)) {\n    return fellThrough('core');\n  }\n";
+
 /// Each `(local, series)` converted as `./js` converts it, then refused together.
 fn conversions(pairs: &[(String, String)]) -> String {
     let mut s = String::new();
@@ -218,7 +237,7 @@ fn conversions(pairs: &[(String, String)]) -> String {
 /// # Panics
 /// On a `bar_index` output that is not an integer.
 #[allow(clippy::cast_possible_truncation)]
-fn frame_call(func: &FuncDef) -> String {
+fn frame_call(func: &FuncDef, reads_core: bool) -> String {
     // Nothing from `wasmFrame` on may run caller code: a `valueOf` that calls a
     // routed function back takes the same scratch and may grow linear memory,
     // detaching the views `wasmFrame` derived.
@@ -229,7 +248,12 @@ fn frame_call(func: &FuncDef) -> String {
     for i in &func.inputs {
         let _ = writeln!(c, "  const {0}Bars = seriesBars({0}, lo, len);", i.name);
     }
-    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}\n  const at = w.base;", frame_size(func, "len", "outLen"));
+    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}", frame_size(func, "len", "outLen"));
+    // `core` must not be `undefined` here, or every default-settings call installs the defaults.
+    if reads_core {
+        c.push_str("  if (core !== w.core && !installCore(w, core)) {\n    return null;\n  }\n");
+    }
+    c.push_str("  const at = w.base;\n");
     for (k, i) in func.inputs.iter().enumerate() {
         let at = plus("at", &[(8 * k as u32, "len")]);
         let _ = writeln!(c, "  const {}At = {at};\n  w.f64.set({0}Bars, {0}At / 8);", i.name);
@@ -304,7 +328,7 @@ fn wrapper(f: &Front, name: &str, tabled: bool) -> String {
 /// in new arrays itself; `<n>Into` copies into the caller's buffers.
 #[allow(clippy::implicit_hasher, clippy::too_many_lines)]
 #[must_use]
-pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, route: Option<Route>) -> String {
+pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, route: Option<Route>, reads_core: bool) -> String {
     let names = ts_names(&func.name);
     let stem = module_stem(func);
     let js_fn = format!("{stem}Js");
@@ -368,9 +392,9 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
         names.options_type, names.options_of, func.name
     );
     b.push_str("  const startIdx = o.startIdx;\n  const endIdx = o.endIdx;\n");
-    b.push_str(
-        "  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {\n    return fellThrough('options');\n  }\n",
-    );
+    b.push_str("  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {\n    return fellThrough('options');\n  }\n");
+    b.push_str(if reads_core { "  const core = o.core === undefined ? Core.DEFAULT : o.core;\n" } else { "  const core = o.core;\n" });
+    b.push_str(CORE_CHECK);
     for opt in &func.optional_inputs {
         let _ = writeln!(b, "  const {}Arg = o.{};", opt.name, param_key(&opt.name));
     }
@@ -386,17 +410,18 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
         "  const first = startIdx === undefined ? 0 : startIdx;\n  const last = endIdx === undefined ? n - 1 : endIdx;\n  \
          if (first < 0 || last < first || last >= n) {\n    return fellThrough('range');\n  }\n",
     );
-    b.push_str(&copy_start(func, "first", "last", route));
+    b.push_str(&copy_start(func, "first", "last", route, reads_core));
     let given: Vec<String> = out_names.iter().map(|o| format!("{o} !== undefined")).collect();
+    let core_arg: &[&str] = if reads_core { &["core"] } else { &[] };
     let _ = writeln!(
         b,
         "  if ({}) {{\n    return {buffered_fn}({});\n  }}",
         given.join(" || "),
-        args(&["first", "last", "lo", "lookback", "n"], &raw, &out_names, &[])
+        args(&["first", "last", "lo", "lookback", "n"], &raw, &out_names, core_arg)
     );
     b.push_str(&engine_for(func, "(last - lo + 1)", "(last - first + 1)"));
     b.push_str(&conversions(&converted("", &raw)));
-    b.push_str(&frame_call(func));
+    b.push_str(&frame_call(func, reads_core));
     let made: Vec<String> = func
         .outputs
         .iter()
@@ -419,7 +444,8 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     } else {
         out_names.clone()
     };
-    let _ = writeln!(bf, "  const range = {into_fn}({});", args(&["first", "last", "lo"], &inputs, &filled, &["room"]));
+    let room_core: &[&str] = if reads_core { &["room", "core"] } else { &["room"] };
+    let _ = writeln!(bf, "  const range = {into_fn}({});", args(&["first", "last", "lo"], &inputs, &filled, room_core));
     let views: Vec<String> =
         func.outputs.iter().zip(&filled).map(|(o, f)| format!("{}: {f}.subarray(0, range.count)", result_key(func, o))).collect();
     let _ = writeln!(bf, "  return range === null ? null : {{ begIdx: range.begIdx, {} }};", views.join(", "));
@@ -430,21 +456,22 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     p.push_str(route_check(route));
     p.push_str(engine_down);
     p.push_str(&same_lengths(&inputs[1..]));
-    p.push_str("  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {\n    return fellThrough('options');\n  }\n");
+    p.push_str("  if (!isInt32(startIdx) || !isInt32(endIdx)) {\n    return fellThrough('options');\n  }\n");
+    p.push_str(CORE_CHECK);
     p.push_str(&param_check(func, |o| format!("{}({})", if is_real(&o.param_type) { "isReal" } else { "isInt32" }, o.name)));
     p.push_str(&declined);
     let absent: Vec<String> = out_names.iter().map(|o| format!("{o} === undefined")).collect();
     let _ = writeln!(p, "  if ({}) {{\n    return fellThrough('buffer');\n  }}", absent.join(" || "));
     p.push_str("  if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {\n    return fellThrough('range');\n  }\n");
-    p.push_str(&copy_start(func, "startIdx", "endIdx", route));
+    p.push_str(&copy_start(func, "startIdx", "endIdx", route, reads_core));
     let _ = write!(p, "  const room = {};\n{room_fail}", room_call(func, "startIdx", "endIdx", &out_names, &inputs));
     p.push_str(&engine_for(func, "(endIdx - lo + 1)", "(endIdx - startIdx + 1)"));
     p.push_str(&conversions(&converted("F64", &inputs)));
     let f64s: Vec<String> = inputs.iter().map(|i| format!("{i}F64")).collect();
-    let _ = writeln!(p, "  return {into_fn}({});", args(&["startIdx", "endIdx", "lo"], &f64s, &out_names, &["room"]));
+    let _ = writeln!(p, "  return {into_fn}({});", args(&["startIdx", "endIdx", "lo"], &f64s, &out_names, room_core));
 
     // Into the caller's buffers: every output is copied before any view of one is built.
-    let mut it = frame_call(func);
+    let mut it = frame_call(func, reads_core);
     it.push_str("  if (count > room) {\n    return fellThrough('overrun');\n  }\n  const begIdx = w.begIdx() + lo;\n");
     for o in &func.outputs {
         let _ = writeln!(it, "  w.{}({1}At, count, {1});", if is_real(&o.param_type) { "realsInto" } else { "intsInto" }, o.name);
@@ -470,18 +497,27 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     buffered_sig.extend(raw.iter().map(|r| format!("{r}: ArrayLike<number>")));
     buffered_sig.extend(positional_sig[2 + inputs.len()..2 + inputs.len() + params.len()].iter().cloned());
     buffered_sig.extend(func.outputs.iter().map(|o| format!("{}: {}{}", o.name, public_type(o), if multi { " | undefined" } else { "" })));
+    if reads_core {
+        buffered_sig.push("core: Core".into());
+    }
     let mut into_sig: Vec<String> = head_sig.to_vec();
     into_sig.extend(inputs.iter().map(|i| format!("{i}: Float64Array")));
     into_sig.extend(param_sig.iter().cloned());
     into_sig.extend(func.outputs.iter().map(|o| format!("{}: {}", o.name, ts::array_ts_type(&o.param_type))));
     into_sig.push("room: number".into());
+    if reads_core {
+        into_sig.push("core: Core".into());
+    }
 
     let mut imports = vec![
-        "engineDown", "engineFor", "engineRoute", "fellThrough", "isInt32", "optionalInt32", "outputRoom", "refused", "routedSeries",
-        "seriesBars", "seriesLength", "strictFallThrough", "trapped", "usesDefaultCore", "wasmFrame",
+        "engineDown", "engineFor", "engineRoute", "fellThrough", "isInt32", "optionalInt32", "outputRoom", "refused",
+        "routedSeries", "seriesBars", "seriesLength", "strictFallThrough", "trapped", "wasmFrame", "engineCore",
     ];
     if has_real {
         imports.extend(["isReal", "optionalReal"]);
+    }
+    if reads_core {
+        imports.extend(["installCore", "seedsFromFirstBar"]);
     }
     imports.sort_unstable();
     let mut enum_types: Vec<&str> = func
@@ -666,7 +702,7 @@ pub fn generate_function_entries(funcs: &[FuncDef], lib: &Path) {
 /// # Panics
 /// When the routing table is invalid or an output path cannot be written.
 #[allow(clippy::implicit_hasher)]
-pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, root: &Path, lib: &Path) {
+pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, core_readers: &BTreeSet<String>, root: &Path, lib: &Path) {
     let table = load_routing(&root.join("ta_codegen/input").join(ROUTING_FILE), funcs);
     let dir = lib.join("src/engine");
     let func_dir = dir.join("func");
@@ -674,7 +710,7 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, root: &Path
     let mut written = BTreeSet::new();
     for f in routed(funcs) {
         let name = format!("{}.ts", module_stem(f));
-        crate::emit::write_if_changed(func_dir.join(&name), render_routed(f, funcs, enums, table.get(&f.name).copied())).unwrap();
+        crate::emit::write_if_changed(func_dir.join(&name), render_routed(f, funcs, enums, table.get(&f.name).copied(), core_readers.contains(&f.name))).unwrap();
         written.insert(name);
     }
     for entry in std::fs::read_dir(&func_dir).unwrap().flatten() {
@@ -806,19 +842,34 @@ fn row_head(f: &FuncDef) -> String {
 }
 
 /// `test/engineParity.test.ts`.
+///
+/// # Panics
+/// When `enums` has no `FuncUnstId`.
 #[allow(clippy::implicit_hasher)]
 #[must_use]
-pub fn render_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
+pub fn render_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, core_readers: &BTreeSet<String>) -> String {
     let mut sorted = routed(funcs);
     sorted.sort_by_key(|f| module_stem(f));
     let mut o = String::from(super::ta_abstract_c::LICENSE);
     o.push_str("\n/* Generated by ta_codegen \u{2014} do not edit. */\n\n");
     o.push_str(PARITY_HEAD);
+    let unstable = enums.get("FuncUnstId").expect("enums.yaml defines FuncUnstId").variants.len();
+    let _ = write!(
+        o,
+        "\nconst UNSTABLE_SLOTS = {unstable};\nconst CANDLE_SLOTS = {};\n",
+        crate::candle_settings::CANDLE_SETTINGS.len()
+    );
     o.push_str("\nconst ROWS: Row[] = [\n");
     for f in &sorted {
         let declined: Vec<Vec<String>> = f.optional_inputs.iter().map(|p| declined_spellings(p, funcs, enums)).collect();
         let (per_in, per_out) = frame_bytes(f);
-        let _ = writeln!(o, "  {{\n    {},\n    bufs: {}, frame: [{per_in}, {per_out}],", row_head(f), bufs_row(f));
+        let _ = writeln!(
+            o,
+            "  {{\n    {},\n    bufs: {}, frame: [{per_in}, {per_out}], core: {},",
+            row_head(f),
+            bufs_row(f),
+            core_readers.contains(&f.name)
+        );
         let params: Vec<String> = f.optional_inputs.iter().map(|p| param_row(p, funcs, enums)).collect();
         if params.is_empty() {
             o.push_str("    params: [],\n");
@@ -844,9 +895,14 @@ pub fn render_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -
 
 /// Write `test/engineParity.test.ts` under `test_dir`.
 #[allow(clippy::implicit_hasher)]
-pub fn generate_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, test_dir: &Path) {
+pub fn generate_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, core_readers: &BTreeSet<String>, test_dir: &Path) {
     std::fs::create_dir_all(test_dir).unwrap();
-    super::write_if_changed(&test_dir.join("engineParity.test.ts"), &render_parity_test(funcs, enums), "engineParity.test.ts", routed(funcs).len());
+    super::write_if_changed(
+        &test_dir.join("engineParity.test.ts"),
+        &render_parity_test(funcs, enums, core_readers),
+        "engineParity.test.ts",
+        routed(funcs).len(),
+    );
 }
 
 fn routing_row(f: &FuncDef, route: Route) -> String {
@@ -1068,7 +1124,7 @@ import { test } from 'node:test';
 
 import * as routed from 'ta-lib';
 import * as js from 'ta-lib/js';
-import { Core, MAType, TALibError } from 'ta-lib/js';
+import { CandleSettingType, Core, CoreBuilder, EMAVariation, FuncUnstId, MAType, RangeType, TALibError } from 'ta-lib/js';
 import * as routedAbstract from 'ta-lib/abstract';
 import * as jsAbstract from 'ta-lib/js/abstract';
 import { hooks } from './engineHooks.ts';
@@ -1079,7 +1135,7 @@ type Data = { open: Float64Array; high: Float64Array; low: Float64Array; close: 
 type Param = { key: string; kind: 'int' | 'real' | 'enum'; dflt: number; min: number; max: number; members: number[] };
 type Row = {
   name: string; fn: string; pos: string; lookback: string; stem: string; args: (d: Data) => unknown[]; legs: (d: Data) => unknown[]; outs: string[];
-  bufs: string[]; frame: [number, number]; params: Param[]; vectors: (string | number)[][];
+  bufs: string[]; frame: [number, number]; core: boolean; params: Param[]; vectors: (string | number)[][];
 };
 type Range = { begIdx: number; count: number };
 ";
@@ -1179,141 +1235,215 @@ function sameBuffers(a: Arr[], b: Arr[], where: string): void {
   b.forEach((y, k) => assert.ok(bytes(a[k]).equals(bytes(y)), `${where}: buffer ${k} bits differ`));
 }
 
+type Span = { startIdx?: number; endIdx?: number };
+type Tally = { rejected: number; compared: number };
+
+const RANGES: Span[] = [
+  {}, { startIdx: 37, endIdx: N - 11 }, { startIdx: 0, endIdx: 0 }, { startIdx: 3, endIdx: 120 }, { startIdx: N - 2, endIdx: N - 2 }, { startIdx: N - 1 },
+];
+
+type Configured = { kind: 'unstable period' | 'Auto level' | 'candle setting' | 'EMA variation'; label: string; core: Core };
+
+/** Every unstable-period slot and every candle setting moved off its default, each to a value its neighbours do not take, and the EMA variation. */
+function configuredCores(): Configured[] {
+  const fixed = new CoreBuilder();
+  const auto = [new CoreBuilder(), new CoreBuilder()];
+  for (let k = 0; k < UNSTABLE_SLOTS; k++) {
+    fixed.unstablePeriod(k as FuncUnstId, (k % 7) + 1);
+    auto.forEach((b, j) => b.unstablePeriod(k as FuncUnstId, (k + j) % 2 === 0 ? Core.UNSTABLE_AUTO_PREC_4 : Core.UNSTABLE_AUTO_PREC_8));
+  }
+  const candles = new CoreBuilder();
+  for (let t = 0; t < CANDLE_SLOTS; t++) {
+    const type = t as Exclude<CandleSettingType, typeof CandleSettingType.ALL_CANDLE_SETTINGS>;
+    const d = Core.DEFAULT.candleSetting(type);
+    candles.candleSetting(type, ((d.rangeType + 1 + (t % 2)) % 3) as RangeType, d.avgPeriod + 1 + (t % 4), d.factor * 1.5 + 0.01 * (t + 1));
+  }
+  return [
+    { kind: 'unstable period', label: 'unstable periods 1 to 7', core: fixed.build() },
+    { kind: 'Auto level', label: 'Auto levels 4, 8, ...', core: auto[0].build() },
+    { kind: 'Auto level', label: 'Auto levels 8, 4, ...', core: auto[1].build() },
+    { kind: 'candle setting', label: 'every candle setting moved', core: candles.build() },
+    { kind: 'EMA variation', label: 'FIRST_BAR_SEED', core: new CoreBuilder().emaVariation(EMAVariation.FIRST_BAR_SEED).build() },
+  ];
+}
+
+/** Both entries' answers to one call, or `null` once ta-lib/js rejected it and ta-lib rejected it alike. */
+function attempt(tally: Tally, where: string, f: Fn, g: Fn, mine: unknown[], theirs: unknown[]): [Record<string, unknown>, Record<string, unknown>] | null {
+  const want = outcome(g, theirs);
+  const entered = hooks.moduleCalls();
+  const got = outcome(f, mine);
+  const ran = hooks.moduleCalls() - entered;
+  if (want.error !== undefined) {
+    assert.ok(want.error instanceof TALibError, `${where}: ta-lib/js threw ${String(want.error)}`);
+    assert.ok(got.error instanceof TALibError, `${where}: ta-lib threw ${String(got.error)}, ta-lib/js ${want.error.code}`);
+    assert.equal(got.error.code, want.error.code, where);
+    assert.equal(got.error.message, want.error.message, where);
+    const reason = hooks.lastFallThrough();
+    assert.ok(CALL_SHAPED.includes(reason), `${where}: fell through as '${reason}', which no rejected call explains`);
+    tally.rejected++;
+    return null;
+  }
+  assert.equal(got.error, undefined, `${where}: ${String(got.error)}`);
+  assert.equal(ran, 1, `${where}: the module counted ${ran} batch calls, not one`);
+  tally.compared++;
+  return [got.value as Record<string, unknown>, want.value as Record<string, unknown>];
+}
+
+/** One parameter set over one range, under `core` when given, in the options form with and without buffers and in the positional form; the options call's answer, or `null` when both entries rejected it. */
+function everyForm(tally: Tally, row: Row, values: (string | number)[], range: Span, core: Core | undefined, where: string): Record<string, unknown> | null {
+  const f = (routed as unknown as Record<string, Fn>)[row.fn];
+  const g = (js as unknown as Record<string, Fn>)[row.fn];
+  const m = MODULES.get(row.stem)!;
+  const options: Record<string, unknown> = core === undefined ? {} : { core };
+  row.params.forEach((p, i) => {
+    options[p.key] = values[i];
+  });
+  const params = row.params.map((p, i) => values[i] ?? (p.kind === 'real' ? Core.REAL_DEFAULT : Core.INTEGER_DEFAULT));
+  const args = [...row.args(DATA), { ...options, ...range }];
+  const plain = attempt(tally, where, f, g, args, args);
+  if (plain !== null) sameResult(plain[0], plain[1], where);
+
+  const mine = blank(row.outs, N);
+  const theirs = blank(row.outs, N);
+  const given = (bs: Arr[]): unknown[] => [...row.args(DATA), { ...options, ...range, ...Object.fromEntries(row.bufs.map((key, i) => [key, bs[i]])) }];
+  const buffered = attempt(tally, `${where} into buffers`, f, g, given(mine), given(theirs));
+  if (buffered !== null) {
+    sameResult(buffered[0], buffered[1], `${where} into buffers`);
+    Object.keys(buffered[1]).filter((x) => x !== 'begIdx').forEach((key, k) => {
+      const x = buffered[0][key] as Arr;
+      const y = buffered[1][key] as Arr;
+      assert.equal(x.buffer, mine[k].buffer, `${where} into buffers: ${key} is not a view of the caller's buffer`);
+      assert.equal(x.byteOffset - mine[k].byteOffset, y.byteOffset - theirs[k].byteOffset, `${where} into buffers: ${key} offset`);
+    });
+  }
+  sameBuffers(mine, theirs, `${where} into buffers`);
+
+  const s = range.startIdx ?? 0;
+  const e = range.endIdx ?? N - 1;
+  const pm = blank(row.outs, N);
+  const pt = blank(row.outs, N);
+  const legs = row.legs(DATA);
+  const tail = core === undefined ? [] : [core];
+  const positional = attempt(tally, `${where} positional`, m.routed[row.pos], m.js[row.pos], [s, e, ...legs, ...params, ...pm, ...tail], [s, e, ...legs, ...params, ...pt, ...tail]);
+  if (positional !== null) {
+    const x = positional[0] as unknown as Range;
+    const y = positional[1] as unknown as Range;
+    assert.equal(x.constructor, y.constructor, `${where} positional: result type`);
+    assert.deepEqual([x.begIdx, x.count], [y.begIdx, y.count], `${where} positional`);
+  }
+  sameBuffers(pm, pt, `${where} positional`);
+  return plain === null ? null : plain[0];
+}
+
+function sameBits(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return a.begIdx === b.begIdx && Object.keys(b).every((key) => key === 'begIdx' || bytes(a[key] as Arr).equals(bytes(b[key] as Arr)));
+}
+
 test('every routed function answers in WASM with the bits of ta-lib/js, in strict mode, in every call form', () => {
   hooks.setEngineMode('strict');
   hooks.resetFallThroughs();
   const rnd = rng(7);
-  let rejected = 0;
-  let compared = 0;
-  /** Both entries' answers to one call, or `null` once ta-lib/js rejected it and ta-lib rejected it alike. */
-  const attempt = (where: string, f: Fn, g: Fn, mine: unknown[], theirs: unknown[]): [Record<string, unknown>, Record<string, unknown>] | null => {
-    const want = outcome(g, theirs);
-    const entered = hooks.moduleCalls();
-    const got = outcome(f, mine);
-    const ran = hooks.moduleCalls() - entered;
-    if (want.error !== undefined) {
-      assert.ok(want.error instanceof TALibError, `${where}: ta-lib/js threw ${String(want.error)}`);
-      assert.ok(got.error instanceof TALibError, `${where}: ta-lib threw ${String(got.error)}, ta-lib/js ${want.error.code}`);
-      assert.equal(got.error.code, want.error.code, where);
-      assert.equal(got.error.message, want.error.message, where);
-      const reason = hooks.lastFallThrough();
-      assert.ok(CALL_SHAPED.includes(reason), `${where}: fell through as '${reason}', which no rejected call explains`);
-      rejected++;
-      return null;
-    }
-    assert.equal(got.error, undefined, `${where}: ${String(got.error)}`);
-    assert.equal(ran, 1, `${where}: the module counted ${ran} batch calls, not one`);
-    compared++;
-    return [got.value as Record<string, unknown>, want.value as Record<string, unknown>];
-  };
+  const tally: Tally = { rejected: 0, compared: 0 };
   try {
     for (const row of ROWS) {
-      const f = (routed as unknown as Record<string, Fn>)[row.fn];
-      const g = (js as unknown as Record<string, Fn>)[row.fn];
-      const m = MODULES.get(row.stem)!;
       const sets: (string | number)[][] = [['omitted'], ...row.vectors];
       for (let k = 0; k < 2; k++) sets.push([`drawn ${k}`, ...row.params.map((p) => draw(p, rnd))]);
       let answered = 0;
       for (const [label, ...values] of sets) {
-        const options: Record<string, unknown> = {};
-        row.params.forEach((p, i) => {
-          options[p.key] = values[i];
-        });
-        const params = row.params.map((p, i) => values[i] ?? (p.kind === 'real' ? Core.REAL_DEFAULT : Core.INTEGER_DEFAULT));
-        const ranges: { startIdx?: number; endIdx?: number }[] = [
-          {}, { startIdx: 37, endIdx: N - 11 }, { startIdx: 0, endIdx: 0 }, { startIdx: 3, endIdx: 120 }, { startIdx: N - 2, endIdx: N - 2 }, { startIdx: N - 1 },
-        ];
-        for (const range of ranges) {
-          const where = `${row.name} ${label} ${JSON.stringify(range)}`;
-          const args = [...row.args(DATA), { ...options, ...range }];
-          const plain = attempt(where, f, g, args, args);
-          if (plain !== null) {
-            sameResult(plain[0], plain[1], where);
-            answered++;
-          }
-
-          const mine = blank(row.outs, N);
-          const theirs = blank(row.outs, N);
-          const given = (bs: Arr[]): unknown[] => [...row.args(DATA), { ...options, ...range, ...Object.fromEntries(row.bufs.map((key, i) => [key, bs[i]])) }];
-          const buffered = attempt(`${where} into buffers`, f, g, given(mine), given(theirs));
-          if (buffered !== null) {
-            sameResult(buffered[0], buffered[1], `${where} into buffers`);
-            Object.keys(buffered[1]).filter((x) => x !== 'begIdx').forEach((key, k) => {
-              const x = buffered[0][key] as Arr;
-              const y = buffered[1][key] as Arr;
-              assert.equal(x.buffer, mine[k].buffer, `${where} into buffers: ${key} is not a view of the caller's buffer`);
-              assert.equal(x.byteOffset - mine[k].byteOffset, y.byteOffset - theirs[k].byteOffset, `${where} into buffers: ${key} offset`);
-            });
-          }
-          sameBuffers(mine, theirs, `${where} into buffers`);
-
-          const s = range.startIdx ?? 0;
-          const e = range.endIdx ?? N - 1;
-          const pm = blank(row.outs, N);
-          const pt = blank(row.outs, N);
-          const legs = row.legs(DATA);
-          const positional = attempt(`${where} positional`, m.routed[row.pos], m.js[row.pos], [s, e, ...legs, ...params, ...pm], [s, e, ...legs, ...params, ...pt]);
-          if (positional !== null) {
-            const x = positional[0] as unknown as Range;
-            const y = positional[1] as unknown as Range;
-            assert.equal(x.constructor, y.constructor, `${where} positional: result type`);
-            assert.deepEqual([x.begIdx, x.count], [y.begIdx, y.count], `${where} positional`);
-          }
-          sameBuffers(pm, pt, `${where} positional`);
+        for (const range of RANGES) {
+          if (everyForm(tally, row, values, range, undefined, `${row.name} ${label} ${JSON.stringify(range)}`) !== null) answered++;
         }
       }
       assert.ok(answered > 0, `${row.name}: no parameter set was accepted, so nothing was compared`);
     }
-    assert.equal(hooks.fallThroughCount(), rejected, 'a call ta-lib/js accepts fell through');
+    assert.equal(hooks.fallThroughCount(), tally.rejected, 'a call ta-lib/js accepts fell through');
     assert.deepEqual(hooks.engineStatus(), { engine: 'wasm', reason: null });
-    console.log(`${ROWS.length} functions, ${compared} calls compared, ${rejected} rejected by both`);
+    console.log(`${ROWS.length} functions, ${tally.compared} calls compared, ${tally.rejected} rejected by both`);
   } finally {
     hooks.setEngineMode('table');
   }
 });
 
-test('a ranged call copies only the bars its range reads: under a budget of just those, the last bar runs in WASM in every call form, and a byte less falls through', () => {
-  const previous = hooks.setBudget(hooks.BUDGET);
+test('under a configured Core every routed function answers in WASM with the bits of ta-lib/js, in strict mode, in every call form, and each kind of setting moves an output', () => {
+  hooks.setEngineMode('strict');
+  hooks.resetFallThroughs();
+  const tally: Tally = { rejected: 0, compared: 0 };
+  const cores = configuredCores();
+  const moved = new Map<string, Set<string>>(cores.map((c) => [c.kind, new Set<string>()]));
+  const ran = new Map<string, number>(cores.map((c) => [c.kind, 0]));
+  let readers = 0;
   try {
     for (const row of ROWS) {
-      const lookback = (js as unknown as Record<string, () => number>)[row.lookback]();
-      const lo = N - 1 - lookback;
-      assert.ok(lo > 0, `${row.name}: a lookback of ${lookback} leaves no bar before the copy of the last bar of ${N}`);
-      const budget = (N - lo) * row.frame[0] + row.frame[1];
+      const g = (js as unknown as Record<string, Fn>)[row.fn];
+      if (row.core) readers++;
+      for (const { kind, label, core } of row.core ? cores : cores.slice(0, 1)) {
+        for (const range of RANGES) {
+          const entered = hooks.moduleCalls();
+          const got = everyForm(tally, row, [], range, core, `${row.name} under ${label} ${JSON.stringify(range)}`);
+          ran.set(kind, ran.get(kind)! + hooks.moduleCalls() - entered);
+          const plain = outcome(g, [...row.args(DATA), range]);
+          if (row.core && got !== null && plain.value !== undefined && !sameBits(got, plain.value)) moved.get(kind)!.add(row.name);
+        }
+      }
+    }
+    assert.equal(hooks.fallThroughCount(), tally.rejected, `a call ta-lib/js accepts fell through as '${hooks.lastFallThrough()}'`);
+    for (const [kind, names] of moved) {
+      assert.ok(names.size > 0, `no function's output under a configured ${kind} differs from its default-settings output: the setting never reached the module`);
+      assert.ok(ran.get(kind)! > 0, `no call under a configured ${kind} ran in WASM`);
+    }
+    console.log(`${readers} of ${ROWS.length} functions take the settings, ${tally.compared} calls compared under configured Cores, ${tally.rejected} rejected by both; outputs moved: ${[...moved].map(([kind, names]) => `${kind} ${names.size}`).join(', ')}`);
+  } finally {
+    hooks.setEngineMode('table');
+  }
+});
+
+test('a ranged call copies only the bars its range reads, under the defaults or a configured Core: under a budget of just those, the last bar runs in WASM in every call form, and a byte less falls through', () => {
+  const previous = hooks.setBudget(hooks.BUDGET);
+  const [fixed, , , , seeded] = configuredCores();
+  try {
+    for (const row of ROWS) {
       const f = (routed as unknown as Record<string, Fn>)[row.fn];
       const g = (js as unknown as Record<string, Fn>)[row.fn];
       const m = MODULES.get(row.stem)!;
       const sentinels = row.params.map((p) => (p.kind === 'real' ? Core.REAL_DEFAULT : Core.INTEGER_DEFAULT));
-      const forms: [string, (outs: Arr[]) => unknown][] = [
-        ['options', () => f(...row.args(DATA), { startIdx: N - 1 })],
-        ['buffered', (outs) => f(...row.args(DATA), { startIdx: N - 1, ...Object.fromEntries(row.bufs.map((key, i) => [key, outs[i]])) })],
-        ['positional', (outs) => m.routed[row.pos](N - 1, N - 1, ...row.legs(DATA), ...sentinels, ...outs)],
-      ];
-      const want = g(...row.args(DATA), { startIdx: N - 1 });
-      const keys = Object.keys(want).filter((key) => key !== 'begIdx');
-      for (const [form, run] of forms) {
-        for (const [mode, room] of [['strict', budget], ['force', budget - 1]] as const) {
-          const where = `${row.name}, ${form}, last bar, ${mode} mode under a budget of ${room} bytes`;
-          hooks.setEngineMode(mode);
-          hooks.setBudget(room);
-          const outs = blank(row.outs, 1);
-          const fell = hooks.fallThroughCount();
-          const entered = hooks.moduleCalls();
-          const got = run(outs) as Record<string, unknown>;
-          const ran = hooks.moduleCalls() - entered;
-          if (room === budget) {
-            assert.equal(ran, 1, `${where}: the module counted ${ran} batch calls, not one`);
-          } else {
-            assert.equal(ran, 0, `${where} entered the module`);
-            assert.equal(hooks.fallThroughCount() - fell, 1, `${where}: no fall-through counted`);
-            assert.equal(hooks.lastFallThrough(), 'budget', where);
-          }
-          if (form === 'options') {
-            sameResult(got, want, where);
-          } else {
-            const count = form === 'positional' ? (got as unknown as Range).count : (got[keys[0]] as Arr).length;
-            assert.deepEqual([got.begIdx, count], [want.begIdx, (want[keys[0]] as Arr).length], where);
-            keys.forEach((key, k) => assert.ok(bytes(outs[k]).equals(bytes(want[key] as Arr)), `${where}: buffer ${k} bits differ`));
+      for (const [label, core] of (row.core ? [['default settings', undefined], [fixed.label, fixed.core], [seeded.label, seeded.core]] : [['default settings', undefined]]) as [string, Core | undefined][]) {
+        const lookback = (js as unknown as Record<string, (o: object) => number>)[row.lookback]({ core });
+        const lo = core?.emaVariation() === EMAVariation.FIRST_BAR_SEED ? 0 : N - 1 - lookback;
+        if (core?.emaVariation() !== EMAVariation.FIRST_BAR_SEED) {
+          assert.ok(lo > 0, `${row.name}, ${label}: a lookback of ${lookback} leaves no bar before the copy of the last bar of ${N}`);
+        }
+        const budget = (N - lo) * row.frame[0] + row.frame[1];
+        const forms: [string, (outs: Arr[]) => unknown][] = [
+          ['options', () => f(...row.args(DATA), { startIdx: N - 1, core })],
+          ['buffered', (outs) => f(...row.args(DATA), { startIdx: N - 1, core, ...Object.fromEntries(row.bufs.map((key, i) => [key, outs[i]])) })],
+          ['positional', (outs) => m.routed[row.pos](N - 1, N - 1, ...row.legs(DATA), ...sentinels, ...outs, core)],
+        ];
+        const want = g(...row.args(DATA), { startIdx: N - 1, core });
+        const keys = Object.keys(want).filter((key) => key !== 'begIdx');
+        for (const [form, run] of forms) {
+          for (const [mode, room] of [['strict', budget], ['force', budget - 1]] as const) {
+            const where = `${row.name}, ${label}, ${form}, last bar, ${mode} mode under a budget of ${room} bytes`;
+            hooks.setEngineMode(mode);
+            hooks.setBudget(room);
+            const outs = blank(row.outs, 1);
+            const fell = hooks.fallThroughCount();
+            const entered = hooks.moduleCalls();
+            const got = run(outs) as Record<string, unknown>;
+            const ran = hooks.moduleCalls() - entered;
+            if (room === budget) {
+              assert.equal(ran, 1, `${where}: the module counted ${ran} batch calls, not one`);
+            } else {
+              assert.equal(ran, 0, `${where} entered the module`);
+              assert.equal(hooks.fallThroughCount() - fell, 1, `${where}: no fall-through counted`);
+              assert.equal(hooks.lastFallThrough(), 'budget', where);
+            }
+            if (form === 'options') {
+              sameResult(got, want, where);
+            } else {
+              const count = form === 'positional' ? (got as unknown as Range).count : (got[keys[0]] as Arr).length;
+              assert.deepEqual([got.begIdx, count], [want.begIdx, (want[keys[0]] as Arr).length], where);
+              keys.forEach((key, k) => assert.ok(bytes(outs[k]).equals(bytes(want[key] as Arr)), `${where}: buffer ${k} bits differ`));
+            }
           }
         }
       }

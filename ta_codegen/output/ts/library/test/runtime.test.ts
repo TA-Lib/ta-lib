@@ -250,6 +250,7 @@ test('no write through a reachable property changes Core.DEFAULT or another Core
     assert.deepEqual([observe(undefined), observe(other)], want, `a write to ${name} leaked`);
   }
   assert.equal(writes.length, 12);
+  assert.ok(Object.isFrozen(Core.prototype), 'Core.prototype is writable');
 });
 
 test('OutRange', () => {

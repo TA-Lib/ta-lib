@@ -9,7 +9,7 @@ import type { KdjOptions, KdjResult } from '../../func/shared/kdj.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/kdj.ts';
 export * from '../../func/batch/kdj.ts';
@@ -93,8 +93,12 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInFastK_PeriodArg = o.fastKPeriod;
   const optInSlowK_PeriodArg = o.slowKPeriod;
@@ -120,16 +124,16 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
+  const lookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outK !== undefined || outD !== undefined || outJ !== undefined) {
-    return kdjBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ);
+    return kdjBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ, core);
   }
   if (!engineFor((last - lo + 1) * 24 + (last - first + 1) * 24)) {
     return null;
@@ -147,6 +151,9 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -173,7 +180,7 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   return result;
 }
 
-function kdjBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: MAType | typeof Core.INTEGER_DEFAULT, optInSlowD_Period: number, optInSlowD_MAType: MAType | typeof Core.INTEGER_DEFAULT, outK: Float64Array<ArrayBuffer> | undefined, outD: Float64Array<ArrayBuffer> | undefined, outJ: Float64Array<ArrayBuffer> | undefined): KdjResult | null {
+function kdjBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: MAType | typeof Core.INTEGER_DEFAULT, optInSlowD_Period: number, optInSlowD_MAType: MAType | typeof Core.INTEGER_DEFAULT, outK: Float64Array<ArrayBuffer> | undefined, outD: Float64Array<ArrayBuffer> | undefined, outJ: Float64Array<ArrayBuffer> | undefined, core: Core): KdjResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg, inCloseArg], [outK, outD, outJ], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -190,7 +197,7 @@ function kdjBuffered(first: number, last: number, lo: number, lookback: number, 
   const outKBuf = outK ?? new Float64Array(room === 0 ? 1 : room);
   const outDBuf = outD ?? new Float64Array(room === 0 ? 1 : room);
   const outJBuf = outJ ?? new Float64Array(room === 0 ? 1 : room);
-  const range = kdjInto(first, last, lo, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outKBuf, outDBuf, outJBuf, room);
+  const range = kdjInto(first, last, lo, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outKBuf, outDBuf, outJBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outK: outKBuf.subarray(0, range.count), outD: outDBuf.subarray(0, range.count), outJ: outJBuf.subarray(0, range.count) };
 }
 
@@ -208,8 +215,11 @@ function kdjPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInFastK_Period) || !isInt32(optInSlowK_Period) || !isInt32(optInSlowK_MAType) || !isInt32(optInSlowD_Period) || !isInt32(optInSlowD_MAType)) {
     return fellThrough('parameter');
@@ -223,11 +233,11 @@ function kdjPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
+  const lookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -244,10 +254,10 @@ function kdjPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return kdjInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ, room);
+  return kdjInto(startIdx, endIdx, lo, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ, room, core);
 }
 
-function kdjInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: number, optInSlowD_Period: number, optInSlowD_MAType: number, outK: Float64Array, outD: Float64Array, outJ: Float64Array, room: number): OutRange | null {
+function kdjInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: number, optInSlowD_Period: number, optInSlowD_MAType: number, outK: Float64Array, outD: Float64Array, outJ: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inHighBars = seriesBars(inHigh, lo, len);
@@ -255,6 +265,9 @@ function kdjInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 24 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

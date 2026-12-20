@@ -62,16 +62,20 @@ function engineBytes(fused: boolean, withBatch = true): string {
     [...name('memory'), 2, 0],
     [...name('scratch'), 0, 0],
     [...name('out_range'), 0, 1],
+    [...name('settings'), 0, 5],
+    [...name('settings_words'), 0, 6],
     [...name('batch_calls'), 0, 4],
     [...name('fma_probe'), 0, 2],
     ...(withBatch ? [[...name('sma_batch'), 0, 3]] : []),
   ]);
   const enterAndTrap = [0x23, 0, 0x41, 1, 0x6a, 0x24, 0, 0x00];
-  const code = vec([body([0x41, ...leb(1024)]), body([0x41, 0]), body(probe), body(enterAndTrap), body([0x23, 0])]);
+  const code = vec([
+    body([0x41, ...leb(1024)]), body([0x41, 0]), body(probe), body(enterAndTrap), body([0x23, 0]), body([0x41, 0]), body([0x41, ...leb(2048)]),
+  ]);
   const module = [
     ...[0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0],
     ...section(1, types),
-    ...section(3, vec([[0], [1], [2], [3], [1]])),
+    ...section(3, vec([[0], [1], [2], [3], [1], [0], [1]])),
     ...section(5, vec([[0, 2]])),
     ...section(6, vec([[0x7f, 1, 0x41, 0, 0x0b]])),
     ...section(7, exports),

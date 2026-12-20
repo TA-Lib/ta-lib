@@ -8,7 +8,7 @@ import { macdfixLookbackPositional, macdfixOptionsOf } from '../../func/shared/m
 import type { MacdfixOptions, MacdfixResult } from '../../func/shared/macdfix.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/macdfix.ts';
 export * from '../../func/batch/macdfix.ts';
@@ -77,8 +77,12 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const optInSignalPeriodArg = o.signalPeriod;
   if (!optionalInt32(optInSignalPeriodArg)) {
@@ -93,16 +97,16 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = macdfixLookbackPositional(optInSignalPeriod);
+  const lookback = macdfixLookbackPositional(optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outMACD !== undefined || outMACDSignal !== undefined || outMACDHist !== undefined) {
-    return macdfixBuffered(first, last, lo, lookback, n, real, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist);
+    return macdfixBuffered(first, last, lo, lookback, n, real, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
   }
   if (!engineFor((last - lo + 1) * 8 + (last - first + 1) * 24)) {
     return null;
@@ -116,6 +120,9 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -138,7 +145,7 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
   return result;
 }
 
-function macdfixBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInSignalPeriod: number, outMACD: Float64Array<ArrayBuffer> | undefined, outMACDSignal: Float64Array<ArrayBuffer> | undefined, outMACDHist: Float64Array<ArrayBuffer> | undefined): MacdfixResult | null {
+function macdfixBuffered(first: number, last: number, lo: number, lookback: number, n: number, real: ArrayLike<number>, optInSignalPeriod: number, outMACD: Float64Array<ArrayBuffer> | undefined, outMACDSignal: Float64Array<ArrayBuffer> | undefined, outMACDHist: Float64Array<ArrayBuffer> | undefined, core: Core): MacdfixResult | null {
   const room = outputRoom(first, last, lookback, [real], [outMACD, outMACDSignal, outMACDHist], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -153,7 +160,7 @@ function macdfixBuffered(first: number, last: number, lo: number, lookback: numb
   const outMACDBuf = outMACD ?? new Float64Array(room === 0 ? 1 : room);
   const outMACDSignalBuf = outMACDSignal ?? new Float64Array(room === 0 ? 1 : room);
   const outMACDHistBuf = outMACDHist ?? new Float64Array(room === 0 ? 1 : room);
-  const range = macdfixInto(first, last, lo, inReal, optInSignalPeriod, outMACDBuf, outMACDSignalBuf, outMACDHistBuf, room);
+  const range = macdfixInto(first, last, lo, inReal, optInSignalPeriod, outMACDBuf, outMACDSignalBuf, outMACDHistBuf, room, core);
   return range === null ? null : { begIdx: range.begIdx, outMacd: outMACDBuf.subarray(0, range.count), outMacdSignal: outMACDSignalBuf.subarray(0, range.count), outMacdHist: outMACDHistBuf.subarray(0, range.count) };
 }
 
@@ -168,8 +175,11 @@ function macdfixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (engineDown()) {
     return null;
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (!isInt32(optInSignalPeriod)) {
     return fellThrough('parameter');
@@ -180,11 +190,11 @@ function macdfixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = macdfixLookbackPositional(optInSignalPeriod);
+  const lookback = macdfixLookbackPositional(optInSignalPeriod, core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -199,15 +209,18 @@ function macdfixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (inRealF64 === null || inRealF64.length !== n) {
     return fellThrough('input');
   }
-  return macdfixInto(startIdx, endIdx, lo, inRealF64, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, room);
+  return macdfixInto(startIdx, endIdx, lo, inRealF64, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, room, core);
 }
 
-function macdfixInto(first: number, last: number, lo: number, inReal: Float64Array, optInSignalPeriod: number, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array, room: number): OutRange | null {
+function macdfixInto(first: number, last: number, lo: number, inReal: Float64Array, optInSignalPeriod: number, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inRealBars = seriesBars(inReal, lo, len);
   const w = wasmFrame(len * 8 + outLen * 24);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

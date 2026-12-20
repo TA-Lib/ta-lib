@@ -6,12 +6,19 @@ use crate::common::{
     all_indicators, discover_indicators, load_enums, load_indicator, make_helpers, make_registry,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 use ta_codegen_lib::backends::ts_engine::{self, Route};
 use ta_codegen_lib::backends::{self, wasm};
 use ta_codegen_lib::ir::{FuncDef, Statement};
 
 fn corpus() -> Vec<FuncDef> {
     discover_indicators().iter().map(|n| load_indicator(n).0).collect()
+}
+
+/// The exported functions of [`corpus`] whose TypeScript body reads its `core`.
+fn readers() -> &'static BTreeSet<String> {
+    static READERS: OnceLock<BTreeSet<String>> = OnceLock::new();
+    READERS.get_or_init(|| ts_engine::core_readers(&corpus(), &load_enums(), make_registry(), make_helpers()))
 }
 
 /// `(name, type)` per parameter of the `fn <name>(` block in `text`.
@@ -100,6 +107,33 @@ fn wasm_export_parameters_match_the_rust_public_signature() {
         checked += 1;
     }
     assert!(checked > 0);
+}
+
+/// Every export reads the settings in force, which only the runtime's
+/// `settings` export changes, so a function that reads a setting takes none
+/// as an argument. The fronts that install them are exactly the functions
+/// whose TypeScript body reads its `core`; one whose body never reads it but
+/// calls a callee that does is a reader too, which only a sweep over the
+/// corpus shows.
+#[test]
+fn wasm_exports_read_the_settings_in_force_and_readers_are_the_bodies_that_read_core() {
+    if crate::common::sweep_filtered() {
+        return;
+    }
+    let funcs = corpus();
+    let enums = load_enums();
+    let lib = wasm::render_lib(&funcs, &enums);
+    for (name, reads) in [("RSI", true), ("EMA", true), ("CDLDOJI", true), ("MACD", true), ("SMA", false), ("TRANGE", false)] {
+        assert_eq!(readers().contains(name), reads, "{name}");
+        let snake = backends::common::snake_words(name);
+        let body = export_body(&lib, &format!("{snake}_batch"));
+        assert!(body.contains(&format!("    answer(CORE.{snake}(")) && !body.contains("core"), "{body}");
+    }
+    assert!(lib.contains("const UNSTABLE_SLOTS: usize = "), "{lib}");
+    assert!(lib.contains(&format!("const CANDLE_SLOTS: usize = {};\n", ta_codegen_lib::candle_settings::CANDLE_SETTINGS.len())), "{lib}");
+    assert!(lib.contains("fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {") && lib.contains("fn candle_setting_type_from_int(id: i64) -> Option<CandleSettingType> {"), "{lib}");
+    let exported = wasm::exported(&funcs).len();
+    assert!(!readers().is_empty() && readers().len() < exported, "{} of {exported} fronts install the settings", readers().len());
 }
 
 /// Each `case` of a switch on an enum parameter, with the functions its arm
@@ -205,7 +239,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
     let funcs = corpus();
     let enums = load_enums();
     let sma = funcs.iter().find(|f| f.name == "SMA").unwrap();
-    let text = backends::ts_engine::render_routed(sma, &funcs, &enums, Some(Route { from: 37, to: None }));
+    let text = backends::ts_engine::render_routed(sma, &funcs, &enums, Some(Route { from: 37, to: None }), false);
     assert!(text.contains("\nconst WASM_FROM_BARS = 37;\n"), "{text}");
     assert!(!text.contains("WASM_TO_BARS"), "an open entry has no upper bound:\n{text}");
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
@@ -240,7 +274,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
     let into = &text[at("function smaInto(")..];
     assert!(into.contains("wasmFrame(") && !into.contains("WASM_FROM_BARS"));
 
-    let untabled = backends::ts_engine::render_routed(sma, &funcs, &enums, None);
+    let untabled = backends::ts_engine::render_routed(sma, &funcs, &enums, None, false);
     assert!(!untabled.contains("WASM_FROM_BARS"));
     assert!(untabled.contains("  if (engineRoute.mode !== 0) {\n"));
 }
@@ -253,7 +287,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
 fn ts_engine_routes_a_ranged_function_only_within_its_bar_counts() {
     let (sma, _) = load_indicator("sma");
     let enums = load_enums();
-    let text = ts_engine::render_routed(&sma, std::slice::from_ref(&sma), &enums, Some(Route { from: 37, to: Some(90) }));
+    let text = ts_engine::render_routed(&sma, std::slice::from_ref(&sma), &enums, Some(Route { from: 37, to: Some(90) }), false);
     assert!(text.contains("\nconst WASM_FROM_BARS = 37;\nconst WASM_TO_BARS = 90;\n"), "{text}");
     assert_eq!(text.matches("WASM_TO_BARS").count(), 3, "{text}");
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
@@ -283,11 +317,11 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     let zigzag = funcs.iter().find(|f| f.name == "ZIGZAG").unwrap();
     let positions: Vec<&str> = zigzag.outputs.iter().filter(|o| o.flags.iter().any(|f| f == "bar_index")).map(|o| o.name.as_str()).collect();
     assert_eq!(positions, ["outPivotIdx"]);
-    let text = ts_engine::render_routed(zigzag, &funcs, &enums, None);
+    let text = ts_engine::render_routed(zigzag, &funcs, &enums, None, false);
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
     for (front, next) in [("function zigzagWasm(", "function zigzagBuffered("), ("function zigzagPositionalWasm(", "function zigzagInto(")] {
         let body = &text[at(front)..at(next)];
-        assert!(body.contains("const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength);\n"), "{body}");
+        assert!(body.contains("const lookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);\n"), "{body}");
         assert!(body.contains(" - lo + 1) * 16 + ("), "{front} sizes its budget check over the whole input:\n{body}");
         assert!(!body.contains("engineFor(n *"), "{body}");
     }
@@ -308,8 +342,55 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     assert!(into.contains("  const begIdx = w.begIdx() + lo;\n"), "{into}");
 
     let ema = funcs.iter().find(|f| f.name == "EMA").unwrap();
-    let plain = ts_engine::render_routed(ema, &funcs, &enums, None);
+    let plain = ts_engine::render_routed(ema, &funcs, &enums, None, true);
     assert!(!plain.contains("shiftInts"), "EMA holds no bar position:\n{plain}");
+}
+
+/// A configured `Core` runs in WASM: each front checks it ahead of the
+/// lookback and the engine, computes the lookback with it and copies from bar
+/// 0 under FIRST_BAR_SEED wherever the function reads its settings (rT16).
+/// Such a front installs them after its one scratch call, before any copy,
+/// only when they are not the ones the instance holds, and maps an omitted
+/// `core` to `Core.DEFAULT` first, so the defaults never reach the installer.
+/// A function that cannot read a setting checks the `Core` alike and installs
+/// none.
+#[test]
+fn ts_engine_installs_a_configured_core() {
+    if crate::common::sweep_filtered() {
+        return;
+    }
+    let funcs = corpus();
+    let enums = load_enums();
+    let ema = funcs.iter().find(|f| f.name == "EMA").unwrap();
+    let text = ts_engine::render_routed(ema, &funcs, &enums, None, true);
+    let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
+    let check = "  if (!engineCore(core)) {\n    return fellThrough('core');\n  }\n";
+    assert!(text.contains("  const core = o.core === undefined ? Core.DEFAULT : o.core;\n  if (!engineCore(core)) {"), "{text}");
+    for (front, next, first) in [("function emaWasm(", "function emaBuffered(", "first"), ("function emaPositionalWasm(", "function emaInto(", "startIdx")] {
+        let body = &text[at(front)..at(next)];
+        let checked = body.find(check).unwrap_or_else(|| panic!("no check of the core:\n{body}"));
+        let lookback = body.find("const lookback = emaLookbackPositional(optInTimePeriod, core);\n").unwrap_or_else(|| panic!("no lookback over the core:\n{body}"));
+        assert!(checked < lookback && checked < body.find("engineFor(").unwrap(), "{body}");
+        assert!(body.contains(&format!("  const lo = seedsFromFirstBar(core) ? 0 : ({first} > lookback ? {first} : lookback) - lookback;\n")), "{body}");
+        assert!(body.contains("  if (!engineFor((") && !body.contains("byteLength"), "{front} counts the settings in its budget:\n{body}");
+    }
+    for body in [&text[at("function emaWasm(")..at("function emaBuffered(")], &text[at("function emaInto(")..]] {
+        let frame = body.find("const w = wasmFrame(len * 8 + outLen * 8);\n  if (w === null) {\n    return null;\n  }\n").unwrap_or_else(|| panic!("{body}"));
+        let installed = body
+            .find("  if (core !== w.core && !installCore(w, core)) {\n    return null;\n  }\n  const at = w.base;\n")
+            .unwrap_or_else(|| panic!("{body}"));
+        assert!(frame < installed && installed < body.find("w.f64.set(").unwrap(), "{body}");
+        assert_eq!(body.matches("installCore(").count(), 1, "{body}");
+        assert!(body.contains(", outLen);\n"), "{body}");
+    }
+    let sma = funcs.iter().find(|f| f.name == "SMA").unwrap();
+    let plain = ts_engine::render_routed(sma, &funcs, &enums, None, false);
+    assert_eq!(plain.matches(check).count(), 2, "{plain}");
+    assert!(plain.contains("  const core = o.core;\n"), "{plain}");
+    assert!(plain.contains("const lookback = smaLookbackPositional(optInTimePeriod, core);\n"), "{plain}");
+    for absent in ["installCore", "seedsFromFirstBar", "w.core"] {
+        assert!(!plain.contains(absent), "SMA reads no setting, yet installs them through `{absent}`:\n{plain}");
+    }
 }
 
 #[test]

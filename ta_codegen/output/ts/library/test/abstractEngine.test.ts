@@ -26,7 +26,7 @@ import { test } from 'node:test';
 
 import * as routedAbstract from 'ta-lib/abstract';
 import * as jsAbstract from 'ta-lib/js/abstract';
-import { TALibError } from 'ta-lib/js';
+import { CandleSettingType, Core, CoreBuilder, EMAVariation, FuncUnstId, RangeType, TALibError } from 'ta-lib/js';
 import { hooks } from './engineHooks.ts';
 
 type Arr = Float64Array | Int32Array;
@@ -95,9 +95,9 @@ function outputs(f: Info, length: number): { memory: ArrayBuffer; outs: Arr[] } 
   return { memory, outs };
 }
 
-function call(lib: Lib, f: Info, shape: Shape, outs: Arr[]): { range?: { begIdx: number; count: number }; error?: unknown } {
+function call(lib: Lib, f: Info, shape: Shape, outs: Arr[], core?: Core): { range?: { begIdx: number; count: number }; error?: unknown } {
   const info = lib.Functions.byName(f.name)!;
-  const h = info.newCall();
+  const h = info.newCall(core);
   info.inputs.forEach((input, i) => {
     if (input.type === lib.InputType.PRICE) {
       h.setPriceInput(i, { open: DATA.open, high: DATA.high, low: DATA.low, close: DATA.close, volume: DATA.volume, openInterest: DATA.volume });
@@ -185,4 +185,31 @@ test('ta-lib/abstract, installed, answers every function as ta-lib/js/abstract d
   assert.ok(exported.size < all.length && elsewhere > 0, 'no function without an engine export was called');
   assert.ok(rejected >= exported.size, `${rejected} rejected calls fell through as allowed`);
   assert.ok(started > 0, 'no call with startIdx past 0 produced values');
+});
+
+test('ta-lib/abstract runs a call under a configured Core in WASM, in strict mode, with the bits of ta-lib/js/abstract', () => {
+  const core = new CoreBuilder()
+    .unstablePeriod(FuncUnstId.RSI, 9)
+    .emaVariation(EMAVariation.FIRST_BAR_SEED)
+    .candleSetting(CandleSettingType.BODY_DOJI, RangeType.REAL_BODY, 4, 0.3)
+    .build();
+  const shape = SHAPES[1];
+  hooks.setEngineMode('strict');
+  try {
+    for (const name of ['RSI', 'EMA', 'CDLDOJI']) {
+      const f = jsAbstract.Functions.byName(name)!;
+      const first = Math.max(shape.start, f.newCall(core).lookback());
+      const mine = outputs(f, shape.end - first + 1);
+      const theirs = outputs(f, shape.end - first + 1);
+      const entered = hooks.moduleCalls();
+      const got = call(routedAbstract, f, shape, mine.outs, core);
+      assert.equal(hooks.moduleCalls() - entered, 1, `${name}: the module counted no batch call`);
+      const want = call(jsAbstract, f, shape, theirs.outs, core);
+      assert.equal(got.error, undefined, `${name}: ${String(got.error)}`);
+      assert.deepEqual(got.range, want.range, name);
+      assert.ok(Buffer.from(mine.memory).equals(Buffer.from(theirs.memory)), `${name}: the output bytes differ`);
+    }
+  } finally {
+    hooks.setEngineMode('table');
+  }
 });

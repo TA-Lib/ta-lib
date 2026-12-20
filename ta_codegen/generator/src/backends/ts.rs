@@ -543,6 +543,24 @@ pub fn generate_module(
     }
 }
 
+/// Whether `module`'s `<n>Impl` reads its `core`, which the emitted text says
+/// by naming the parameter `core` rather than `_core`.
+///
+/// # Panics
+/// When the batch part declares `<n>Impl` with neither first parameter.
+#[must_use]
+pub fn impl_reads_core(func: &FuncDef, module: &TsModule) -> bool {
+    let head = format!("export function {}(\n  ", ts_names(&func.name).body);
+    let at = module.batch.find(&head).unwrap_or_else(|| panic!("{}: no `{head}` in its batch module", func.name)) + head.len();
+    let first = &module.batch[at..];
+    if first.starts_with("core: Core,") {
+        true
+    } else {
+        assert!(first.starts_with("_core: Core,"), "{}: `{}` takes no core first", func.name, ts_names(&func.name).body);
+        false
+    }
+}
+
 /// The names a module declares with a top-level `export`.
 #[derive(Default)]
 struct Exports {

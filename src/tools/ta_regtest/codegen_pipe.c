@@ -98,7 +98,7 @@ static long       g_engineDefects;
 static long       g_engineExitFailures;
 
 /* The labels the server's engineBatch answers with. */
-static const char *const ENGINE_WHY[] = { "no-export", "ma-type", "core", "lengths", "budget", "unbound", "js-rejects" };
+static const char *const ENGINE_WHY[] = { "no-export", "ma-type", "lengths", "budget", "unbound", "js-rejects" };
 #define ENGINE_NWHY ((int)(sizeof(ENGINE_WHY) / sizeof(ENGINE_WHY[0])))
 static long g_engineExpected[ENGINE_NWHY];
 

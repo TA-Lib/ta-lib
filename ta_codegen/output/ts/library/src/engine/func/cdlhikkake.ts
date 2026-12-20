@@ -8,7 +8,7 @@ import { cdlhikkakeLookbackPositional, cdlhikkakeOptionsOf } from '../../func/sh
 import type { CdlhikkakeOptions, CdlhikkakeResult } from '../../func/shared/cdlhikkake.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, usesDefaultCore, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdlhikkake.ts';
 export * from '../../func/batch/cdlhikkake.ts';
@@ -88,8 +88,12 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
   }
   const startIdx = o.startIdx;
   const endIdx = o.endIdx;
-  if (!usesDefaultCore(o.core) || !optionalInt32(startIdx) || !optionalInt32(endIdx)) {
+  if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
+  }
+  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   const outInteger = o.outInteger;
   const first = startIdx === undefined ? 0 : startIdx;
@@ -97,16 +101,16 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
   if (first < 0 || last < first || last >= n) {
     return fellThrough('range');
   }
-  const lookback = cdlhikkakeLookbackPositional();
+  const lookback = cdlhikkakeLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (first > lookback ? first : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outInteger !== undefined) {
-    return cdlhikkakeBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outInteger);
+    return cdlhikkakeBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outInteger, core);
   }
   if (!engineFor((last - lo + 1) * 32 + (last - first + 1) * 4)) {
     return null;
@@ -126,6 +130,9 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -152,7 +159,7 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
   return result;
 }
 
-function cdlhikkakeBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, outInteger: Int32Array<ArrayBuffer>): CdlhikkakeResult | null {
+function cdlhikkakeBuffered(first: number, last: number, lo: number, lookback: number, n: number, inOpenArg: ArrayLike<number>, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, inCloseArg: ArrayLike<number>, outInteger: Int32Array<ArrayBuffer>, core: Core): CdlhikkakeResult | null {
   const room = outputRoom(first, last, lookback, [inOpenArg, inHighArg, inLowArg, inCloseArg], [outInteger], [Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -167,7 +174,7 @@ function cdlhikkakeBuffered(first: number, last: number, lo: number, lookback: n
   if (inOpen === null || inOpen.length !== n || inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n || inClose === null || inClose.length !== n) {
     return fellThrough('input');
   }
-  const range = cdlhikkakeInto(first, last, lo, inOpen, inHigh, inLow, inClose, outInteger, room);
+  const range = cdlhikkakeInto(first, last, lo, inOpen, inHigh, inLow, inClose, outInteger, room, core);
   return range === null ? null : { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
 }
 
@@ -185,8 +192,11 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
   if (seriesLength(inHigh) !== n || seriesLength(inLow) !== n || seriesLength(inClose) !== n) {
     return fellThrough('input');
   }
-  if (!usesDefaultCore(core) || !isInt32(startIdx) || !isInt32(endIdx)) {
+  if (!isInt32(startIdx) || !isInt32(endIdx)) {
     return fellThrough('options');
+  }
+  if (!engineCore(core)) {
+    return fellThrough('core');
   }
   if (outInteger === undefined) {
     return fellThrough('buffer');
@@ -194,11 +204,11 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
   if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {
     return fellThrough('range');
   }
-  const lookback = cdlhikkakeLookbackPositional();
+  const lookback = cdlhikkakeLookbackPositional(core);
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
@@ -216,10 +226,10 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
   if (inOpenF64 === null || inOpenF64.length !== n || inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n || inCloseF64 === null || inCloseF64.length !== n) {
     return fellThrough('input');
   }
-  return cdlhikkakeInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, outInteger, room);
+  return cdlhikkakeInto(startIdx, endIdx, lo, inOpenF64, inHighF64, inLowF64, inCloseF64, outInteger, room, core);
 }
 
-function cdlhikkakeInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outInteger: Int32Array, room: number): OutRange | null {
+function cdlhikkakeInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outInteger: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inOpenBars = seriesBars(inOpen, lo, len);
@@ -228,6 +238,9 @@ function cdlhikkakeInto(first: number, last: number, lo: number, inOpen: Float64
   const inCloseBars = seriesBars(inClose, lo, len);
   const w = wasmFrame(len * 32 + outLen * 4);
   if (w === null) {
+    return null;
+  }
+  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
