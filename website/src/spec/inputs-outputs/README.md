@@ -49,7 +49,7 @@ An MA-type parameter accepts every `MAType` member, and a release may add member
 
 <a id="rw5"></a>**rW5** A function whose [metadata flags](/spec/abstract/#flags) include `TA_FUNC_FLG_NAN_INF_OUT` ("Can Output NaN or ±Inf" on its function page) can write NaN or ±Inf in a successful call on ordinary finite input. The Notes on its function page say when.
 
-<a id="rw8"></a>**rW8** A spike degrades the outputs after it. A spike is a bar far larger than its neighbours, such as a bad tick. A running sum keeps the spike's rounding error after the spike has left the window, so every later output is off by an amount that grows with the spike. Many libraries ignore the effect and carry the error. TA-Lib has built-in mitigation where the effect is largest, and is measured for spikes up to 1e6 times the previous bars: the worst edge case is then an error of 2e-6 of the output's typical value ([ER](/functions/er) at a period of 2). Beyond 1e6 nothing is promised.
+<a id="rw8"></a>**rW8** A spike degrades the outputs after it. A spike is a bar far larger than its neighbours, such as a bad tick. A running sum keeps the spike's rounding error after the spike has left the window, so every later output is off by an amount that grows with the spike. Many libraries ignore the effect and carry the error. TA-Lib has built-in mitigation where the effect is largest, and is measured for spikes up to 1e6 times the previous bars: the worst edge case is then an error of 2e-6 of the output's typical value ([ER](/functions/er) at a period of 2). On a candlestick output the error shows instead as a pattern missed or wrongly recognised. For a spike beyond 1e6 nothing is promised.
 
 ## Computing in place {#aliasing}
 
