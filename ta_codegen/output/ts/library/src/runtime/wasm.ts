@@ -708,7 +708,8 @@ export function wasmFrame(bytes: number): WasmEngine | null {
  * @internal Puts `core`'s settings, a `core` {@link engineCore} accepts, in
  * force in `engine`'s instance, its views current as {@link wasmFrame} leaves
  * them. False once the call fell through: `engine.core` then still names the
- * settings in force. Only what the module call throws counts as a trap.
+ * settings in force. Throws what laying out the words throws: only what the
+ * module call throws counts as a trap.
  */
 export function installCore(engine: WasmEngine, core: Core): boolean {
   const configured = core !== Core.DEFAULT;
