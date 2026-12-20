@@ -12,7 +12,7 @@ A row timed across more than MAX_MAJOR_GCS major GCs (`majorGcs`, 0 when
 absent) is dropped, and the report counts the drops per sweep; a cell whose
 every row is dropped is missing, as an unmeasured one is. Only --form=options
 sweeps set the table: a file holding rows of another form, or rows that name
---tail or --engine, refuses.
+--tail, --engine or --core, refuses.
 Prints the YAML on stdout, or with --write writes it to
 ta_codegen/input/wasm_routing.yaml, and the report on stderr; writes no YAML,
 and exits 1, when it refuses. The table is written with --write, not by
@@ -88,6 +88,8 @@ def load(path):
                 form += " --tail=%s" % row["tail"]
             if "engine" in row:
                 form += " --engine=%s" % row["engine"]
+            if "core" in row:
+                form += " --core=%s" % row["core"]
             if form != "options":
                 host["forms"].add(form)
             elif "fail" in row:
@@ -666,6 +668,12 @@ def self_test():
         ("a file holding --engine=table rows refuses",
          [_curve("A", [0.5] * 3, form="options", engine="table", inModule=True), _curve("A", [0.5] * 3),
           _curve("A", [0.5] * 3)], None, "host1: holds --form=options --engine=table rows"),
+        ("a file holding --core=other rows refuses",
+         [_curve("A", [0.5] * 3), _curve("A", [0.5] * 3, form="options", core="other"), _curve("A", [0.5] * 3)], None,
+         "host2: holds --form=options --core=other rows"),
+        ("a file holding --core=alternate rows refuses",
+         [_curve("A", [0.5] * 3), _curve("A", [0.5] * 3), _curve("A", [0.5] * 3, form="options", core="alternate")], None,
+         "host3: holds --form=options --core=alternate rows"),
     ]
     results = [_run(*c[:-1], **c[-1]) if isinstance(c[-1], dict) else _run(*c) for c in cases] + _file_cases()
     print("%d/%d passed" % (sum(results), len(results)))

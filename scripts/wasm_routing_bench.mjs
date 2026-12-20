@@ -7,6 +7,7 @@
 //                                            [--rounds=N] [--sample-ms=20] [--warm-ms=1000]
 //                                            [--form=options|params|buffered|abstract]
 //                                            [--tail=K] [--engine=force|table]
+//                                            [--core=default|other|alternate]
 //
 // <package-dir> is an installed `ta-lib` package, or the library directory with
 // dist/ built (bytes module included). Prints one JSON line per (function, bars).
@@ -24,6 +25,13 @@
 // `abstract`. --engine=table leaves the default entry in table mode instead of
 // forcing WASM, so its arm, still named `wasm`, times whichever engine the table
 // picks, and each line says in `inModule` whether the checked call ran in WASM.
+// --core=other passes both arms one `Core` off the defaults only in a setting
+// the function does not read, an unstable period for a candlestick and a
+// candle factor for any other, so the work and the bits are the defaults'.
+// --core=alternate passes, call by call, no `core` and that `Core`, so every
+// call of the wasm arm installs settings. Under either, a fall-through of the
+// wasm arm is counted in `fallThroughs` over the timed rounds, of `timedCalls`,
+// rather than ending the run.
 // A line names each of these only when given; the routing table refuses
 // such lines, as it does every form but `options`.
 //
@@ -47,16 +55,17 @@ if (!process.execArgv.some((a) => a === '--single-threaded-gc' || a === '--singl
 
 const FORMS = ['options', 'params', 'buffered', 'abstract'];
 const ENGINES = ['force', 'table'];
+const CORES = ['default', 'other', 'alternate'];
 const DEFAULT_BARS = [30, 60, 125, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000, 200000];
 
 function usage(msg) {
   if (msg) console.error(msg);
-  console.error('usage: wasm_routing_bench.mjs <package-dir> <FUNC> [--bars=a,b,...] [--rounds=N] [--sample-ms=MS] [--warm-ms=MS] [--form=options|params|buffered|abstract] [--tail=K] [--engine=force|table]');
+  console.error('usage: wasm_routing_bench.mjs <package-dir> <FUNC> [--bars=a,b,...] [--rounds=N] [--sample-ms=MS] [--warm-ms=MS] [--form=options|params|buffered|abstract] [--tail=K] [--engine=force|table] [--core=default|other|alternate]');
   process.exit(2);
 }
 
 const positional = [];
-const opt = { bars: DEFAULT_BARS, rounds: 15, sampleMs: 20, warmMs: 1000, form: 'options', tail: undefined, engine: 'force' };
+const opt = { bars: DEFAULT_BARS, rounds: 15, sampleMs: 20, warmMs: 1000, form: 'options', tail: undefined, engine: 'force', core: 'default' };
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z-]+)=(.*)$/.exec(a);
   if (!m) {
@@ -71,6 +80,7 @@ for (const a of process.argv.slice(2)) {
   else if (k === 'form') opt.form = v;
   else if (k === 'tail') opt.tail = Number(v);
   else if (k === 'engine') opt.engine = v;
+  else if (k === 'core') opt.core = v;
   else usage(`unknown option --${k}`);
 }
 if (positional.length !== 2) usage();
@@ -78,11 +88,12 @@ if (!opt.bars.every((b) => Number.isInteger(b) && b > 0)) usage('--bars takes po
 if (!(Number.isInteger(opt.rounds) && opt.rounds >= 1)) usage('--rounds takes a positive integer');
 if (!FORMS.includes(opt.form)) usage(`--form takes ${FORMS.join(', ')}`);
 if (!ENGINES.includes(opt.engine)) usage(`--engine takes ${ENGINES.join(', ')}`);
+if (!CORES.includes(opt.core)) usage(`--core takes ${CORES.join(', ')}`);
 if (opt.tail !== undefined && !(Number.isInteger(opt.tail) && opt.tail >= 1)) usage('--tail takes a positive integer');
 if (opt.tail !== undefined && opt.form === 'abstract') usage('--tail does not apply to --form=abstract');
 const tableMode = opt.engine === 'table';
 const [pkgArg, FUNC] = positional;
-const head = { func: FUNC, form: opt.form, ...(opt.tail !== undefined && { tail: opt.tail }), ...(tableMode && { engine: 'table' }) };
+const head = { func: FUNC, form: opt.form, ...(opt.tail !== undefined && { tail: opt.tail }), ...(tableMode && { engine: 'table' }), ...(opt.core !== 'default' && { core: opt.core }) };
 const bars = [...new Set(opt.bars)].sort((a, b) => a - b);
 
 // --- the package's own entries, as a consumer's import would resolve them ---
@@ -122,7 +133,19 @@ if (wasmFn === jsFn) {
   process.exit(0);
 }
 
-const lookback = js[fname.replace(/_$/, '') + 'Lookback']({});
+function otherCore() {
+  const b = new js.CoreBuilder();
+  if (/^CDL/.test(FUNC)) return b.unstablePeriod(js.FuncUnstId.RSI, 3).build();
+  const doji = js.Core.DEFAULT.candleSetting(js.CandleSettingType.BODY_DOJI);
+  return b.candleSetting(js.CandleSettingType.BODY_DOJI, doji.rangeType, doji.avgPeriod, doji.factor * 2).build();
+}
+const core = opt.core === 'default' ? undefined : otherCore();
+// The `core` of each call in turn: a timed loop takes them by `i & 1`.
+const cores = opt.core === 'alternate' ? [undefined, core] : [core];
+const lenient = opt.core !== 'default';
+const coreKey = (c) => (c === undefined ? [] : [['core', c]]);
+
+const lookback = js[fname.replace(/_$/, '') + 'Lookback']({ core });
 const outKey = info.outputs[0].key;
 
 // --- input series ---
@@ -245,57 +268,62 @@ function sameBits(a, b) {
 const sameBuffers = (a, b) => a.every((x, k) => bitsOf(x).equals(bitsOf(b[k])));
 const blank = (n) => info.outputs.map((o) => (o.type === meta.OutputType.REAL ? new Float64Array(n) : new Int32Array(n)));
 
-function holder(lib, args, outs) {
+function holder(lib, args, outs, c) {
   const f = lib.Functions.byName(FUNC);
-  const h = f.newCall();
+  const h = f.newCall(c);
   f.inputs.forEach((input, i) => (input.type === lib.InputType.PRICE ? h.setPriceInput(i, args[i]) : h.setInput(i, args[i])));
   outs.forEach((o, k) => h.setOutput(k, o));
   return h;
 }
 
-// Each arm: `once()` makes the call the bit check compares, `run` is its timed
-// loop; both make the same call on the same bound state.
+// Each arm: `once()` makes the calls the bit check compares, one per entry of
+// `cores`, and `run` is its timed loop; both make the same calls on the same
+// bound state.
+const pick = cores.length === 1 ? 'o0' : '((i & 1) === 0 ? o0 : o1)';
+const each = (same) => (got, ref) => got.length === ref.length && got.every((g, k) => same(g, ref[k]));
 function armsFor(n, args) {
   const named = Object.fromEntries(args.map((a, i) => ['a' + i, a]));
   const list = Object.keys(named).join(', ');
   const read = `r[${JSON.stringify(outKey)}][0]`;
   const tail = opt.tail === undefined ? [] : [['startIdx', n - opt.tail]];
-  if (opt.form === 'options' && tail.length === 0) {
-    const arm = (fn) => ({ once: () => fn(...args, {}), run: runner(fn, named, `f(${list}, {})`, read) });
-    return { js: arm(jsFn), wasm: arm(wasmFn), same: sameBits, out: (ref) => ref[outKey] };
+  if (opt.form === 'options' && tail.length === 0 && core === undefined) {
+    const arm = (fn) => ({ once: () => [fn(...args, {})], run: runner(fn, named, `f(${list}, {})`, read) });
+    return { js: arm(jsFn), wasm: arm(wasmFn), same: each(sameBits), out: (ref) => ref[0][outKey] };
   }
+  const objects = (entries) => Object.fromEntries(cores.map((c, k) => ['o' + k, Object.fromEntries([...entries, ...tail, ...coreKey(c)])]));
   if (opt.form === 'options' || opt.form === 'params') {
     const params = opt.form === 'params' ? info.optInputs.map((p) => [p.key, p.defaultValue]) : [];
     const arm = (fn) => {
-      const o = Object.fromEntries([...params, ...tail]);
-      return { once: () => fn(...args, o), run: runner(fn, { ...named, o }, `f(${list}, o)`, read) };
+      const os = objects(params);
+      return { once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read) };
     };
-    return { js: arm(jsFn), wasm: arm(wasmFn), same: sameBits, out: (ref) => ref[outKey] };
+    return { js: arm(jsFn), wasm: arm(wasmFn), same: each(sameBits), out: (ref) => ref[0][outKey] };
   }
   if (opt.form === 'buffered') {
     const arm = (fn) => {
       const bufs = blank(n);
-      const o = Object.fromEntries([...info.outputs.map((x, k) => [x.key === 'values' ? x.paramName : x.key, bufs[k]]), ...tail]);
-      return { bufs, once: () => fn(...args, o), run: runner(fn, { ...named, o }, `f(${list}, o)`, read) };
+      const os = objects(info.outputs.map((x, k) => [x.key === 'values' ? x.paramName : x.key, bufs[k]]));
+      return { bufs, once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read) };
     };
     const a = { js: arm(jsFn), wasm: arm(wasmFn) };
     const into = (r, bufs) => info.outputs.every((x, k) => r[x.key].buffer === bufs[k].buffer);
     return {
       ...a,
-      same: (got, ref) => into(got, a.wasm.bufs) && into(ref, a.js.bufs) && sameBits(got, ref) && sameBuffers(a.wasm.bufs, a.js.bufs),
-      out: (ref) => ref[outKey],
+      same: (got, ref) => each((g, r) => into(g, a.wasm.bufs) && into(r, a.js.bufs) && sameBits(g, r))(got, ref) && sameBuffers(a.wasm.bufs, a.js.bufs),
+      out: (ref) => ref[0][outKey],
     };
   }
   const arm = (lib) => {
     const bufs = blank(n);
-    const h = holder(lib, args, bufs);
-    return { bufs, once: () => h.call(0, n - 1), run: runner(h, { e: n - 1 }, 'f.call(0, e)', 'r.count') };
+    const [h, g] = cores.map((c) => holder(lib, args, bufs, c));
+    const call = g === undefined ? 'f.call(0, e)' : '((i & 1) === 0 ? f : g).call(0, e)';
+    return { bufs, once: () => [h, g].filter((x) => x !== undefined).map((x) => x.call(0, n - 1)), run: runner(h, { g, e: n - 1 }, call, 'r.count') };
   };
   const a = { js: arm(meta), wasm: arm(routedAbstract) };
   return {
     ...a,
-    same: (got, ref) => got.begIdx === ref.begIdx && got.count === ref.count && sameBuffers(a.wasm.bufs, a.js.bufs),
-    out: (ref) => a.js.bufs[0].subarray(0, ref.count),
+    same: (got, ref) => each((x, y) => x.begIdx === y.begIdx && x.count === y.count)(got, ref) && sameBuffers(a.wasm.bufs, a.js.bufs),
+    out: (ref) => a.js.bufs[0].subarray(0, ref[0].count),
   };
 }
 
@@ -379,8 +407,8 @@ for (const n of measured) {
   const status = hooks.engineStatus();
   const ref = form.js.once();
   const equal = form.same(got, ref);
-  const inModule = moduleCalls === 1;
-  if (fell !== 0 || !equal || (tableMode ? moduleCalls > 1 : !inModule || status.engine !== 'wasm')) {
+  const inModule = moduleCalls === cores.length;
+  if (!equal || (!lenient && (fell !== 0 || (tableMode ? moduleCalls > 1 : !inModule || status.engine !== 'wasm')))) {
     const error = tableMode ? 'table-mode call fell through, entered the module more than once, or differs from the bits of ta-lib/js' : NOT_WASM[opt.form];
     emit({ ...head, bars: n, error, fallThroughs: fell, moduleCalls, reason: hooks.lastFallThrough(), engine: status, bitsEqual: equal });
     process.exit(1);
@@ -405,13 +433,15 @@ for (const n of measured) {
   arms.wasm(reps.wasm);
 
   const ns = { js: [], wasm: [] };
+  const fellBefore = hooks.fallThroughCount();
   const majorGcs = watchMajorGcs();
   for (let r = 0; r < opt.rounds; r++) {
     for (const k of r % 2 === 0 ? ['js', 'wasm'] : ['wasm', 'js']) ns[k].push(arms[k](reps[k]) / reps[k]);
   }
   const majors = await majorGcs();
   const fellDuring = hooks.fallThroughCount();
-  if (fellDuring !== 0) {
+  const fellTimed = fellDuring - fellBefore;
+  if (fellDuring !== 0 && !lenient) {
     emit({ ...head, bars: n, error: 'fall-through while timing', fallThroughs: fellDuring, reason: hooks.lastFallThrough() });
     process.exit(1);
   }
@@ -423,8 +453,9 @@ for (const n of measured) {
     lookback,
     rounds: opt.rounds,
     bitsEqual: true,
-    fallThroughs: 0,
-    ...(tableMode && { inModule }),
+    fallThroughs: fellTimed,
+    ...((tableMode || lenient) && { inModule }),
+    ...(lenient && { timedCalls: reps.wasm * opt.rounds, ...(fellTimed !== 0 && { reason: hooks.lastFallThrough() }) }),
     majorGcs: majors,
     nonzero,
     outputs: out.length,
