@@ -1,9 +1,9 @@
 {
     "asset_file_name": "ta-lib-0.8.5-src.tar.gz",
-    "sources_digest": "91f4156f6ea33515dc8a41b88fa62d52",
+    "sources_digest": "aecbf1a0c07f9c6d5ce55a63fb261c46",
     "builder_id": "github-actions[bot]",
     "built_success": "True",
-    "package_sha256": "cb06b6699c427e1c69371c098c70a1c9e0e9b4876dd48c5eb2b6c1b9b9c24d13",
+    "package_sha256": "1275bac424a481ae18b68abc41dff72b7799724723bef2e68e81e3e1ae5ef293",
     "ta_regtest_pass": "True",
     "dist_test_pass": "True"
 }
