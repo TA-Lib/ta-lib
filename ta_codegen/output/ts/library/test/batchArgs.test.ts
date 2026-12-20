@@ -125,6 +125,7 @@ test('an output that is not a Float64Array, or an Int32Array for an integer outp
       const wrongs: unknown[] = o.int32
         ? [new Float64Array(N), new Uint8Array(N), new Array<number>(N).fill(0)]
         : [new Float32Array(N), new Int32Array(N), new Array<number>(N).fill(0)];
+      wrongs.push(Object.defineProperty(fresh(o, N), 'length', { value: N + 0.5 }));
       for (const w of wrongs) {
         const outs: unknown[] = outputsOf(spec).map((p) => fresh(p, N));
         outs[k] = w;
@@ -133,7 +134,7 @@ test('an output that is not a Float64Array, or an Int32Array for an integer outp
       }
     });
   }
-  assert.equal(checked, 3 * SPECS.reduce((n, s) => n + outputsOf(s).length, 0));
+  assert.equal(checked, 4 * SPECS.reduce((n, s) => n + outputsOf(s).length, 0));
 });
 
 test('an output sharing memory with an input it is not is TA_BAD_PARAM, and the input is left as it was', () => {

@@ -158,6 +158,11 @@ test('the public batch call gives a number[] the Float64Array bits from a dirty 
     // Only its iterator gives this one's values: a copy by index would read none.
     const iterated = f64.map((a) => ({ length: a.length, [Symbol.iterator]: () => a[Symbol.iterator]() }));
     sameBits(spec, 'an iterable without indices', publicBatch(spec, iterated, N - 1), want);
+    const few = f64.map((a) => ({ length: short, [Symbol.iterator]: () => a.subarray(0, short)[Symbol.iterator]() }));
+    sameBits(spec, 'an iterable without indices, of fewer bars', publicBatch(spec, few, short - 1), wantShort);
+    // An array whose own iterator gives other values than its indices do.
+    const own = f64.map((a) => Object.assign(new Array<number>(N).fill(0), { [Symbol.iterator]: () => a[Symbol.iterator]() }));
+    sameBits(spec, 'an array with its own iterator', publicBatch(spec, own, N - 1), want);
 
     // A length that answers the copy less than it answered the call: the bars the copy
     // then leaves in the slot are an earlier call's, so two earlier calls must agree.

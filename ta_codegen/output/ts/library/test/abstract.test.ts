@@ -138,6 +138,15 @@ test('call is the public tier, bit for bit', () => {
   assert.deepEqual(h.call(5, N - 1), rangeOf(rb.begIdx, rb.outUpperBand));
   for (let k = 0; k < 3; k++) assert.deepEqual(bits(hs[k]), bits(hd[k]));
 
+  // In place through a second view of the input's memory.
+  const shared = Float64Array.from(close);
+  const onInput = new Float64Array(shared.buffer);
+  const apart = bbands(close, { timePeriod: 10 });
+  const inPlace = info('BBANDS').newCall().setInput(0, shared).setOptInput(0, 10);
+  [new Float64Array(N), onInput, new Float64Array(N)].forEach((a, k) => inPlace.setOutput(k, a));
+  assert.deepEqual(inPlace.call(), rangeOf(apart.begIdx, apart.outMiddleBand));
+  assert.deepEqual(bits(onInput.subarray(0, apart.outMiddleBand.length)), bits(apart.outMiddleBand));
+
   const as = new Float64Array(N);
   const ad = new Float64Array(N);
   const ra = info('ATR').newCall().setPriceInput(0, { high, low, close }).setOutput(0, as).call(0, N - 1);
