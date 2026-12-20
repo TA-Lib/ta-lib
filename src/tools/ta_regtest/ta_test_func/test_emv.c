@@ -950,7 +950,7 @@ static ErrorNumber test_emv_range( const TA_History *history )
  * spike per bar, since the carried error then holds about u times the spike.
  * The plain running sum keeps about u times the spike for good and must miss
  * that bound at every period, or the vector no longer exercises the carried
- * error. emvSpkFactor is the least ratio of the spike's one-bar value to the
+ * error; absorb at period 2 is the one exception. emvSpkFactor is the least ratio of the spike's one-bar value to the
  * absolute sum of any window without a spike, guarded on every call's data.
  *  - high: one bar's high times 1e6; the next bar's value moves too, its
  *    midpoint falling back.
@@ -961,9 +961,9 @@ static ErrorNumber test_emv_range( const TA_History *history )
  *  - first: a whole-bar spike inside the first window at every period.
  *  - absorb: a high spike, then a bar without volume, so no second large
  *    value follows it; the bar that completes the first window without the
- *    spike has no volume either, at every period. The running sum is the
- *    spike alone while it is in the window and exactly zero at that output:
- *    the whole window then sits in the carried error.
+ *    spike has no volume either, at every period. The running sum is
+ *    exactly zero at that output: the whole window then sits in the carried
+ *    error.
  * Handles opened before, at and after each spike; TA_S_EMV on float copies,
  * against TA_EMV on the copies widened, bitwise.
  */
@@ -1038,8 +1038,7 @@ static int emv_spike_last( int c, int k )
 
 /* The composition divides by the box ratio, which a bar without volume does
  * not have: that bar contributes 0. */
-static int emv_spike_raw( int c, const double *h, const double *l, const double *v,
-                          double *raw )
+static int emv_spike_raw( const double *h, const double *l, const double *v, double *raw )
 {
    int i;
 
@@ -1060,7 +1059,7 @@ static ErrorNumber emv_spike_guard( int c, int n, const char *fl, const double *
    double win, maxWin = 0.0;
    int b, j, k, clean;
 
-   if( !emv_spike_raw( c, h, l, v, raw ) )
+   if( !emv_spike_raw( h, l, v, raw ) )
    {
       printf( "Fail: EMV spike [%s%s]: a primitive failed\n", sp->tag, fl );
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
@@ -1126,7 +1125,7 @@ static ErrorNumber test_emv_spikes( void )
 
       rc = TA_EMV( 0, EMV_SPK_N-1, h, l, v, 1, 10000.0, &beg, &nb, full );
       if( rc != TA_SUCCESS || beg != 1 || nb != EMV_SPK_N-1
-          || !emv_spike_raw( c, h, l, v, raw )
+          || !emv_spike_raw( h, l, v, raw )
           || memcmp( full, raw, (size_t)nb*sizeof(double) ) != 0 )
       {
          printf( "Fail: TA_EMV spike [%s] n=1 is not the composed one-bar values\n",
@@ -1156,13 +1155,14 @@ static ErrorNumber test_emv_spikes( void )
          }
          /* The first window without the spike. At period 2 it holds the two
           * bars without volume and nothing else. */
+         j = sp->bar[0];
          if( sp->kind[0] == EMV_SPK_ABSORB
-             && !( memcmp( &plain[sp->bar[0]], &posZero, sizeof(double) ) == 0
-                   && ( n == 2 || orc[sp->bar[0]] != 0.0 ) ) )
+             && !( memcmp( &plain[j], &posZero, sizeof(double) ) == 0
+                   && ( n == 2 || !emv_matches( 0.0, orc[j], dlt[j], exact[j], n ) ) ) )
          {
-            printf( "Fail: EMV spike [%s] n=%d: the running sum is %.17g after bar %d, so the "
-                    "spike did not absorb the window\n", sp->tag, n, plain[sp->bar[0]],
-                    sp->bar[0]+n );
+            printf( "Fail: EMV spike [%s] n=%d bar %d: running sum %.17g, exact window sum / n "
+                    "%.17g; this vector needs the first exactly zero and a zero output out of "
+                    "bound\n", sp->tag, n, n+j, plain[j], orc[j] );
             return TA_TESTUTIL_TFRR_BAD_CALCULATION;
          }
          for( j = 0; j < (int)nb; j++ )
