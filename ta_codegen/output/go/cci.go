@@ -105,7 +105,6 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		} else {
 			flatRun = 0
 		}
-		prevValue = lastValue
 		if circBuffer_Idx != optInTimePeriod-1 && lastValue != circBuffer[circBuffer_Idx] {
 			periodTotal += lastValue - circBuffer[circBuffer_Idx]
 		}
@@ -113,7 +112,7 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
 		if flatRun >= optInTimePeriod-1 {
-			periodTotal = float64(lastValue * float64(optInTimePeriod))
+			periodTotal = float64(prevValue * float64(optInTimePeriod))
 			periodPeak = math.Abs(periodTotal)
 		} else if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) {
 			tempReal = 0.0
@@ -127,6 +126,7 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			periodTotal = tempReal
 			periodPeak = math.Abs(tempReal)
 		}
+		prevValue = lastValue
 		theAverage = periodTotal / float64(optInTimePeriod)
 		tempReal2 = 0.0
 		for j = 0; j < circBuffer_Idx; j += 1 {
@@ -332,7 +332,6 @@ func (sp *CCIStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	} else {
 		sp.flatRun = 0
 	}
-	sp.prevValue = lastValue
 	if sp.circBuffer_Idx != sp.optInTimePeriod-1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
 		sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx]
 	}
@@ -340,7 +339,7 @@ func (sp *CCIStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	tempReal = math.Abs(sp.periodTotal)
 	sp.periodPeak = selF(tempReal > sp.periodPeak, tempReal, sp.periodPeak)
 	if sp.flatRun >= sp.optInTimePeriod-1 {
-		sp.periodTotal = float64(lastValue * float64(sp.optInTimePeriod))
+		sp.periodTotal = float64(sp.prevValue * float64(sp.optInTimePeriod))
 		sp.periodPeak = math.Abs(sp.periodTotal)
 	} else if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(sp.periodPeak <= float64(1.5*tempReal)) {
 		tempReal = 0.0
@@ -359,6 +358,7 @@ func (sp *CCIStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		sp.periodTotal = tempReal
 		sp.periodPeak = math.Abs(tempReal)
 	}
+	sp.prevValue = lastValue
 	theAverage = sp.periodTotal / float64(sp.optInTimePeriod)
 	tempReal2 = 0.0
 	cb_circBuffer = sp.cb_circBuffer
@@ -423,7 +423,7 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	tempReal = math.Abs(periodTotal)
 	periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
 	if flatRun >= sp.optInTimePeriod-1 {
-		periodTotal = float64(lastValue * float64(sp.optInTimePeriod))
+		periodTotal = float64(prevValue * float64(sp.optInTimePeriod))
 		periodPeak = math.Abs(periodTotal)
 	} else if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) {
 		tempReal = 0.0
@@ -561,7 +561,6 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 		} else {
 			flatRun = 0
 		}
-		prevValue = lastValue
 		if circBuffer_Idx != optInTimePeriod-1 && lastValue != circBuffer[circBuffer_Idx] {
 			periodTotal += lastValue - circBuffer[circBuffer_Idx]
 		}
@@ -569,7 +568,7 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
 		if flatRun >= optInTimePeriod-1 {
-			periodTotal = float64(lastValue * float64(optInTimePeriod))
+			periodTotal = float64(prevValue * float64(optInTimePeriod))
 			periodPeak = math.Abs(periodTotal)
 		} else if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) {
 			tempReal = 0.0
@@ -583,6 +582,7 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 			periodTotal = tempReal
 			periodPeak = math.Abs(tempReal)
 		}
+		prevValue = lastValue
 		theAverage = periodTotal / float64(optInTimePeriod)
 		tempReal2 = 0.0
 		for j = 0; j < circBuffer_Idx; j += 1 {

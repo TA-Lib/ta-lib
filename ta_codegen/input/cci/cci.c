@@ -132,7 +132,6 @@ TA_RetCode cci(int startIdx, int endIdx,
       }
       else
          flatRun = 0;
-      prevValue = lastValue;
 
       /* A running sum carries the rounding of every bar it took and gave
        * back, at the scale of the sum when it did. The full pass on the bar
@@ -141,7 +140,9 @@ TA_RetCode cci(int startIdx, int endIdx,
        * scale of the current window. An identical-price window's sum is its
        * price times the period instead: the residue of a plain sum of N equal
        * prices grows with N, and from about N = 360 the flatness band applied
-       * to the deviation below no longer absorbs it.
+       * to the deviation below no longer absorbs it. That sum takes the price of
+       * the bar before, equal on a flat bar, so the average does not wait on
+       * this bar's price.
        * Keep the peak test negated: a NaN sum must take the full pass too.
        */
       if( circBuffer_Idx != optInTimePeriod-1 && lastValue != circBuffer[circBuffer_Idx] )
@@ -151,7 +152,7 @@ TA_RetCode cci(int startIdx, int endIdx,
       periodPeak = ( tempReal > periodPeak ) ? tempReal : periodPeak;
       if( flatRun >= optInTimePeriod-1 )
       {
-         periodTotal = lastValue*optInTimePeriod;
+         periodTotal = prevValue*optInTimePeriod;
          periodPeak = fabs(periodTotal);
       }
       else if( circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= 1.5*tempReal) )
@@ -165,6 +166,7 @@ TA_RetCode cci(int startIdx, int endIdx,
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
       }
+      prevValue = lastValue;
       theAverage = periodTotal / optInTimePeriod;
 
       /* Do the summation of the ABS(TypePrice-average)

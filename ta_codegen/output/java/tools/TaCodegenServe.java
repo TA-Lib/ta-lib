@@ -22136,7 +22136,6 @@ class Core {
              } else {
                 flatRun = 0;
              }
-             prevValue = lastValue;
              /* A running sum carries the rounding of every bar it took and gave
               * back, at the scale of the sum when it did. The full pass on the bar
               * that stores into the last slot, and whenever the sum falls below 2/3
@@ -22144,7 +22143,9 @@ class Core {
               * scale of the current window. An identical-price window's sum is its
               * price times the period instead: the residue of a plain sum of N equal
               * prices grows with N, and from about N = 360 the flatness band applied
-              * to the deviation below no longer absorbs it.
+              * to the deviation below no longer absorbs it. That sum takes the price of
+              * the bar before, equal on a flat bar, so the average does not wait on
+              * this bar's price.
               * Keep the peak test negated: a NaN sum must take the full pass too.
               */
              if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
@@ -22154,7 +22155,7 @@ class Core {
              tempReal = Math.abs(periodTotal);
              periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
              if( flatRun >= optInTimePeriod - 1 ) {
-                periodTotal = lastValue * optInTimePeriod;
+                periodTotal = prevValue * optInTimePeriod;
                 periodPeak = Math.abs(periodTotal);
              } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
                 tempReal = 0;
@@ -22168,6 +22169,7 @@ class Core {
                 periodTotal = tempReal;
                 periodPeak = Math.abs(tempReal);
              }
+             prevValue = lastValue;
              theAverage = periodTotal / optInTimePeriod;
              /* Do the summation of the ABS(TypePrice-average)
               * for the whole period, then its mean.
@@ -22295,7 +22297,6 @@ class Core {
              } else {
                 flatRun = 0;
              }
-             prevValue = lastValue;
              if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
                 periodTotal += lastValue - circBuffer[circBuffer_Idx];
              }
@@ -22303,7 +22304,7 @@ class Core {
              tempReal = Math.abs(periodTotal);
              periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
              if( flatRun >= optInTimePeriod - 1 ) {
-                periodTotal = lastValue * optInTimePeriod;
+                periodTotal = prevValue * optInTimePeriod;
                 periodPeak = Math.abs(periodTotal);
              } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
                 tempReal = 0;
@@ -22317,6 +22318,7 @@ class Core {
                 periodTotal = tempReal;
                 periodPeak = Math.abs(tempReal);
              }
+             prevValue = lastValue;
              theAverage = periodTotal / optInTimePeriod;
              tempReal2 = 0;
              for( j = 0; j < circBuffer_Idx; j += 1 ) {
@@ -22620,7 +22622,9 @@ class Core {
               * scale of the current window. An identical-price window's sum is its
               * price times the period instead: the residue of a plain sum of N equal
               * prices grows with N, and from about N = 360 the flatness band applied
-              * to the deviation below no longer absorbs it.
+              * to the deviation below no longer absorbs it. That sum takes the price of
+              * the bar before, equal on a flat bar, so the average does not wait on
+              * this bar's price.
               * Keep the peak test negated: a NaN sum must take the full pass too.
               */
              if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
@@ -22629,7 +22633,7 @@ class Core {
              tempReal = Math.abs(periodTotal);
              periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
              if( flatRun >= sp.optInTimePeriod - 1 ) {
-                periodTotal = lastValue * sp.optInTimePeriod;
+                periodTotal = prevValue * sp.optInTimePeriod;
                 periodPeak = Math.abs(periodTotal);
              } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
                 tempReal = 0;
@@ -22725,7 +22729,6 @@ class Core {
           } else {
              sp.flatRun = 0;
           }
-          sp.prevValue = lastValue;
           /* A running sum carries the rounding of every bar it took and gave
            * back, at the scale of the sum when it did. The full pass on the bar
            * that stores into the last slot, and whenever the sum falls below 2/3
@@ -22733,7 +22736,9 @@ class Core {
            * scale of the current window. An identical-price window's sum is its
            * price times the period instead: the residue of a plain sum of N equal
            * prices grows with N, and from about N = 360 the flatness band applied
-           * to the deviation below no longer absorbs it.
+           * to the deviation below no longer absorbs it. That sum takes the price of
+           * the bar before, equal on a flat bar, so the average does not wait on
+           * this bar's price.
            * Keep the peak test negated: a NaN sum must take the full pass too.
            */
           if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
@@ -22743,7 +22748,7 @@ class Core {
           tempReal = Math.abs(sp.periodTotal);
           sp.periodPeak = (tempReal > sp.periodPeak) ? tempReal : sp.periodPeak;
           if( sp.flatRun >= sp.optInTimePeriod - 1 ) {
-             sp.periodTotal = lastValue * sp.optInTimePeriod;
+             sp.periodTotal = sp.prevValue * sp.optInTimePeriod;
              sp.periodPeak = Math.abs(sp.periodTotal);
           } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) ) {
              tempReal = 0;
@@ -22757,6 +22762,7 @@ class Core {
              sp.periodTotal = tempReal;
              sp.periodPeak = Math.abs(tempReal);
           }
+          sp.prevValue = lastValue;
           theAverage = sp.periodTotal / sp.optInTimePeriod;
           /* Do the summation of the ABS(TypePrice-average)
            * for the whole period, then its mean.
@@ -22902,7 +22908,6 @@ class Core {
              } else {
                 flatRun = 0;
              }
-             prevValue = lastValue;
              /* A running sum carries the rounding of every bar it took and gave
               * back, at the scale of the sum when it did. The full pass on the bar
               * that stores into the last slot, and whenever the sum falls below 2/3
@@ -22910,7 +22915,9 @@ class Core {
               * scale of the current window. An identical-price window's sum is its
               * price times the period instead: the residue of a plain sum of N equal
               * prices grows with N, and from about N = 360 the flatness band applied
-              * to the deviation below no longer absorbs it.
+              * to the deviation below no longer absorbs it. That sum takes the price of
+              * the bar before, equal on a flat bar, so the average does not wait on
+              * this bar's price.
               * Keep the peak test negated: a NaN sum must take the full pass too.
               */
              if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
@@ -22920,7 +22927,7 @@ class Core {
              tempReal = Math.abs(periodTotal);
              periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
              if( flatRun >= optInTimePeriod - 1 ) {
-                periodTotal = lastValue * optInTimePeriod;
+                periodTotal = prevValue * optInTimePeriod;
                 periodPeak = Math.abs(periodTotal);
              } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
                 tempReal = 0;
@@ -22934,6 +22941,7 @@ class Core {
                 periodTotal = tempReal;
                 periodPeak = Math.abs(tempReal);
              }
+             prevValue = lastValue;
              theAverage = periodTotal / optInTimePeriod;
              /* Do the summation of the ABS(TypePrice-average)
               * for the whole period, then its mean.
@@ -263969,7 +263977,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "77ae500de7850f7d";
+    static final String SPLICED_GENCODE_DIGEST = "50ae49c3d27962a5";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

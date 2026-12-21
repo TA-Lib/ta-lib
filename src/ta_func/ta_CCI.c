@@ -207,7 +207,6 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       {
          flatRun = 0;
       }
-      prevValue = lastValue;
       /* A running sum carries the rounding of every bar it took and gave
        * back, at the scale of the sum when it did. The full pass on the bar
        * that stores into the last slot, and whenever the sum falls below 2/3
@@ -215,7 +214,9 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
        * scale of the current window. An identical-price window's sum is its
        * price times the period instead: the residue of a plain sum of N equal
        * prices grows with N, and from about N = 360 the flatness band applied
-       * to the deviation below no longer absorbs it.
+       * to the deviation below no longer absorbs it. That sum takes the price of
+       * the bar before, equal on a flat bar, so the average does not wait on
+       * this bar's price.
        * Keep the peak test negated: a NaN sum must take the full pass too.
        */
       if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] )
@@ -227,7 +228,7 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
       if( flatRun >= optInTimePeriod - 1 )
       {
-         periodTotal = lastValue * optInTimePeriod;
+         periodTotal = prevValue * optInTimePeriod;
          periodPeak = fabs(periodTotal);
       } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
       {
@@ -244,6 +245,7 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
       }
+      prevValue = lastValue;
       theAverage = periodTotal / optInTimePeriod;
       /* Do the summation of the ABS(TypePrice-average)
        * for the whole period, then its mean.
@@ -408,7 +410,6 @@ TA_RetCode TA_S_CCI( int    startIdx,
       {
          flatRun = 0;
       }
-      prevValue = lastValue;
       if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] )
       {
          periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -418,7 +419,7 @@ TA_RetCode TA_S_CCI( int    startIdx,
       periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
       if( flatRun >= optInTimePeriod - 1 )
       {
-         periodTotal = lastValue * optInTimePeriod;
+         periodTotal = prevValue * optInTimePeriod;
          periodPeak = fabs(periodTotal);
       } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
       {
@@ -435,6 +436,7 @@ TA_RetCode TA_S_CCI( int    startIdx,
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
       }
+      prevValue = lastValue;
       theAverage = periodTotal / optInTimePeriod;
       tempReal2 = 0;
       for( j = 0; j < circBuffer_Idx; j += 1 )
@@ -516,7 +518,6 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    {
       sp->flatRun = 0;
    }
-   sp->prevValue = lastValue;
    /* A running sum carries the rounding of every bar it took and gave
     * back, at the scale of the sum when it did. The full pass on the bar
     * that stores into the last slot, and whenever the sum falls below 2/3
@@ -524,7 +525,9 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
     * scale of the current window. An identical-price window's sum is its
     * price times the period instead: the residue of a plain sum of N equal
     * prices grows with N, and from about N = 360 the flatness band applied
-    * to the deviation below no longer absorbs it.
+    * to the deviation below no longer absorbs it. That sum takes the price of
+    * the bar before, equal on a flat bar, so the average does not wait on
+    * this bar's price.
     * Keep the peak test negated: a NaN sum must take the full pass too.
     */
    if( sp->circBuffer_Idx != sp->optInTimePeriod - 1 && lastValue != sp->cb_circBuffer[sp->circBuffer_Idx] )
@@ -536,7 +539,7 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    sp->periodPeak = (tempReal > sp->periodPeak) ? tempReal : sp->periodPeak;
    if( sp->flatRun >= sp->optInTimePeriod - 1 )
    {
-      periodTotal = lastValue * sp->optInTimePeriod;
+      periodTotal = sp->prevValue * sp->optInTimePeriod;
       sp->periodPeak = fabs(periodTotal);
    } else if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(sp->periodPeak <= 1.5 * tempReal) )
    {
@@ -553,6 +556,7 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
       periodTotal = tempReal;
       sp->periodPeak = fabs(tempReal);
    }
+   sp->prevValue = lastValue;
    theAverage = periodTotal / sp->optInTimePeriod;
    /* Do the summation of the ABS(TypePrice-average)
     * for the whole period, then its mean.
@@ -715,7 +719,6 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
          {
             flatRun = 0;
          }
-         prevValue = lastValue;
          /* A running sum carries the rounding of every bar it took and gave
           * back, at the scale of the sum when it did. The full pass on the bar
           * that stores into the last slot, and whenever the sum falls below 2/3
@@ -723,7 +726,9 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
           * scale of the current window. An identical-price window's sum is its
           * price times the period instead: the residue of a plain sum of N equal
           * prices grows with N, and from about N = 360 the flatness band applied
-          * to the deviation below no longer absorbs it.
+          * to the deviation below no longer absorbs it. That sum takes the price of
+          * the bar before, equal on a flat bar, so the average does not wait on
+          * this bar's price.
           * Keep the peak test negated: a NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] )
@@ -735,7 +740,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
          if( flatRun >= optInTimePeriod - 1 )
          {
-            periodTotal = lastValue * optInTimePeriod;
+            periodTotal = prevValue * optInTimePeriod;
             periodPeak = fabs(periodTotal);
          } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
          {
@@ -752,6 +757,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
             periodTotal = tempReal;
             periodPeak = fabs(tempReal);
          }
+         prevValue = lastValue;
          theAverage = periodTotal / optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
           * for the whole period, then its mean.
@@ -949,7 +955,6 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
    {
       flatRun = 0;
    }
-   prevValue = lastValue;
    /* A running sum carries the rounding of every bar it took and gave
     * back, at the scale of the sum when it did. The full pass on the bar
     * that stores into the last slot, and whenever the sum falls below 2/3
@@ -957,7 +962,9 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
     * scale of the current window. An identical-price window's sum is its
     * price times the period instead: the residue of a plain sum of N equal
     * prices grows with N, and from about N = 360 the flatness band applied
-    * to the deviation below no longer absorbs it.
+    * to the deviation below no longer absorbs it. That sum takes the price of
+    * the bar before, equal on a flat bar, so the average does not wait on
+    * this bar's price.
     * Keep the peak test negated: a NaN sum must take the full pass too.
     */
    if( sp->circBuffer_Idx != sp->optInTimePeriod - 1 && lastValue != cb_circBuffer[sp->circBuffer_Idx] )
@@ -968,7 +975,7 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
    periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
    if( flatRun >= sp->optInTimePeriod - 1 )
    {
-      periodTotal = lastValue * sp->optInTimePeriod;
+      periodTotal = prevValue * sp->optInTimePeriod;
       periodPeak = fabs(periodTotal);
    } else if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
    {
@@ -985,6 +992,7 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
       periodTotal = tempReal;
       periodPeak = fabs(tempReal);
    }
+   prevValue = lastValue;
    theAverage = periodTotal / sp->optInTimePeriod;
    /* Do the summation of the ABS(TypePrice-average)
     * for the whole period, then its mean.

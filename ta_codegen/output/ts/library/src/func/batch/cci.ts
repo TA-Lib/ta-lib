@@ -170,7 +170,6 @@ export function cciImpl(
     } else {
       flatRun = 0;
     }
-    prevValue = lastValue;
     /* A running sum carries the rounding of every bar it took and gave
      * back, at the scale of the sum when it did. The full pass on the bar
      * that stores into the last slot, and whenever the sum falls below 2/3
@@ -178,7 +177,9 @@ export function cciImpl(
      * scale of the current window. An identical-price window's sum is its
      * price times the period instead: the residue of a plain sum of N equal
      * prices grows with N, and from about N = 360 the flatness band applied
-     * to the deviation below no longer absorbs it.
+     * to the deviation below no longer absorbs it. That sum takes the price of
+     * the bar before, equal on a flat bar, so the average does not wait on
+     * this bar's price.
      * Keep the peak test negated: a NaN sum must take the full pass too.
      */
     if (circBuffer_Idx !== optInTimePeriod - 1 && lastValue !== circBuffer[circBuffer_Idx]) {
@@ -188,7 +189,7 @@ export function cciImpl(
     tempReal = Math.abs(periodTotal);
     periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
     if (flatRun >= optInTimePeriod - 1) {
-      periodTotal = lastValue * optInTimePeriod;
+      periodTotal = prevValue * optInTimePeriod;
       periodPeak = Math.abs(periodTotal);
     } else if (circBuffer_Idx === optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal)) {
       tempReal = 0;
@@ -202,6 +203,7 @@ export function cciImpl(
       periodTotal = tempReal;
       periodPeak = Math.abs(tempReal);
     }
+    prevValue = lastValue;
     theAverage = periodTotal / optInTimePeriod;
     /* Do the summation of the ABS(TypePrice-average)
      * for the whole period, then its mean.
