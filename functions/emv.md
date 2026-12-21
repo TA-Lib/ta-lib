@@ -55,6 +55,7 @@ A bar with no range or no volume has no box ratio and contributes 0. The next ba
 * The range is in price points. Achelis's text gives it in eighths of a point, the pre-decimal US quote unit; that reading is reached by multiplying the divisor by 8.
 * The divisor is a pure output scale: doubling it doubles every value. Pick one that suits the instrument's volume.
 * A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple moving average; for an exponential one, apply `EMA` to this function's output at a period of 1.
+* A one-bar value multiplies two price differences, so a bad tick is squared in the window's sum. The sum is carried together with its rounding error, so such a bar does not cost the bars after it their digits. The result can differ in the last digits from `SMA` applied to the period-1 output.
 
 ## Inputs
 

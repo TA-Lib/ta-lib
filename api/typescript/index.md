@@ -65,7 +65,7 @@ Each function also has an entry per half, `ta-lib/js/batch/<function>` and `ta-l
 
 ### 2.1 WebAssembly {#wasm}
 
-WebAssembly-accelerated, with automatic TypeScript fallback. The `ta-lib` and `ta-lib/abstract` entries run each batch call in their WebAssembly engine or in TypeScript, choosing by function and by the number of bars the call reads, with or without your own output buffers, and the results are the same either way, bit for bit on finite inputs. A call runs in TypeScript, with the same values, when it passes a `core` other than the `Core.DEFAULT` object, computes in place, or can reach a transcendental function.
+WebAssembly-accelerated, with automatic TypeScript fallback. The `ta-lib` and `ta-lib/abstract` entries run each batch call in their WebAssembly engine or in TypeScript, choosing by function and by the number of bars the call reads, with or without your own output buffers, and the results are the same either way, bit for bit on finite inputs. A call runs in TypeScript, with the same values, when its `core` is a subclass of `Core`, it computes in place, or it can reach a transcendental function.
 
 There is nothing to configure. In Node.js the engine loads on the first call that uses it, and awaiting `ready()` first moves its one-time compile out of that call. In a browser, and in any bundle built without the `node` export condition, calls run in TypeScript until `ready()` has loaded the engine, which each Worker calls for itself:
 
@@ -226,7 +226,7 @@ const core = new CoreBuilder()
 const { begIdx, values } = cdldoji({ open, high, low, close }, { core });   // values: Int32Array<ArrayBuffer>
 ```
 
-A call that passes a configured `Core` runs in TypeScript ([2.1](#wasm)). Each setter throws `TALibError` (`'TA_BAD_PARAM'`) at once if an argument is out of range, so `build()` cannot fail.
+A call that passes a configured `Core` runs in the WebAssembly engine like any other ([2.1](#wasm)). Each setter throws `TALibError` (`'TA_BAD_PARAM'`) at once if an argument is out of range, so `build()` cannot fail.
 
 ### 4.4 Input and Output Arrays {#input_type}
 
