@@ -28,6 +28,9 @@
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 // Import types from parent module
@@ -206,11 +209,19 @@ impl Core {
         let mut sumD: f64 = 0.0_f64;
         let mut sumCi: f64 = 0.0_f64;
         let mut sumSignal: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut lookbackChannel: usize = 0_usize;
         let mut lookbackAverage: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
         let mut nAp: usize = 0_usize;
         let mut nDev: usize = 0_usize;
         let mut nCi: usize = 0_usize;
@@ -438,43 +449,151 @@ impl Core {
         outWT1[0] = wt1;
         outWT2[0] = sumSignal / (optInSignalPeriod as f64);
         outIdx = 1;
-        sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-        // Stable zone. One bar past the first output every stage is past its seed,
-        // at every reachable parameter triple: the shortest case, 2/1/1, arrives
-        // with the deviation average and the oscillator smoothing both one bar
-        // into their recursions. So nothing here branches on a counter, and the
-        // stores always run -- which is what keeps the managed backends' peek
-        // frames from carrying a seeded output local.
-        carry!(let esa_c = esa);
-        carry!(let d_c = d);
-        carry!(let wt1_c = wt1);
-        while today <= endIdx {
-            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
-            num = ap - esa;
-            if ap == prevAp && esa == prevEsa {
-                num = 0.0;
+        if optInSignalPeriod == 1 {
+            // sma.c's copy at period 1.
+            carry!(let esa_c = esa);
+            carry!(let d_c = d);
+            carry!(let wt1_c = wt1);
+            while today <= endIdx {
+                ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+                esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
+                num = ap - esa;
+                if ap == prevAp && esa == prevEsa {
+                    num = 0.0;
+                }
+                dev = num.abs();
+                d = fmadd!(beta1, d @ d_c, k1 * dev);
+                scaledDev = 0.015 * d;
+                if scaledDev > 0.0 {
+                    ci = num / scaledDev;
+                } else {
+                    ci = 0.0;
+                }
+                wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                outWT1[outIdx] = wt1;
+                outWT2[outIdx] = wt1;
+                outIdx = outIdx + 1;
+                prevAp = ap;
+                prevEsa = esa;
+                today = today + 1;
             }
-            dev = num.abs();
-            d = fmadd!(beta1, d @ d_c, k1 * dev);
-            scaledDev = 0.015 * d;
-            if scaledDev > 0.0 {
-                ci = num / scaledDev;
-            } else {
-                ci = 0.0;
+        } else {
+            resumInterval = 4096;
+            while resumInterval < ((32 * optInSignalPeriod) as usize) {
+                resumInterval <<= 1;
             }
-            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
-            wtBuffer[wtBuffer_Idx] = wt1;
-            sumSignal = sumSignal + wt1;
-            outWT1[outIdx] = wt1;
-            outWT2[outIdx] = sumSignal / (optInSignalPeriod as f64);
-            outIdx = outIdx + 1;
-            wtBuffer_Idx += 1;
-            if wtBuffer_Idx >= wtBuffer.len() { wtBuffer_Idx = 0; }
-            sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-            prevAp = ap;
-            prevEsa = esa;
-            today = today + 1;
+            runEndIdx = startIdx + resumInterval - 1;
+            while today <= endIdx {
+                if runEndIdx > endIdx {
+                    runEndIdx = endIdx;
+                }
+                carry!(let esa_c = esa);
+                carry!(let d_c = d);
+                carry!(let wt1_c = wt1);
+                if today <= runEndIdx {
+                    let _wn: usize = runEndIdx - today + 1;
+                    let _w0 = &inClose[today..][.._wn];
+                    let _w1 = &inHigh[today..][.._wn];
+                    let _w2 = &inLow[today..][.._wn];
+                    let _w3 = &mut outWT1[outIdx..][.._wn];
+                    let _w4 = &mut outWT2[outIdx..][.._wn];
+                    for _wk in 0.._wn {
+                        ap = (_w1[_wk] + _w2[_wk] + _w0[_wk]) / 3.0;
+                        esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
+                        num = ap - esa;
+                        if ap == prevAp && esa == prevEsa {
+                            num = 0.0;
+                        }
+                        dev = num.abs();
+                        d = fmadd!(beta1, d @ d_c, k1 * dev);
+                        scaledDev = 0.015 * d;
+                        if scaledDev > 0.0 {
+                            ci = num / scaledDev;
+                        } else {
+                            ci = 0.0;
+                        }
+                        wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                        // sma.c's step.
+                        sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+                        wtBuffer[wtBuffer_Idx] = wt1;
+                        _w3[_wk] = wt1;
+                        _w4[_wk] = sumSignal / (optInSignalPeriod as f64);
+                        outIdx = outIdx + 1;
+                        wtBuffer_Idx += 1;
+                        if wtBuffer_Idx >= wtBuffer.len() { wtBuffer_Idx = 0; }
+                        prevAp = ap;
+                        prevEsa = esa;
+                        today = today + 1;
+                    }
+                }
+                // sma.c's re-sum of the previous window, in its order: the ring's
+                // current slot holds the oldest value.
+                if today <= endIdx {
+                    t0 = wtBuffer[wtBuffer_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = wtBuffer_Idx + 1;
+                    while j + 3 < (optInSignalPeriod as usize) {
+                        t1 += wtBuffer[j];
+                        t2 += wtBuffer[j + 1];
+                        t3 += wtBuffer[j + 2];
+                        t0 += wtBuffer[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSignalPeriod as usize) {
+                        t1 += wtBuffer[j];
+                    }
+                    if j + 1 < (optInSignalPeriod as usize) {
+                        t2 += wtBuffer[j + 1];
+                    }
+                    if j + 2 < (optInSignalPeriod as usize) {
+                        t3 += wtBuffer[j + 2];
+                    }
+                    // for( j = ((optInSignalPeriod) as usize) - wtBuffer_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSignalPeriod as usize) - wtBuffer_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < wtBuffer_Idx {
+                        let _rn = (wtBuffer_Idx - j) / 4 * 4;
+                        for _rq in wtBuffer[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < wtBuffer_Idx {
+                        t0 += wtBuffer[j];
+                    }
+                    if j + 1 < wtBuffer_Idx {
+                        t1 += wtBuffer[j + 1];
+                    }
+                    if j + 2 < wtBuffer_Idx {
+                        t2 += wtBuffer[j + 2];
+                    }
+                    // for( j = wtBuffer_Idx & 3; j > 0; j -= 1 )
+                    j = wtBuffer_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    sumSignal = t0 + t1 + (t2 + t3);
+                    runEndIdx = today + resumInterval - 1;
+                }
+            }
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -631,6 +750,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using wavetrend_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live WAVETREND stream: one value per closed bar, bit-identical to [`Core::wavetrend`]
 /// over the same series. Open with [`Core::wavetrend_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -643,6 +764,9 @@ pub struct WavetrendStream {
     state: WavetrendStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -657,15 +781,15 @@ struct WavetrendStreamState {
     beta2: f64,
     maxIdx_wtBuffer: usize,
     esa: f64,
-    cb_wtBuffer: Vec<f64>,
+    resumIntervalMask: usize,
     d: f64,
-    _pad0: u64,
+    advancedCount: usize,
     wt1: f64,
-    _pad1: u64,
+    cb_wtBuffer: Vec<f64>,
     prevEsa: f64,
-    _pad2: u64,
+    _pad0: u64,
     sumSignal: f64,
-    _pad3: u64,
+    _pad1: u64,
     cur_outWT1: f64,
     cur_outWT2: f64,
     optInSignalPeriod: i32,
@@ -687,12 +811,87 @@ struct WavetrendStreamState {
     sumSignal: f64,
     wtBuffer_Idx: usize,
     maxIdx_wtBuffer: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     cb_wtBuffer: Vec<f64>,
     cur_outWT1: f64,
     cur_outWT2: f64,
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn wavetrend_refresh(sp: &WavetrendStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_wtBuffer[sp.wtBuffer_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.wtBuffer_Idx + 1;
+        while j + 3 < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_wtBuffer[j];
+            t2 += sp.cb_wtBuffer[j + 1];
+            t3 += sp.cb_wtBuffer[j + 2];
+            t0 += sp.cb_wtBuffer[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_wtBuffer[j];
+        }
+        if j + 1 < (sp.optInSignalPeriod as usize) {
+            t2 += sp.cb_wtBuffer[j + 1];
+        }
+        if j + 2 < (sp.optInSignalPeriod as usize) {
+            t3 += sp.cb_wtBuffer[j + 2];
+        }
+        // for( j = ((sp.optInSignalPeriod) as usize) - sp.wtBuffer_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSignalPeriod as usize) - sp.wtBuffer_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.wtBuffer_Idx {
+            let _rn = (sp.wtBuffer_Idx - j) / 4 * 4;
+            for _rq in sp.cb_wtBuffer[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.wtBuffer_Idx {
+            t0 += sp.cb_wtBuffer[j];
+        }
+        if j + 1 < sp.wtBuffer_Idx {
+            t1 += sp.cb_wtBuffer[j + 1];
+        }
+        if j + 2 < sp.wtBuffer_Idx {
+            t2 += sp.cb_wtBuffer[j + 2];
+        }
+        // for( j = sp.wtBuffer_Idx & 3; j > 0; j -= 1 )
+        j = sp.wtBuffer_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     #[inline(always)]
     fn wavetrend_step_impl(sp: &mut WavetrendStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
         let mut outWT1: f64 = 0.0_f64;
@@ -704,6 +903,7 @@ impl Core {
         let mut ci: f64 = 0.0_f64;
         let mut num: f64 = 0.0_f64;
         let mut scaledDev: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         ap = (inHigh + inLow + inClose) / 3.0;
         sp.esa = fmadd!(sp.beta1, sp.esa, sp.k1 * ap);
         num = ap - sp.esa;
@@ -719,15 +919,15 @@ impl Core {
             ci = 0.0;
         }
         sp.wt1 = fmadd!(sp.beta2, sp.wt1, sp.k2 * ci);
+        sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+        sp.sumSignal = sum;
         sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1;
-        sp.sumSignal = sp.sumSignal + sp.wt1;
         *outWT1 = sp.wt1;
-        *outWT2 = sp.sumSignal / (sp.optInSignalPeriod as f64);
+        *outWT2 = if sp.optInSignalPeriod == 1 { sp.wt1 } else { sum / (sp.optInSignalPeriod as f64) };
         sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
         if sp.wtBuffer_Idx > sp.maxIdx_wtBuffer {
             sp.wtBuffer_Idx = 0;
         }
-        sp.sumSignal = sp.sumSignal - sp.cb_wtBuffer[sp.wtBuffer_Idx];
         sp.prevAp = ap;
         sp.prevEsa = sp.esa;
         sp.cur_outWT1 = *outWT1;
@@ -805,44 +1005,30 @@ impl Core {
         let mut sumD: f64 = 0.0_f64;
         let mut sumCi: f64 = 0.0_f64;
         let mut sumSignal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut lookbackChannel: usize = 0_usize;
         let mut lookbackAverage: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         let mut nAp: usize = 0_usize;
         let mut nDev: usize = 0_usize;
         let mut nCi: usize = 0_usize;
         let mut wtBuffer: Vec<f64> = Vec::new();
         let mut wtBuffer_Idx: usize = 0;
         let mut maxIdx_wtBuffer: usize = 31;
-        // LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
-        // typical price's distance from its own exponential average, normalised by
-        // an exponential average of that distance's absolute value and by Lambert's
-        // CCI constant, then smoothed.
-        //
-        //    ap  = (H + L + C)/3
-        //    esa = EMA(ap, n1)
-        //    d   = EMA(|ap - esa|, n1)
-        //    ci  = (ap - esa) / (0.015 * d)
-        //    WT1 = EMA(ci, n2)        WT2 = SMA(WT1, n3)
-        //
-        // The middle stage is an exponential CCI, not TA_CCI: cci.c averages with
-        // an SMA and takes the mean deviation around that window's own SMA, where
-        // this uses two exponential averages.
-        //
-        // Bit-identical to the composed chain on moving data: each stage seeds as
-        // ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
-        // never (period-1), or an EMA unstable period breaks it.
-        // This ptr will point on a circular buffer of at least
-        // "optInSignalPeriod" element.
         lookbackTotal = self.wavetrend_lookback(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod)?;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -854,11 +1040,6 @@ impl Core {
         wtBuffer_Idx = 0;
         lookbackChannel = self.ema_lookback(optInChannelPeriod)?;
         lookbackAverage = self.ema_lookback(optInAveragePeriod)?;
-        // k and beta must sum to exactly 1.0, or a flat input drifts off its
-        // level. Each subtraction is exact only from an operand in [0.5,1): at a
-        // period of 2 or less that is k, above it beta. Above it beta stays as the
-        // divide wrote it: a register last written by a subtraction costs each FMA
-        // reading it one more cycle on Intel P-cores.
         beta1 = ((optInChannelPeriod - 1) as f64) / ((optInChannelPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
@@ -882,9 +1063,6 @@ impl Core {
         nAp = 0;
         prevAp = 0.0;
         prevEsa = 0.0;
-        // The first-bar seed does not move with startIdx: esa starts on bar 0,
-        // each later stage on its feeder's value where the default seeds it, and
-        // from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
             carry!(let esa_c = esa);
@@ -938,14 +1116,11 @@ impl Core {
             }
         } else {
             today = startIdx - lookbackTotal;
-            // Warm-up. Runs through startIdx inclusive: the last pass is the one that
-            // completes the signal window, so it leaves the first output in the state.
             carry!(let esa_c = esa);
             carry!(let d_c = d);
             carry!(let wt1_c = wt1);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-                // Stage 1: the exponential average of the typical price.
                 if nAp < (optInChannelPeriod as usize) {
                     sumEsa = sumEsa + ap;
                     if nAp == ((optInChannelPeriod - 1) as usize) {
@@ -955,24 +1130,8 @@ impl Core {
                 } else {
                     esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
                 }
-                // Stage 2: the exponential average of the absolute distance, over what
-                // stage 1 publishes. The counter is compared before it is subtracted,
-                // never after: the Rust backend renders these as usize.
                 if nAp >= lookbackChannel {
                     nDev = nAp - lookbackChannel;
-                    // GUARD 1, the fixpoint test. With a constant input the exponential
-                    // step stops moving once k*|ap - esa| falls under half an ulp, and
-                    // esa then FREEZES up to (n1+1)/4 ulps away from the price. That
-                    // frozen residue is a real non-zero distance, so the naive form
-                    // divides it by its own exponential average and walks to
-                    // +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
-                    // but rounding. When the pair has not moved, the average has reached
-                    // its fixpoint and the distance is exactly that residue, so the
-                    // numerator is taken as zero. The test is exact, so it is
-                    // independent of scale and period.
-                    //
-                    // Only once prevEsa is an average: on the bar that seeds esa it is
-                    // still the 0.0 placeholder, which a seed of exactly 0.0 equals.
                     num = ap - esa;
                     if nAp >= (optInChannelPeriod as usize) && ap == prevAp && esa == prevEsa {
                         num = 0.0;
@@ -987,14 +1146,8 @@ impl Core {
                     } else {
                         d = fmadd!(beta1, d @ d_c, k1 * dev);
                     }
-                    // Stage 3: the oscillator, then its own smoothing.
                     if nDev >= lookbackChannel {
                         nCi = nDev - lookbackChannel;
-                        // GUARD 2, the exact divisor. Test the PRODUCT the division uses,
-                        // not the deviation: 0.015*d underflows to zero while d is still
-                        // non-zero (#395). A zero divisor is 0/0 -- no distance against no
-                        // average distance -- so the oscillator reads its neutral 0.0
-                        // (#112), as tsi.c does.
                         scaledDev = 0.015 * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
@@ -1024,22 +1177,91 @@ impl Core {
                 today = today + 1;
             }
         }
-        // The first output. The warm-up's last pass stored this bar's WT1 into the
-        // ring and added it to the running sum, so the average is ready here.
         outWT1[0] = wt1;
         outWT2[0] = sumSignal / (optInSignalPeriod as f64);
         outIdx = 1;
-        sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
         // Stable zone. One bar past the first output every stage is past its seed,
         // at every reachable parameter triple: the shortest case, 2/1/1, arrives
         // with the deviation average and the oscillator smoothing both one bar
         // into their recursions. So nothing here branches on a counter, and the
         // stores always run -- which is what keeps the managed backends' peek
         // frames from carrying a seeded output local.
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInSignalPeriod) as usize) {
+            resumInterval <<= 1;
+        }
+        barsUntilResum = resumInterval;
         carry!(let esa_c = esa);
         carry!(let d_c = d);
         carry!(let wt1_c = wt1);
         while today <= endIdx {
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = wtBuffer[wtBuffer_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = wtBuffer_Idx + 1;
+                while j + 3 < (optInSignalPeriod as usize) {
+                    t1 += wtBuffer[j];
+                    t2 += wtBuffer[j + 1];
+                    t3 += wtBuffer[j + 2];
+                    t0 += wtBuffer[j + 3];
+                    j += 4;
+                }
+                if j < (optInSignalPeriod as usize) {
+                    t1 += wtBuffer[j];
+                }
+                if j + 1 < (optInSignalPeriod as usize) {
+                    t2 += wtBuffer[j + 1];
+                }
+                if j + 2 < (optInSignalPeriod as usize) {
+                    t3 += wtBuffer[j + 2];
+                }
+                // for( j = ((optInSignalPeriod) as usize) - wtBuffer_Idx & 3; j > 0; j -= 1 )
+                j = (optInSignalPeriod as usize) - wtBuffer_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < wtBuffer_Idx {
+                    let _rn = (wtBuffer_Idx - j) / 4 * 4;
+                    for _rq in wtBuffer[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < wtBuffer_Idx {
+                    t0 += wtBuffer[j];
+                }
+                if j + 1 < wtBuffer_Idx {
+                    t1 += wtBuffer[j + 1];
+                }
+                if j + 2 < wtBuffer_Idx {
+                    t2 += wtBuffer[j + 2];
+                }
+                // for( j = wtBuffer_Idx & 3; j > 0; j -= 1 )
+                j = wtBuffer_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                sumSignal = t0 + t1 + (t2 + t3);
+            }
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
             esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
             num = ap - esa;
@@ -1055,14 +1277,14 @@ impl Core {
                 ci = 0.0;
             }
             wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+            sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+            sumSignal = sum;
             wtBuffer[wtBuffer_Idx] = wt1;
-            sumSignal = sumSignal + wt1;
             outWT1[outIdx * outStride] = wt1;
-            outWT2[outIdx * outStride] = sumSignal / (optInSignalPeriod as f64);
+            outWT2[outIdx * outStride] = if optInSignalPeriod == 1 { wt1 } else { sum / (optInSignalPeriod as f64) };
             outIdx = outIdx + 1;
             wtBuffer_Idx += 1;
             if wtBuffer_Idx > maxIdx_wtBuffer { wtBuffer_Idx = 0; }
-            sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
             prevAp = ap;
             prevEsa = esa;
             today = today + 1;
@@ -1089,6 +1311,8 @@ impl Core {
             sumSignal,
             wtBuffer_Idx,
             maxIdx_wtBuffer,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outWT1: outWT1[(*outNBElement - 1) * outStride],
             cur_outWT2: outWT2[(*outNBElement - 1) * outStride],
             cb_wtBuffer: wtBuffer,
@@ -1096,12 +1320,8 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(WavetrendStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(WavetrendStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::wavetrend_open`] (composition seam).
@@ -1265,8 +1485,12 @@ impl WavetrendStream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let ((outWT1, outWT2), retCode) = self.update_event(inHigh, inLow, inClose);
+            return match retCode {
+                RetCode::Success => Ok((outWT1, outWT2)),
+                e => Err(e),
+            };
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
@@ -1304,9 +1528,10 @@ impl WavetrendStream {
             let mut ci: f64 = 0.0_f64;
             let mut num: f64 = 0.0_f64;
             let mut scaledDev: f64 = 0.0_f64;
+            let mut sum: f64 = 0.0_f64;
             let mut d = sp.d;
             let mut esa = sp.esa;
-            let mut sumSignal = sp.sumSignal;
+            let sumSignal = sp.sumSignal;
             let mut wt1 = sp.wt1;
             ap = (inHigh + inLow + inClose) / 3.0;
             esa = fmadd!(sp.beta1, esa, sp.k1 * ap);
@@ -1323,9 +1548,9 @@ impl WavetrendStream {
                 ci = 0.0;
             }
             wt1 = fmadd!(sp.beta2, wt1, sp.k2 * ci);
-            sumSignal = sumSignal + wt1;
+            sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
             *outWT1 = wt1;
-            *outWT2 = sumSignal / (sp.optInSignalPeriod as f64);
+            *outWT2 = if sp.optInSignalPeriod == 1 { wt1 } else { sum / (sp.optInSignalPeriod as f64) };
         }
         Ok((outWT1, outWT2))
     }
@@ -1379,7 +1604,46 @@ impl WavetrendStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: WavetrendStreamState, out: OutRange) -> WavetrendStream {
+        let mut s = WavetrendStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.sumSignal = Core::wavetrend_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> ((f64, f64), RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return ((0.0, 0.0), RetCode::OutOfRangeEndIndex);
+        }
+        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+            return ((0.0, 0.0), RetCode::BadParam);
+        }
+        let (outWT1, outWT2) = Core::wavetrend_step_impl(&mut self.state, inHigh, inLow, inClose);
+        self.out.count += 1;
+        self.run_events();
+        ((outWT1, outWT2), RetCode::Success)
     }
 }
 

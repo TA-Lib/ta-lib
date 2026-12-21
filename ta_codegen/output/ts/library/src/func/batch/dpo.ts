@@ -14,6 +14,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#363).
  *  100126 MF,CC  Display shift (#489).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -37,13 +39,22 @@ export function dpoImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
-  let tempReal = 0;
+  let trailingValue = 0;
   let dispVal = 0;
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let dispIdx = 0;
   let lookbackTotal = 0;
+  let smaLookback = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -55,12 +66,11 @@ export function dpoImpl(
   } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  /* The running sum is accumulated, snapshot and divided in exactly the order
-   * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-   * to a TA_SMA anchored at the same startIdx. That equality is what makes
-   * the composite differential in test_dpo.c a memcmp instead of a tolerance
-   * argument, and it is lost by dividing once into a reciprocal or by
-   * reordering the add/snapshot/subtract.
+  /* The running sum, its re-sum and the divide follow
+   * ta_codegen/input/sma/sma.c, so every output is bit-for-bit a TA_SMA
+   * anchored at the same startIdx: the composite differential in test_dpo.c
+   * is a memcmp. The leaving value starts at 0.0, so the first step is the
+   * exact add that ends sma.c's seed.
    */
   lookbackTotal = dpoLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
@@ -72,31 +82,76 @@ export function dpoImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
+  smaLookback = optInTimePeriod - 1;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
-  trailingIdx = startIdx - (optInTimePeriod - 1);
+  trailingIdx = startIdx - smaLookback;
   dispIdx = startIdx - (((optInTimePeriod / 2) | 0) + 1);
   i = trailingIdx;
   while (i < startIdx) {
     periodTotal += inReal[i];
     i = i + 1;
   }
+  trailingValue = 0.0;
   outIdx = 0;
+  runEndIdx = startIdx + resumInterval - 1;
   while (i <= endIdx) {
-    periodTotal += inReal[i];
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= inReal[trailingIdx];
-    trailingIdx = trailingIdx + 1;
-    /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-     * displaced one whenever startIdx equals the displacement, the trailing
-     * one whenever startIdx sits at the lookback -- so a store hoisted above
-     * them would read back what it had just overwritten when the caller
-     * aliases outReal over inReal.
-     */
-    dispVal = inReal[dispIdx];
-    dispIdx = dispIdx + 1;
-    outReal[outIdx] = dispVal - tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
+    }
+    trailingIdx = i - smaLookback;
+    while (i <= runEndIdx) {
+      periodTotal += inReal[i] - trailingValue;
+      i = i + 1;
+      trailingValue = inReal[trailingIdx];
+      trailingIdx = trailingIdx + 1;
+      /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+       * displaced one whenever startIdx equals the displacement, the trailing
+       * one whenever startIdx sits at the lookback -- so a store hoisted above
+       * them would read back what it had just overwritten when the caller
+       * aliases outReal over inReal.
+       */
+      dispVal = inReal[dispIdx];
+      dispIdx = dispIdx + 1;
+      outReal[outIdx] = dispVal - periodTotal / optInTimePeriod;
+      outIdx = outIdx + 1;
+    }
+    /* sma.c's re-sum of the previous window, in its order. */
+    if (i <= endIdx) {
+      t0 = trailingValue;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - smaLookback;
+      while (j + 3 < i) {
+        t1 += inReal[j];
+        t2 += inReal[j + 1];
+        t3 += inReal[j + 2];
+        t0 += inReal[j + 3];
+        j += 4;
+      }
+      if (j < i) {
+        t1 += inReal[j];
+      }
+      if (j + 1 < i) {
+        t2 += inReal[j + 1];
+      }
+      if (j + 2 < i) {
+        t3 += inReal[j + 2];
+      }
+      for (j = optInTimePeriod & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+      runEndIdx = i + resumInterval - 1;
+    }
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

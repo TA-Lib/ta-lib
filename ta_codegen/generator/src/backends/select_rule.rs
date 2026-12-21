@@ -388,6 +388,7 @@ pub fn ordered_step_targets(body: &[Statement]) -> HashSet<String> {
 fn bar_loops<'b>(block: &'b [Statement], f: &mut dyn FnMut(&'b [Statement])) {
     for st in block {
         match loop_body(st) {
+            Some(pass) if run_loop(st) => bar_loops(pass, f),
             Some(pass) => f(pass),
             None => {
                 for b in nested(st) {
@@ -426,6 +427,168 @@ pub(super) fn loop_body(s: &Statement) -> Option<&[Statement]> {
         Statement::While { body, .. } | Statement::DoWhile { body, .. } | Statement::For { body, .. } | Statement::ForC { body, .. } => Some(body),
         _ => None,
     }
+}
+
+/// The variable a loop's condition bounds.
+fn loop_counter(s: &Statement) -> Option<&str> {
+    let (Statement::While { condition, .. } | Statement::DoWhile { condition, .. } | Statement::ForC { condition, .. }) = s else { return None };
+    counter_of(condition)
+}
+
+/// The variable a loop condition bounds.
+pub(super) fn counter_of(condition: &Expr) -> Option<&str> {
+    match bare(strip_unlikely(condition).0) {
+        Expr::BinOp(l, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, _) => match bare(l) {
+            Expr::Var(v) => Some(v),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A loop that hands runs of its counter to the loops nested in it that store
+/// to an array, each bounding the same variable: their iterations, not its
+/// own, are the bars. A tile's pass over its outputs after the bars, on
+/// another counter, makes the outer loop a tile loop instead.
+pub(super) fn run_loop(s: &Statement) -> bool {
+    fn stores(body: &[Statement]) -> bool {
+        body.iter().any(|st| matches!(st, Statement::Assign { target: Expr::ArrayAccess(..), .. }) || nested(st).into_iter().chain(loop_body(st)).any(stores))
+    }
+    fn loops<'b>(block: &'b [Statement], out: &mut Vec<&'b Statement>) {
+        for st in block {
+            if loop_body(st).is_some() {
+                out.push(st);
+            } else {
+                for b in nested(st) {
+                    loops(b, out);
+                }
+            }
+        }
+    }
+    let (Some(v), Some(body)) = (loop_counter(s), loop_body(s)) else { return false };
+    let mut inner = Vec::new();
+    loops(body, &mut inner);
+    let writing: Vec<&&Statement> = inner.iter().filter(|st| loop_body(st).is_some_and(stores)).collect();
+    !writing.is_empty() && writing.iter().all(|one| loop_counter(one) == Some(v))
+}
+
+/// Whether every run a run loop's bar loop `s` makes is at least `floor`
+/// bars long, short of a cut at the ends of the range: the bound it runs to
+/// is only ever a range end or a bound no loop moves, or an event index placed an interval past the
+/// cursor or past the previous event, where that interval starts at a literal
+/// of at least `floor` and only grows. A countdown, or an interval a parameter
+/// scales, has no floor.
+pub(super) fn run_floor(s: &Statement, far_names: &HashSet<String>, floor: i64) -> bool {
+    let Some(Expr::BinOp(_, _, bound)) = (match s {
+        Statement::While { condition, .. } | Statement::DoWhile { condition, .. } | Statement::ForC { condition, .. } => Some(bare(strip_unlikely(condition).0)),
+        _ => None,
+    }) else {
+        return false;
+    };
+    let ok: HashSet<&str> = far_names.iter().map(String::as_str).collect();
+    far(bound, &ok, floor)
+}
+
+fn far(e: &Expr, ok: &HashSet<&str>, floor: i64) -> bool {
+    match bare(e) {
+        Expr::IntLiteral(n) => *n >= floor,
+        Expr::Var(v) => ok.contains(v.as_str()),
+        Expr::BinOp(a, BinOp::Add, b) => far(a, ok, floor) || far(b, ok, floor),
+        Expr::BinOp(a, BinOp::Sub, b) => matches!(bare(b), Expr::IntLiteral(n) if *n < floor / 2) && far(a, ok, floor),
+        _ => false,
+    }
+}
+
+/// The intervals and event indexes of `body` that [`run_floor`] counts as at
+/// least `floor` bars apart.
+pub(super) fn far_names(body: &[Statement], floor: i64) -> HashSet<String> {
+    fn collect<'b>(block: &'b [Statement], looped: bool, sets: &mut HashMap<&'b str, Vec<(bool, &'b Expr)>>, stepped: &mut HashSet<String>, moving: &mut HashSet<String>) {
+        for st in block {
+            match st {
+                Statement::Assign { target: Expr::Var(v), value, compound } => {
+                    sets.entry(v.as_str()).or_default().push((*compound, value));
+                    if looped {
+                        moving.insert(v.clone());
+                    }
+                }
+                Statement::VarDecl { name, init: Some(e), .. } => sets.entry(name.as_str()).or_default().push((false, e)),
+                Statement::For { var, .. } => {
+                    stepped.insert(var.clone());
+                }
+                Statement::ForC { init, update, .. } => {
+                    collect(std::slice::from_ref(&**init), looped, sets, stepped, moving);
+                    collect(std::slice::from_ref(&**update), true, sets, stepped, moving);
+                }
+                _ => {}
+            }
+            walk_stmt_exprs(st, &mut |e| {
+                walk_expr(e, &mut |x| {
+                    if let Expr::PostIncrement(v) | Expr::PostDecrement(v) | Expr::PreIncrement(v) | Expr::PreDecrement(v) = x {
+                        if let Expr::Var(n) = &**v {
+                            stepped.insert(n.clone());
+                        }
+                    }
+                });
+            });
+            for b in nested(st) {
+                collect(b, looped, sets, stepped, moving);
+            }
+            if let Some(b) = loop_body(st) {
+                collect(b, true, sets, stepped, moving);
+            }
+        }
+    }
+    let ends = |e: &Expr| {
+        let mut names = BTreeSet::new();
+        expr_var_names(e, &mut names);
+        names.contains("startIdx") || names.contains("endIdx")
+    };
+    let mut sets = HashMap::new();
+    let mut stepped: HashSet<String> = HashSet::new();
+    let mut moving: HashSet<String> = HashSet::new();
+    collect(body, false, &mut sets, &mut stepped, &mut moving);
+    moving.extend(stepped.iter().cloned());
+    // A bound no loop moves cuts one run at most.
+    let fixed = |e: &Expr| {
+        let mut names = BTreeSet::new();
+        expr_var_names(e, &mut names);
+        names.iter().all(|n| !moving.contains(n))
+    };
+    // Intervals first: a literal start that only grows.
+    let mut ok: HashSet<&str> = sets
+        .iter()
+        .filter(|(v, all)| {
+            !stepped.contains(**v)
+                && all.iter().all(|(compound, e)| match (compound, bare(e)) {
+                    (true, Expr::BinOp(_, BinOp::Shl | BinOp::Mul, _)) => true,
+                    (false, Expr::IntLiteral(n)) => *n >= floor,
+                    _ => false,
+                })
+        })
+        .map(|(v, _)| *v)
+        .collect();
+    // Then event indexes, each set an interval ahead at least once.
+    loop {
+        let grown: Vec<&str> = sets
+            .iter()
+            .filter(|(v, all)| {
+                !ok.contains(**v)
+                    && !stepped.contains(**v)
+                    && all.iter().any(|(_, e)| !ends(e) && !fixed(e))
+                    && all.iter().all(|(compound, e)| match (compound, bare(e)) {
+                        (true, Expr::BinOp(_, BinOp::Add, r)) => far(r, &ok, floor),
+                        (true, _) => false,
+                        (false, e) => far(e, &ok, floor) || ends(e) || fixed(e),
+                    })
+            })
+            .map(|(v, _)| *v)
+            .collect();
+        if grown.is_empty() {
+            break;
+        }
+        ok.extend(grown);
+    }
+    ok.into_iter().map(str::to_string).collect()
 }
 
 pub(super) fn addr(s: &Statement) -> usize {

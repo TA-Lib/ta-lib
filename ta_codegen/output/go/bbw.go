@@ -76,6 +76,7 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	if optInMAType == int32(MATypeSMA) {
 		var _mid [256]float64
 		var maTotal float64
+		var maTrailing float64
 		var shift float64
 		var varTotal1 float64
 		var varTotal2 float64
@@ -94,6 +95,12 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		var _windowStart int32
 		var _lookbackTotal int32
 		var _barsSinceReseed int32
+		var _resumInterval int32
+		var _resumNext int32
+		var t0 float64
+		var t1 float64
+		var t2 float64
+		var t3 float64
 		_lookbackTotal = optInTimePeriod - 1
 		if startIdx < _lookbackTotal {
 			startIdx = _lookbackTotal
@@ -107,6 +114,7 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		_trailingIdx = startIdx - _lookbackTotal
 		shift = inReal[_trailingIdx]
 		maTotal = 0.0
+		maTrailing = 0.0
 		varTotal1 = 0.0
 		varTotal2 = 0.0
 		_j = _trailingIdx
@@ -124,15 +132,23 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		_outIdx = 0
 		_barsSinceReseed = 32 * optInTimePeriod
 		_peakTotal2 = varTotal2
+		_resumInterval = 4096
+		for _resumInterval < 32*optInTimePeriod {
+			_resumInterval <<= 1
+		}
+		_resumNext = startIdx + _resumInterval
 		for {
 			if endIdx-_i > 255 {
 				_tileEnd = _i + 255
 			} else {
 				_tileEnd = endIdx
 			}
+			if _tileEnd >= _resumNext {
+				_tileEnd = _resumNext - 1
+			}
 			_tileBase = _outIdx
 			for {
-				maTotal += inReal[_i]
+				maTotal += inReal[_i] - maTrailing
 				_tempReal = inReal[_i] - shift
 				varTotal1 += _tempReal
 				_tempReal = float64(_tempReal * _tempReal)
@@ -147,7 +163,7 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 				meanValue1 = float64(varTotal1 * _invPeriod)
 				variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
 				_mid[_outIdx-_tileBase] = maTotal / float64(optInTimePeriod)
-				maTotal -= inReal[_trailingIdx]
+				maTrailing = inReal[_trailingIdx]
 				_tempReal = inReal[_trailingIdx] - shift
 				varTotal1 -= _tempReal
 				_tempReal = float64(_tempReal * _tempReal)
@@ -231,6 +247,38 @@ func (c *Core) bbwImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 						}
 					}
 				}
+			}
+			if _i <= endIdx && _i == _resumNext {
+				t0 = maTrailing
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - _lookbackTotal
+				for _j+3 < _i {
+					t1 += inReal[_j]
+					t2 += inReal[_j+1]
+					t3 += inReal[_j+2]
+					t0 += inReal[_j+3]
+					_j += 4
+				}
+				if _j < _i {
+					t1 += inReal[_j]
+				}
+				if _j+1 < _i {
+					t2 += inReal[_j+1]
+				}
+				if _j+2 < _i {
+					t3 += inReal[_j+2]
+				}
+				for _j = optInTimePeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				maTotal = t0 + t1 + (t2 + t3)
+				_resumNext += _resumInterval
 			}
 			if !(_i <= endIdx) {
 				break

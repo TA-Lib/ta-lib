@@ -614,6 +614,9 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  081726 MF,CC  Initial version (#228).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
    /**
@@ -702,6 +705,9 @@ public final class Core {
       double sumSlow;
       double sumSignal;
       double medianPrice;
+      double trailingFast;
+      double trailingSlow;
+      double trailingOsc;
       double osc;
       double tempReal;
       int i;
@@ -710,6 +716,18 @@ public final class Core {
       int trailingSlowIdx;
       int oscStartIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int fastInterval;
+      int slowInterval;
+      int signalInterval;
+      int fastNext;
+      int slowNext;
+      int signalNext;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
       int maxIdx_oscBuffer;
@@ -747,12 +765,13 @@ public final class Core {
        * This is ta_codegen/input/ao/ao.c walking one derived series with a third
        * running sum layered on top: the oscillator is never materialised into an
        * array, it goes straight into a ring of the last `signal` values. The
-       * order is the one ta_codegen/input/sma/sma.c uses -- add the new value,
-       * snapshot the total, subtract the bar leaving the window, divide by the
-       * period -- for all three sums, which is what makes the composed reference
-       * in test_composite.c (TA_AO, TA_SMA and TA_SUB) bit-exact rather than
-       * merely close. Any future drift in either path is then a hard failure
-       * instead of a tolerance argument.
+       * order is the one ta_codegen/input/sma/sma.c uses -- the seed added in
+       * index order, then one add of (new value - leaving value) per bar, then
+       * the divide by the period -- for all three sums. Each leaving value starts
+       * at 0.0, so the first step is the exact add that ends sma.c's seed. That
+       * is what makes the composed reference in test_composite.c (TA_AO, TA_SMA
+       * and TA_SUB) bit-exact rather than merely close. Any future drift in
+       * either path is then a hard failure instead of a tolerance argument.
        *
        * Each total is DIVIDED by its period; it is not multiplied by a
        * precomputed 1/period, for the reason spelled out in ao.c and #117/#118.
@@ -811,64 +830,220 @@ public final class Core {
          }
          i = i + 1;
       }
-      /* Fill the signal ring with the oscillator values that precede the first
-       * output. This is the same body as the main loop below minus the store --
-       * the window is not full yet, so there is nothing to emit.
-       */
-      while( i < startIdx ) {
-         medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
-         oscBuffer[oscBuffer_Idx] = osc;
-         sumSignal += osc;
-         oscBuffer_Idx++;
-         if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
+      trailingFast = 0.0;
+      trailingSlow = 0.0;
+      trailingOsc = 0.0;
       outIdx = 0;
+      fastInterval = 4096;
+      while( fastInterval < 32 * optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
+      signalInterval = 4096;
+      while( signalInterval < 32 * optInSignalPeriod ) {
+         signalInterval <<= 1;
+      }
+      fastNext = oscStartIdx + fastInterval;
+      slowNext = oscStartIdx + slowInterval;
+      signalNext = startIdx + signalInterval;
       while( i <= endIdx ) {
-         medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
+         runEndIdx = endIdx;
+         if( fastNext <= runEndIdx ) {
+            runEndIdx = fastNext - 1;
+         }
+         if( slowNext <= runEndIdx ) {
+            runEndIdx = slowNext - 1;
+         }
+         if( signalNext <= runEndIdx ) {
+            runEndIdx = signalNext - 1;
+         }
+         if( i < startIdx ) {
+            /* Fill the signal ring with the oscillator values that precede the first
+             * output. This is the same body as the main loop below minus the store --
+             * the window is not full yet, so there is nothing to emit.
+             */
+            if( startIdx <= runEndIdx ) {
+               runEndIdx = startIdx - 1;
+            }
+            while( i <= runEndIdx ) {
+               medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+               sumFast += medianPrice - trailingFast;
+               sumSlow += medianPrice - trailingSlow;
+               osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+               trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+               trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+               trailingFastIdx = trailingFastIdx + 1;
+               trailingSlowIdx = trailingSlowIdx + 1;
+               i = i + 1;
+               oscBuffer[oscBuffer_Idx] = osc;
+               sumSignal += osc;
+               oscBuffer_Idx++;
+               if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
+            }
+         } else {
+            /* Proceed with the calculation for the requested range.
+             * Note that this algorithm allows outReal to be the same
+             * buffer as either input.
+             */
+            while( i <= runEndIdx ) {
+               medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+               sumFast += medianPrice - trailingFast;
+               sumSlow += medianPrice - trailingSlow;
+               osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+               trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+               trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+               trailingFastIdx = trailingFastIdx + 1;
+               trailingSlowIdx = trailingSlowIdx + 1;
+               i = i + 1;
+               /* Today's oscillator enters the signal window at its own slot, and the
+                * value leaving that window on the next bar is read only after the ring
+                * has advanced onto it.
+                */
+               oscBuffer[oscBuffer_Idx] = osc;
+               sumSignal += osc - trailingOsc;
+               tempReal = osc - sumSignal / (double)optInSignalPeriod;
+               oscBuffer_Idx++;
+               if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
+               trailingOsc = oscBuffer[oscBuffer_Idx];
+               /* Every input read for this bar is done above, so the store is safe
+                * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
+                * there is slack here -- the signal window puts both trailing indices
+                * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
+                * parameter makes them collide -- but the order is kept anyway, so
+                * that admitting a signal period of 1 would not silently reintroduce
+                * the collision ao.c has to guard against.
+                */
+               outReal[outIdx] = tempReal;
+               outIdx = outIdx + 1;
+            }
+         }
+         /* sma.c's re-sum of the previous window, in its order, on each
+          * sum's own bars: the oscillator's from oscStartIdx, the signal's from
+          * startIdx.
           */
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
-         /* Today's oscillator enters the signal window at its own slot, and the
-          * bar leaving that window is read only after the ring has advanced onto
-          * it -- writing first is what makes the slot the loop is about to
-          * overwrite the newest value rather than the oldest one.
-          */
-         oscBuffer[oscBuffer_Idx] = osc;
-         sumSignal += osc;
-         tempReal = osc - sumSignal / (double)optInSignalPeriod;
-         oscBuffer_Idx++;
-         if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
-         sumSignal -= oscBuffer[oscBuffer_Idx];
-         /* Every input read for this bar is done above, so the store is safe
-          * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-          * there is slack here -- the signal window puts both trailing indices
-          * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-          * parameter makes them collide -- but the order is kept anyway, so
-          * that admitting a signal period of 1 would not silently reintroduce
-          * the collision ao.c has to guard against.
-          */
-         outReal[outIdx] = tempReal;
-         outIdx = outIdx + 1;
+         if( i <= endIdx && i == fastNext ) {
+            t0 = trailingFast;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (optInFastPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+               t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+            }
+            for( j = optInFastPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+            fastNext += fastInterval;
+         }
+         if( i <= endIdx && i == slowNext ) {
+            t0 = trailingSlow;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (optInSlowPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+               t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+            }
+            for( j = optInSlowPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+            slowNext += slowInterval;
+         }
+         if( i <= endIdx && i == signalNext ) {
+            t0 = oscBuffer[oscBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = oscBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+               t2 += oscBuffer[j + 1];
+               t3 += oscBuffer[j + 2];
+               t0 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += oscBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += oscBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - oscBuffer_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+               t1 += oscBuffer[j + 1];
+               t2 += oscBuffer[j + 2];
+               t3 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+            }
+            if( j + 1 < oscBuffer_Idx ) {
+               t1 += oscBuffer[j + 1];
+            }
+            if( j + 2 < oscBuffer_Idx ) {
+               t2 += oscBuffer[j + 2];
+            }
+            for( j = oscBuffer_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            signalNext += signalInterval;
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -890,6 +1065,9 @@ public final class Core {
       double sumSlow;
       double sumSignal;
       double medianPrice;
+      double trailingFast;
+      double trailingSlow;
+      double trailingOsc;
       double osc;
       double tempReal;
       int i;
@@ -898,6 +1076,18 @@ public final class Core {
       int trailingSlowIdx;
       int oscStartIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int fastInterval;
+      int slowInterval;
+      int signalInterval;
+      int fastNext;
+      int slowNext;
+      int signalNext;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
       int maxIdx_oscBuffer;
@@ -952,40 +1142,196 @@ public final class Core {
          }
          i = i + 1;
       }
-      while( i < startIdx ) {
-         medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
-         oscBuffer[oscBuffer_Idx] = osc;
-         sumSignal += osc;
-         oscBuffer_Idx++;
-         if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
-      }
+      trailingFast = 0.0;
+      trailingSlow = 0.0;
+      trailingOsc = 0.0;
       outIdx = 0;
+      fastInterval = 4096;
+      while( fastInterval < 32 * optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
+      signalInterval = 4096;
+      while( signalInterval < 32 * optInSignalPeriod ) {
+         signalInterval <<= 1;
+      }
+      fastNext = oscStartIdx + fastInterval;
+      slowNext = oscStartIdx + slowInterval;
+      signalNext = startIdx + signalInterval;
       while( i <= endIdx ) {
-         medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
-         oscBuffer[oscBuffer_Idx] = osc;
-         sumSignal += osc;
-         tempReal = osc - sumSignal / (double)optInSignalPeriod;
-         oscBuffer_Idx++;
-         if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
-         sumSignal -= oscBuffer[oscBuffer_Idx];
-         outReal[outIdx] = tempReal;
-         outIdx = outIdx + 1;
+         runEndIdx = endIdx;
+         if( fastNext <= runEndIdx ) {
+            runEndIdx = fastNext - 1;
+         }
+         if( slowNext <= runEndIdx ) {
+            runEndIdx = slowNext - 1;
+         }
+         if( signalNext <= runEndIdx ) {
+            runEndIdx = signalNext - 1;
+         }
+         if( i < startIdx ) {
+            if( startIdx <= runEndIdx ) {
+               runEndIdx = startIdx - 1;
+            }
+            while( i <= runEndIdx ) {
+               medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
+               sumFast += medianPrice - trailingFast;
+               sumSlow += medianPrice - trailingSlow;
+               osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+               trailingFast = ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
+               trailingSlow = ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
+               trailingFastIdx = trailingFastIdx + 1;
+               trailingSlowIdx = trailingSlowIdx + 1;
+               i = i + 1;
+               oscBuffer[oscBuffer_Idx] = osc;
+               sumSignal += osc;
+               oscBuffer_Idx++;
+               if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
+            }
+         } else {
+            while( i <= runEndIdx ) {
+               medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
+               sumFast += medianPrice - trailingFast;
+               sumSlow += medianPrice - trailingSlow;
+               osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+               trailingFast = ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
+               trailingSlow = ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
+               trailingFastIdx = trailingFastIdx + 1;
+               trailingSlowIdx = trailingSlowIdx + 1;
+               i = i + 1;
+               oscBuffer[oscBuffer_Idx] = osc;
+               sumSignal += osc - trailingOsc;
+               tempReal = osc - sumSignal / (double)optInSignalPeriod;
+               oscBuffer_Idx++;
+               if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
+               trailingOsc = oscBuffer[oscBuffer_Idx];
+               outReal[outIdx] = tempReal;
+               outIdx = outIdx + 1;
+            }
+         }
+         if( i <= endIdx && i == fastNext ) {
+            t0 = trailingFast;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (optInFastPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+               t0 += ((double)inHigh[j + 3] + (double)inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+            }
+            for( j = optInFastPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+            fastNext += fastInterval;
+         }
+         if( i <= endIdx && i == slowNext ) {
+            t0 = trailingSlow;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (optInSlowPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+               t0 += ((double)inHigh[j + 3] + (double)inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+            }
+            for( j = optInSlowPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+            slowNext += slowInterval;
+         }
+         if( i <= endIdx && i == signalNext ) {
+            t0 = oscBuffer[oscBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = oscBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+               t2 += oscBuffer[j + 1];
+               t3 += oscBuffer[j + 2];
+               t0 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += oscBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += oscBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - oscBuffer_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+               t1 += oscBuffer[j + 1];
+               t2 += oscBuffer[j + 2];
+               t3 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+            }
+            if( j + 1 < oscBuffer_Idx ) {
+               t1 += oscBuffer[j + 1];
+            }
+            if( j + 2 < oscBuffer_Idx ) {
+               t2 += oscBuffer[j + 2];
+            }
+            for( j = oscBuffer_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            signalNext += signalInterval;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -1168,6 +1514,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using ac_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live AC stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#ac} over the same series.
@@ -1192,6 +1540,12 @@ public final class Core {
       private double sumSignal;
       private int oscBuffer_Idx;
       private int maxIdx_oscBuffer;
+      private int fastIntervalMask;
+      private int barsUntilFastResidue;
+      private int slowIntervalMask;
+      private int barsUntilSlowResidue;
+      private int signalIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingFastIdx;
       private int ringCap_trailingFastIdx;
       private double[] ring_trailingFastIdx_derived;
@@ -1202,6 +1556,9 @@ public final class Core {
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private AcStream( Core core ) { this.core = core; }
 
@@ -1237,6 +1594,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("AC advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private AcStream( AcStream other ) {
@@ -1249,6 +1609,12 @@ public final class Core {
          this.sumSignal = other.sumSignal;
          this.oscBuffer_Idx = other.oscBuffer_Idx;
          this.maxIdx_oscBuffer = other.maxIdx_oscBuffer;
+         this.fastIntervalMask = other.fastIntervalMask;
+         this.barsUntilFastResidue = other.barsUntilFastResidue;
+         this.slowIntervalMask = other.slowIntervalMask;
+         this.barsUntilSlowResidue = other.barsUntilSlowResidue;
+         this.signalIntervalMask = other.signalIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingFastIdx = other.ringPos_trailingFastIdx;
          this.ringCap_trailingFastIdx = other.ringCap_trailingFastIdx;
          this.ring_trailingFastIdx_derived = other.ring_trailingFastIdx_derived.clone();
@@ -1257,6 +1623,7 @@ public final class Core {
          this.ring_trailingSlowIdx_derived = other.ring_trailingSlowIdx_derived.clone();
          this.cb_oscBuffer = other.cb_oscBuffer.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -1280,13 +1647,43 @@ public final class Core {
        * start a new one.
        */
       public double update( double inHigh, double inLow ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
+            core.acStepImpl(this, inHigh, inLow);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.fastIntervalMask) == this.barsUntilFastResidue )
+            this.sumFast = acRefresh(this);
+         int next = this.outRangeCount + ((this.barsUntilFastResidue + this.advancedCount - this.outRangeCount - 1) & this.fastIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.slowIntervalMask) == this.barsUntilSlowResidue )
+            this.sumSlow = acRefresh2(this);
+         next = this.outRangeCount + ((this.barsUntilSlowResidue + this.advancedCount - this.outRangeCount - 1) & this.slowIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.signalIntervalMask) == 0 )
+            this.sumSignal = acRefresh3(this);
+         next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.signalIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("AC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AC update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          core.acStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -1301,47 +1698,24 @@ public final class Core {
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AC peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AcStream sp = this;
+         double fast;
+         double slow;
+         double signalSum;
          double medianPrice;
+         double trailingOsc;
          double osc;
          double tempReal;
          double cur_outReal;
-         int oscBuffer_Idx = sp.oscBuffer_Idx;
          double sumFast = sp.sumFast;
          double sumSignal = sp.sumSignal;
          double sumSlow = sp.sumSlow;
-         int pkSlot0;
-         double pkVal0;
          medianPrice = (inHigh + inLow) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-          */
-         osc = sumFast / (double)sp.optInFastPeriod - sumSlow / (double)sp.optInSlowPeriod;
-         sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-         sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-         /* Today's oscillator enters the signal window at its own slot, and the
-          * bar leaving that window is read only after the ring has advanced onto
-          * it -- writing first is what makes the slot the loop is about to
-          * overwrite the newest value rather than the oldest one.
-          */
-         pkSlot0 = oscBuffer_Idx;
-         pkVal0 = osc;
-         sumSignal += osc;
-         tempReal = osc - sumSignal / (double)sp.optInSignalPeriod;
-         oscBuffer_Idx = oscBuffer_Idx + 1;
-         if( oscBuffer_Idx > sp.maxIdx_oscBuffer ) {
-            oscBuffer_Idx = 0;
-         }
-         sumSignal -= (oscBuffer_Idx != pkSlot0) ? sp.cb_oscBuffer[oscBuffer_Idx] : pkVal0;
-         /* Every input read for this bar is done above, so the store is safe
-          * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-          * there is slack here -- the signal window puts both trailing indices
-          * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-          * parameter makes them collide -- but the order is kept anyway, so
-          * that admitting a signal period of 1 would not silently reintroduce
-          * the collision ao.c has to guard against.
-          */
+         fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+         slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+         osc = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+         trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
+         signalSum = sumSignal + (osc - trailingOsc);
+         tempReal = osc - signalSum / (double)sp.optInSignalPeriod;
          cur_outReal = tempReal;
          return cur_outReal;
       }
@@ -1372,9 +1746,120 @@ public final class Core {
          return new AcStream(this);
       }
    }
+   private static double acRefresh( AcStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+      for( j = sp.optInFastPeriod - 1; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingFastIdx_derived[(sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx) ? sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx : sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double acRefresh2( AcStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int k;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+      for( k = sp.optInSlowPeriod - 1; k >= 1; k -= 1 ) {
+         tempReal = t0 + sp.ring_trailingSlowIdx_derived[(sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx) ? sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx : sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double acRefresh3( AcStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_oscBuffer[sp.oscBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.oscBuffer_Idx + 1;
+      while( j + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_oscBuffer[j];
+         t2 += sp.cb_oscBuffer[j + 1];
+         t3 += sp.cb_oscBuffer[j + 2];
+         t0 += sp.cb_oscBuffer[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSignalPeriod ) {
+         t1 += sp.cb_oscBuffer[j];
+      }
+      if( j + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_oscBuffer[j + 1];
+      }
+      if( j + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_oscBuffer[j + 2];
+      }
+      for( j = (sp.optInSignalPeriod - sp.oscBuffer_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.oscBuffer_Idx ) {
+         t0 += sp.cb_oscBuffer[j];
+         t1 += sp.cb_oscBuffer[j + 1];
+         t2 += sp.cb_oscBuffer[j + 2];
+         t3 += sp.cb_oscBuffer[j + 3];
+         j += 4;
+      }
+      if( j < sp.oscBuffer_Idx ) {
+         t0 += sp.cb_oscBuffer[j];
+      }
+      if( j + 1 < sp.oscBuffer_Idx ) {
+         t1 += sp.cb_oscBuffer[j + 1];
+      }
+      if( j + 2 < sp.oscBuffer_Idx ) {
+         t2 += sp.cb_oscBuffer[j + 2];
+      }
+      for( j = sp.oscBuffer_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void acStepImpl( AcStream sp, double inHigh, double inLow )
    {
+      double fast;
+      double slow;
+      double signalSum;
       double medianPrice;
+      double trailingOsc;
       double osc;
       double tempReal;
       int ringPosL_trailingFastIdx;
@@ -1382,36 +1867,21 @@ public final class Core {
       int ringCapL_trailingFastIdx;
       int ringCapL_trailingSlowIdx;
       medianPrice = (inHigh + inLow) / 2.0;
-      sp.sumFast += medianPrice;
-      sp.sumSlow += medianPrice;
-      /* Snapshot the oscillator before either total drops its trailing bar,
-       * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-       */
-      osc = sp.sumFast / (double)sp.optInFastPeriod - sp.sumSlow / (double)sp.optInSlowPeriod;
-      sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-      sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-      /* Today's oscillator enters the signal window at its own slot, and the
-       * bar leaving that window is read only after the ring has advanced onto
-       * it -- writing first is what makes the slot the loop is about to
-       * overwrite the newest value rather than the oldest one.
-       */
+      fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+      slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+      sp.sumFast = fast;
+      sp.sumSlow = slow;
+      osc = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+      trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
       sp.cb_oscBuffer[sp.oscBuffer_Idx] = osc;
-      sp.sumSignal += osc;
-      tempReal = osc - sp.sumSignal / (double)sp.optInSignalPeriod;
+      signalSum = sp.sumSignal + (osc - trailingOsc);
+      sp.sumSignal = signalSum;
+      tempReal = osc - signalSum / (double)sp.optInSignalPeriod;
+      sp.cur_outReal = tempReal;
       sp.oscBuffer_Idx = sp.oscBuffer_Idx + 1;
       if( sp.oscBuffer_Idx > sp.maxIdx_oscBuffer ) {
          sp.oscBuffer_Idx = 0;
       }
-      sp.sumSignal -= sp.cb_oscBuffer[sp.oscBuffer_Idx];
-      /* Every input read for this bar is done above, so the store is safe
-       * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-       * there is slack here -- the signal window puts both trailing indices
-       * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-       * parameter makes them collide -- but the order is kept anyway, so
-       * that admitting a signal period of 1 would not silently reintroduce
-       * the collision ao.c has to guard against.
-       */
-      sp.cur_outReal = tempReal;
       ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
       ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
       sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
@@ -1428,17 +1898,33 @@ public final class Core {
    private RetCode acOpenImpl( AcStream sp, double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double sumFast;
+      double fast = 0;
       double sumSlow;
+      double slow = 0;
       double sumSignal;
+      double signalSum = 0;
       double medianPrice = 0;
-      double osc = 0;
+      double trailingOsc = 0;
+      double osc;
       double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
+      int k = 0;
       int outIdx;
       int trailingFastIdx;
       int trailingSlowIdx;
       int oscStartIdx;
       int lookbackTotal;
+      int fastInterval;
+      int slowInterval;
+      int signalInterval;
+      int barsUntilFast;
+      int barsUntilSlow;
+      int barsUntilSignal;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
       int maxIdx_oscBuffer = 0;
@@ -1470,74 +1956,39 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Bill Williams' Accelerator/Decelerator Oscillator (New Trading
-       * Dimensions, 1998): how fast the Awesome Oscillator is itself
-       * accelerating, drawn as a zero-centred histogram.
-       *
-       *    AO_t = SMA(median, fast)_t - SMA(median, slow)_t
-       *    AC_t = AO_t - SMA(AO, signal)_t
-       *
-       * Every leg is a plain SMA, so there is no seeding convention to get wrong
-       * and no cross-library divergence of the kind an EMA brings.
-       *
-       * This is ta_codegen/input/ao/ao.c walking one derived series with a third
-       * running sum layered on top: the oscillator is never materialised into an
-       * array, it goes straight into a ring of the last `signal` values. The
-       * order is the one ta_codegen/input/sma/sma.c uses -- add the new value,
-       * snapshot the total, subtract the bar leaving the window, divide by the
-       * period -- for all three sums, which is what makes the composed reference
-       * in test_composite.c (TA_AO, TA_SMA and TA_SUB) bit-exact rather than
-       * merely close. Any future drift in either path is then a hard failure
-       * instead of a tolerance argument.
-       *
-       * Each total is DIVIDED by its period; it is not multiplied by a
-       * precomputed 1/period, for the reason spelled out in ao.c and #117/#118.
-       */
-      /* This ptr will point on a circular buffer of at least
-       * "optInSignalPeriod" element.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
       lookbackTotal = acLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Allocate a circular buffer equal to the requested signal period. */
       if( optInSignalPeriod < 1 ) return RetCode.INTERNAL_ERROR;
       oscBuffer = new double[optInSignalPeriod];
       maxIdx_oscBuffer = (optInSignalPeriod)-1;
       oscBuffer_Idx = 0;
-      /* The first bar the oscillator is evaluated on for this call. It trails
-       * the first output by the signal window, because that many oscillator
-       * values have to exist before their average does.
-       */
+      fastInterval = 4096;
+      while( fastInterval < 32 * optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
+      signalInterval = 4096;
+      while( signalInterval < 32 * optInSignalPeriod ) {
+         signalInterval <<= 1;
+      }
       oscStartIdx = startIdx - (optInSignalPeriod - 1);
       sumFast = 0.0;
       sumSlow = 0.0;
       sumSignal = 0.0;
       trailingFastIdx = oscStartIdx - (optInFastPeriod - 1);
       trailingSlowIdx = oscStartIdx - (optInSlowPeriod - 1);
-      /* Add-up both initial periods, except for the last value.
-       *
-       * One pass over the longer warm-up window replaces two overlapping passes.
-       * A bar inside the shorter window is added to that total as it is reached,
-       * so each total still accumulates exactly the same bars in exactly the same
-       * ascending order two separate loops would have given it -- which is what
-       * keeps each leg bit-identical to the TA_SMA that TA_AO would have called
-       * had it been started at oscStartIdx.
-       */
       i = startIdx - lookbackTotal;
-      while( i < oscStartIdx ) {
+      while( i <= oscStartIdx ) {
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
          if( i >= trailingFastIdx ) {
             sumFast += medianPrice;
@@ -1547,71 +1998,185 @@ public final class Core {
          }
          i = i + 1;
       }
-      /* Fill the signal ring with the oscillator values that precede the first
-       * output. This is the same body as the main loop below minus the store --
-       * the window is not full yet, so there is nothing to emit.
+      osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+      oscBuffer[oscBuffer_Idx] = osc;
+      sumSignal += osc;
+      oscBuffer_Idx++;
+      if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
+      barsUntilFast = fastInterval;
+      barsUntilSlow = slowInterval;
+      /* The oscillator's re-sums count from oscStartIdx, so they run through the
+       * bars before the first output too.
        */
-      while( i < startIdx ) {
+      while( i <= startIdx ) {
+         barsUntilFast -= 1;
+         if( barsUntilFast <= 0 ) {
+            barsUntilFast = fastInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+            for( j = i - (optInFastPeriod - 1); j < i; j += 1 ) {
+               tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSlow -= 1;
+         if( barsUntilSlow <= 0 ) {
+            barsUntilSlow = slowInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+            for( k = i - (optInSlowPeriod - 1); k < i; k += 1 ) {
+               tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+         }
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
+         sumFast += medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+         sumSlow += medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
          osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+         i = i + 1;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
          oscBuffer[oscBuffer_Idx] = osc;
          sumSignal += osc;
          oscBuffer_Idx++;
          if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
       outIdx = 0;
+      outReal[outIdx * outStride] = osc - sumSignal / (double)optInSignalPeriod;
+      outIdx += 1;
+      barsUntilSignal = signalInterval;
+      /* A stream never runs in place: read each leaving value at its step, and
+       * re-sum each total from the values before i on its own bars.
+       */
       while( i <= endIdx ) {
+         barsUntilFast -= 1;
+         if( barsUntilFast <= 0 ) {
+            barsUntilFast = fastInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+            for( j = i - (optInFastPeriod - 1); j < i; j += 1 ) {
+               tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSlow -= 1;
+         if( barsUntilSlow <= 0 ) {
+            barsUntilSlow = slowInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+            for( k = i - (optInSlowPeriod - 1); k < i; k += 1 ) {
+               tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSignal -= 1;
+         if( barsUntilSignal <= 0 ) {
+            barsUntilSignal = signalInterval;
+            t0 = oscBuffer[oscBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = oscBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+               t2 += oscBuffer[j + 1];
+               t3 += oscBuffer[j + 2];
+               t0 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += oscBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += oscBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += oscBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - oscBuffer_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+               t1 += oscBuffer[j + 1];
+               t2 += oscBuffer[j + 2];
+               t3 += oscBuffer[j + 3];
+               j += 4;
+            }
+            if( j < oscBuffer_Idx ) {
+               t0 += oscBuffer[j];
+            }
+            if( j + 1 < oscBuffer_Idx ) {
+               t1 += oscBuffer[j + 1];
+            }
+            if( j + 2 < oscBuffer_Idx ) {
+               t2 += oscBuffer[j + 2];
+            }
+            for( j = oscBuffer_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+         }
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-          */
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+         fast = sumFast + (medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0);
+         slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
+         sumFast = fast;
+         sumSlow = slow;
+         osc = fast / (double)optInFastPeriod - slow / (double)optInSlowPeriod;
+         i = i + 1;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;
-         i = i + 1;
-         /* Today's oscillator enters the signal window at its own slot, and the
-          * bar leaving that window is read only after the ring has advanced onto
-          * it -- writing first is what makes the slot the loop is about to
-          * overwrite the newest value rather than the oldest one.
-          */
+         trailingOsc = oscBuffer[oscBuffer_Idx];
          oscBuffer[oscBuffer_Idx] = osc;
-         sumSignal += osc;
-         tempReal = osc - sumSignal / (double)optInSignalPeriod;
+         signalSum = sumSignal + (osc - trailingOsc);
+         sumSignal = signalSum;
+         tempReal = osc - signalSum / (double)optInSignalPeriod;
+         outReal[outIdx * outStride] = tempReal;
+         outIdx += 1;
          oscBuffer_Idx++;
          if( oscBuffer_Idx > maxIdx_oscBuffer ) { oscBuffer_Idx = 0; }
-         sumSignal -= oscBuffer[oscBuffer_Idx];
-         /* Every input read for this bar is done above, so the store is safe
-          * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-          * there is slack here -- the signal window puts both trailing indices
-          * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-          * parameter makes them collide -- but the order is kept anyway, so
-          * that admitting a signal period of 1 would not silently reintroduce
-          * the collision ao.c has to guard against.
-          */
-         outReal[outIdx * outStride] = tempReal;
-         outIdx = outIdx + 1;
       }
-      /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingFastIdx = i - trailingFastIdx;
       if( cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingFastIdx < (int)(optInFastPeriod - 1) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingFastIdx = (cap_trailingFastIdx > 0)? cap_trailingFastIdx : 1;
@@ -1621,6 +2186,9 @@ public final class Core {
       }
       int cap_trailingSlowIdx = i - trailingSlowIdx;
       if( cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingSlowIdx < (int)(optInSlowPeriod - 1) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingSlowIdx = (cap_trailingSlowIdx > 0)? cap_trailingSlowIdx : 1;
@@ -1640,6 +2208,12 @@ public final class Core {
       sp.sumSignal = sumSignal;
       sp.oscBuffer_Idx = oscBuffer_Idx;
       sp.maxIdx_oscBuffer = maxIdx_oscBuffer;
+      sp.fastIntervalMask = fastInterval - 1;
+      sp.barsUntilFastResidue = (outIdx + barsUntilFast - 1) & (fastInterval - 1);
+      sp.slowIntervalMask = slowInterval - 1;
+      sp.barsUntilSlowResidue = (outIdx + barsUntilSlow - 1) & (slowInterval - 1);
+      sp.signalIntervalMask = signalInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingFastIdx = 0;
       sp.ringCap_trailingFastIdx = cap_trailingFastIdx;
       sp.ring_trailingFastIdx_derived = capRing_trailingFastIdx_derived;
@@ -1658,6 +2232,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -1676,6 +2251,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -1752,6 +2328,8 @@ public final class Core {
  *                operands instead of the fixed TA_IS_ZERO band, which widened
  *                the bands of any instrument quoted small enough to fall
  *                under it.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
  */
 
    /**
@@ -1813,13 +2391,30 @@ public final class Core {
       double periodTotalMiddle;
       double periodTotalLower;
       double tempUpper;
-      double tempMiddle;
       double tempLower;
+      double trailingUpper;
+      double trailingMiddle;
+      double trailingLower;
       double tempReal;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      double m0;
+      double m1;
+      double m2;
+      double m3;
+      double l0;
+      double l1;
+      double l2;
+      double l3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1857,10 +2452,11 @@ public final class Core {
        *    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
        *    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
        * When high+low is zero the upper/lower map degenerates to high/low.
-       * Fusing the three moving averages into one loop is bit-identical to the
-       * former "two scratch buffers + three sma() calls": each accumulator's
-       * add/record/subtract order is unchanged, and the High/Low map is a pure
-       * function recomputed from the raw trailing bar.
+       * Each accumulator keeps sma.c's running-sum order and its periodic
+       * re-sum, so a band is TA_SMA over its mapped series bit for bit. The
+       * High/Low map is a pure function recomputed from the raw bar. The leaving
+       * values start at 0.0, so the first step is the exact add that ends sma.c's
+       * seed.
        */
       periodTotalUpper = 0.0;
       periodTotalMiddle = 0.0;
@@ -1896,41 +2492,98 @@ public final class Core {
        * Note that this algorithm allows the input and output to be the
        * same buffer: every trailing bar is read before any output is written.
        */
+      trailingUpper = 0.0;
+      trailingMiddle = 0.0;
+      trailingLower = 0.0;
       outIdx = 0;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         /* Add the incoming bar to each running sum. */
-         tempReal = inHigh[i] + inLow[i];
-         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
-            tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            periodTotalUpper += inHigh[i] * (1 + tempReal);
-            periodTotalLower += inLow[i] * (1 - tempReal);
-         } else {
-            periodTotalUpper += inHigh[i];
-            periodTotalLower += inLow[i];
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         periodTotalMiddle += inClose[i];
-         i = i + 1;
-         /* Record the current window sums. */
-         tempUpper = periodTotalUpper;
-         tempMiddle = periodTotalMiddle;
-         tempLower = periodTotalLower;
-         /* Remove the trailing bar from each running sum. */
-         tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
-            tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-            periodTotalUpper -= inHigh[trailingIdx] * (1 + tempReal);
-            periodTotalLower -= inLow[trailingIdx] * (1 - tempReal);
-         } else {
-            periodTotalUpper -= inHigh[trailingIdx];
-            periodTotalLower -= inLow[trailingIdx];
+         while( i <= runEndIdx ) {
+            tempReal = inHigh[i] + inLow[i];
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
+               tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+               tempUpper = inHigh[i] * (1 + tempReal);
+               tempLower = inLow[i] * (1 - tempReal);
+            } else {
+               tempUpper = inHigh[i];
+               tempLower = inLow[i];
+            }
+            periodTotalUpper += tempUpper - trailingUpper;
+            periodTotalMiddle += inClose[i] - trailingMiddle;
+            periodTotalLower += tempLower - trailingLower;
+            i = i + 1;
+            /* The bar that leaves the window on the next step. */
+            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
+               tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+               trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+               trailingLower = inLow[trailingIdx] * (1 - tempReal);
+            } else {
+               trailingUpper = inHigh[trailingIdx];
+               trailingLower = inLow[trailingIdx];
+            }
+            trailingMiddle = inClose[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
          }
-         periodTotalMiddle -= inClose[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         /* Write the three bands. */
-         outRealUpperBand[outIdx] = tempUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx] = tempMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx] = tempLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         /* sma.c's re-sum of the window each total covers, in the stream's
+          * order. The oldest bar comes from the trailing values: at an output
+          * aliasing an input its slot is overwritten.
+          */
+         if( i <= endIdx ) {
+            u0 = 0.0;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = trailingUpper;
+            m0 = 0.0;
+            m1 = 0.0;
+            m2 = 0.0;
+            m3 = trailingMiddle;
+            l0 = 0.0;
+            l1 = 0.0;
+            l2 = 0.0;
+            l3 = trailingLower;
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = inHigh[j] + inLow[j];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[j]) + Math.abs(inLow[j]))) ) {
+                  tempReal = 4 * (inHigh[j] - inLow[j]) / tempReal;
+                  tempUpper = inHigh[j] * (1 + tempReal);
+                  tempLower = inLow[j] * (1 - tempReal);
+               } else {
+                  tempUpper = inHigh[j];
+                  tempLower = inLow[j];
+               }
+               tempReal = u0 + tempUpper;
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+               tempReal = m0 + inClose[j];
+               m0 = m1;
+               m1 = m2;
+               m2 = m3;
+               m3 = tempReal;
+               tempReal = l0 + tempLower;
+               l0 = l1;
+               l1 = l2;
+               l2 = l3;
+               l3 = tempReal;
+            }
+            periodTotalUpper = u0 + u1 + (u2 + u3);
+            periodTotalMiddle = m0 + m1 + (m2 + m3);
+            periodTotalLower = l0 + l1 + (l2 + l3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -1952,13 +2605,30 @@ public final class Core {
       double periodTotalMiddle;
       double periodTotalLower;
       double tempUpper;
-      double tempMiddle;
       double tempLower;
+      double trailingUpper;
+      double trailingMiddle;
+      double trailingLower;
       double tempReal;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      double m0;
+      double m1;
+      double m2;
+      double m3;
+      double l0;
+      double l1;
+      double l2;
+      double l3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -2000,37 +2670,93 @@ public final class Core {
          periodTotalMiddle += (double)inClose[i];
          i = i + 1;
       }
+      trailingUpper = 0.0;
+      trailingMiddle = 0.0;
+      trailingLower = 0.0;
       outIdx = 0;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         tempReal = (double)inHigh[i] + (double)inLow[i];
-         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
-            tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
-            periodTotalUpper += (double)inHigh[i] * (1 + tempReal);
-            periodTotalLower += (double)inLow[i] * (1 - tempReal);
-         } else {
-            periodTotalUpper += (double)inHigh[i];
-            periodTotalLower += (double)inLow[i];
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         periodTotalMiddle += (double)inClose[i];
-         i = i + 1;
-         tempUpper = periodTotalUpper;
-         tempMiddle = periodTotalMiddle;
-         tempLower = periodTotalLower;
-         tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
-         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
-            tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
-            periodTotalUpper -= (double)inHigh[trailingIdx] * (1 + tempReal);
-            periodTotalLower -= (double)inLow[trailingIdx] * (1 - tempReal);
-         } else {
-            periodTotalUpper -= (double)inHigh[trailingIdx];
-            periodTotalLower -= (double)inLow[trailingIdx];
+         while( i <= runEndIdx ) {
+            tempReal = (double)inHigh[i] + (double)inLow[i];
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
+               tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
+               tempUpper = (double)inHigh[i] * (1 + tempReal);
+               tempLower = (double)inLow[i] * (1 - tempReal);
+            } else {
+               tempUpper = (double)inHigh[i];
+               tempLower = (double)inLow[i];
+            }
+            periodTotalUpper += tempUpper - trailingUpper;
+            periodTotalMiddle += (double)inClose[i] - trailingMiddle;
+            periodTotalLower += tempLower - trailingLower;
+            i = i + 1;
+            tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
+               tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
+               trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
+               trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
+            } else {
+               trailingUpper = (double)inHigh[trailingIdx];
+               trailingLower = (double)inLow[trailingIdx];
+            }
+            trailingMiddle = (double)inClose[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
          }
-         periodTotalMiddle -= (double)inClose[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outRealUpperBand[outIdx] = tempUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx] = tempMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx] = tempLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         if( i <= endIdx ) {
+            u0 = 0.0;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = trailingUpper;
+            m0 = 0.0;
+            m1 = 0.0;
+            m2 = 0.0;
+            m3 = trailingMiddle;
+            l0 = 0.0;
+            l1 = 0.0;
+            l2 = 0.0;
+            l3 = trailingLower;
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = (double)inHigh[j] + (double)inLow[j];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[j]) + Math.abs((double)inLow[j]))) ) {
+                  tempReal = 4 * ((double)inHigh[j] - (double)inLow[j]) / tempReal;
+                  tempUpper = (double)inHigh[j] * (1 + tempReal);
+                  tempLower = (double)inLow[j] * (1 - tempReal);
+               } else {
+                  tempUpper = (double)inHigh[j];
+                  tempLower = (double)inLow[j];
+               }
+               tempReal = u0 + tempUpper;
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+               tempReal = m0 + (double)inClose[j];
+               m0 = m1;
+               m1 = m2;
+               m2 = m3;
+               m3 = tempReal;
+               tempReal = l0 + tempLower;
+               l0 = l1;
+               l1 = l2;
+               l2 = l3;
+               l3 = tempReal;
+            }
+            periodTotalUpper = u0 + u1 + (u2 + u3);
+            periodTotalMiddle = m0 + m1 + (m2 + m3);
+            periodTotalLower = l0 + l1 + (l2 + l3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -2193,6 +2919,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using accbands_ALT2 for TA_ALT={STREAM,JAVA} */
+
    /**
     * A live ACCBANDS stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#accbands} over the same series.
@@ -2213,6 +2941,9 @@ public final class Core {
       private double periodTotalUpper;
       private double periodTotalMiddle;
       private double periodTotalLower;
+      private int lookbackTotal;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inHigh;
@@ -2223,6 +2954,9 @@ public final class Core {
       private double cur_outRealLowerBand;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private AccbandsStream( Core core ) { this.core = core; }
 
@@ -2258,6 +2992,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ACCBANDS advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private AccbandsStream( AccbandsStream other ) {
@@ -2266,6 +3003,9 @@ public final class Core {
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
          this.periodTotalLower = other.periodTotalLower;
+         this.lookbackTotal = other.lookbackTotal;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inHigh = other.ring_trailingIdx_inHigh.clone();
@@ -2274,6 +3014,7 @@ public final class Core {
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -2297,6 +3038,32 @@ public final class Core {
        * start a new one.
        */
       public void update( double inHigh, double inLow, double inClose, AccbandsOut out ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
+            requireArgument("ACCBANDS update", "out", out);
+            core.accbandsStepImpl(this, inHigh, inLow, inClose);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow, inClose, out);
+         }
+         out.realUpperBand = this.cur_outRealUpperBand;
+         out.realMiddleBand = this.cur_outRealMiddleBand;
+         out.realLowerBand = this.cur_outRealLowerBand;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 ) {
+            this.periodTotalUpper = accbandsRefresh(this);
+            this.periodTotalMiddle = accbandsRefresh2(this);
+            this.periodTotalLower = accbandsRefresh3(this);
+         }
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow, double inClose, AccbandsOut out ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ACCBANDS update", RetCode.OUT_OF_RANGE_END_INDEX);
          requireArgument("ACCBANDS update", "out", out);
@@ -2304,9 +3071,7 @@ public final class Core {
             throw nonFiniteBar("ACCBANDS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          core.accbandsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
-         out.realUpperBand = this.cur_outRealUpperBand;
-         out.realMiddleBand = this.cur_outRealMiddleBand;
-         out.realLowerBand = this.cur_outRealLowerBand;
+         runEvents();
       }
 
       /**
@@ -2323,45 +3088,43 @@ public final class Core {
             throw nonFiniteBar("ACCBANDS peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          AccbandsStream sp = this;
          double tempUpper;
-         double tempMiddle;
          double tempLower;
+         double trailingUpper;
+         double trailingLower;
          double tempReal;
+         double sumUpper;
+         double sumMiddle;
+         double sumLower;
          double cur_outRealLowerBand;
          double cur_outRealMiddleBand;
          double cur_outRealUpperBand;
          double periodTotalLower = sp.periodTotalLower;
          double periodTotalMiddle = sp.periodTotalMiddle;
          double periodTotalUpper = sp.periodTotalUpper;
-         /* Add the incoming bar to each running sum. */
          tempReal = inHigh + inLow;
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow))) ) {
             tempReal = 4 * (inHigh - inLow) / tempReal;
-            periodTotalUpper += inHigh * (1 + tempReal);
-            periodTotalLower += inLow * (1 - tempReal);
+            tempUpper = inHigh * (1 + tempReal);
+            tempLower = inLow * (1 - tempReal);
          } else {
-            periodTotalUpper += inHigh;
-            periodTotalLower += inLow;
+            tempUpper = inHigh;
+            tempLower = inLow;
          }
-         periodTotalMiddle += inClose;
-         /* Record the current window sums. */
-         tempUpper = periodTotalUpper;
-         tempMiddle = periodTotalMiddle;
-         tempLower = periodTotalLower;
-         /* Remove the trailing bar from each running sum. */
          tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
             tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-            periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
-            periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+            trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+            trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
          } else {
-            periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-            periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+            trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+            trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
          }
-         periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
-         /* Write the three bands. */
-         cur_outRealUpperBand = tempUpper / (double)sp.optInTimePeriod;
-         cur_outRealMiddleBand = tempMiddle / (double)sp.optInTimePeriod;
-         cur_outRealLowerBand = tempLower / (double)sp.optInTimePeriod;
+         sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+         sumMiddle = periodTotalMiddle + (inClose - sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]);
+         sumLower = periodTotalLower + (tempLower - trailingLower);
+         cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
+         cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
+         cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -2420,44 +3183,243 @@ public final class Core {
       /** SMA of the range-scaled low band. */
       public double realLowerBand;
    }
-   private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   private static double accbandsRefresh( AccbandsStream sp )
    {
       double tempUpper;
-      double tempMiddle;
       double tempLower;
       double tempReal;
-      int ringPosL_trailingIdx;
-      int ringCapL_trailingIdx;
-      /* Add the incoming bar to each running sum. */
-      tempReal = inHigh + inLow;
-      if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow))) ) {
-         tempReal = 4 * (inHigh - inLow) / tempReal;
-         sp.periodTotalUpper += inHigh * (1 + tempReal);
-         sp.periodTotalLower += inLow * (1 - tempReal);
-      } else {
-         sp.periodTotalUpper += inHigh;
-         sp.periodTotalLower += inLow;
-      }
-      sp.periodTotalMiddle += inClose;
-      /* Record the current window sums. */
-      tempUpper = sp.periodTotalUpper;
-      tempMiddle = sp.periodTotalMiddle;
-      tempLower = sp.periodTotalLower;
-      /* Remove the trailing bar from each running sum. */
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      double m0;
+      double m1;
+      double m2;
+      double m3;
+      double l0;
+      double l1;
+      double l2;
+      double l3;
+      int j;
       tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
       if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
          tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-         sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
-         sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
       } else {
-         sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-         sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
       }
-      sp.periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
-      /* Write the three bands. */
-      sp.cur_outRealUpperBand = tempUpper / (double)sp.optInTimePeriod;
-      sp.cur_outRealMiddleBand = tempMiddle / (double)sp.optInTimePeriod;
-      sp.cur_outRealLowerBand = tempLower / (double)sp.optInTimePeriod;
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      m0 = 0.0;
+      m1 = 0.0;
+      m2 = 0.0;
+      m3 = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+      l0 = 0.0;
+      l1 = 0.0;
+      l2 = 0.0;
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]))) ) {
+            tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+         } else {
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         }
+         tempReal = u0 + tempUpper;
+         u0 = u1;
+         u1 = u2;
+         u2 = u3;
+         u3 = tempReal;
+         tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         m0 = m1;
+         m1 = m2;
+         m2 = m3;
+         m3 = tempReal;
+         tempReal = l0 + tempLower;
+         l0 = l1;
+         l1 = l2;
+         l2 = l3;
+         l3 = tempReal;
+      }
+      return u0 + u1 + (u2 + u3);
+   }
+
+   private static double accbandsRefresh2( AccbandsStream sp )
+   {
+      double tempUpper;
+      double tempLower;
+      double tempReal;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      double m0;
+      double m1;
+      double m2;
+      double m3;
+      double l0;
+      double l1;
+      double l2;
+      double l3;
+      int j;
+      tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
+         tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+      } else {
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      }
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      m0 = 0.0;
+      m1 = 0.0;
+      m2 = 0.0;
+      m3 = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+      l0 = 0.0;
+      l1 = 0.0;
+      l2 = 0.0;
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]))) ) {
+            tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+         } else {
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         }
+         tempReal = u0 + tempUpper;
+         u0 = u1;
+         u1 = u2;
+         u2 = u3;
+         u3 = tempReal;
+         tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         m0 = m1;
+         m1 = m2;
+         m2 = m3;
+         m3 = tempReal;
+         tempReal = l0 + tempLower;
+         l0 = l1;
+         l1 = l2;
+         l2 = l3;
+         l3 = tempReal;
+      }
+      return m0 + m1 + (m2 + m3);
+   }
+
+   private static double accbandsRefresh3( AccbandsStream sp )
+   {
+      double tempUpper;
+      double tempLower;
+      double tempReal;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      double m0;
+      double m1;
+      double m2;
+      double m3;
+      double l0;
+      double l1;
+      double l2;
+      double l3;
+      int j;
+      tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
+         tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+      } else {
+         u3 = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+         l3 = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      }
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      m0 = 0.0;
+      m1 = 0.0;
+      m2 = 0.0;
+      m3 = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+      l0 = 0.0;
+      l1 = 0.0;
+      l2 = 0.0;
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]))) ) {
+            tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+         } else {
+            tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+            tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         }
+         tempReal = u0 + tempUpper;
+         u0 = u1;
+         u1 = u2;
+         u2 = u3;
+         u3 = tempReal;
+         tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         m0 = m1;
+         m1 = m2;
+         m2 = m3;
+         m3 = tempReal;
+         tempReal = l0 + tempLower;
+         l0 = l1;
+         l1 = l2;
+         l2 = l3;
+         l3 = tempReal;
+      }
+      return l0 + l1 + (l2 + l3);
+   }
+
+   private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   {
+      double tempUpper;
+      double tempLower;
+      double trailingUpper;
+      double trailingLower;
+      double tempReal;
+      double sumUpper;
+      double sumMiddle;
+      double sumLower;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      tempReal = inHigh + inLow;
+      if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow))) ) {
+         tempReal = 4 * (inHigh - inLow) / tempReal;
+         tempUpper = inHigh * (1 + tempReal);
+         tempLower = inLow * (1 - tempReal);
+      } else {
+         tempUpper = inHigh;
+         tempLower = inLow;
+      }
+      tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
+         tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
+         trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+         trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+      } else {
+         trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+         trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+      }
+      sumUpper = sp.periodTotalUpper + (tempUpper - trailingUpper);
+      sumMiddle = sp.periodTotalMiddle + (inClose - sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]);
+      sumLower = sp.periodTotalLower + (tempLower - trailingLower);
+      sp.periodTotalUpper = sumUpper;
+      sp.periodTotalMiddle = sumMiddle;
+      sp.periodTotalLower = sumLower;
+      sp.cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
+      sp.cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
+      sp.cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -2473,13 +3435,32 @@ public final class Core {
       double periodTotalMiddle;
       double periodTotalLower;
       double tempUpper = 0;
-      double tempMiddle = 0;
       double tempLower = 0;
+      double trailingUpper = 0;
+      double trailingLower = 0;
       double tempReal = 0;
+      double sumUpper = 0;
+      double sumMiddle = 0;
+      double sumLower = 0;
+      double u0 = 0;
+      double u1 = 0;
+      double u2 = 0;
+      double u3 = 0;
+      double m0 = 0;
+      double m1 = 0;
+      double m2 = 0;
+      double m3 = 0;
+      double l0 = 0;
+      double l1 = 0;
+      double l2 = 0;
+      double l3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -2498,52 +3479,21 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
       lookbackTotal = smaLookback(optInTimePeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Each band is a simple moving average maintained as a running sum over a
-       * shared trailing window (all three share optInTimePeriod, so one trailing
-       * index walks all three windows in lockstep):
-       *    middle = SMA( close )
-       *    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
-       *    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
-       * When high+low is zero the upper/lower map degenerates to high/low.
-       * Fusing the three moving averages into one loop is bit-identical to the
-       * former "two scratch buffers + three sma() calls": each accumulator's
-       * add/record/subtract order is unchanged, and the High/Low map is a pure
-       * function recomputed from the raw trailing bar.
-       */
       periodTotalUpper = 0.0;
       periodTotalMiddle = 0.0;
       periodTotalLower = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Warm up the running sums with the initial period,
-       * except for the last value.
-       */
       i = trailingIdx;
-      while( i < startIdx ) {
-         /* The band factor 4*(H-L)/(H+L) is a ratio of two prices, so it is
-          * scale-free -- but H+L is a sum that CANCELS when the two prices have
-          * opposite signs, and the factor then blows up on what is left of the
-          * operands' last bits. Test the sum against ITS OWN operands, not against
-          * a fixed band: an absolute threshold answers "cancelled" for every bar
-          * of an instrument quoted small enough to fall under it, and widened
-          * every band it touched (issue #253). Same test on all three sites, so
-          * the bar that enters a running sum is the one that later leaves it.
-          */
+      while( i <= startIdx ) {
          tempReal = inHigh[i] + inLow[i];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
             tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
@@ -2556,51 +3506,108 @@ public final class Core {
          periodTotalMiddle += inClose[i];
          i = i + 1;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and output to be the
-       * same buffer: every trailing bar is read before any output is written.
-       */
       outIdx = 0;
+      outRealUpperBand[outIdx * outStride] = periodTotalUpper / (double)optInTimePeriod;
+      outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (double)optInTimePeriod;
+      outRealLowerBand[outIdx * outStride] = periodTotalLower / (double)optInTimePeriod;
+      outIdx += 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
+      barsUntilResum = resumInterval;
       while( i <= endIdx ) {
-         /* Add the incoming bar to each running sum. */
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
+               tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+               u3 = inHigh[trailingIdx] * (1 + tempReal);
+               l3 = inLow[trailingIdx] * (1 - tempReal);
+            } else {
+               u3 = inHigh[trailingIdx];
+               l3 = inLow[trailingIdx];
+            }
+            u0 = 0.0;
+            u1 = 0.0;
+            u2 = 0.0;
+            m0 = 0.0;
+            m1 = 0.0;
+            m2 = 0.0;
+            m3 = inClose[trailingIdx];
+            l0 = 0.0;
+            l1 = 0.0;
+            l2 = 0.0;
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = inHigh[j] + inLow[j];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[j]) + Math.abs(inLow[j]))) ) {
+                  tempReal = 4 * (inHigh[j] - inLow[j]) / tempReal;
+                  tempUpper = inHigh[j] * (1 + tempReal);
+                  tempLower = inLow[j] * (1 - tempReal);
+               } else {
+                  tempUpper = inHigh[j];
+                  tempLower = inLow[j];
+               }
+               tempReal = u0 + tempUpper;
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+               tempReal = m0 + inClose[j];
+               m0 = m1;
+               m1 = m2;
+               m2 = m3;
+               m3 = tempReal;
+               tempReal = l0 + tempLower;
+               l0 = l1;
+               l1 = l2;
+               l2 = l3;
+               l3 = tempReal;
+            }
+            periodTotalUpper = u0 + u1 + (u2 + u3);
+            periodTotalMiddle = m0 + m1 + (m2 + m3);
+            periodTotalLower = l0 + l1 + (l2 + l3);
+         }
          tempReal = inHigh[i] + inLow[i];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
             tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            periodTotalUpper += inHigh[i] * (1 + tempReal);
-            periodTotalLower += inLow[i] * (1 - tempReal);
+            tempUpper = inHigh[i] * (1 + tempReal);
+            tempLower = inLow[i] * (1 - tempReal);
          } else {
-            periodTotalUpper += inHigh[i];
-            periodTotalLower += inLow[i];
+            tempUpper = inHigh[i];
+            tempLower = inLow[i];
          }
-         periodTotalMiddle += inClose[i];
-         i = i + 1;
-         /* Record the current window sums. */
-         tempUpper = periodTotalUpper;
-         tempMiddle = periodTotalMiddle;
-         tempLower = periodTotalLower;
-         /* Remove the trailing bar from each running sum. */
          tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
             tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-            periodTotalUpper -= inHigh[trailingIdx] * (1 + tempReal);
-            periodTotalLower -= inLow[trailingIdx] * (1 - tempReal);
+            trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+            trailingLower = inLow[trailingIdx] * (1 - tempReal);
          } else {
-            periodTotalUpper -= inHigh[trailingIdx];
-            periodTotalLower -= inLow[trailingIdx];
+            trailingUpper = inHigh[trailingIdx];
+            trailingLower = inLow[trailingIdx];
          }
-         periodTotalMiddle -= inClose[trailingIdx];
+         sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+         sumMiddle = periodTotalMiddle + (inClose[i] - inClose[trailingIdx]);
+         sumLower = periodTotalLower + (tempLower - trailingLower);
+         periodTotalUpper = sumUpper;
+         periodTotalMiddle = sumMiddle;
+         periodTotalLower = sumLower;
+         i = i + 1;
          trailingIdx = trailingIdx + 1;
-         /* Write the three bands. */
-         outRealUpperBand[outIdx * outStride] = tempUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx * outStride] = tempMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx * outStride] = tempLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         outRealUpperBand[outIdx * outStride] = sumUpper / (double)optInTimePeriod;
+         outRealMiddleBand[outIdx * outStride] = sumMiddle / (double)optInTimePeriod;
+         outRealLowerBand[outIdx * outStride] = sumLower / (double)optInTimePeriod;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -2614,6 +3621,9 @@ public final class Core {
       sp.periodTotalUpper = periodTotalUpper;
       sp.periodTotalMiddle = periodTotalMiddle;
       sp.periodTotalLower = periodTotalLower;
+      sp.lookbackTotal = lookbackTotal;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inHigh = capRing_trailingIdx_inHigh;
@@ -2632,6 +3642,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -2652,6 +3663,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -5086,6 +6098,10 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#367).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
    /**
@@ -5149,11 +6165,19 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -5165,12 +6189,13 @@ public final class Core {
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-       * -- bit-exact rather than merely close.
+      /* This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+       * replaced by (inHigh[x] - inLow[x]): the same running-sum order, the same
+       * read-before-write of the trailing term, the same copy at period 1, and
+       * the same divide by the period. The leaving value starts at 0.0, so the
+       * first step is the exact add that ends sma.c's seed. Keeping the
+       * arithmetic identical is what makes the composed reference in test_adr.c
+       * -- TA_SUB followed by TA_SMA -- bit-exact rather than merely close.
        *
        * In particular the last statement divides; it does NOT multiply by a
        * precomputed 1/period, which would cost up to one ULP against TA_SMA and
@@ -5197,30 +6222,81 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      /* The running total below is not a bit copy of the range at period 1. */
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = inHigh[i] - inLow[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         /* Add-up the initial period, except for the last value. */
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)(inHigh[i] - inLow[i]);
             i = i + 1;
          }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)(inHigh[i] - inLow[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         /* Proceed with the calculation for the requested range.
+          * Note that this algorithm allows outReal to be the same
+          * buffer as either input.
+          */
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)(inHigh[i] - inLow[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)(inHigh[j] - inLow[j]);
+                  t2 += (double)(inHigh[j + 1] - inLow[j + 1]);
+                  t3 += (double)(inHigh[j + 2] - inLow[j + 2]);
+                  t0 += (double)(inHigh[j + 3] - inLow[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)(inHigh[j] - inLow[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)(inHigh[j + 1] - inLow[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)(inHigh[j + 2] - inLow[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -5237,11 +6313,19 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -5262,24 +6346,74 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = (double)inHigh[i] - (double)inLow[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)((double)inHigh[i] - (double)inLow[i]);
             i = i + 1;
          }
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)((double)inHigh[i] - (double)inLow[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)((double)inHigh[i] - (double)inLow[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)((double)inHigh[j] - (double)inLow[j]);
+                  t2 += (double)((double)inHigh[j + 1] - (double)inLow[j + 1]);
+                  t3 += (double)((double)inHigh[j + 2] - (double)inLow[j + 2]);
+                  t0 += (double)((double)inHigh[j + 3] - (double)inLow[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)((double)inHigh[j] - (double)inLow[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)((double)inHigh[j + 1] - (double)inLow[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)((double)inHigh[j + 2] - (double)inLow[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -5450,6 +6584,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using adr_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live ADR stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#adr} over the same series.
@@ -5468,12 +6604,19 @@ public final class Core {
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private double periodReal;
+      private int lookbackTotal;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_derived;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private AdrStream( Core core ) { this.core = core; }
 
@@ -5509,16 +6652,24 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ADR advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private AdrStream( AdrStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.periodReal = other.periodReal;
+         this.lookbackTotal = other.lookbackTotal;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_derived = other.ring_trailingIdx_derived.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -5542,13 +6693,33 @@ public final class Core {
        * start a new one.
        */
       public double update( double inHigh, double inLow ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
+            core.adrStepImpl(this, inHigh, inLow);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = adrRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ADR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          core.adrStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -5563,19 +6734,13 @@ public final class Core {
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AdrStream sp = this;
-         double tempReal;
+         double sum;
+         double range;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         if( sp.ringCap_trailingIdx == 0 ) {
-            pkSlot0 = 0;
-            pkVal0 = (double)(inHigh - inLow);
-         }
-         periodTotal += (double)(inHigh - inLow);
-         tempReal = periodTotal;
-         periodTotal -= (sp.ringPos_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx] : pkVal0;
-         cur_outReal = tempReal / (double)sp.optInTimePeriod;
+         range = (double)(inHigh - inLow);
+         sum = periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+         cur_outReal = (sp.optInTimePeriod == 1) ? range : sum / sp.periodReal;
          return cur_outReal;
       }
 
@@ -5605,31 +6770,63 @@ public final class Core {
          return new AdrStream(this);
       }
    }
-   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   private static double adrRefresh( AdrStream sp )
    {
       double tempReal;
-      int ringPosL_trailingIdx;
-      if( sp.ringCap_trailingIdx == 0 ) {
-         sp.ring_trailingIdx_derived[0] = (double)(inHigh - inLow);
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingIdx_derived[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
       }
-      sp.periodTotal += (double)(inHigh - inLow);
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   {
+      double sum;
+      double range;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      range = (double)(inHigh - inLow);
+      sum = sp.periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = (sp.optInTimePeriod == 1) ? range : sum / sp.periodReal;
+      ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (double)(inHigh - inLow);
+      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = range;
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
    }
    private RetCode adrOpenImpl( AdrStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
+      double range;
       double tempReal = 0;
+      double periodReal;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -5648,69 +6845,68 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-       * -- bit-exact rather than merely close.
-       *
-       * In particular the last statement divides; it does NOT multiply by a
-       * precomputed 1/period, which would cost up to one ULP against TA_SMA and
-       * silently downgrade that memcmp into a tolerance argument.
-       *
-       * Averaging the ranges is not the same computation as differencing two
-       * averages: SMA(high) - SMA(low) is algebraically equal but subtracts two
-       * price-magnitude means to reach a range-magnitude answer, so it inherits
-       * the larger scale's rounding.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      periodReal = (double)optInTimePeriod;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)(inHigh[i] - inLow[i]);
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)(inHigh[i] - inLow[i]);
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      range = (double)(inHigh[startIdx] - inLow[startIdx]);
+      outReal[outIdx * outStride] = (optInTimePeriod == 1) ? range : periodTotal / periodReal;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* A stream never runs in place: read the leaving value at its step, and
+       * re-sum from the bars before i.
+       */
+      while( i <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = t0 + (double)(inHigh[j] - inLow[j]);
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         range = (double)(inHigh[i] - inLow[i]);
+         sum = periodTotal + (range - (double)(inHigh[trailingIdx] - inLow[trailingIdx]));
+         periodTotal = sum;
+         i = i + 1;
+         trailingIdx = trailingIdx + 1;
+         outReal[outIdx * outStride] = (optInTimePeriod == 1) ? range : sum / periodReal;
+         outIdx += 1;
+      }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
-      if( cap_trailingIdx < 0 || cap_trailingIdx > historyLen ) {
+      if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -5720,6 +6916,10 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.periodReal = periodReal;
+      sp.lookbackTotal = lookbackTotal;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_derived = capRing_trailingIdx_derived;
@@ -5734,6 +6934,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -5752,6 +6953,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -10078,6 +11280,9 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  081626 MF,CC  Initial version (#227).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
    /**
@@ -10149,12 +11354,24 @@ public final class Core {
       double sumFast;
       double sumSlow;
       double medianPrice;
+      double trailingFast;
+      double trailingSlow;
       double tempReal;
       int i;
       int outIdx;
       int trailingFastIdx;
       int trailingSlowIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int fastInterval;
+      int slowInterval;
+      int fastNext;
+      int slowNext;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -10182,12 +11399,13 @@ public final class Core {
        * and no cross-library divergence of the kind an EMA brings.
        *
        * This is two copies of ta_codegen/input/sma/sma.c walking one derived
-       * series, sharing a single pass: the same running-sum order, the same
-       * snapshot of each total before the trailing bar leaves it, and the same
-       * divide by the period. Keeping the arithmetic identical is what makes the
-       * composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
-       * and a TA_SUB -- bit-exact rather than merely close, so any future drift
-       * in either path is a hard failure instead of a tolerance argument.
+       * series, sharing a single pass: the same running-sum order and the same
+       * divide by the period. Each leaving value starts at 0.0, so the first
+       * step is the exact add that ends sma.c's seed. Keeping the arithmetic
+       * identical is what makes the composed reference in test_composite.c --
+       * TA_MEDPRICE, two TA_SMA calls and a TA_SUB -- bit-exact rather than
+       * merely close, so any future drift in either path is a hard failure
+       * instead of a tolerance argument.
        *
        * In particular each total is DIVIDED by its period; it is not multiplied
        * by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
@@ -10241,28 +11459,111 @@ public final class Core {
        * Note that this algorithm allows outReal to be the same
        * buffer as either input.
        */
+      trailingFast = 0.0;
+      trailingSlow = 0.0;
       outIdx = 0;
+      fastInterval = 4096;
+      while( fastInterval < 32 * (int)optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * (int)optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
+      fastNext = startIdx + fastInterval;
+      slowNext = startIdx + slowInterval;
       while( i <= endIdx ) {
-         medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         i = i + 1;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
+         runEndIdx = endIdx;
+         if( fastNext <= runEndIdx ) {
+            runEndIdx = fastNext - 1;
+         }
+         if( slowNext <= runEndIdx ) {
+            runEndIdx = slowNext - 1;
+         }
+         while( i <= runEndIdx ) {
+            medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+            sumFast += medianPrice - trailingFast;
+            sumSlow += medianPrice - trailingSlow;
+            i = i + 1;
+            tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            /* Read both trailing bars before writing the output. When startIdx is
+             * clamped to the lookback the longer window's trailing index equals
+             * outIdx exactly, so a store hoisted above this would read back the
+             * value it had just overwritten whenever the caller aliases outReal
+             * over inHigh or inLow.
+             */
+            trailingFast = (inHigh[i - (int)optInFastPeriod] + inLow[i - (int)optInFastPeriod]) / 2.0;
+            trailingSlow = (inHigh[i - (int)optInSlowPeriod] + inLow[i - (int)optInSlowPeriod]) / 2.0;
+            outReal[outIdx] = tempReal;
+            outIdx = outIdx + 1;
+         }
+         /* sma.c's re-sum of the previous window, in its order, on each
+          * total's own bars.
           */
-         tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         /* Read both trailing bars before writing the output. When startIdx is
-          * clamped to the lookback the longer window's trailing index equals
-          * outIdx exactly, so a store hoisted above this would read back the
-          * value it had just overwritten whenever the caller aliases outReal
-          * over inHigh or inLow.
-          */
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         outReal[outIdx] = tempReal;
-         outIdx = outIdx + 1;
+         if( i <= endIdx && i == fastNext ) {
+            t0 = trailingFast;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (int)(optInFastPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+               t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+            }
+            for( j = (int)optInFastPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+            fastNext += fastInterval;
+         }
+         if( i <= endIdx && i == slowNext ) {
+            t0 = trailingSlow;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (int)(optInSlowPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+               t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (inHigh[j] + inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+            }
+            for( j = (int)optInSlowPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+            slowNext += slowInterval;
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -10282,12 +11583,24 @@ public final class Core {
       double sumFast;
       double sumSlow;
       double medianPrice;
+      double trailingFast;
+      double trailingSlow;
       double tempReal;
       int i;
       int outIdx;
       int trailingFastIdx;
       int trailingSlowIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int fastInterval;
+      int slowInterval;
+      int fastNext;
+      int slowNext;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -10328,19 +11641,102 @@ public final class Core {
          }
          i = i + 1;
       }
+      trailingFast = 0.0;
+      trailingSlow = 0.0;
       outIdx = 0;
+      fastInterval = 4096;
+      while( fastInterval < 32 * (int)optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * (int)optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
+      fastNext = startIdx + fastInterval;
+      slowNext = startIdx + slowInterval;
       while( i <= endIdx ) {
-         medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         i = i + 1;
-         tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         sumFast -= ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
-         trailingFastIdx = trailingFastIdx + 1;
-         trailingSlowIdx = trailingSlowIdx + 1;
-         outReal[outIdx] = tempReal;
-         outIdx = outIdx + 1;
+         runEndIdx = endIdx;
+         if( fastNext <= runEndIdx ) {
+            runEndIdx = fastNext - 1;
+         }
+         if( slowNext <= runEndIdx ) {
+            runEndIdx = slowNext - 1;
+         }
+         while( i <= runEndIdx ) {
+            medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
+            sumFast += medianPrice - trailingFast;
+            sumSlow += medianPrice - trailingSlow;
+            i = i + 1;
+            tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            trailingFast = ((double)inHigh[i - (int)optInFastPeriod] + (double)inLow[i - (int)optInFastPeriod]) / 2.0;
+            trailingSlow = ((double)inHigh[i - (int)optInSlowPeriod] + (double)inLow[i - (int)optInSlowPeriod]) / 2.0;
+            outReal[outIdx] = tempReal;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx && i == fastNext ) {
+            t0 = trailingFast;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (int)(optInFastPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+               t0 += ((double)inHigh[j + 3] + (double)inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+            }
+            for( j = (int)optInFastPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+            fastNext += fastInterval;
+         }
+         if( i <= endIdx && i == slowNext ) {
+            t0 = trailingSlow;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - (int)(optInSlowPeriod - 1);
+            while( j + 3 < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+               t0 += ((double)inHigh[j + 3] + (double)inLow[j + 3]) / 2.0;
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += ((double)inHigh[j] + (double)inLow[j]) / 2.0;
+            }
+            if( j + 1 < i ) {
+               t2 += ((double)inHigh[j + 1] + (double)inLow[j + 1]) / 2.0;
+            }
+            if( j + 2 < i ) {
+               t3 += ((double)inHigh[j + 2] + (double)inLow[j + 2]) / 2.0;
+            }
+            for( j = (int)optInSlowPeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+            slowNext += slowInterval;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -10503,6 +11899,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using ao_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live AO stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#ao} over the same series.
@@ -10523,6 +11921,9 @@ public final class Core {
       private int optInSlowPeriod;
       private double sumFast;
       private double sumSlow;
+      private int fastIntervalMask;
+      private int slowIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingFastIdx;
       private int ringCap_trailingFastIdx;
       private double[] ring_trailingFastIdx_derived;
@@ -10532,6 +11933,9 @@ public final class Core {
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private AoStream( Core core ) { this.core = core; }
 
@@ -10567,6 +11971,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("AO advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private AoStream( AoStream other ) {
@@ -10575,6 +11982,9 @@ public final class Core {
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.sumFast = other.sumFast;
          this.sumSlow = other.sumSlow;
+         this.fastIntervalMask = other.fastIntervalMask;
+         this.slowIntervalMask = other.slowIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingFastIdx = other.ringPos_trailingFastIdx;
          this.ringCap_trailingFastIdx = other.ringCap_trailingFastIdx;
          this.ring_trailingFastIdx_derived = other.ring_trailingFastIdx_derived.clone();
@@ -10582,6 +11992,7 @@ public final class Core {
          this.ringCap_trailingSlowIdx = other.ringCap_trailingSlowIdx;
          this.ring_trailingSlowIdx_derived = other.ring_trailingSlowIdx_derived.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -10605,13 +12016,38 @@ public final class Core {
        * start a new one.
        */
       public double update( double inHigh, double inLow ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
+            core.aoStepImpl(this, inHigh, inLow);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.fastIntervalMask) == 0 )
+            this.sumFast = aoRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.fastIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.slowIntervalMask) == 0 )
+            this.sumSlow = aoRefresh2(this);
+         next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.slowIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("AO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AO update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          core.aoStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -10626,27 +12062,16 @@ public final class Core {
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AO peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AoStream sp = this;
+         double fast;
+         double slow;
          double medianPrice;
-         double tempReal;
          double cur_outReal;
          double sumFast = sp.sumFast;
          double sumSlow = sp.sumSlow;
          medianPrice = (inHigh + inLow) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-          */
-         tempReal = sumFast / (double)sp.optInFastPeriod - sumSlow / (double)sp.optInSlowPeriod;
-         /* Read both trailing bars before writing the output. When startIdx is
-          * clamped to the lookback the longer window's trailing index equals
-          * outIdx exactly, so a store hoisted above this would read back the
-          * value it had just overwritten whenever the caller aliases outReal
-          * over inHigh or inLow.
-          */
-         sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-         sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-         cur_outReal = tempReal;
+         fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+         slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+         cur_outReal = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
          return cur_outReal;
       }
 
@@ -10676,30 +12101,65 @@ public final class Core {
          return new AoStream(this);
       }
    }
+   private static double aoRefresh( AoStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+      for( j = sp.optInFastPeriod - 1; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingFastIdx_derived[(sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx) ? sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx : sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double aoRefresh2( AoStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int k;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+      for( k = sp.optInSlowPeriod - 1; k >= 1; k -= 1 ) {
+         tempReal = t0 + sp.ring_trailingSlowIdx_derived[(sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx) ? sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx : sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void aoStepImpl( AoStream sp, double inHigh, double inLow )
    {
+      double fast;
+      double slow;
       double medianPrice;
-      double tempReal;
       int ringPosL_trailingFastIdx;
       int ringPosL_trailingSlowIdx;
       int ringCapL_trailingFastIdx;
       int ringCapL_trailingSlowIdx;
       medianPrice = (inHigh + inLow) / 2.0;
-      sp.sumFast += medianPrice;
-      sp.sumSlow += medianPrice;
-      /* Snapshot the oscillator before either total drops its trailing bar,
-       * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-       */
-      tempReal = sp.sumFast / (double)sp.optInFastPeriod - sp.sumSlow / (double)sp.optInSlowPeriod;
-      /* Read both trailing bars before writing the output. When startIdx is
-       * clamped to the lookback the longer window's trailing index equals
-       * outIdx exactly, so a store hoisted above this would read back the
-       * value it had just overwritten whenever the caller aliases outReal
-       * over inHigh or inLow.
-       */
-      sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-      sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-      sp.cur_outReal = tempReal;
+      fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+      slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+      sp.sumFast = fast;
+      sp.sumSlow = slow;
+      sp.cur_outReal = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
       ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
       ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
       sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
@@ -10716,14 +12176,26 @@ public final class Core {
    private RetCode aoOpenImpl( AoStream sp, double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double sumFast;
+      double fast = 0;
       double sumSlow;
+      double slow = 0;
       double medianPrice = 0;
       double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
+      int k = 0;
       int outIdx;
       int trailingFastIdx;
       int trailingSlowIdx;
       int lookbackTotal;
+      int fastInterval;
+      int slowInterval;
+      int barsUntilFast;
+      int barsUntilSlow;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -10747,63 +12219,29 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): the
-       * spread between a short and a long simple moving average of the median
-       * price, drawn as a zero-centred histogram.
-       *
-       *    median_t = (high_t + low_t) / 2
-       *    AO_t     = SMA(median, fast)_t - SMA(median, slow)_t
-       *
-       * Both legs are plain SMAs, so there is no seeding convention to get wrong
-       * and no cross-library divergence of the kind an EMA brings.
-       *
-       * This is two copies of ta_codegen/input/sma/sma.c walking one derived
-       * series, sharing a single pass: the same running-sum order, the same
-       * snapshot of each total before the trailing bar leaves it, and the same
-       * divide by the period. Keeping the arithmetic identical is what makes the
-       * composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
-       * and a TA_SUB -- bit-exact rather than merely close, so any future drift
-       * in either path is a hard failure instead of a tolerance argument.
-       *
-       * In particular each total is DIVIDED by its period; it is not multiplied
-       * by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
-       * costs it up to one ULP against TA_SMA. Dividing buys the memcmp
-       * differential, which is the stronger of the two gates (#117, #118).
-       *
-       * An inverted pair (fast > slow) is NOT swapped, unlike MACD and APO. The
-       * lookback is well defined either way and the result is simply -AO, so the
-       * swap would buy nothing and would have to be duplicated in ao_lookback.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)aoLookback(optInFastPeriod, optInSlowPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      lookbackTotal = aoLookback(optInFastPeriod, optInSlowPeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
+      fastInterval = 4096;
+      while( fastInterval < 32 * optInFastPeriod ) {
+         fastInterval <<= 1;
+      }
+      slowInterval = 4096;
+      while( slowInterval < 32 * optInSlowPeriod ) {
+         slowInterval <<= 1;
+      }
       sumFast = 0.0;
       sumSlow = 0.0;
-      trailingFastIdx = startIdx - (int)(optInFastPeriod - 1);
-      trailingSlowIdx = startIdx - (int)(optInSlowPeriod - 1);
-      /* Add-up both initial periods, except for the last value.
-       *
-       * One pass over the longer warm-up window replaces two overlapping passes.
-       * A bar inside the shorter window is added to that total as it is reached,
-       * so each total still accumulates exactly the same bars in exactly the same
-       * ascending order two separate loops would have given it -- which is what
-       * keeps each leg bit-identical to the TA_SMA called with this same startIdx.
-       */
+      trailingFastIdx = startIdx - (optInFastPeriod - 1);
+      trailingSlowIdx = startIdx - (optInSlowPeriod - 1);
       i = startIdx - lookbackTotal;
-      while( i < startIdx ) {
+      while( i <= startIdx ) {
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
          if( i >= trailingFastIdx ) {
             sumFast += medianPrice;
@@ -10813,39 +12251,66 @@ public final class Core {
          }
          i = i + 1;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
       outIdx = 0;
+      outReal[outIdx * outStride] = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+      outIdx += 1;
+      barsUntilFast = fastInterval;
+      barsUntilSlow = slowInterval;
+      /* A stream never runs in place: read each leaving value at its step, and
+       * re-sum each total from the bars before i on its own bars.
+       */
       while( i <= endIdx ) {
+         barsUntilFast -= 1;
+         if( barsUntilFast <= 0 ) {
+            barsUntilFast = fastInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+            for( j = i - (optInFastPeriod - 1); j < i; j += 1 ) {
+               tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumFast = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSlow -= 1;
+         if( barsUntilSlow <= 0 ) {
+            barsUntilSlow = slowInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+            for( k = i - (optInSlowPeriod - 1); k < i; k += 1 ) {
+               tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSlow = t0 + t1 + (t2 + t3);
+         }
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-         sumFast += medianPrice;
-         sumSlow += medianPrice;
+         fast = sumFast + (medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0);
+         slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
+         sumFast = fast;
+         sumSlow = slow;
          i = i + 1;
-         /* Snapshot the oscillator before either total drops its trailing bar,
-          * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-          */
-         tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
-         /* Read both trailing bars before writing the output. When startIdx is
-          * clamped to the lookback the longer window's trailing index equals
-          * outIdx exactly, so a store hoisted above this would read back the
-          * value it had just overwritten whenever the caller aliases outReal
-          * over inHigh or inLow.
-          */
-         sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-         sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;
-         outReal[outIdx * outStride] = tempReal;
-         outIdx = outIdx + 1;
+         outReal[outIdx * outStride] = fast / (double)optInFastPeriod - slow / (double)optInSlowPeriod;
+         outIdx += 1;
       }
-      /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingFastIdx = i - trailingFastIdx;
       if( cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingFastIdx < (int)(optInFastPeriod - 1) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingFastIdx = (cap_trailingFastIdx > 0)? cap_trailingFastIdx : 1;
@@ -10857,6 +12322,9 @@ public final class Core {
       if( cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
+      if( cap_trailingSlowIdx < (int)(optInSlowPeriod - 1) ) {
+         return RetCode.INTERNAL_ERROR;
+      }
       int allocN_trailingSlowIdx = (cap_trailingSlowIdx > 0)? cap_trailingSlowIdx : 1;
       double[] capRing_trailingSlowIdx_derived = new double[allocN_trailingSlowIdx];
       for( int fillJ = historyLen - cap_trailingSlowIdx; fillJ < historyLen; fillJ++ ) {
@@ -10866,6 +12334,9 @@ public final class Core {
       sp.optInSlowPeriod = optInSlowPeriod;
       sp.sumFast = sumFast;
       sp.sumSlow = sumSlow;
+      sp.fastIntervalMask = fastInterval - 1;
+      sp.slowIntervalMask = slowInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingFastIdx = 0;
       sp.ringCap_trailingFastIdx = cap_trailingFastIdx;
       sp.ring_trailingFastIdx_derived = capRing_trailingFastIdx_derived;
@@ -10883,6 +12354,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -10901,6 +12373,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -10977,6 +12450,8 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -11110,8 +12585,8 @@ public final class Core {
           * output bar - which is why the fast sum is walked alone over the bars the
           * slow MA does not reach (its running total is path-dependent, so arriving
           * at the first output bar by a shorter route would change the low bits) -
-          * and each quotient is formed as sma.c forms it: the total AFTER adding the
-          * new bar and BEFORE dropping the trailing one, divided by the period.
+          * and each quotient is the total divided by the period. Each leaving value
+          * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
           *
           * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
           * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
@@ -11126,8 +12601,8 @@ public final class Core {
           */
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          int _i;
          int _j;
          int _outIdx;
@@ -11135,6 +12610,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          /* Make sure slow is really slower than the fast period! if not, swap... */
          if( optInSlowPeriod < optInFastPeriod ) {
             tempInteger = optInSlowPeriod;
@@ -11151,35 +12636,130 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += inReal[_j];
          }
          _slowTrailing = _slowStart - (optInSlowPeriod - 1);
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += inReal[_j];
          }
-         /* The bars the fast MA has and the slow one does not: advance the fast sum
-          * alone. No output, but the sum must arrive at _slowStart along the same
-          * path TA_SMA would have taken.
-          */
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= inReal[_slowTrailing];
-            _slowTrailing += 1;
-            outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-            _outIdx += 1;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
+            }
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               /* The bars the fast MA has and the slow one does not: advance the fast sum
+                * alone. No output, but the sum must arrive at _slowStart along the same
+                * path TA_SMA would have taken.
+                */
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += inReal[_i] - _slowLeaving;
+                  _slowLeaving = inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            /* sma.c's re-sum of the previous window, in its order, on each
+             * sum's own bars.
+             */
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -11351,8 +12931,8 @@ public final class Core {
       if( optInMAType == MAType.SMA ) {
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          int _i;
          int _j;
          int _outIdx;
@@ -11360,6 +12940,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          if( optInSlowPeriod < optInFastPeriod ) {
             tempInteger = optInSlowPeriod;
             optInSlowPeriod = optInFastPeriod;
@@ -11375,31 +12965,123 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += (double)inReal[_j];
          }
          _slowTrailing = _slowStart - (optInSlowPeriod - 1);
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += (double)inReal[_j];
          }
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += (double)inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= (double)inReal[_slowTrailing];
-            _slowTrailing += 1;
-            outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-            _outIdx += 1;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
+            }
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += (double)inReal[_i] - _slowLeaving;
+                  _slowLeaving = (double)inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -17503,6 +19185,8 @@ public final class Core {
  *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
  *                move out of the bar loop into the band pass; the peak follows
  *                var.c. Bit-identical.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -17679,6 +19363,7 @@ public final class Core {
           * it. tempBuffer1/2 never alias inReal (checked above).
           */
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -17687,6 +19372,10 @@ public final class Core {
          double _invPeriod;
          double _tempReal;
          double _peakTotal2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -17694,6 +19383,8 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -17707,6 +19398,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -17718,89 +19410,63 @@ public final class Core {
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
-         do {
-            maTotal += inReal[_i];
-            _tempReal = inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-            maTotal -= inReal[_trailingIdx];
-            _tempReal = inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                     _tempReal = inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               /* The floor from var.c, verbatim: it owns the sign, so the
-                * square root below can be unconditional.
-                */
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                  variance = 0.0;
-               }
-               _tempReal = inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+         double[] _rkD0 = new double[5];
+         int[] _rkI0 = new int[4];
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
             }
-            /* The TA_EPSILON test that used to stand here compared a SQUARED
-             * quantity to a fixed 1e-14 and flattened all three bands onto each
-             * other for any finely quoted series (#243). What replaces it skips
-             * the root ONLY where the answer is already known, because the
-             * rebuild above has made it exactly 0 -- worth doing because
-             * this root, unlike stddev.c's, sits in the fused loop with a
-             * carried dependency and cannot vectorize, so running it on flat
-             * input cost 1.59x.
-             *
-             * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
-             * sends it to the false arm, which would emit a zero-width band
-             * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
-             * return NaN. Reaching it needs a squared deviation to overflow
-             * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
-             * declared domain can tell the two apart -- but there is no reason
-             * to buy the disagreement, and `!= 0.0` is what this is for.
-             */
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+            _peakTotal2 = bbandsImplRun1( _barsSinceReseed, _i, _invPeriod, _lookbackTotal, _outIdx, _peakTotal2, _runEndIdx, _trailingIdx, inReal, maTotal, maTrailing, optInTimePeriod, shift, tempBuffer1, tempBuffer2, varTotal1, varTotal2, _rkD0, _rkI0 );
+            _barsSinceReseed = _rkI0[0];
+            _i = _rkI0[1];
+            _outIdx = _rkI0[2];
+            _trailingIdx = _rkI0[3];
+            maTotal = _rkD0[0];
+            maTrailing = _rkD0[1];
+            shift = _rkD0[2];
+            varTotal1 = _rkD0[3];
+            varTotal2 = _rkD0[4];
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
+            }
+         }
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
          /* Copy the MA calculation into the middle band ouput, unless
@@ -17809,20 +19475,23 @@ public final class Core {
          if( tempBuffer1 != outRealMiddleBand ) {
             System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
          }
-         /* Now do a tight loop to calculate the upper/lower band at the same time. */
+         /* Now do a tight loop to calculate the upper/lower band at the same time.
+          * Store the lower band first: Java's C2 leaves this loop scalar when the
+          * upper band is stored last.
+          */
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
+               outRealUpperBand[i] = tempReal2 + tempReal;
             }
          } else {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
             }
          }
          return RetCode.SUCCESS ;
@@ -17956,6 +19625,105 @@ public final class Core {
       }
       return RetCode.SUCCESS ;
    }
+   private static double bbandsImplRun1( int _barsSinceReseed, int _i, double _invPeriod, int _lookbackTotal, int _outIdx, double _peakTotal2, int _runEndIdx, int _trailingIdx, double[] inReal, double maTotal, double maTrailing, int optInTimePeriod, double shift, double[] tempBuffer1, double[] tempBuffer2, double varTotal1, double varTotal2, double[] _rkD, int[] _rkI )
+   {
+      int _j = 0;
+      double _tempReal = 0;
+      int _windowStart = 0;
+      double meanValue1 = 0;
+      double variance = 0;
+      do {
+         maTotal += inReal[_i] - maTrailing;
+         _tempReal = inReal[_i] - shift;
+         varTotal1 += _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 += _tempReal;
+         _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+         meanValue1 = varTotal1 * _invPeriod;
+         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+         tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+         maTrailing = inReal[_trailingIdx];
+         _tempReal = inReal[_trailingIdx] - shift;
+         varTotal1 -= _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 -= _tempReal;
+         _trailingIdx += 1;
+         _barsSinceReseed -= 1;
+         if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            _barsSinceReseed = 32 * optInTimePeriod;
+            _windowStart = _i - _lookbackTotal;
+            _tempReal = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal += inReal[_j];
+            }
+            shift = _tempReal * _invPeriod;
+            varTotal1 = 0.0;
+            varTotal2 = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal = inReal[_j] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+            }
+            meanValue1 = varTotal1 * _invPeriod;
+            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+               shift = inReal[_i];
+               varTotal1 = 0.0;
+               varTotal2 = 0.0;
+               for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                  _tempReal = inReal[_j] - shift;
+                  varTotal1 += _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 += _tempReal;
+               }
+               meanValue1 = varTotal1 * _invPeriod;
+               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            }
+            _peakTotal2 = varTotal2;
+            /* The floor from var.c, verbatim: it owns the sign, so the
+             * square root below can be unconditional.
+             */
+            if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
+               variance = 0.0;
+            }
+            _tempReal = inReal[_windowStart] - shift;
+            varTotal1 -= _tempReal;
+            _tempReal *= _tempReal;
+            varTotal2 -= _tempReal;
+         }
+         /* The TA_EPSILON test that used to stand here compared a SQUARED
+          * quantity to a fixed 1e-14 and flattened all three bands onto each
+          * other for any finely quoted series (#243). What replaces it skips
+          * the root ONLY where the answer is already known, because the
+          * rebuild above has made it exactly 0 -- worth doing because
+          * this root, unlike stddev.c's, sits in the fused loop with a
+          * carried dependency and cannot vectorize, so running it on flat
+          * input cost 1.59x.
+          *
+          * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
+          * sends it to the false arm, which would emit a zero-width band
+          * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
+          * return NaN. Reaching it needs a squared deviation to overflow
+          * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
+          * declared domain can tell the two apart -- but there is no reason
+          * to buy the disagreement, and `!= 0.0` is what this is for.
+          */
+         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         _outIdx += 1;
+         _i += 1;
+      } while( _i <= _runEndIdx );
+      _rkI[0] = _barsSinceReseed;
+      _rkI[1] = _i;
+      _rkI[2] = _outIdx;
+      _rkI[3] = _trailingIdx;
+      _rkD[0] = maTotal;
+      _rkD[1] = maTrailing;
+      _rkD[2] = shift;
+      _rkD[3] = varTotal1;
+      _rkD[4] = varTotal2;
+      return _peakTotal2;
+   }
    RetCode bbandsImpl( int startIdx,
                        int endIdx,
                        float inReal[],
@@ -18022,6 +19790,7 @@ public final class Core {
             return RetCode.BAD_PARAM ;
          }
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -18030,6 +19799,10 @@ public final class Core {
          double _invPeriod;
          double _tempReal;
          double _peakTotal2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -18037,6 +19810,8 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -18050,6 +19825,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -18061,69 +19837,62 @@ public final class Core {
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
-         do {
-            maTotal += (double)inReal[_i];
-            _tempReal = (double)inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-            maTotal -= (double)inReal[_trailingIdx];
-            _tempReal = (double)inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += (double)inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = (double)inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = (double)inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                     _tempReal = (double)inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                  variance = 0.0;
-               }
-               _tempReal = (double)inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+         double[] _rkD0 = new double[5];
+         int[] _rkI0 = new int[4];
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
             }
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+            _peakTotal2 = bbandsImplSRun1( _barsSinceReseed, _i, _invPeriod, _lookbackTotal, _outIdx, _peakTotal2, _runEndIdx, _trailingIdx, inReal, maTotal, maTrailing, optInTimePeriod, shift, tempBuffer1, tempBuffer2, varTotal1, varTotal2, _rkD0, _rkI0 );
+            _barsSinceReseed = _rkI0[0];
+            _i = _rkI0[1];
+            _outIdx = _rkI0[2];
+            _trailingIdx = _rkI0[3];
+            maTotal = _rkD0[0];
+            maTrailing = _rkD0[1];
+            shift = _rkD0[2];
+            varTotal1 = _rkD0[3];
+            varTotal2 = _rkD0[4];
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
+            }
+         }
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
          if( tempBuffer1 != outRealMiddleBand ) {
@@ -18133,15 +19902,15 @@ public final class Core {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
+               outRealUpperBand[i] = tempReal2 + tempReal;
             }
          } else {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
             }
          }
          return RetCode.SUCCESS ;
@@ -18233,6 +20002,85 @@ public final class Core {
          }
       }
       return RetCode.SUCCESS ;
+   }
+   private static double bbandsImplSRun1( int _barsSinceReseed, int _i, double _invPeriod, int _lookbackTotal, int _outIdx, double _peakTotal2, int _runEndIdx, int _trailingIdx, float[] inReal, double maTotal, double maTrailing, int optInTimePeriod, double shift, double[] tempBuffer1, double[] tempBuffer2, double varTotal1, double varTotal2, double[] _rkD, int[] _rkI )
+   {
+      int _j = 0;
+      double _tempReal = 0;
+      int _windowStart = 0;
+      double meanValue1 = 0;
+      double variance = 0;
+      do {
+         maTotal += (double)inReal[_i] - maTrailing;
+         _tempReal = (double)inReal[_i] - shift;
+         varTotal1 += _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 += _tempReal;
+         _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+         meanValue1 = varTotal1 * _invPeriod;
+         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+         tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+         maTrailing = (double)inReal[_trailingIdx];
+         _tempReal = (double)inReal[_trailingIdx] - shift;
+         varTotal1 -= _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 -= _tempReal;
+         _trailingIdx += 1;
+         _barsSinceReseed -= 1;
+         if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            _barsSinceReseed = 32 * optInTimePeriod;
+            _windowStart = _i - _lookbackTotal;
+            _tempReal = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal += (double)inReal[_j];
+            }
+            shift = _tempReal * _invPeriod;
+            varTotal1 = 0.0;
+            varTotal2 = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal = (double)inReal[_j] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+            }
+            meanValue1 = varTotal1 * _invPeriod;
+            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+               shift = (double)inReal[_i];
+               varTotal1 = 0.0;
+               varTotal2 = 0.0;
+               for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                  _tempReal = (double)inReal[_j] - shift;
+                  varTotal1 += _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 += _tempReal;
+               }
+               meanValue1 = varTotal1 * _invPeriod;
+               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            }
+            _peakTotal2 = varTotal2;
+            if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
+               variance = 0.0;
+            }
+            _tempReal = (double)inReal[_windowStart] - shift;
+            varTotal1 -= _tempReal;
+            _tempReal *= _tempReal;
+            varTotal2 -= _tempReal;
+         }
+         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         _outIdx += 1;
+         _i += 1;
+      } while( _i <= _runEndIdx );
+      _rkI[0] = _barsSinceReseed;
+      _rkI[1] = _i;
+      _rkI[2] = _outIdx;
+      _rkI[3] = _trailingIdx;
+      _rkD[0] = maTotal;
+      _rkD[1] = maTrailing;
+      _rkD[2] = shift;
+      _rkD[3] = varTotal1;
+      _rkD[4] = varTotal2;
+      return _peakTotal2;
    }
    /**
     * Bollinger Bands: a moving-average middle band with upper and lower bands
@@ -18867,6 +20715,8 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #447).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 /* Using bbw_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -18996,6 +20846,7 @@ public final class Core {
          double[] _mid = new double[256];
          double[] _var = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -19015,6 +20866,12 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -19028,6 +20885,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -19041,16 +20899,24 @@ public final class Core {
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             _zero = 0;
             do {
-               maTotal += inReal[_i];
+               maTotal += inReal[_i] - maTrailing;
                _tempReal = inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -19062,7 +20928,7 @@ public final class Core {
                if( _mid[_t] == 0.0 ) {
                   _zero = 1;
                }
-               maTotal -= inReal[_trailingIdx];
+               maTrailing = inReal[_trailingIdx];
                _tempReal = inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -19140,6 +21006,39 @@ public final class Core {
             /* outReal may be inReal: a tile is written only after its last read. */
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
@@ -19237,6 +21136,7 @@ public final class Core {
          double[] _mid = new double[256];
          double[] _var = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -19256,6 +21156,12 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -19269,6 +21175,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -19282,16 +21189,24 @@ public final class Core {
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             _zero = 0;
             do {
-               maTotal += (double)inReal[_i];
+               maTotal += (double)inReal[_i] - maTrailing;
                _tempReal = (double)inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -19303,7 +21218,7 @@ public final class Core {
                if( _mid[_t] == 0.0 ) {
                   _zero = 1;
                }
-               maTotal -= (double)inReal[_trailingIdx];
+               maTrailing = (double)inReal[_trailingIdx];
                _tempReal = (double)inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -19380,6 +21295,38 @@ public final class Core {
             }
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
@@ -107310,6 +109257,9 @@ public final class Core {
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
  *                normal double (#633).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
  */
 
    /**
@@ -107420,6 +109370,7 @@ public final class Core {
       double sum1;
       double sum2;
       double sumSignal;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -107432,6 +109383,12 @@ public final class Core {
       int nRsi;
       int n1;
       int n2;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -107667,35 +109624,104 @@ public final class Core {
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       /* Stable zone. */
       while( today <= endIdx ) {
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 >= 2.2250738585072014e-308 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
-         ema2 = Math.fma(beta2, ema2, k2 * ema1);
-         dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         dsBuffer_Idx++;
-         if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         while( today <= runEndIdx ) {
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+            ema2 = Math.fma(beta2, ema2, k2 * ema1);
+            dsBuffer[dsBuffer_Idx] = ema2;
+            sumSignal = sumSignal + (ema2 - trailingDS);
+            outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            dsBuffer_Idx++;
+            if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+            trailingDS = dsBuffer[dsBuffer_Idx];
+         }
+         /* sma.c's re-sum of the previous window, in its order: the ring's
+          * current slot holds the oldest value.
+          */
+         if( today <= endIdx ) {
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -107729,6 +109755,7 @@ public final class Core {
       double sum1;
       double sum2;
       double sumSignal;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -107741,6 +109768,12 @@ public final class Core {
       int nRsi;
       int n1;
       int n2;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -107930,34 +109963,100 @@ public final class Core {
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( today <= endIdx ) {
-         tempValue1 = (double)inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 >= 2.2250738585072014e-308 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
-         ema2 = Math.fma(beta2, ema2, k2 * ema1);
-         dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         dsBuffer_Idx++;
-         if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         while( today <= runEndIdx ) {
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+            ema2 = Math.fma(beta2, ema2, k2 * ema1);
+            dsBuffer[dsBuffer_Idx] = ema2;
+            sumSignal = sumSignal + (ema2 - trailingDS);
+            outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            dsBuffer_Idx++;
+            if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+            trailingDS = dsBuffer[dsBuffer_Idx];
+         }
+         if( today <= endIdx ) {
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -108132,6 +110231,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live DOSC stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#dosc} over the same series.
@@ -108163,12 +110264,18 @@ public final class Core {
       private double ema1;
       private double ema2;
       private double sumSignal;
+      private double trailingDS;
       private int dsBuffer_Idx;
       private int maxIdx_dsBuffer;
+      private int resumIntervalMask;
+      private int advancedCount;
       private double[] cb_dsBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private DoscStream( Core core ) { this.core = core; }
 
@@ -108204,6 +110311,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DOSC advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private DoscStream( DoscStream other ) {
@@ -108223,10 +110333,14 @@ public final class Core {
          this.ema1 = other.ema1;
          this.ema2 = other.ema2;
          this.sumSignal = other.sumSignal;
+         this.trailingDS = other.trailingDS;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.cb_dsBuffer = other.cb_dsBuffer.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -108250,13 +110364,33 @@ public final class Core {
        * start a new one.
        */
       public double update( double inReal ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            core.doscStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.sumSignal = doscRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DOSC update", "inReal");
          core.doscStepImpl(this, inReal);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -108275,6 +110409,7 @@ public final class Core {
          double tempValue1;
          double tempValue2;
          double rsiValue;
+         double signalSum;
          double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
@@ -108299,8 +110434,8 @@ public final class Core {
          }
          ema1 = Math.fma(sp.beta1, ema1, sp.k1 * rsiValue);
          ema2 = Math.fma(sp.beta2, ema2, sp.k2 * ema1);
-         sumSignal = sumSignal + ema2;
-         cur_outReal = ema2 - sumSignal / (double)sp.optInSignalPeriod;
+         signalSum = sumSignal + (ema2 - sp.trailingDS);
+         cur_outReal = ema2 - signalSum / (double)sp.optInSignalPeriod;
          return cur_outReal;
       }
 
@@ -108330,12 +110465,76 @@ public final class Core {
          return new DoscStream(this);
       }
    }
+   private static double doscRefresh( DoscStream sp )
+   {
+      double tempValue1;
+      int i;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      i = sp.dsBuffer_Idx + 1;
+      while( i + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_dsBuffer[i];
+         t2 += sp.cb_dsBuffer[i + 1];
+         t3 += sp.cb_dsBuffer[i + 2];
+         t0 += sp.cb_dsBuffer[i + 3];
+         i += 4;
+      }
+      if( i < sp.optInSignalPeriod ) {
+         t1 += sp.cb_dsBuffer[i];
+      }
+      if( i + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_dsBuffer[i + 1];
+      }
+      if( i + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_dsBuffer[i + 2];
+      }
+      for( i = (sp.optInSignalPeriod - sp.dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+         tempValue1 = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempValue1;
+      }
+      i = 0;
+      while( i + 3 < sp.dsBuffer_Idx ) {
+         t0 += sp.cb_dsBuffer[i];
+         t1 += sp.cb_dsBuffer[i + 1];
+         t2 += sp.cb_dsBuffer[i + 2];
+         t3 += sp.cb_dsBuffer[i + 3];
+         i += 4;
+      }
+      if( i < sp.dsBuffer_Idx ) {
+         t0 += sp.cb_dsBuffer[i];
+      }
+      if( i + 1 < sp.dsBuffer_Idx ) {
+         t1 += sp.cb_dsBuffer[i + 1];
+      }
+      if( i + 2 < sp.dsBuffer_Idx ) {
+         t2 += sp.cb_dsBuffer[i + 2];
+      }
+      for( i = sp.dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+         tempValue1 = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempValue1;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void doscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
       double tempValue2;
       double rsiValue;
+      double signalSum;
       tempValue1 = inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       sp.prevValue = tempValue1;
@@ -108355,13 +110554,14 @@ public final class Core {
       sp.ema1 = Math.fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
       sp.ema2 = Math.fma(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
       sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
-      sp.sumSignal = sp.sumSignal + sp.ema2;
-      sp.cur_outReal = sp.ema2 - sp.sumSignal / (double)sp.optInSignalPeriod;
+      signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
+      sp.sumSignal = signalSum;
+      sp.cur_outReal = sp.ema2 - signalSum / (double)sp.optInSignalPeriod;
       sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
       if( sp.dsBuffer_Idx > sp.maxIdx_dsBuffer ) {
          sp.dsBuffer_Idx = 0;
       }
-      sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx];
+      sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
    }
    private RetCode doscOpenImpl( DoscStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -108382,6 +110582,8 @@ public final class Core {
       double sum1;
       double sum2;
       double sumSignal;
+      double signalSum = 0;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -108394,6 +110596,12 @@ public final class Core {
       int nRsi;
       int n1 = 0;
       int n2 = 0;
+      int resumInterval;
+      int barsUntilResum;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer = 0;
@@ -108427,33 +110635,10 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Constance Brown's "triple smoothed derivative of RSI plotted as a
-       * histogram" (MTA Journal, 1994): MACD's histogram construction applied to
-       * a double-smoothed RSI.
-       *
-       *    S1_t   = EMA(RSI(x, t), f)_t
-       *    DS_t   = EMA(S1, s)_t
-       *    DOSC_t = DS_t - SMA(DS, g)_t
-       *
-       * The output must stay bit-identical to
-       * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-       * callee's operation order, and every stage boundary is the callee's
-       * LOOKBACK, not (period-1): a warm unstable period then folds in.
-       *
-       * Compare the counters BEFORE subtracting them: the Rust backend renders
-       * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
-       */
-      /* This ptr will point on a circular buffer of at least
-       * "optInSignalPeriod" element.
-       */
       lookbackTotal = doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -108466,17 +110651,7 @@ public final class Core {
       lookbackRSI = rsiLookback(optInTimePeriod);
       lookbackEMA1 = emaLookback(optInFirstPeriod);
       lookbackEMA2 = emaLookback(optInSecondPeriod);
-      /* The RSI values the composed chain never publishes. Derive the count
-       * from the lookback, never from TA_GetUnstablePeriod: under the Auto
-       * levels it is a function of the period.
-       */
       skipRSI = lookbackRSI - optInTimePeriod;
-      /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-       * level. Each subtraction is exact only from an operand in [0.5,1): at a
-       * period of 2 that is k, above it beta. Above it beta stays as the divide
-       * wrote it: a register last written by a subtraction costs each FMA
-       * reading it one more cycle on Intel P-cores.
-       */
       beta1 = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       k1 = 1.0 - beta1;
       if( beta1 < 0.5 ) {
@@ -108517,9 +110692,6 @@ public final class Core {
       } else {
          rsiValue = 50.0;
       }
-      /* The first-bar seed: each EMA starts on its feeder's first value where
-       * the default seeds it. The RSI keeps its own seed and window.
-       */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
@@ -108565,11 +110737,6 @@ public final class Core {
             rsiBar = rsiBar + 1;
          }
       } else {
-         /* Warm-up. Feeds every RSI value before startIdx through the chain and
-          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-          * first bar whose signal window is full is startIdx, by construction of
-          * the lookback.
-          */
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
                n1 = nRsi - skipRSI;
@@ -108620,11 +110787,6 @@ public final class Core {
             rsiBar = rsiBar + 1;
          }
       }
-      /* The first output. Every stage is past its seed here, even at periods
-       * 2/2/2/2, so the store below and the one in the stable loop are
-       * unconditional. Keep them so: under a guard, the managed peek frames
-       * seed a dead output local.
-       */
       ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
       ema2 = Math.fma(beta2, ema2, k2 * ema1);
       dsBuffer[dsBuffer_Idx] = ema2;
@@ -108633,9 +110795,70 @@ public final class Core {
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
-      /* Stable zone. */
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      barsUntilResum = resumInterval;
       while( today <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+         }
          tempValue1 = inReal[today];
          today = today + 1;
          tempValue2 = tempValue1 - prevValue;
@@ -108656,12 +110879,13 @@ public final class Core {
          ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
          ema2 = Math.fma(beta2, ema2, k2 * ema1);
          dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx * outStride] = ema2 - sumSignal / (double)optInSignalPeriod;
+         signalSum = sumSignal + (ema2 - trailingDS);
+         sumSignal = signalSum;
+         outReal[outIdx * outStride] = ema2 - signalSum / (double)optInSignalPeriod;
          outIdx = outIdx + 1;
          dsBuffer_Idx++;
          if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         trailingDS = dsBuffer[dsBuffer_Idx];
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -108685,8 +110909,11 @@ public final class Core {
       sp.ema1 = ema1;
       sp.ema2 = ema2;
       sp.sumSignal = sumSignal;
+      sp.trailingDS = trailingDS;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -108699,6 +110926,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -108717,6 +110945,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -108778,6 +111007,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#363).
  *  100126 MF,CC  Display shift (#489).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -108847,13 +111078,22 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       double dispVal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -108865,12 +111105,11 @@ public final class Core {
       } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* The running sum is accumulated, snapshot and divided in exactly the order
-       * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-       * to a TA_SMA anchored at the same startIdx. That equality is what makes
-       * the composite differential in test_dpo.c a memcmp instead of a tolerance
-       * argument, and it is lost by dividing once into a reciprocal or by
-       * reordering the add/snapshot/subtract.
+      /* The running sum, its re-sum and the divide follow
+       * ta_codegen/input/sma/sma.c, so every output is bit-for-bit a TA_SMA
+       * anchored at the same startIdx: the composite differential in test_dpo.c
+       * is a memcmp. The leaving value starts at 0.0, so the first step is the
+       * exact add that ends sma.c's seed.
        */
       lookbackTotal = dpoLookback(optInTimePeriod);
       if( startIdx < lookbackTotal ) {
@@ -108882,31 +111121,76 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
       while( i < startIdx ) {
          periodTotal += inReal[i];
          i = i + 1;
       }
+      trailingValue = 0.0;
       outIdx = 0;
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         periodTotal += inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - smaLookback;
+         while( i <= runEndIdx ) {
+            periodTotal += inReal[i] - trailingValue;
+            i = i + 1;
+            trailingValue = inReal[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+             * displaced one whenever startIdx equals the displacement, the trailing
+             * one whenever startIdx sits at the lookback -- so a store hoisted above
+             * them would read back what it had just overwritten when the caller
+             * aliases outReal over inReal.
+             */
+            dispVal = inReal[dispIdx];
+            dispIdx = dispIdx + 1;
+            outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
+         }
+         /* sma.c's re-sum of the previous window, in its order. */
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - smaLookback;
+            while( j + 3 < i ) {
+               t1 += inReal[j];
+               t2 += inReal[j + 1];
+               t3 += inReal[j + 2];
+               t0 += inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += inReal[j + 2];
+            }
+            for( j = optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -108921,13 +111205,22 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       double dispVal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -108948,25 +111241,69 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
       while( i < startIdx ) {
          periodTotal += (double)inReal[i];
          i = i + 1;
       }
+      trailingValue = 0.0;
       outIdx = 0;
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         dispVal = (double)inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - smaLookback;
+         while( i <= runEndIdx ) {
+            periodTotal += (double)inReal[i] - trailingValue;
+            i = i + 1;
+            trailingValue = (double)inReal[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            dispVal = (double)inReal[dispIdx];
+            dispIdx = dispIdx + 1;
+            outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - smaLookback;
+            while( j + 3 < i ) {
+               t1 += (double)inReal[j];
+               t2 += (double)inReal[j + 1];
+               t3 += (double)inReal[j + 2];
+               t0 += (double)inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (double)inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += (double)inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += (double)inReal[j + 2];
+            }
+            for( j = optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -109113,6 +111450,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live DPO stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#dpo} over the same series.
@@ -109131,6 +111470,9 @@ public final class Core {
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private int smaLookback;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_dispIdx;
       private int ringCap_dispIdx;
       private double[] ring_dispIdx_inReal;
@@ -109140,6 +111482,9 @@ public final class Core {
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private DpoStream( Core core ) { this.core = core; }
 
@@ -109175,12 +111520,18 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DPO advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private DpoStream( DpoStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.smaLookback = other.smaLookback;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_dispIdx = other.ringPos_dispIdx;
          this.ringCap_dispIdx = other.ringCap_dispIdx;
          this.ring_dispIdx_inReal = other.ring_dispIdx_inReal.clone();
@@ -109188,6 +111539,7 @@ public final class Core {
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -109211,13 +111563,33 @@ public final class Core {
        * start a new one.
        */
       public double update( double inReal ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            core.dpoStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = dpoRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DPO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO update", "inReal");
          core.dpoStepImpl(this, inReal);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -109232,21 +111604,11 @@ public final class Core {
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO peek", "inReal");
          DpoStream sp = this;
-         double tempReal;
-         double dispVal;
+         double sum;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         periodTotal += inReal;
-         tempReal = periodTotal;
-         periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-         cur_outReal = dispVal - tempReal / (double)sp.optInTimePeriod;
+         sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+         cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
          return cur_outReal;
       }
 
@@ -109276,25 +111638,38 @@ public final class Core {
          return new DpoStream(this);
       }
    }
-   private void dpoStepImpl( DpoStream sp, double inReal )
+   private static double dpoRefresh( DpoStream sp )
    {
       double tempReal;
-      double dispVal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+      for( j = sp.smaLookback; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void dpoStepImpl( DpoStream sp, double inReal )
+   {
+      double sum;
       int ringPosL_dispIdx;
       int ringPosL_trailingIdx;
       int ringCapL_dispIdx;
       int ringCapL_trailingIdx;
-      sp.periodTotal += inReal;
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-       * displaced one whenever startIdx equals the displacement, the trailing
-       * one whenever startIdx sits at the lookback -- so a store hoisted above
-       * them would read back what it had just overwritten when the caller
-       * aliases outReal over inReal.
-       */
-      dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-      sp.cur_outReal = dispVal - tempReal / (double)sp.optInTimePeriod;
+      sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
       ringCapL_dispIdx = sp.ringCap_dispIdx;
       ringPosL_dispIdx = sp.ringPos_dispIdx;
       sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
@@ -109311,13 +111686,21 @@ public final class Core {
    private RetCode dpoOpenImpl( DpoStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
       double tempReal = 0;
-      double dispVal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -109333,48 +111716,60 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* The running sum is accumulated, snapshot and divided in exactly the order
-       * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-       * to a TA_SMA anchored at the same startIdx. That equality is what makes
-       * the composite differential in test_dpo.c a memcmp instead of a tolerance
-       * argument, and it is lost by dividing once into a reciprocal or by
-       * reordering the add/snapshot/subtract.
-       */
       lookbackTotal = dpoLookback(optInTimePeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
-      while( i < startIdx ) {
+      while( i <= startIdx ) {
          periodTotal += inReal[i];
          i = i + 1;
       }
       outIdx = 0;
+      outReal[outIdx * outStride] = inReal[dispIdx] - periodTotal / (double)optInTimePeriod;
+      dispIdx += 1;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* sma.c's stream: the leaving value read at its step, the re-sum from the
+       * bars before i.
+       */
       while( i <= endIdx ) {
-         periodTotal += inReal[i];
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = inReal[trailingIdx];
+            for( j = i - smaLookback; j < i; j += 1 ) {
+               tempReal = t0 + inReal[j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+         periodTotal = sum;
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= inReal[trailingIdx];
          trailingIdx = trailingIdx + 1;
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx * outStride] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         outReal[outIdx * outStride] = inReal[dispIdx] - sum / (double)optInTimePeriod;
+         dispIdx += 1;
+         outIdx += 1;
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -109390,11 +111785,17 @@ public final class Core {
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
+      if( cap_trailingIdx < (int)(smaLookback) ) {
+         return RetCode.INTERNAL_ERROR;
+      }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.smaLookback = smaLookback;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_dispIdx = 0;
       sp.ringCap_dispIdx = cap_dispIdx;
       sp.ring_dispIdx_inReal = capRing_dispIdx_inReal;
@@ -109412,6 +111813,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -109430,6 +111832,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -144231,6 +146634,9 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (#472).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -144411,6 +146817,23 @@ public final class Core {
       double rcma2;
       double rcma3;
       double rcma4;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int next1;
+      int next2;
+      int next3;
+      int next4;
+      int sigNext;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -144481,12 +146904,13 @@ public final class Core {
          return RetCode.BAD_PARAM ;
       }
       /* Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-       * its consumer needs: keep every running sum's add/subtract order and the
-       * left-to-right weighted sum, or the composite differential stops being
-       * exact. Each ring holds its stage's last SMA-period values, so the only
-       * inputs read are the current bar and each leg's lagged denominator,
-       * both at or after the slot the outputs write: outKST or outKSTSignal
-       * may alias inReal.
+       * its consumer needs: keep sma.c's running-sum order in every sum, its
+       * copy at period 1, and the left-to-right weighted sum, or the composite
+       * differential stops being exact. The slot each sum's first step reads
+       * holds 0.0, so that step is the exact add that ends sma.c's seed. Each
+       * ring holds its stage's last SMA-period values, so the only inputs read
+       * are the current bar and each leg's lagged denominator, both at or after
+       * the slot the outputs write: outKST or outKSTSignal may alias inReal.
        */
       lookbackTotal = kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
       if( startIdx < lookbackTotal ) {
@@ -144535,6 +146959,7 @@ public final class Core {
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
          inIdx += 1;
       }
+      ring1[ring1_Idx] = 0.0;
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
       while( inIdx < sigStart ) {
@@ -144547,6 +146972,7 @@ public final class Core {
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
          inIdx += 1;
       }
+      ring2[ring2_Idx] = 0.0;
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
       while( inIdx < sigStart ) {
@@ -144559,6 +146985,7 @@ public final class Core {
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
          inIdx += 1;
       }
+      ring3[ring3_Idx] = 0.0;
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
       while( inIdx < sigStart ) {
@@ -144571,100 +146998,1003 @@ public final class Core {
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      ring4[ring4_Idx] = 0.0;
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      next1 = sigStart + interval1;
+      next2 = sigStart + interval2;
+      next3 = sigStart + interval3;
+      next4 = sigStart + interval4;
+      sigNext = startIdx + sigInterval;
+      /* Each sum re-sums as sma.c does, counting from its own first output:
+       * the legs' from sigStart, the signal's from startIdx.
+       */
       inIdx = sigStart;
       while( inIdx < startIdx ) {
-         prior = inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         inIdx += 1;
+         runEndIdx = startIdx - 1;
+         if( next1 <= runEndIdx ) {
+            runEndIdx = next1 - 1;
+         }
+         if( next2 <= runEndIdx ) {
+            runEndIdx = next2 - 1;
+         }
+         if( next3 <= runEndIdx ) {
+            runEndIdx = next3 - 1;
+         }
+         if( next4 <= runEndIdx ) {
+            runEndIdx = next4 - 1;
+         }
+         while( inIdx <= runEndIdx ) {
+            prior = inReal[den1];
+            den1 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total1 += roc - ring1[ring1_Idx];
+            rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+            ring1[ring1_Idx] = roc;
+            ring1_Idx++;
+            if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+            prior = inReal[den2];
+            den2 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total2 += roc - ring2[ring2_Idx];
+            rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+            ring2[ring2_Idx] = roc;
+            ring2_Idx++;
+            if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+            prior = inReal[den3];
+            den3 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total3 += roc - ring3[ring3_Idx];
+            rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+            ring3[ring3_Idx] = roc;
+            ring3_Idx++;
+            if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+            prior = inReal[den4];
+            den4 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total4 += roc - ring4[ring4_Idx];
+            rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+            ring4[ring4_Idx] = roc;
+            ring4_Idx++;
+            if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+            kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+            sigTotal += kst;
+            sigRing[sigRing_Idx] = kst;
+            sigRing_Idx++;
+            if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+            inIdx += 1;
+         }
+         if( inIdx <= endIdx && inIdx == next1 ) {
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+            next1 += interval1;
+         }
+         if( inIdx <= endIdx && inIdx == next2 ) {
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+            next2 += interval2;
+         }
+         if( inIdx <= endIdx && inIdx == next3 ) {
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+            next3 += interval3;
+         }
+         if( inIdx <= endIdx && inIdx == next4 ) {
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+            next4 += interval4;
+         }
       }
+      sigRing[sigRing_Idx] = 0.0;
       outIdx = 0;
-      while( inIdx <= endIdx ) {
-         prior = inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
-         outKST[outIdx] = kst;
-         outKSTSignal[outIdx] = sig;
-         outIdx += 1;
-         inIdx += 1;
+      if( optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 ) {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
+      } else {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -144708,6 +148038,23 @@ public final class Core {
       double rcma2;
       double rcma3;
       double rcma4;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int next1;
+      int next2;
+      int next3;
+      int next4;
+      int sigNext;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -144824,6 +148171,7 @@ public final class Core {
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
          inIdx += 1;
       }
+      ring1[ring1_Idx] = 0.0;
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
       while( inIdx < sigStart ) {
@@ -144836,6 +148184,7 @@ public final class Core {
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
          inIdx += 1;
       }
+      ring2[ring2_Idx] = 0.0;
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
       while( inIdx < sigStart ) {
@@ -144848,6 +148197,7 @@ public final class Core {
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
          inIdx += 1;
       }
+      ring3[ring3_Idx] = 0.0;
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
       while( inIdx < sigStart ) {
@@ -144860,100 +148210,1000 @@ public final class Core {
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      ring4[ring4_Idx] = 0.0;
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      next1 = sigStart + interval1;
+      next2 = sigStart + interval2;
+      next3 = sigStart + interval3;
+      next4 = sigStart + interval4;
+      sigNext = startIdx + sigInterval;
       inIdx = sigStart;
       while( inIdx < startIdx ) {
-         prior = (double)inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = (double)inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = (double)inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = (double)inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         inIdx += 1;
+         runEndIdx = startIdx - 1;
+         if( next1 <= runEndIdx ) {
+            runEndIdx = next1 - 1;
+         }
+         if( next2 <= runEndIdx ) {
+            runEndIdx = next2 - 1;
+         }
+         if( next3 <= runEndIdx ) {
+            runEndIdx = next3 - 1;
+         }
+         if( next4 <= runEndIdx ) {
+            runEndIdx = next4 - 1;
+         }
+         while( inIdx <= runEndIdx ) {
+            prior = (double)inReal[den1];
+            den1 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total1 += roc - ring1[ring1_Idx];
+            rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+            ring1[ring1_Idx] = roc;
+            ring1_Idx++;
+            if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+            prior = (double)inReal[den2];
+            den2 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total2 += roc - ring2[ring2_Idx];
+            rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+            ring2[ring2_Idx] = roc;
+            ring2_Idx++;
+            if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+            prior = (double)inReal[den3];
+            den3 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total3 += roc - ring3[ring3_Idx];
+            rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+            ring3[ring3_Idx] = roc;
+            ring3_Idx++;
+            if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+            prior = (double)inReal[den4];
+            den4 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total4 += roc - ring4[ring4_Idx];
+            rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+            ring4[ring4_Idx] = roc;
+            ring4_Idx++;
+            if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+            kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+            sigTotal += kst;
+            sigRing[sigRing_Idx] = kst;
+            sigRing_Idx++;
+            if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+            inIdx += 1;
+         }
+         if( inIdx <= endIdx && inIdx == next1 ) {
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+            next1 += interval1;
+         }
+         if( inIdx <= endIdx && inIdx == next2 ) {
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+            next2 += interval2;
+         }
+         if( inIdx <= endIdx && inIdx == next3 ) {
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+            next3 += interval3;
+         }
+         if( inIdx <= endIdx && inIdx == next4 ) {
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+            next4 += interval4;
+         }
       }
+      sigRing[sigRing_Idx] = 0.0;
       outIdx = 0;
-      while( inIdx <= endIdx ) {
-         prior = (double)inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = (double)inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = (double)inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = (double)inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
-         outKST[outIdx] = kst;
-         outKSTSignal[outIdx] = sig;
-         outIdx += 1;
-         inIdx += 1;
+      if( optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 ) {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = (double)inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = (double)inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = (double)inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = (double)inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
+      } else {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = (double)inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = (double)inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = (double)inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = (double)inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -145178,6 +149428,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using kst_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live KST stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#kst} over the same series.
@@ -145218,6 +149470,16 @@ public final class Core {
       private int maxIdx_ring3;
       private int maxIdx_ring4;
       private int maxIdx_sigRing;
+      private int interval1Mask;
+      private int barsUntil1Residue;
+      private int interval2Mask;
+      private int barsUntil2Residue;
+      private int interval3Mask;
+      private int barsUntil3Residue;
+      private int interval4Mask;
+      private int barsUntil4Residue;
+      private int sigIntervalMask;
+      private int advancedCount;
       private int ringPos_den1;
       private int ringCap_den1;
       private double[] ring_den1_inReal;
@@ -145239,6 +149501,9 @@ public final class Core {
       private double cur_outKSTSignal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private KstStream( Core core ) { this.core = core; }
 
@@ -145274,6 +149539,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("KST advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private KstStream( KstStream other ) {
@@ -145302,6 +149570,16 @@ public final class Core {
          this.maxIdx_ring3 = other.maxIdx_ring3;
          this.maxIdx_ring4 = other.maxIdx_ring4;
          this.maxIdx_sigRing = other.maxIdx_sigRing;
+         this.interval1Mask = other.interval1Mask;
+         this.barsUntil1Residue = other.barsUntil1Residue;
+         this.interval2Mask = other.interval2Mask;
+         this.barsUntil2Residue = other.barsUntil2Residue;
+         this.interval3Mask = other.interval3Mask;
+         this.barsUntil3Residue = other.barsUntil3Residue;
+         this.interval4Mask = other.interval4Mask;
+         this.barsUntil4Residue = other.barsUntil4Residue;
+         this.sigIntervalMask = other.sigIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_den1 = other.ringPos_den1;
          this.ringCap_den1 = other.ringCap_den1;
          this.ring_den1_inReal = other.ring_den1_inReal.clone();
@@ -145321,6 +149599,7 @@ public final class Core {
          this.cb_sigRing = other.cb_sigRing.clone();
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -145344,6 +149623,48 @@ public final class Core {
        * start a new one.
        */
       public void update( double inReal, KstOut out ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            requireArgument("KST update", "out", out);
+            core.kstStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal, out);
+         }
+         out.kst = this.cur_outKST;
+         out.kstSignal = this.cur_outKSTSignal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval1Mask) == this.barsUntil1Residue )
+            this.total1 = kstRefresh(this);
+         int next = this.outRangeCount + ((this.barsUntil1Residue + this.advancedCount - this.outRangeCount - 1) & this.interval1Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval2Mask) == this.barsUntil2Residue )
+            this.total2 = kstRefresh2(this);
+         next = this.outRangeCount + ((this.barsUntil2Residue + this.advancedCount - this.outRangeCount - 1) & this.interval2Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval3Mask) == this.barsUntil3Residue )
+            this.total3 = kstRefresh3(this);
+         next = this.outRangeCount + ((this.barsUntil3Residue + this.advancedCount - this.outRangeCount - 1) & this.interval3Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval4Mask) == this.barsUntil4Residue )
+            this.total4 = kstRefresh4(this);
+         next = this.outRangeCount + ((this.barsUntil4Residue + this.advancedCount - this.outRangeCount - 1) & this.interval4Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.sigIntervalMask) == 0 )
+            this.sigTotal = kstRefresh5(this);
+         next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.sigIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal, KstOut out ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("KST update", RetCode.OUT_OF_RANGE_END_INDEX);
          requireArgument("KST update", "out", out);
@@ -145351,8 +149672,7 @@ public final class Core {
             throw nonFiniteBar("KST update", "inReal");
          core.kstStepImpl(this, inReal);
          this.outRangeCount++;
-         out.kst = this.cur_outKST;
-         out.kstSignal = this.cur_outKSTSignal;
+         runEvents();
       }
 
       /**
@@ -145372,6 +149692,7 @@ public final class Core {
          double roc;
          double kst;
          double sig;
+         double sum;
          double rcma1;
          double rcma2;
          double rcma3;
@@ -145396,16 +149717,6 @@ public final class Core {
          double pkVal2 = 0.0;
          int pkSlot3 = -1;
          double pkVal3 = 0.0;
-         int pkSlot4;
-         double pkVal4;
-         int pkSlot5;
-         double pkVal5;
-         int pkSlot6;
-         double pkVal6;
-         int pkSlot7;
-         double pkVal7;
-         int pkSlot8;
-         double pkVal8;
          if( sp.ringCap_den1 == 0 ) {
             pkSlot0 = 0;
             pkVal0 = inReal;
@@ -145424,58 +149735,23 @@ public final class Core {
          }
          prior = (sp.ringPos_den1 != pkSlot0) ? sp.ring_den1_inReal[sp.ringPos_den1] : pkVal0;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)sp.optInSMA1Period;
-         pkSlot4 = ring1_Idx;
-         pkVal4 = roc;
-         ring1_Idx = ring1_Idx + 1;
-         if( ring1_Idx > sp.maxIdx_ring1 ) {
-            ring1_Idx = 0;
-         }
-         total1 -= (ring1_Idx != pkSlot4) ? sp.cb_ring1[ring1_Idx] : pkVal4;
+         sum = total1 + (roc - sp.cb_ring1[ring1_Idx]);
+         rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / (double)sp.optInSMA1Period;
          prior = (sp.ringPos_den2 != pkSlot1) ? sp.ring_den2_inReal[sp.ringPos_den2] : pkVal1;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)sp.optInSMA2Period;
-         pkSlot5 = ring2_Idx;
-         pkVal5 = roc;
-         ring2_Idx = ring2_Idx + 1;
-         if( ring2_Idx > sp.maxIdx_ring2 ) {
-            ring2_Idx = 0;
-         }
-         total2 -= (ring2_Idx != pkSlot5) ? sp.cb_ring2[ring2_Idx] : pkVal5;
+         sum = total2 + (roc - sp.cb_ring2[ring2_Idx]);
+         rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / (double)sp.optInSMA2Period;
          prior = (sp.ringPos_den3 != pkSlot2) ? sp.ring_den3_inReal[sp.ringPos_den3] : pkVal2;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)sp.optInSMA3Period;
-         pkSlot6 = ring3_Idx;
-         pkVal6 = roc;
-         ring3_Idx = ring3_Idx + 1;
-         if( ring3_Idx > sp.maxIdx_ring3 ) {
-            ring3_Idx = 0;
-         }
-         total3 -= (ring3_Idx != pkSlot6) ? sp.cb_ring3[ring3_Idx] : pkVal6;
+         sum = total3 + (roc - sp.cb_ring3[ring3_Idx]);
+         rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / (double)sp.optInSMA3Period;
          prior = (sp.ringPos_den4 != pkSlot3) ? sp.ring_den4_inReal[sp.ringPos_den4] : pkVal3;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)sp.optInSMA4Period;
-         pkSlot7 = ring4_Idx;
-         pkVal7 = roc;
-         ring4_Idx = ring4_Idx + 1;
-         if( ring4_Idx > sp.maxIdx_ring4 ) {
-            ring4_Idx = 0;
-         }
-         total4 -= (ring4_Idx != pkSlot7) ? sp.cb_ring4[ring4_Idx] : pkVal7;
+         sum = total4 + (roc - sp.cb_ring4[ring4_Idx]);
+         rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / (double)sp.optInSMA4Period;
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)sp.optInSignalPeriod;
-         pkSlot8 = sigRing_Idx;
-         pkVal8 = kst;
-         sigRing_Idx = sigRing_Idx + 1;
-         if( sigRing_Idx > sp.maxIdx_sigRing ) {
-            sigRing_Idx = 0;
-         }
-         sigTotal -= (sigRing_Idx != pkSlot8) ? sp.cb_sigRing[sigRing_Idx] : pkVal8;
+         sum = sigTotal + (kst - sp.cb_sigRing[sigRing_Idx]);
+         sig = (sp.optInSignalPeriod == 1) ? kst : sum / (double)sp.optInSignalPeriod;
          cur_outKST = kst;
          cur_outKSTSignal = sig;
          out.kst = cur_outKST;
@@ -145532,12 +149808,328 @@ public final class Core {
       /** Simple moving average of the line. */
       public double kstSignal;
    }
+   private static double kstRefresh( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring1[sp.ring1_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring1_Idx + 1;
+      while( j + 3 < sp.optInSMA1Period ) {
+         t1 += sp.cb_ring1[j];
+         t2 += sp.cb_ring1[j + 1];
+         t3 += sp.cb_ring1[j + 2];
+         t0 += sp.cb_ring1[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA1Period ) {
+         t1 += sp.cb_ring1[j];
+      }
+      if( j + 1 < sp.optInSMA1Period ) {
+         t2 += sp.cb_ring1[j + 1];
+      }
+      if( j + 2 < sp.optInSMA1Period ) {
+         t3 += sp.cb_ring1[j + 2];
+      }
+      for( j = (sp.optInSMA1Period - sp.ring1_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring1_Idx ) {
+         t0 += sp.cb_ring1[j];
+         t1 += sp.cb_ring1[j + 1];
+         t2 += sp.cb_ring1[j + 2];
+         t3 += sp.cb_ring1[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring1_Idx ) {
+         t0 += sp.cb_ring1[j];
+      }
+      if( j + 1 < sp.ring1_Idx ) {
+         t1 += sp.cb_ring1[j + 1];
+      }
+      if( j + 2 < sp.ring1_Idx ) {
+         t2 += sp.cb_ring1[j + 2];
+      }
+      for( j = sp.ring1_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh2( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring2[sp.ring2_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring2_Idx + 1;
+      while( j + 3 < sp.optInSMA2Period ) {
+         t1 += sp.cb_ring2[j];
+         t2 += sp.cb_ring2[j + 1];
+         t3 += sp.cb_ring2[j + 2];
+         t0 += sp.cb_ring2[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA2Period ) {
+         t1 += sp.cb_ring2[j];
+      }
+      if( j + 1 < sp.optInSMA2Period ) {
+         t2 += sp.cb_ring2[j + 1];
+      }
+      if( j + 2 < sp.optInSMA2Period ) {
+         t3 += sp.cb_ring2[j + 2];
+      }
+      for( j = (sp.optInSMA2Period - sp.ring2_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring2_Idx ) {
+         t0 += sp.cb_ring2[j];
+         t1 += sp.cb_ring2[j + 1];
+         t2 += sp.cb_ring2[j + 2];
+         t3 += sp.cb_ring2[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring2_Idx ) {
+         t0 += sp.cb_ring2[j];
+      }
+      if( j + 1 < sp.ring2_Idx ) {
+         t1 += sp.cb_ring2[j + 1];
+      }
+      if( j + 2 < sp.ring2_Idx ) {
+         t2 += sp.cb_ring2[j + 2];
+      }
+      for( j = sp.ring2_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh3( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring3[sp.ring3_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring3_Idx + 1;
+      while( j + 3 < sp.optInSMA3Period ) {
+         t1 += sp.cb_ring3[j];
+         t2 += sp.cb_ring3[j + 1];
+         t3 += sp.cb_ring3[j + 2];
+         t0 += sp.cb_ring3[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA3Period ) {
+         t1 += sp.cb_ring3[j];
+      }
+      if( j + 1 < sp.optInSMA3Period ) {
+         t2 += sp.cb_ring3[j + 1];
+      }
+      if( j + 2 < sp.optInSMA3Period ) {
+         t3 += sp.cb_ring3[j + 2];
+      }
+      for( j = (sp.optInSMA3Period - sp.ring3_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring3_Idx ) {
+         t0 += sp.cb_ring3[j];
+         t1 += sp.cb_ring3[j + 1];
+         t2 += sp.cb_ring3[j + 2];
+         t3 += sp.cb_ring3[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring3_Idx ) {
+         t0 += sp.cb_ring3[j];
+      }
+      if( j + 1 < sp.ring3_Idx ) {
+         t1 += sp.cb_ring3[j + 1];
+      }
+      if( j + 2 < sp.ring3_Idx ) {
+         t2 += sp.cb_ring3[j + 2];
+      }
+      for( j = sp.ring3_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh4( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring4[sp.ring4_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring4_Idx + 1;
+      while( j + 3 < sp.optInSMA4Period ) {
+         t1 += sp.cb_ring4[j];
+         t2 += sp.cb_ring4[j + 1];
+         t3 += sp.cb_ring4[j + 2];
+         t0 += sp.cb_ring4[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA4Period ) {
+         t1 += sp.cb_ring4[j];
+      }
+      if( j + 1 < sp.optInSMA4Period ) {
+         t2 += sp.cb_ring4[j + 1];
+      }
+      if( j + 2 < sp.optInSMA4Period ) {
+         t3 += sp.cb_ring4[j + 2];
+      }
+      for( j = (sp.optInSMA4Period - sp.ring4_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring4_Idx ) {
+         t0 += sp.cb_ring4[j];
+         t1 += sp.cb_ring4[j + 1];
+         t2 += sp.cb_ring4[j + 2];
+         t3 += sp.cb_ring4[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring4_Idx ) {
+         t0 += sp.cb_ring4[j];
+      }
+      if( j + 1 < sp.ring4_Idx ) {
+         t1 += sp.cb_ring4[j + 1];
+      }
+      if( j + 2 < sp.ring4_Idx ) {
+         t2 += sp.cb_ring4[j + 2];
+      }
+      for( j = sp.ring4_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh5( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_sigRing[sp.sigRing_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.sigRing_Idx + 1;
+      while( j + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_sigRing[j];
+         t2 += sp.cb_sigRing[j + 1];
+         t3 += sp.cb_sigRing[j + 2];
+         t0 += sp.cb_sigRing[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSignalPeriod ) {
+         t1 += sp.cb_sigRing[j];
+      }
+      if( j + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_sigRing[j + 1];
+      }
+      if( j + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_sigRing[j + 2];
+      }
+      for( j = (sp.optInSignalPeriod - sp.sigRing_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.sigRing_Idx ) {
+         t0 += sp.cb_sigRing[j];
+         t1 += sp.cb_sigRing[j + 1];
+         t2 += sp.cb_sigRing[j + 2];
+         t3 += sp.cb_sigRing[j + 3];
+         j += 4;
+      }
+      if( j < sp.sigRing_Idx ) {
+         t0 += sp.cb_sigRing[j];
+      }
+      if( j + 1 < sp.sigRing_Idx ) {
+         t1 += sp.cb_sigRing[j + 1];
+      }
+      if( j + 2 < sp.sigRing_Idx ) {
+         t2 += sp.cb_sigRing[j + 2];
+      }
+      for( j = sp.sigRing_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void kstStepImpl( KstStream sp, double inReal )
    {
       double prior;
       double roc;
       double kst;
       double sig;
+      double sum;
       double rcma1;
       double rcma2;
       double rcma3;
@@ -145560,53 +150152,53 @@ public final class Core {
       }
       prior = sp.ring_den1_inReal[sp.ringPos_den1];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total1 += roc;
-      rcma1 = sp.total1 / (double)sp.optInSMA1Period;
+      sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx]);
+      sp.total1 = sum;
+      rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / (double)sp.optInSMA1Period;
       sp.cb_ring1[sp.ring1_Idx] = roc;
       sp.ring1_Idx = sp.ring1_Idx + 1;
       if( sp.ring1_Idx > sp.maxIdx_ring1 ) {
          sp.ring1_Idx = 0;
       }
-      sp.total1 -= sp.cb_ring1[sp.ring1_Idx];
       prior = sp.ring_den2_inReal[sp.ringPos_den2];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total2 += roc;
-      rcma2 = sp.total2 / (double)sp.optInSMA2Period;
+      sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx]);
+      sp.total2 = sum;
+      rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / (double)sp.optInSMA2Period;
       sp.cb_ring2[sp.ring2_Idx] = roc;
       sp.ring2_Idx = sp.ring2_Idx + 1;
       if( sp.ring2_Idx > sp.maxIdx_ring2 ) {
          sp.ring2_Idx = 0;
       }
-      sp.total2 -= sp.cb_ring2[sp.ring2_Idx];
       prior = sp.ring_den3_inReal[sp.ringPos_den3];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total3 += roc;
-      rcma3 = sp.total3 / (double)sp.optInSMA3Period;
+      sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx]);
+      sp.total3 = sum;
+      rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / (double)sp.optInSMA3Period;
       sp.cb_ring3[sp.ring3_Idx] = roc;
       sp.ring3_Idx = sp.ring3_Idx + 1;
       if( sp.ring3_Idx > sp.maxIdx_ring3 ) {
          sp.ring3_Idx = 0;
       }
-      sp.total3 -= sp.cb_ring3[sp.ring3_Idx];
       prior = sp.ring_den4_inReal[sp.ringPos_den4];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total4 += roc;
-      rcma4 = sp.total4 / (double)sp.optInSMA4Period;
+      sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx]);
+      sp.total4 = sum;
+      rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / (double)sp.optInSMA4Period;
       sp.cb_ring4[sp.ring4_Idx] = roc;
       sp.ring4_Idx = sp.ring4_Idx + 1;
       if( sp.ring4_Idx > sp.maxIdx_ring4 ) {
          sp.ring4_Idx = 0;
       }
-      sp.total4 -= sp.cb_ring4[sp.ring4_Idx];
       kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-      sp.sigTotal += kst;
-      sig = sp.sigTotal / (double)sp.optInSignalPeriod;
+      sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx]);
+      sp.sigTotal = sum;
+      sig = (sp.optInSignalPeriod == 1) ? kst : sum / (double)sp.optInSignalPeriod;
       sp.cb_sigRing[sp.sigRing_Idx] = kst;
       sp.sigRing_Idx = sp.sigRing_Idx + 1;
       if( sp.sigRing_Idx > sp.maxIdx_sigRing ) {
          sp.sigRing_Idx = 0;
       }
-      sp.sigTotal -= sp.cb_sigRing[sp.sigRing_Idx];
       sp.cur_outKST = kst;
       sp.cur_outKSTSignal = sig;
       ringPosL_den1 = sp.ringPos_den1;
@@ -145642,17 +150234,34 @@ public final class Core {
       int den4;
       double prior = 0;
       double roc = 0;
-      double kst = 0;
+      double kst;
       double sig = 0;
+      double sum = 0;
       double total1;
       double total2;
       double total3;
       double total4;
       double sigTotal;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
+      double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
+      int j = 0;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int barsUntil1;
+      int barsUntil2;
+      int barsUntil3;
+      int barsUntil4;
+      int barsUntilSig;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1 = 0;
@@ -145723,14 +150332,6 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-       * its consumer needs: keep every running sum's add/subtract order and the
-       * left-to-right weighted sum, or the composite differential stops being
-       * exact. Each ring holds its stage's last SMA-period values, so the only
-       * inputs read are the current bar and each leg's lagged denominator,
-       * both at or after the slot the outputs write: outKST or outKSTSignal
-       * may alias inReal.
-       */
       lookbackTotal = kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -145768,7 +150369,7 @@ public final class Core {
       total1 = total2;
       inIdx = sigStart - (optInSMA1Period - 1);
       den1 = inIdx - optInROC1Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -145780,7 +150381,7 @@ public final class Core {
       }
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -145792,7 +150393,7 @@ public final class Core {
       }
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -145804,7 +150405,7 @@ public final class Core {
       }
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -145814,44 +150415,310 @@ public final class Core {
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      /* sigStart's bar ends each leg's seed, as in sma.c's stream. */
+      rcma1 = total1 / (double)optInSMA1Period;
+      rcma2 = total2 / (double)optInSMA2Period;
+      rcma3 = total3 / (double)optInSMA3Period;
+      rcma4 = total4 / (double)optInSMA4Period;
       inIdx = sigStart;
-      while( inIdx < startIdx ) {
+      kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+      sigTotal += kst;
+      sigRing[sigRing_Idx] = kst;
+      sigRing_Idx++;
+      if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+      inIdx += 1;
+      barsUntil1 = interval1;
+      barsUntil2 = interval2;
+      barsUntil3 = interval3;
+      barsUntil4 = interval4;
+      /* The legs' re-sums count from sigStart, so they run through the bars
+       * before the first output too.
+       */
+      while( inIdx <= startIdx ) {
+         barsUntil1 -= 1;
+         if( barsUntil1 <= 0 ) {
+            barsUntil1 = interval1;
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil2 -= 1;
+         if( barsUntil2 <= 0 ) {
+            barsUntil2 = interval2;
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil3 -= 1;
+         if( barsUntil3 <= 0 ) {
+            barsUntil3 = interval3;
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil4 -= 1;
+         if( barsUntil4 <= 0 ) {
+            barsUntil4 = interval4;
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+         }
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
+         sum = total1 + (roc - ring1[ring1_Idx]);
+         total1 = sum;
+         rcma1 = (optInSMA1Period == 1) ? roc : sum / (double)optInSMA1Period;
          ring1[ring1_Idx] = roc;
          ring1_Idx++;
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
+         sum = total2 + (roc - ring2[ring2_Idx]);
+         total2 = sum;
+         rcma2 = (optInSMA2Period == 1) ? roc : sum / (double)optInSMA2Period;
          ring2[ring2_Idx] = roc;
          ring2_Idx++;
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
+         sum = total3 + (roc - ring3[ring3_Idx]);
+         total3 = sum;
+         rcma3 = (optInSMA3Period == 1) ? roc : sum / (double)optInSMA3Period;
          ring3[ring3_Idx] = roc;
          ring3_Idx++;
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
+         sum = total4 + (roc - ring4[ring4_Idx]);
+         total4 = sum;
+         rcma4 = (optInSMA4Period == 1) ? roc : sum / (double)optInSMA4Period;
          ring4[ring4_Idx] = roc;
          ring4_Idx++;
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
          sigTotal += kst;
          sigRing[sigRing_Idx] = kst;
@@ -145860,50 +150727,339 @@ public final class Core {
          inIdx += 1;
       }
       outIdx = 0;
+      outKST[outIdx * outStride] = kst;
+      outKSTSignal[outIdx * outStride] = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+      outIdx += 1;
+      barsUntilSig = sigInterval;
       while( inIdx <= endIdx ) {
+         barsUntil1 -= 1;
+         if( barsUntil1 <= 0 ) {
+            barsUntil1 = interval1;
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil2 -= 1;
+         if( barsUntil2 <= 0 ) {
+            barsUntil2 = interval2;
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil3 -= 1;
+         if( barsUntil3 <= 0 ) {
+            barsUntil3 = interval3;
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil4 -= 1;
+         if( barsUntil4 <= 0 ) {
+            barsUntil4 = interval4;
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSig -= 1;
+         if( barsUntilSig <= 0 ) {
+            barsUntilSig = sigInterval;
+            t0 = sigRing[sigRing_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = sigRing_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += sigRing[j];
+               t2 += sigRing[j + 1];
+               t3 += sigRing[j + 2];
+               t0 += sigRing[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += sigRing[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += sigRing[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += sigRing[j + 2];
+            }
+            for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < sigRing_Idx ) {
+               t0 += sigRing[j];
+               t1 += sigRing[j + 1];
+               t2 += sigRing[j + 2];
+               t3 += sigRing[j + 3];
+               j += 4;
+            }
+            if( j < sigRing_Idx ) {
+               t0 += sigRing[j];
+            }
+            if( j + 1 < sigRing_Idx ) {
+               t1 += sigRing[j + 1];
+            }
+            if( j + 2 < sigRing_Idx ) {
+               t2 += sigRing[j + 2];
+            }
+            for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sigTotal = t0 + t1 + (t2 + t3);
+         }
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
+         sum = total1 + (roc - ring1[ring1_Idx]);
+         total1 = sum;
+         rcma1 = (optInSMA1Period == 1) ? roc : sum / (double)optInSMA1Period;
          ring1[ring1_Idx] = roc;
          ring1_Idx++;
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
+         sum = total2 + (roc - ring2[ring2_Idx]);
+         total2 = sum;
+         rcma2 = (optInSMA2Period == 1) ? roc : sum / (double)optInSMA2Period;
          ring2[ring2_Idx] = roc;
          ring2_Idx++;
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
+         sum = total3 + (roc - ring3[ring3_Idx]);
+         total3 = sum;
+         rcma3 = (optInSMA3Period == 1) ? roc : sum / (double)optInSMA3Period;
          ring3[ring3_Idx] = roc;
          ring3_Idx++;
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
+         sum = total4 + (roc - ring4[ring4_Idx]);
+         total4 = sum;
+         rcma4 = (optInSMA4Period == 1) ? roc : sum / (double)optInSMA4Period;
          ring4[ring4_Idx] = roc;
          ring4_Idx++;
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
+         sum = sigTotal + (kst - sigRing[sigRing_Idx]);
+         sigTotal = sum;
+         sig = (optInSignalPeriod == 1) ? kst : sum / (double)optInSignalPeriod;
          sigRing[sigRing_Idx] = kst;
          sigRing_Idx++;
          if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
          outKST[outIdx * outStride] = kst;
          outKSTSignal[outIdx * outStride] = sig;
          outIdx += 1;
@@ -145984,6 +151140,16 @@ public final class Core {
       sp.maxIdx_ring3 = maxIdx_ring3;
       sp.maxIdx_ring4 = maxIdx_ring4;
       sp.maxIdx_sigRing = maxIdx_sigRing;
+      sp.interval1Mask = interval1 - 1;
+      sp.barsUntil1Residue = (outIdx + barsUntil1 - 1) & (interval1 - 1);
+      sp.interval2Mask = interval2 - 1;
+      sp.barsUntil2Residue = (outIdx + barsUntil2 - 1) & (interval2 - 1);
+      sp.interval3Mask = interval3 - 1;
+      sp.barsUntil3Residue = (outIdx + barsUntil3 - 1) & (interval3 - 1);
+      sp.interval4Mask = interval4 - 1;
+      sp.barsUntil4Residue = (outIdx + barsUntil4 - 1) & (interval4 - 1);
+      sp.sigIntervalMask = sigInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_den1 = 0;
       sp.ringCap_den1 = cap_den1;
       sp.ring_den1_inReal = capRing_den1_inReal;
@@ -146013,6 +151179,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -146032,6 +151199,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -157349,6 +162517,13 @@ public final class Core {
          throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
       }
    }
+   private int maTapeEvent( MaStream sp, double[] tape, int tapeBase, int tapeMask )
+   {
+      if( sp.arm == 0 ) {
+         return smaTapeEvent((SmaStream) sp.sub, tape, tapeBase, tapeMask);
+      }
+      return Integer.MAX_VALUE;
+   }
    private int maTapeDetach( MaStream sp )
    {
       switch( sp.arm )
@@ -168108,6 +173283,8 @@ public final class Core {
       private double[] tape;
       // Empty in window mode; otherwise one sub-MA stream per period in [optInMinPeriod, optInMaxPeriod], advanced in lockstep.
       private MaStream[] bank;
+      // Bank steps left before one lands on a maTapeEvent; 0 is always safe.
+      private int bankEventCountdown;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -168160,6 +173337,7 @@ public final class Core {
          for( int bankIdx = 0; bankIdx < other.bank.length; bankIdx++ ) {
             this.bank[bankIdx] = new MaStream(other.bank[bankIdx]);
          }
+         this.bankEventCountdown = other.bankEventCountdown;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -168272,6 +173450,22 @@ public final class Core {
             sp.cur_outReal = subValue;
          }
       }
+      if( sp.bankEventCountdown == 0 ) {
+         mavpBankEvent(sp, tapeBase + 1);
+      } else {
+         sp.bankEventCountdown--;
+      }
+   }
+   private void mavpBankEvent( MavpStream sp, int tapeBase )
+   {
+      int next = Integer.MAX_VALUE;
+      for( int bankIdx = 0; bankIdx < sp.bank.length; bankIdx++ ) {
+         int n = maTapeEvent(sp.bank[bankIdx], sp.tape, tapeBase, sp.tapeMask);
+         if( n < next ) {
+            next = n;
+         }
+      }
+      sp.bankEventCountdown = next;
    }
    private void mavpTapeOpen( MavpStream sp, double inReal[], int historyLen, int reach )
    {
@@ -187372,6 +192566,8 @@ public final class Core {
  *  120526 KM     Avoid input scratch copy when output is separate.
  *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
  *                vectorizes. Bit-identical.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -187507,6 +192703,7 @@ public final class Core {
          double[] _var = new double[256];
          double[] _x = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -187525,6 +192722,12 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -187538,6 +192741,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -187551,16 +192755,24 @@ public final class Core {
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             do {
                _x[_t] = inReal[_i];
-               maTotal += inReal[_i];
+               maTotal += inReal[_i] - maTrailing;
                _tempReal = inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -187569,7 +192781,7 @@ public final class Core {
                meanValue1 = varTotal1 * _invPeriod;
                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                _mid[_t] = maTotal / optInTimePeriod;
-               maTotal -= inReal[_trailingIdx];
+               maTrailing = inReal[_trailingIdx];
                _tempReal = inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -187649,6 +192861,39 @@ public final class Core {
             /* outReal may be inReal: a tile is written only after its last read. */
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
@@ -187765,6 +193010,7 @@ public final class Core {
          double[] _var = new double[256];
          double[] _x = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -187783,6 +193029,12 @@ public final class Core {
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -187796,6 +193048,7 @@ public final class Core {
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -187809,16 +193062,24 @@ public final class Core {
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             do {
                _x[_t] = (double)inReal[_i];
-               maTotal += (double)inReal[_i];
+               maTotal += (double)inReal[_i] - maTrailing;
                _tempReal = (double)inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -187827,7 +193088,7 @@ public final class Core {
                meanValue1 = varTotal1 * _invPeriod;
                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                _mid[_t] = maTotal / optInTimePeriod;
-               maTotal -= (double)inReal[_trailingIdx];
+               maTrailing = (double)inReal[_trailingIdx];
                _tempReal = (double)inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -187906,6 +193167,38 @@ public final class Core {
             }
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
@@ -193425,6 +198718,8 @@ public final class Core {
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  In place, the windowed MA types count zero bars before the
  *                input is overwritten (#633).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -193562,8 +198857,8 @@ public final class Core {
           * output bar - which is why the fast sum is walked alone over the bars the
           * slow MA does not reach (its running total is path-dependent, so arriving
           * at the first output bar by a shorter route would change the low bits) -
-          * and each quotient is formed as sma.c forms it: the total AFTER adding the
-          * new bar and BEFORE dropping the trailing one, divided by the period.
+          * and each quotient is the total divided by the period. Each leaving value
+          * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
           *
           * SMA is one of the windowed types, so the dead-window rule of #454 applies
           * here too: _zeroRun is the same counter the general path keeps, warmed over
@@ -193583,8 +198878,8 @@ public final class Core {
           */
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          double _slowMA;
          int _i;
          int _j;
@@ -193593,6 +198888,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          int _slowLookback;
          int _zeroRun;
          /* Make sure slow is really slower than the fast period! if not, swap... */
@@ -193611,6 +198916,7 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += inReal[_j];
          }
@@ -193622,40 +198928,134 @@ public final class Core {
          _zeroRun = 0;
          _slowTrailing = _slowStart - _slowLookback;
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += inReal[_j];
             _zeroRun = (Math.abs(inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
          }
-         /* The bars the fast MA has and the slow one does not: advance the fast sum
-          * alone. No output, but the sum must arrive at _slowStart along the same
-          * path TA_SMA would have taken.
-          */
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= inReal[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
             }
-            _outIdx += 1;
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               /* The bars the fast MA has and the slow one does not: advance the fast sum
+                * alone. No output, but the sum must arrive at _slowStart along the same
+                * path TA_SMA would have taken.
+                */
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _zeroRun = (Math.abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += inReal[_i] - _slowLeaving;
+                  _slowLeaving = inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  _slowMA = _slowTotal / (double)optInSlowPeriod;
+                  if( _zeroRun > _slowLookback ) {
+                     _zeroRun = _slowLookback;
+                     outReal[_outIdx] = 0.0;
+                  } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
+                     outReal[_outIdx] = (_fastTotal / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
+                  } else {
+                     outReal[_outIdx] = 0.0;
+                  }
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            /* sma.c's re-sum of the previous window, in its order, on each
+             * sum's own bars.
+             */
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -193914,8 +199314,8 @@ public final class Core {
       if( optInMAType == MAType.SMA ) {
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          double _slowMA;
          int _i;
          int _j;
@@ -193924,6 +199324,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          int _slowLookback;
          int _zeroRun;
          if( optInSlowPeriod < optInFastPeriod ) {
@@ -193941,6 +199351,7 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += (double)inReal[_j];
          }
@@ -193948,36 +199359,127 @@ public final class Core {
          _zeroRun = 0;
          _slowTrailing = _slowStart - _slowLookback;
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += (double)inReal[_j];
             _zeroRun = (Math.abs((double)inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
          }
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.abs((double)inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += (double)inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += (double)inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= (double)inReal[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
             }
-            _outIdx += 1;
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _zeroRun = (Math.abs((double)inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += (double)inReal[_i] - _slowLeaving;
+                  _slowLeaving = (double)inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  _slowMA = _slowTotal / (double)optInSlowPeriod;
+                  if( _zeroRun > _slowLookback ) {
+                     _zeroRun = _slowLookback;
+                     outReal[_outIdx] = 0.0;
+                  } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
+                     outReal[_outIdx] = (_fastTotal / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
+                  } else {
+                     outReal[_outIdx] = 0.0;
+                  }
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -197994,6 +203496,8 @@ public final class Core {
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  In place, the windowed MA types count zero bars before the
  *                input is overwritten (#633).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -198131,8 +203635,8 @@ public final class Core {
           * output bar - which is why the fast sum is walked alone over the bars the
           * slow MA does not reach (its running total is path-dependent, so arriving
           * at the first output bar by a shorter route would change the low bits) -
-          * and each quotient is formed as sma.c forms it: the total AFTER adding the
-          * new bar and BEFORE dropping the trailing one, divided by the period.
+          * and each quotient is the total divided by the period. Each leaving value
+          * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
           *
           * SMA is one of the windowed types, so the dead-window rule of #454 applies
           * here too: _zeroRun is the same counter the general path keeps, warmed over
@@ -198152,8 +203656,8 @@ public final class Core {
           */
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          double _slowMA;
          int _i;
          int _j;
@@ -198162,6 +203666,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          int _slowLookback;
          int _zeroRun;
          /* Make sure slow is really slower than the fast period! if not, swap... */
@@ -198180,6 +203694,7 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += inVolume[_j];
          }
@@ -198191,40 +203706,134 @@ public final class Core {
          _zeroRun = 0;
          _slowTrailing = _slowStart - _slowLookback;
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += inVolume[_j];
             _zeroRun = (Math.abs(inVolume[_j]) <= 0.0) ? _zeroRun + 1 : 0;
          }
-         /* The bars the fast MA has and the slow one does not: advance the fast sum
-          * alone. No output, but the sum must arrive at _slowStart along the same
-          * path TA_SMA would have taken.
-          */
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += inVolume[_i];
-            _fastTotal -= inVolume[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.abs(inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += inVolume[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= inVolume[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += inVolume[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= inVolume[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
             }
-            _outIdx += 1;
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               /* The bars the fast MA has and the slow one does not: advance the fast sum
+                * alone. No output, but the sum must arrive at _slowStart along the same
+                * path TA_SMA would have taken.
+                */
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inVolume[_i] - _fastLeaving;
+                  _fastLeaving = inVolume[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _zeroRun = (Math.abs(inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
+                  _fastTotal += inVolume[_i] - _fastLeaving;
+                  _fastLeaving = inVolume[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += inVolume[_i] - _slowLeaving;
+                  _slowLeaving = inVolume[_slowTrailing];
+                  _slowTrailing += 1;
+                  _slowMA = _slowTotal / (double)optInSlowPeriod;
+                  if( _zeroRun > _slowLookback ) {
+                     _zeroRun = _slowLookback;
+                     outReal[_outIdx] = 0.0;
+                  } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
+                     outReal[_outIdx] = (_fastTotal / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
+                  } else {
+                     outReal[_outIdx] = 0.0;
+                  }
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            /* sma.c's re-sum of the previous window, in its order, on each
+             * sum's own bars.
+             */
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inVolume[_j];
+                  t2 += inVolume[_j + 1];
+                  t3 += inVolume[_j + 2];
+                  t0 += inVolume[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inVolume[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inVolume[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inVolume[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inVolume[_j];
+                  t2 += inVolume[_j + 1];
+                  t3 += inVolume[_j + 2];
+                  t0 += inVolume[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inVolume[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inVolume[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inVolume[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -198483,8 +204092,8 @@ public final class Core {
       if( optInMAType == MAType.SMA ) {
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          double _slowMA;
          int _i;
          int _j;
@@ -198493,6 +204102,16 @@ public final class Core {
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          int _slowLookback;
          int _zeroRun;
          if( optInSlowPeriod < optInFastPeriod ) {
@@ -198510,6 +204129,7 @@ public final class Core {
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += (double)inVolume[_j];
          }
@@ -198517,36 +204137,127 @@ public final class Core {
          _zeroRun = 0;
          _slowTrailing = _slowStart - _slowLookback;
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += (double)inVolume[_j];
             _zeroRun = (Math.abs((double)inVolume[_j]) <= 0.0) ? _zeroRun + 1 : 0;
          }
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += (double)inVolume[_i];
-            _fastTotal -= (double)inVolume[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval <<= 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval <<= 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.abs((double)inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += (double)inVolume[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= (double)inVolume[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += (double)inVolume[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= (double)inVolume[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
             }
-            _outIdx += 1;
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inVolume[_i] - _fastLeaving;
+                  _fastLeaving = (double)inVolume[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _zeroRun = (Math.abs((double)inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
+                  _fastTotal += (double)inVolume[_i] - _fastLeaving;
+                  _fastLeaving = (double)inVolume[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += (double)inVolume[_i] - _slowLeaving;
+                  _slowLeaving = (double)inVolume[_slowTrailing];
+                  _slowTrailing += 1;
+                  _slowMA = _slowTotal / (double)optInSlowPeriod;
+                  if( _zeroRun > _slowLookback ) {
+                     _zeroRun = _slowLookback;
+                     outReal[_outIdx] = 0.0;
+                  } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
+                     outReal[_outIdx] = (_fastTotal / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
+                  } else {
+                     outReal[_outIdx] = 0.0;
+                  }
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inVolume[_j];
+                  t2 += (double)inVolume[_j + 1];
+                  t3 += (double)inVolume[_j + 2];
+                  t0 += (double)inVolume[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inVolume[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inVolume[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inVolume[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inVolume[_j];
+                  t2 += (double)inVolume[_j + 1];
+                  t3 += (double)inVolume[_j + 2];
+                  t0 += (double)inVolume[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inVolume[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inVolume[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inVolume[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx.value = _slowStart;
          outNBElement.value = _outIdx;
@@ -199854,12 +205565,18 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin (@kevinlincg)
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version.
+ *  121426 MF,CC Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC Stream divides by the period converted once (#690).
  */
 
    /**
@@ -199919,11 +205636,19 @@ public final class Core {
                        double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -199940,13 +205665,15 @@ public final class Core {
        * were predominantly bullish over the window; the zero crossings are the
        * signal.
        *
-       * This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inClose[x] - inOpen[x]), and deliberately nothing else: the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_composite.c -- TA_SUB followed by
-       * TA_SMA -- bit-exact rather than merely close, so any future drift in
-       * either path is a hard failure instead of a tolerance argument.
+       * This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+       * replaced by (inClose[x] - inOpen[x]): the same running-sum order, the
+       * same read-before-write of the trailing term, the same copy at period 1,
+       * and the same divide by the period. The leaving value starts at 0.0, so
+       * the first step is the exact add that ends sma.c's seed. Keeping the
+       * arithmetic identical is what makes the composed reference in
+       * test_composite.c -- TA_SUB followed by TA_SMA -- bit-exact rather than
+       * merely close, so any future drift in either path is a hard failure
+       * instead of a tolerance argument.
        *
        * In particular the last statement divides; it does NOT multiply by a
        * precomputed 1/period. Tulip's qstick.c multiplies, which costs it up to
@@ -199969,30 +205696,81 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      /* The running total below is not a bit copy of the body at period 1. */
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = inClose[i] - inOpen[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         /* Add-up the initial period, except for the last value. */
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)(inClose[i] - inOpen[i]);
             i = i + 1;
          }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)(inClose[i] - inOpen[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inClose[trailingIdx] - inOpen[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         /* Proceed with the calculation for the requested range.
+          * Note that this algorithm allows outReal to be the same
+          * buffer as either input.
+          */
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)(inClose[i] - inOpen[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)(inClose[trailingIdx] - inOpen[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)(inClose[j] - inOpen[j]);
+                  t2 += (double)(inClose[j + 1] - inOpen[j + 1]);
+                  t3 += (double)(inClose[j + 2] - inOpen[j + 2]);
+                  t0 += (double)(inClose[j + 3] - inOpen[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)(inClose[j] - inOpen[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)(inClose[j + 1] - inOpen[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)(inClose[j + 2] - inOpen[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -200009,11 +205787,19 @@ public final class Core {
                        double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -200034,24 +205820,74 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = (double)inClose[i] - (double)inOpen[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)((double)inClose[i] - (double)inOpen[i]);
             i = i + 1;
          }
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)((double)inClose[i] - (double)inOpen[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)((double)inClose[trailingIdx] - (double)inOpen[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)((double)inClose[i] - (double)inOpen[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)((double)inClose[trailingIdx] - (double)inOpen[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)((double)inClose[j] - (double)inOpen[j]);
+                  t2 += (double)((double)inClose[j + 1] - (double)inOpen[j + 1]);
+                  t3 += (double)((double)inClose[j + 2] - (double)inOpen[j + 2]);
+                  t0 += (double)((double)inClose[j + 3] - (double)inOpen[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)((double)inClose[j] - (double)inOpen[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)((double)inClose[j + 1] - (double)inOpen[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)((double)inClose[j + 2] - (double)inOpen[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -200192,6 +206028,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using qstick_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live QSTICK stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#qstick} over the same series.
@@ -200210,12 +206048,19 @@ public final class Core {
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private double periodReal;
+      private int lookbackTotal;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_derived;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private QstickStream( Core core ) { this.core = core; }
 
@@ -200251,16 +206096,24 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("QSTICK advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private QstickStream( QstickStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.periodReal = other.periodReal;
+         this.lookbackTotal = other.lookbackTotal;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_derived = other.ring_trailingIdx_derived.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -200284,13 +206137,33 @@ public final class Core {
        * start a new one.
        */
       public double update( double inOpen, double inClose ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inOpen) && Double.isFinite(inClose) ) {
+            core.qstickStepImpl(this, inOpen, inClose);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inOpen, inClose);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = qstickRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inOpen, double inClose ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("QSTICK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("QSTICK update", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
          core.qstickStepImpl(this, inOpen, inClose);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -200305,19 +206178,13 @@ public final class Core {
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("QSTICK peek", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
          QstickStream sp = this;
-         double tempReal;
+         double sum;
+         double body;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         if( sp.ringCap_trailingIdx == 0 ) {
-            pkSlot0 = 0;
-            pkVal0 = (double)(inClose - inOpen);
-         }
-         periodTotal += (double)(inClose - inOpen);
-         tempReal = periodTotal;
-         periodTotal -= (sp.ringPos_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx] : pkVal0;
-         cur_outReal = tempReal / (double)sp.optInTimePeriod;
+         body = (double)(inClose - inOpen);
+         sum = periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+         cur_outReal = (sp.optInTimePeriod == 1) ? body : sum / sp.periodReal;
          return cur_outReal;
       }
 
@@ -200347,31 +206214,63 @@ public final class Core {
          return new QstickStream(this);
       }
    }
-   private void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
+   private static double qstickRefresh( QstickStream sp )
    {
       double tempReal;
-      int ringPosL_trailingIdx;
-      if( sp.ringCap_trailingIdx == 0 ) {
-         sp.ring_trailingIdx_derived[0] = (double)(inClose - inOpen);
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingIdx_derived[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
       }
-      sp.periodTotal += (double)(inClose - inOpen);
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
+   {
+      double sum;
+      double body;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      body = (double)(inClose - inOpen);
+      sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = (sp.optInTimePeriod == 1) ? body : sum / sp.periodReal;
+      ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (double)(inClose - inOpen);
+      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
    }
    private RetCode qstickOpenImpl( QstickStream sp, double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
+      double body;
       double tempReal = 0;
+      double periodReal;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -200390,71 +206289,68 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Qstick (Chande & Kroll, The New Technical Trader, 1994): a simple moving
-       * average of the candle body, close minus open. Above zero means bodies
-       * were predominantly bullish over the window; the zero crossings are the
-       * signal.
-       *
-       * This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inClose[x] - inOpen[x]), and deliberately nothing else: the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_composite.c -- TA_SUB followed by
-       * TA_SMA -- bit-exact rather than merely close, so any future drift in
-       * either path is a hard failure instead of a tolerance argument.
-       *
-       * In particular the last statement divides; it does NOT multiply by a
-       * precomputed 1/period. Tulip's qstick.c multiplies, which costs it up to
-       * one ULP against TA_SMA. Dividing buys the memcmp differential, which is
-       * the stronger of the two gates.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      periodReal = (double)optInTimePeriod;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)(inClose[i] - inOpen[i]);
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)(inClose[i] - inOpen[i]);
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inClose[trailingIdx] - inOpen[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      body = (double)(inClose[startIdx] - inOpen[startIdx]);
+      outReal[outIdx * outStride] = (optInTimePeriod == 1) ? body : periodTotal / periodReal;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* A stream never runs in place: read the leaving value at its step, and
+       * re-sum from the bars before i.
+       */
+      while( i <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (double)(inClose[trailingIdx] - inOpen[trailingIdx]);
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = t0 + (double)(inClose[j] - inOpen[j]);
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         body = (double)(inClose[i] - inOpen[i]);
+         sum = periodTotal + (body - (double)(inClose[trailingIdx] - inOpen[trailingIdx]));
+         periodTotal = sum;
+         i = i + 1;
+         trailingIdx = trailingIdx + 1;
+         outReal[outIdx * outStride] = (optInTimePeriod == 1) ? body : sum / periodReal;
+         outIdx += 1;
+      }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
-      if( cap_trailingIdx < 0 || cap_trailingIdx > historyLen ) {
+      if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -200464,6 +206360,10 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.periodReal = periodReal;
+      sp.lookbackTotal = lookbackTotal;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_derived = capRing_trailingIdx_derived;
@@ -200478,6 +206378,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -200496,6 +206397,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -208456,6 +214358,10 @@ public final class Core {
  *  092526 MF,CC  #446 exact zero total on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
    /**
@@ -208519,6 +214425,14 @@ public final class Core {
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nullRun;
       int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -208544,47 +214458,108 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Consecutive zero-volume bars, ending at the last one added. Once they
-       * fill a window the total is exactly zero, where add-then-subtract would
-       * leave the rounding residue of the volumes that departed, of either sign.
-       * The run advances through a mask: as a select or a product gcc compiles
-       * it to a branch that mispredicts on scattered zero volumes. The test is
-       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-       * one flag instead of two.
-       */
-      nullRun = 0;
-      i = trailingIdx;
-      while( i < startIdx ) {
-         periodTotal += (double)inVolume[i];
-         liveIn = (Math.abs(inVolume[i]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         i = i + 1;
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
+      /* sma.c's copy at period 1. */
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = trailingVolume;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         /* Consecutive zero-volume bars, ending at the last one added. Once they
+          * fill a window the total is exactly zero, where add-then-subtract would
+          * leave the rounding residue of the volumes that departed, of either sign.
+          * The run advances through a mask: as a select or a product gcc compiles
+          * it to a branch that mispredicts on scattered zero volumes. The test is
+          * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
+          * one flag instead of two.
           */
-         baseline = periodTotal / (double)optInTimePeriod;
+         nullRun = 0;
+         i = trailingIdx;
+         while( i < startIdx ) {
+            periodTotal += (double)inVolume[i];
+            liveIn = (Math.abs(inVolume[i]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            i = i + 1;
+         }
+         /* Up to the first dead window, sma.c's running sum and re-sum make each
+          * baseline bit-identical to the moving average of the same period at the
+          * previous bar; another order differs only in the last ulp, so no
+          * tolerance can tell the two apart. Each bar steps the total by the bar
+          * before it, so the re-sum lands where sma.c's does, one bar back.
+          */
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
-         outReal[outIdx] = todayVolume / baseline;
+         outIdx = 0;
+         outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
          outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
-         liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         if( nullRun >= optInTimePeriod ) {
-            periodTotal = 0.0;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += todayVolume - trailingVolume;
+               liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+               if( nullRun >= optInTimePeriod ) {
+                  periodTotal = 0.0;
+               }
+               /* Both reads precede the store: input and output may be one buffer. */
+               trailingVolume = (double)inVolume[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               baseline = periodTotal / (double)optInTimePeriod;
+               todayVolume = (double)inVolume[i];
+               i = i + 1;
+               outReal[outIdx] = todayVolume / baseline;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingVolume;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - 1 - (int)(optInTimePeriod - 1);
+               while( j + 3 < i - 1 ) {
+                  t1 += (double)inVolume[j];
+                  t2 += (double)inVolume[j + 1];
+                  t3 += (double)inVolume[j + 2];
+                  t0 += (double)inVolume[j + 3];
+                  j += 4;
+               }
+               if( j < i - 1 ) {
+                  t1 += (double)inVolume[j];
+               }
+               if( j + 1 < i - 1 ) {
+                  t2 += (double)inVolume[j + 1];
+               }
+               if( j + 2 < i - 1 ) {
+                  t3 += (double)inVolume[j + 2];
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
          }
       }
       outNBElement.value = outIdx;
@@ -208607,6 +214582,14 @@ public final class Core {
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nullRun;
       int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -208629,31 +214612,92 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      nullRun = 0;
-      i = trailingIdx;
-      while( i < startIdx ) {
-         periodTotal += (double)inVolume[i];
-         liveIn = (Math.abs((double)inVolume[i]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         i = i + 1;
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         baseline = periodTotal / (double)optInTimePeriod;
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = trailingVolume;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         nullRun = 0;
+         i = trailingIdx;
+         while( i < startIdx ) {
+            periodTotal += (double)inVolume[i];
+            liveIn = (Math.abs((double)inVolume[i]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            i = i + 1;
+         }
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         outReal[outIdx] = todayVolume / baseline;
+         outIdx = 0;
+         outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
          outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
-         liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         if( nullRun >= optInTimePeriod ) {
-            periodTotal = 0.0;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += todayVolume - trailingVolume;
+               liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+               if( nullRun >= optInTimePeriod ) {
+                  periodTotal = 0.0;
+               }
+               trailingVolume = (double)inVolume[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               baseline = periodTotal / (double)optInTimePeriod;
+               todayVolume = (double)inVolume[i];
+               i = i + 1;
+               outReal[outIdx] = todayVolume / baseline;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingVolume;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - 1 - (int)(optInTimePeriod - 1);
+               while( j + 3 < i - 1 ) {
+                  t1 += (double)inVolume[j];
+                  t2 += (double)inVolume[j + 1];
+                  t3 += (double)inVolume[j + 2];
+                  t0 += (double)inVolume[j + 3];
+                  j += 4;
+               }
+               if( j < i - 1 ) {
+                  t1 += (double)inVolume[j];
+               }
+               if( j + 1 < i - 1 ) {
+                  t2 += (double)inVolume[j + 1];
+               }
+               if( j + 2 < i - 1 ) {
+                  t3 += (double)inVolume[j + 2];
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
          }
       }
       outNBElement.value = outIdx;
@@ -208807,6 +214851,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live RVOL stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#rvol} over the same series.
@@ -208825,13 +214871,21 @@ public final class Core {
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private double trailingVolume;
+      private double periodReal;
       private int nullRun;
+      private int resumIntervalMask;
+      private int advancedCount;
+      private double lag1_inVolume;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inVolume;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private RvolStream( Core core ) { this.core = core; }
 
@@ -208867,17 +214921,26 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("RVOL advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private RvolStream( RvolStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.trailingVolume = other.trailingVolume;
+         this.periodReal = other.periodReal;
          this.nullRun = other.nullRun;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
+         this.lag1_inVolume = other.lag1_inVolume;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inVolume = other.ring_trailingIdx_inVolume.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -208901,13 +214964,33 @@ public final class Core {
        * start a new one.
        */
       public double update( double inVolume ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inVolume) ) {
+            core.rvolStepImpl(this, inVolume);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inVolume);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = rvolRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inVolume ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("RVOL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("RVOL update", "inVolume");
          core.rvolStepImpl(this, inVolume);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -208925,16 +215008,11 @@ public final class Core {
          double baseline;
          double todayVolume;
          double cur_outReal;
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
-          */
-         baseline = sp.periodTotal / (double)sp.optInTimePeriod;
+         double trailingVolume;
+         baseline = sp.periodTotal / sp.periodReal;
+         trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+         baseline = (sp.optInTimePeriod == 1) ? trailingVolume : baseline;
          todayVolume = (double)inVolume;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
          cur_outReal = todayVolume / baseline;
          return cur_outReal;
       }
@@ -208965,33 +215043,52 @@ public final class Core {
          return new RvolStream(this);
       }
    }
+   private static double rvolRefresh( RvolStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.trailingVolume;
+      for( j = sp.optInTimePeriod; j >= 2; j -= 1 ) {
+         tempReal = t0 + (double)sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      tempReal = t0 + t1 + (t2 + t3);
+      tempReal += (double)sp.lag1_inVolume - sp.trailingVolume;
+      if( sp.nullRun >= sp.optInTimePeriod ) {
+         tempReal = 0.0;
+      }
+      return tempReal;
+   }
+
    private void rvolStepImpl( RvolStream sp, double inVolume )
    {
       double baseline;
       double todayVolume;
-      double trailingVolume;
       int liveIn;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-       * window, that order makes each baseline bit-identical to the moving
-       * average of the same period at the previous bar; the reverse order
-       * differs only in the last ulp, so no tolerance can tell the two apart.
-       */
-      baseline = sp.periodTotal / (double)sp.optInTimePeriod;
-      trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      baseline = sp.periodTotal / sp.periodReal;
+      sp.trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      baseline = (sp.optInTimePeriod == 1) ? sp.trailingVolume : baseline;
       todayVolume = (double)inVolume;
-      /* After both reads (input and output may be one buffer) and before the
-       * total moves, or the divide keeps the old total live across the reset.
-       */
       sp.cur_outReal = todayVolume / baseline;
-      sp.periodTotal -= trailingVolume;
-      sp.periodTotal += todayVolume;
+      sp.periodTotal += todayVolume - sp.trailingVolume;
       liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
       sp.nullRun = (sp.nullRun + 1) & (liveIn - 1);
       if( sp.nullRun >= sp.optInTimePeriod ) {
          sp.periodTotal = 0.0;
       }
+      sp.lag1_inVolume = inVolume;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -209002,15 +215099,24 @@ public final class Core {
    private RetCode rvolOpenImpl( RvolStream sp, double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
-      double baseline = 0;
-      double todayVolume = 0;
-      double trailingVolume = 0;
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal = 0;
+      double periodReal;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
+      int j = 0;
+      int resumInterval;
+      int barsUntilResum;
       int nullRun;
-      int liveIn = 0;
+      int liveIn;
       int historyLen = inVolume.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -209026,9 +215132,6 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* One bar more than a moving average of the same period: today is excluded
-       * from its own baseline.
-       */
       lookbackTotal = (int)optInTimePeriod;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -209038,16 +215141,8 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Consecutive zero-volume bars, ending at the last one added. Once they
-       * fill a window the total is exactly zero, where add-then-subtract would
-       * leave the rounding residue of the volumes that departed, of either sign.
-       * The run advances through a mask: as a select or a product gcc compiles
-       * it to a branch that mispredicts on scattered zero volumes. The test is
-       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-       * one flag instead of two.
-       */
+      periodTotal = 0.0;
       nullRun = 0;
       i = trailingIdx;
       while( i < startIdx ) {
@@ -209056,25 +215151,63 @@ public final class Core {
          nullRun = (nullRun + 1) & (liveIn - 1);
          i = i + 1;
       }
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       outIdx = 0;
+      periodReal = (double)optInTimePeriod;
+      baseline = periodTotal / periodReal;
+      trailingVolume = (double)inVolume[trailingIdx];
+      trailingIdx = trailingIdx + 1;
+      baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
+      todayVolume = (double)inVolume[i];
+      i = i + 1;
+      outReal[outIdx * outStride] = todayVolume / baseline;
+      outIdx += 1;
+      periodTotal += todayVolume - trailingVolume;
+      liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+      nullRun = (nullRun + 1) & (liveIn - 1);
+      if( nullRun >= optInTimePeriod ) {
+         periodTotal = 0.0;
+      }
+      barsUntilResum = resumInterval;
+      /* The output reads the carried total and the step moves it after, so a
+       * peek divides a total no step of its own changed. The re-sum lands where
+       * the batch's does: it re-sums the window the previous output divided,
+       * from the bar that left it, then takes that output's step again.
+       */
       while( i <= endIdx ) {
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
-          */
-         baseline = periodTotal / (double)optInTimePeriod;
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = trailingVolume;
+            for( j = optInTimePeriod; j >= 2; j -= 1 ) {
+               tempReal = t0 + (double)inVolume[i - j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            tempReal = t0 + t1 + (t2 + t3);
+            tempReal += (double)inVolume[i - 1] - trailingVolume;
+            if( nullRun >= optInTimePeriod ) {
+               tempReal = 0.0;
+            }
+            periodTotal = tempReal;
+         }
+         baseline = periodTotal / periodReal;
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
+         baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
          outReal[outIdx * outStride] = todayVolume / baseline;
-         outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
+         outIdx += 1;
+         periodTotal += todayVolume - trailingVolume;
          liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (liveIn - 1);
          if( nullRun >= optInTimePeriod ) {
@@ -209088,12 +215221,20 @@ public final class Core {
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
+      if( cap_trailingIdx < (int)(optInTimePeriod) ) {
+         return RetCode.INTERNAL_ERROR;
+      }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inVolume = new double[allocN_trailingIdx];
       System.arraycopy(inVolume, historyLen - cap_trailingIdx, capRing_trailingIdx_inVolume, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.trailingVolume = trailingVolume;
+      sp.periodReal = periodReal;
       sp.nullRun = nullRun;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
+      sp.lag1_inVolume = inVolume[historyLen - 1];
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;
@@ -209108,6 +215249,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -209126,6 +215268,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -217082,7 +223225,15 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121426 MF,CC Fix #690. Faster: one add per bar; batch takes the divide
+ *               off the loop with an exactly rounded quotient.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121526 MF,CC Re-sum the window every 4096 outputs, doubled while under
+ *               32 periods: the running total kept the rounding of values
+ *               long gone.
  */
+
+/* Using sma_ALT1 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#sma} consumes before it can
@@ -217136,8 +223287,20 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
+      double trailingValue;
+      double quotient;
+      double remainder;
+      double invPeriod;
+      double negPeriod;
       double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
@@ -217168,30 +223331,103 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      /* The running total below is not a bit copy of the input at period 1. */
+      if( optInTimePeriod == 1 ) {
+         outBegIdx.value = startIdx;
+         outNBElement.value = endIdx - startIdx + 1;
+         i = startIdx;
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
+            outReal[outIdx] = inReal[i++];
+         }
+         return RetCode.SUCCESS ;
+      }
+      /* A divide per bar caps the loop. quotient + remainder*invPeriod is the
+       * correctly rounded periodTotal/optInTimePeriod for every finite nonzero
+       * total, and the total is never -0.0: it starts at +0.0. TS and Go keep
+       * the divide: TS's fma is software, and Go's tests the CPU at every call
+       * (GOAMD64=v1) and spills the loop's state around its fallback.
+       */
+      invPeriod = 1.0 / (double)optInTimePeriod;
+      negPeriod = -((double)optInTimePeriod);
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)inReal[i];
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the inReal and
-       * outReal to be the same buffer.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         i += 1;
+      }
+      /* Read each leaving value before the store: at outReal == inReal it can
+       * be the same slot.
+       */
+      trailingValue = inReal[trailingIdx];
+      trailingIdx += 1;
+      outIdx = 0;
+      quotient = periodTotal * invPeriod;
+      remainder = Math.fma(negPeriod, quotient, periodTotal);
+      outReal[outIdx] = Math.fma(remainder, invPeriod, quotient);
+      outIdx += 1;
+      runEndIdx = startIdx + resumInterval - 1;
+      while( i <= endIdx ) {
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - lookbackTotal;
+         while( i <= runEndIdx ) {
+            /* One parenthesised step: an add then a subtract on the total would
+             * be two dependent operations per bar.
+             */
+            periodTotal += (double)inReal[i] - trailingValue;
+            i += 1;
+            trailingValue = inReal[trailingIdx];
+            trailingIdx += 1;
+            quotient = periodTotal * invPeriod;
+            remainder = Math.fma(negPeriod, quotient, periodTotal);
+            outReal[outIdx] = Math.fma(remainder, invPeriod, quotient);
+            outIdx += 1;
+         }
+         /* Every resumInterval outputs, re-sum the previous window and step
+          * from it: the running total keeps the rounding of values long gone,
+          * which grows the relative error when prices fall. The stream re-sums
+          * on the same bars in the same order, so both give the same bits: keep
+          * every body's re-sum identical. The oldest bar comes from
+          * trailingValue, since at outReal == inReal its slot is overwritten.
+          */
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               t1 += (double)inReal[j];
+               t2 += (double)inReal[j + 1];
+               t3 += (double)inReal[j + 2];
+               t0 += (double)inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (double)inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += (double)inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += (double)inReal[j + 2];
+            }
+            for( j = (int)(optInTimePeriod & 3); j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -217207,8 +223443,20 @@ public final class Core {
                     double outReal[] )
    {
       double periodTotal;
+      double trailingValue;
+      double quotient;
+      double remainder;
+      double invPeriod;
+      double negPeriod;
       double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
@@ -217232,24 +223480,83 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( optInTimePeriod == 1 ) {
+         outBegIdx.value = startIdx;
+         outNBElement.value = endIdx - startIdx + 1;
+         i = startIdx;
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
+            outReal[outIdx] = (double)inReal[i++];
+         }
+         return RetCode.SUCCESS ;
+      }
+      invPeriod = 1.0 / (double)optInTimePeriod;
+      negPeriod = -((double)optInTimePeriod);
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)inReal[i];
-            i = i + 1;
-         }
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         i += 1;
+      }
+      trailingValue = (double)inReal[trailingIdx];
+      trailingIdx += 1;
+      outIdx = 0;
+      quotient = periodTotal * invPeriod;
+      remainder = Math.fma(negPeriod, quotient, periodTotal);
+      outReal[outIdx] = Math.fma(remainder, invPeriod, quotient);
+      outIdx += 1;
+      runEndIdx = startIdx + resumInterval - 1;
+      while( i <= endIdx ) {
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - lookbackTotal;
+         while( i <= runEndIdx ) {
+            periodTotal += (double)inReal[i] - trailingValue;
+            i += 1;
+            trailingValue = (double)inReal[trailingIdx];
+            trailingIdx += 1;
+            quotient = periodTotal * invPeriod;
+            remainder = Math.fma(negPeriod, quotient, periodTotal);
+            outReal[outIdx] = Math.fma(remainder, invPeriod, quotient);
+            outIdx += 1;
+         }
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               t1 += (double)inReal[j];
+               t2 += (double)inReal[j + 1];
+               t3 += (double)inReal[j + 2];
+               t0 += (double)inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (double)inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += (double)inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += (double)inReal[j + 2];
+            }
+            for( j = (int)(optInTimePeriod & 3); j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -217384,6 +223691,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using sma_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live SMA stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#sma} over the same series.
@@ -217402,12 +223711,18 @@ public final class Core {
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private int lookbackTotal;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private SmaStream( Core core ) { this.core = core; }
 
@@ -217443,16 +223758,23 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("SMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private SmaStream( SmaStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.lookbackTotal = other.lookbackTotal;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -217476,13 +223798,35 @@ public final class Core {
        * start a new one.
        */
       public double update( double inReal ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            core.smaStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( this.optInTimePeriod != 1 ) {
+            if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+               this.periodTotal = smaRefresh(this);
+            int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+            if( next < nextEvent )
+               nextEvent = next;
+         }
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SMA update", "inReal");
          core.smaStepImpl(this, inReal);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -217497,19 +223841,15 @@ public final class Core {
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SMA peek", "inReal");
          SmaStream sp = this;
-         double tempReal;
+         double sum;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         if( sp.ringCap_trailingIdx == 0 ) {
-            pkSlot0 = 0;
-            pkVal0 = inReal;
+         if( sp.optInTimePeriod == 1 ) {
+            cur_outReal = inReal;
+            return cur_outReal ;
          }
-         periodTotal += (double)inReal;
-         tempReal = periodTotal;
-         periodTotal -= (double)((sp.ringPos_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal0);
-         cur_outReal = tempReal / (double)sp.optInTimePeriod;
+         sum = periodTotal + ((double)inReal - (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+         cur_outReal = sum / (double)sp.optInTimePeriod;
          return cur_outReal;
       }
 
@@ -217539,28 +223879,60 @@ public final class Core {
          return new SmaStream(this);
       }
    }
-   private void smaStepImpl( SmaStream sp, double inReal )
+   private static double smaRefresh( SmaStream sp )
    {
       double tempReal;
-      int ringPosL_trailingIdx;
-      if( sp.ringCap_trailingIdx == 0 ) {
-         sp.ring_trailingIdx_inReal[0] = inReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = t0 + (double)sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
       }
-      sp.periodTotal += (double)inReal;
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void smaStepImpl( SmaStream sp, double inReal )
+   {
+      double sum;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      if( sp.optInTimePeriod == 1 ) {
+         sp.cur_outReal = inReal;
+         return ;
+      }
+      sum = sp.periodTotal + ((double)inReal - (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = sum / (double)sp.optInTimePeriod;
+      ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
    }
    private RetCode smaOpenImpl( SmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
       double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
+      int resumInterval;
+      int barsUntilResum;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
@@ -217579,53 +223951,92 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
+      if( optInTimePeriod == 1 ) {
+         int fillLb = smaLookback(optInTimePeriod);
+         if( startIdx > fillLb ) fillLb = startIdx;
+         if( historyLen < fillLb + 1 ) {
+            return RetCode.INSUFFICIENT_HISTORY;
+         }
+         sp.optInTimePeriod = optInTimePeriod;
+         sp.periodTotal = 0.0;
+         sp.lookbackTotal = 0;
+         sp.resumIntervalMask = 0;
+         sp.advancedCount = 0;
+         sp.ringPos_trailingIdx = 0;
+         sp.ringCap_trailingIdx = 0;
+         sp.ring_trailingIdx_inReal = new double[1];
+         outBegIdx.value = fillLb;
+         outNBElement.value = historyLen - fillLb;
+         if( outStride == 0 ) {
+            outReal[0] = inReal[historyLen - 1];
+         } else {
+            for( int fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ ) {
+               outReal[fillIdx] = inReal[fillLb + fillIdx];
+            }
+         }
+         sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+         return RetCode.SUCCESS;
+      }
       lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)inReal[i];
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the inReal and
-       * outReal to be the same buffer.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         i += 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      outReal[outIdx * outStride] = periodTotal / (double)optInTimePeriod;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* A stream never runs in place: read the leaving value at its step. The
+       * re-sum reads only bars before i, which the ring of leaving values
+       * already holds: a window that includes i costs the stream a second ring.
+       */
+      while( i <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (double)inReal[trailingIdx];
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = t0 + (double)inReal[j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         sum = periodTotal + ((double)inReal[i] - (double)inReal[trailingIdx]);
+         periodTotal = sum;
+         i += 1;
+         trailingIdx += 1;
+         outReal[outIdx * outStride] = sum / (double)optInTimePeriod;
+         outIdx += 1;
+      }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
-      if( cap_trailingIdx < 0 || cap_trailingIdx > historyLen ) {
+      if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -217633,6 +224044,9 @@ public final class Core {
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.lookbackTotal = lookbackTotal;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -217647,6 +224061,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -217665,6 +224080,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -217715,27 +224131,45 @@ public final class Core {
    }
    private double smaStepTape( SmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal;
-      sp.periodTotal += (double)inReal;
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      double sum;
+      sum = sp.periodTotal + ((double)inReal - (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = sum / (double)sp.optInTimePeriod;
       sp.outRangeCount++;
       return sp.cur_outReal;
    }
-   private double smaPeekTape( SmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
+   private static int smaTapeEvent( SmaStream sp, double[] tape, int tapeBase, int tapeMask )
    {
       double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      if( ((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) == 0 ) {
+         t0 = 0.0;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
+         for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+            tempReal = t0 + (double)tape[(tapeBase - j) & tapeMask];
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         sp.periodTotal = t0 + t1 + (t2 + t3);
+      }
+      int next = sp.outRangeCount + 1;
+      return (sp.advancedCount - next) & sp.resumIntervalMask;
+   }
+   private double smaPeekTape( SmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
+   {
+      double sum;
       double cur_outReal;
       double periodTotal = sp.periodTotal;
-      int pkSlot0;
-      double pkVal0;
-      pkSlot0 = tapeBase & tapeMask;
-      pkVal0 = inReal;
-      periodTotal += (double)inReal;
-      tempReal = periodTotal;
-      periodTotal -= (double)((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0);
-      cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      sum = periodTotal + ((double)inReal - (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
+      cur_outReal = sum / (double)sp.optInTimePeriod;
       return cur_outReal;
    }
    private int smaTapeDetach( SmaStream sp )
@@ -255110,6 +261544,9 @@ public final class Core {
  *  092526 MF,CC  #446 exact zero sums on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
    /**
@@ -255166,14 +261603,24 @@ public final class Core {
    {
       double sumPV;
       double sumV;
-      double tempPV;
-      double tempV;
       double tempReal;
+      double trailingPV;
       double trailingVolume;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
       int zeroCount;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -255246,46 +261693,122 @@ public final class Core {
       /* Proceed with the calculation for the requested range.
        * Note that this algorithm allows the inReal and
        * outReal to be the same buffer.
+       *
+       * Up to the first dead window, sma.c's running-sum order is what makes
+       * this bit-identical to SMA(inReal*inVolume)/SMA(inVolume). The leaving
+       * values start at 0.0, so the first step is the exact add that ends
+       * sma.c's seed.
        */
+      trailingPV = 0.0;
+      trailingVolume = 0.0;
       outIdx = 0;
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         tempReal = inReal[i] * inVolume[i];
-         sumPV += tempReal;
-         sumV += inVolume[i];
-         zeroCount += (Math.abs(inVolume[i]) <= 0.0) ? 1 : 0;
-         i = i + 1;
-         /* Read the trailing values before writing the output, since the caller
-          * may pass the same buffer for an input and the output.
-          */
-         trailingVolume = inVolume[trailingIdx];
-         tempReal = inReal[trailingIdx] * trailingVolume;
-         /* Each branch writes its own output: a branch that only zeroes the sums
-          * is if-converted into a mask on their dependency chain, hint or not.
-          */
-         if( zeroCount >= optInTimePeriod ) {
-            /* Zero, then subtract the departing bar: a non-finite price times its
-             * zero volume is NaN, not zero.
-             */
-            tempPV = 0.0;
-            tempV = 0.0;
-            sumPV = 0.0 - tempReal;
-            sumV = 0.0 - trailingVolume;
-            outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-         } else {
-            /* Snapshot both sums before removing the trailing bar, mirroring the
-             * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-             * dead window, that order is what makes this bit-identical to
-             * SMA(inReal*inVolume)/SMA(inVolume).
-             */
-            tempPV = sumPV;
-            tempV = sumV;
-            sumPV -= tempReal;
-            sumV -= trailingVolume;
-            outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
-         trailingIdx = trailingIdx + 1;
-         outIdx = outIdx + 1;
+         while( i <= runEndIdx ) {
+            tempReal = inReal[i] * inVolume[i];
+            sumPV += tempReal - trailingPV;
+            sumV += inVolume[i] - trailingVolume;
+            zeroCount += (Math.abs(inVolume[i]) <= 0.0) ? 1 : 0;
+            i = i + 1;
+            /* Read the trailing values before writing the output, since the caller
+             * may pass the same buffer for an input and the output.
+             */
+            trailingVolume = inVolume[trailingIdx];
+            trailingPV = inReal[trailingIdx] * trailingVolume;
+            /* Each branch writes its own output: a branch that only zeroes the sums
+             * is if-converted into a mask on their dependency chain, hint or not.
+             */
+            if( zeroCount >= optInTimePeriod ) {
+               /* Zero only the sums: the departing bar still leaves through
+                * trailingPV on the next step, and a non-finite price times its zero
+                * volume is NaN, not zero.
+                */
+               sumPV = 0.0;
+               sumV = 0.0;
+               outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+            } else {
+               outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+            }
+            zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
+            trailingIdx = trailingIdx + 1;
+            outIdx = outIdx + 1;
+         }
+         /* sma.c's re-sum of each sum's previous window, in its order. */
+         if( i <= endIdx ) {
+            t0 = trailingPV;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               tempReal = inReal[j] * inVolume[j];
+               t1 += tempReal;
+               tempReal = inReal[j + 1] * inVolume[j + 1];
+               t2 += tempReal;
+               tempReal = inReal[j + 2] * inVolume[j + 2];
+               t3 += tempReal;
+               tempReal = inReal[j + 3] * inVolume[j + 3];
+               t0 += tempReal;
+               j += 4;
+            }
+            if( j < i ) {
+               tempReal = inReal[j] * inVolume[j];
+               t1 += tempReal;
+            }
+            if( j + 1 < i ) {
+               tempReal = inReal[j + 1] * inVolume[j + 1];
+               t2 += tempReal;
+            }
+            if( j + 2 < i ) {
+               tempReal = inReal[j + 2] * inVolume[j + 2];
+               t3 += tempReal;
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumPV = t0 + t1 + (t2 + t3);
+            u0 = trailingVolume;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               u1 += inVolume[j];
+               u2 += inVolume[j + 1];
+               u3 += inVolume[j + 2];
+               u0 += inVolume[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               u1 += inVolume[j];
+            }
+            if( j + 1 < i ) {
+               u2 += inVolume[j + 1];
+            }
+            if( j + 2 < i ) {
+               u3 += inVolume[j + 2];
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = u0;
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+            }
+            sumV = u0 + u1 + (u2 + u3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -255303,14 +261826,24 @@ public final class Core {
    {
       double sumPV;
       double sumV;
-      double tempPV;
-      double tempV;
       double tempReal;
+      double trailingPV;
       double trailingVolume;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
       int zeroCount;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -255356,31 +261889,105 @@ public final class Core {
             i = i + 1;
          }
       }
+      trailingPV = 0.0;
+      trailingVolume = 0.0;
       outIdx = 0;
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         tempReal = (double)inReal[i] * (double)inVolume[i];
-         sumPV += tempReal;
-         sumV += (double)inVolume[i];
-         zeroCount += (Math.abs((double)inVolume[i]) <= 0.0) ? 1 : 0;
-         i = i + 1;
-         trailingVolume = (double)inVolume[trailingIdx];
-         tempReal = (double)inReal[trailingIdx] * trailingVolume;
-         if( zeroCount >= optInTimePeriod ) {
-            tempPV = 0.0;
-            tempV = 0.0;
-            sumPV = 0.0 - tempReal;
-            sumV = 0.0 - trailingVolume;
-            outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-         } else {
-            tempPV = sumPV;
-            tempV = sumV;
-            sumPV -= tempReal;
-            sumV -= trailingVolume;
-            outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
-         trailingIdx = trailingIdx + 1;
-         outIdx = outIdx + 1;
+         while( i <= runEndIdx ) {
+            tempReal = (double)inReal[i] * (double)inVolume[i];
+            sumPV += tempReal - trailingPV;
+            sumV += (double)inVolume[i] - trailingVolume;
+            zeroCount += (Math.abs((double)inVolume[i]) <= 0.0) ? 1 : 0;
+            i = i + 1;
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingPV = (double)inReal[trailingIdx] * trailingVolume;
+            if( zeroCount >= optInTimePeriod ) {
+               sumPV = 0.0;
+               sumV = 0.0;
+               outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+            } else {
+               outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+            }
+            zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
+            trailingIdx = trailingIdx + 1;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx ) {
+            t0 = trailingPV;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               tempReal = (double)inReal[j] * (double)inVolume[j];
+               t1 += tempReal;
+               tempReal = (double)inReal[j + 1] * (double)inVolume[j + 1];
+               t2 += tempReal;
+               tempReal = (double)inReal[j + 2] * (double)inVolume[j + 2];
+               t3 += tempReal;
+               tempReal = (double)inReal[j + 3] * (double)inVolume[j + 3];
+               t0 += tempReal;
+               j += 4;
+            }
+            if( j < i ) {
+               tempReal = (double)inReal[j] * (double)inVolume[j];
+               t1 += tempReal;
+            }
+            if( j + 1 < i ) {
+               tempReal = (double)inReal[j + 1] * (double)inVolume[j + 1];
+               t2 += tempReal;
+            }
+            if( j + 2 < i ) {
+               tempReal = (double)inReal[j + 2] * (double)inVolume[j + 2];
+               t3 += tempReal;
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumPV = t0 + t1 + (t2 + t3);
+            u0 = trailingVolume;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = 0.0;
+            j = i - lookbackTotal;
+            while( j + 3 < i ) {
+               u1 += (double)inVolume[j];
+               u2 += (double)inVolume[j + 1];
+               u3 += (double)inVolume[j + 2];
+               u0 += (double)inVolume[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               u1 += (double)inVolume[j];
+            }
+            if( j + 1 < i ) {
+               u2 += (double)inVolume[j + 1];
+            }
+            if( j + 2 < i ) {
+               u3 += (double)inVolume[j + 2];
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = u0;
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+            }
+            sumV = u0 + u1 + (u2 + u3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -255537,6 +262144,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using vwma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live VWMA stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#vwma} over the same series.
@@ -255556,7 +262165,10 @@ public final class Core {
       private int optInTimePeriod;
       private double sumPV;
       private double sumV;
+      private int lookbackTotal;
       private int zeroCount;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -255564,6 +262176,9 @@ public final class Core {
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private VwmaStream( Core core ) { this.core = core; }
 
@@ -255599,6 +262214,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("VWMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private VwmaStream( VwmaStream other ) {
@@ -255606,12 +262224,16 @@ public final class Core {
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
+         this.lookbackTotal = other.lookbackTotal;
          this.zeroCount = other.zeroCount;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.ring_trailingIdx_inVolume = other.ring_trailingIdx_inVolume.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -255635,13 +262257,37 @@ public final class Core {
        * start a new one.
        */
       public double update( double inReal, double inVolume ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) && Double.isFinite(inVolume) ) {
+            core.vwmaStepImpl(this, inReal, inVolume);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal, inVolume);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( this.optInTimePeriod != 1 ) {
+            if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 ) {
+               this.sumPV = vwmaRefresh(this);
+               this.sumV = vwmaRefresh2(this);
+            }
+            int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+            if( next < nextEvent )
+               nextEvent = next;
+         }
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal, double inVolume ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("VWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWMA update", !Double.isFinite(inReal) ? "inReal" : "inVolume");
          core.vwmaStepImpl(this, inReal, inVolume);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -255656,9 +262302,10 @@ public final class Core {
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWMA peek", !Double.isFinite(inReal) ? "inReal" : "inVolume");
          VwmaStream sp = this;
-         double tempPV;
-         double tempV;
          double tempReal;
+         double pvSum;
+         double vSum;
+         double trailingPV;
          double trailingVolume;
          double cur_outReal;
          double sumPV = sp.sumPV;
@@ -255668,36 +262315,19 @@ public final class Core {
             cur_outReal = inReal;
             return cur_outReal ;
          }
-         tempReal = inReal * inVolume;
-         sumPV += tempReal;
-         sumV += inVolume;
-         zeroCount += (Math.abs(inVolume) <= 0.0) ? 1 : 0;
-         /* Read the trailing values before writing the output, since the caller
-          * may pass the same buffer for an input and the output.
-          */
          trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-         tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
-         /* Each branch writes its own output: a branch that only zeroes the sums
-          * is if-converted into a mask on their dependency chain, hint or not.
-          */
+         trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+         tempReal = inReal * inVolume;
+         pvSum = sumPV + (tempReal - trailingPV);
+         vSum = sumV + (inVolume - trailingVolume);
+         zeroCount += (Math.abs(inVolume) <= 0.0) ? 1 : 0;
+         zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
          if( zeroCount >= sp.optInTimePeriod ) {
-            /* Zero, then subtract the departing bar: a non-finite price times its
-             * zero volume is NaN, not zero.
-             */
-            tempPV = 0.0;
-            tempV = 0.0;
-            cur_outReal = tempPV / (double)sp.optInTimePeriod / (tempV / (double)sp.optInTimePeriod);
+            pvSum = 0.0;
+            vSum = 0.0;
+            cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
          } else {
-            /* Snapshot both sums before removing the trailing bar, mirroring the
-             * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-             * dead window, that order is what makes this bit-identical to
-             * SMA(inReal*inVolume)/SMA(inVolume).
-             */
-            tempPV = sumPV;
-            tempV = sumV;
-            sumPV -= tempReal;
-            sumV -= trailingVolume;
-            cur_outReal = tempPV / (double)sp.optInTimePeriod / (tempV / (double)sp.optInTimePeriod);
+            cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
          }
          return cur_outReal;
       }
@@ -255728,11 +262358,86 @@ public final class Core {
          return new VwmaStream(this);
       }
    }
+   private static double vwmaRefresh( VwmaStream sp )
+   {
+      double tempReal;
+      double pv;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         tempReal = t0 + pv;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+         tempReal = u0 + sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         u0 = u1;
+         u1 = u2;
+         u2 = u3;
+         u3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double vwmaRefresh2( VwmaStream sp )
+   {
+      double tempReal;
+      double pv;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         tempReal = t0 + pv;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+         tempReal = u0 + sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         u0 = u1;
+         u1 = u2;
+         u2 = u3;
+         u3 = tempReal;
+      }
+      return u0 + u1 + (u2 + u3);
+   }
+
    private void vwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
    {
-      double tempPV;
-      double tempV;
       double tempReal;
+      double pvSum;
+      double vSum;
+      double trailingPV;
       double trailingVolume;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
@@ -255740,40 +262445,24 @@ public final class Core {
          sp.cur_outReal = inReal;
          return ;
       }
-      tempReal = inReal * inVolume;
-      sp.sumPV += tempReal;
-      sp.sumV += inVolume;
-      sp.zeroCount += (Math.abs(inVolume) <= 0.0) ? 1 : 0;
-      /* Read the trailing values before writing the output, since the caller
-       * may pass the same buffer for an input and the output.
-       */
       trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-      tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
-      /* Each branch writes its own output: a branch that only zeroes the sums
-       * is if-converted into a mask on their dependency chain, hint or not.
-       */
-      if( sp.zeroCount >= sp.optInTimePeriod ) {
-         /* Zero, then subtract the departing bar: a non-finite price times its
-          * zero volume is NaN, not zero.
-          */
-         tempPV = 0.0;
-         tempV = 0.0;
-         sp.sumPV = 0.0 - tempReal;
-         sp.sumV = 0.0 - trailingVolume;
-         sp.cur_outReal = tempPV / (double)sp.optInTimePeriod / (tempV / (double)sp.optInTimePeriod);
-      } else {
-         /* Snapshot both sums before removing the trailing bar, mirroring the
-          * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-          * dead window, that order is what makes this bit-identical to
-          * SMA(inReal*inVolume)/SMA(inVolume).
-          */
-         tempPV = sp.sumPV;
-         tempV = sp.sumV;
-         sp.sumPV -= tempReal;
-         sp.sumV -= trailingVolume;
-         sp.cur_outReal = tempPV / (double)sp.optInTimePeriod / (tempV / (double)sp.optInTimePeriod);
-      }
+      trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+      tempReal = inReal * inVolume;
+      pvSum = sp.sumPV + (tempReal - trailingPV);
+      vSum = sp.sumV + (inVolume - trailingVolume);
+      sp.sumPV = pvSum;
+      sp.sumV = vSum;
+      sp.zeroCount += (Math.abs(inVolume) <= 0.0) ? 1 : 0;
       sp.zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
+      if( sp.zeroCount >= sp.optInTimePeriod ) {
+         sp.sumPV = 0.0;
+         sp.sumV = 0.0;
+         pvSum = 0.0;
+         vSum = 0.0;
+         sp.cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
+      } else {
+         sp.cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
+      }
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -255786,15 +262475,28 @@ public final class Core {
    {
       double sumPV;
       double sumV;
-      double tempPV = 0;
-      double tempV = 0;
       double tempReal = 0;
+      double pv = 0;
+      double pvSum = 0;
+      double vSum = 0;
+      double trailingPV = 0;
       double trailingVolume = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
+      double u0 = 0;
+      double u1 = 0;
+      double u2 = 0;
+      double u3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
       int zeroCount;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -255822,7 +262524,10 @@ public final class Core {
          sp.optInTimePeriod = optInTimePeriod;
          sp.sumPV = 0.0;
          sp.sumV = 0.0;
+         sp.lookbackTotal = 0;
          sp.zeroCount = 0;
+         sp.resumIntervalMask = 0;
+         sp.advancedCount = 0;
          sp.ringPos_trailingIdx = 0;
          sp.ringCap_trailingIdx = 0;
          sp.ring_trailingIdx_inReal = new double[1];
@@ -255839,98 +262544,100 @@ public final class Core {
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       }
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Add-up the initial period, except for the last value.
-       *
-       * The price*volume product is kept in its own statement so no compiler may
-       * contract it into an FMA: that would make this function disagree with the
-       * Rust/Java backends under the cross-language bitwise gate, and with the
-       * two-TA_SMA composite reference.
-       */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       sumPV = 0.0;
       sumV = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Zero-volume bars in the window. Once they fill it both sums are exactly
-       * zero, where add-then-subtract would leave the rounding residue of the bars
-       * that departed, of either sign. The test is fabs(v) <= 0.0 rather than
-       * == 0.0: the same result, NaN included, from one flag instead of two.
-       */
       zeroCount = 0;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            tempReal = inReal[i] * inVolume[i];
-            sumPV += tempReal;
-            sumV += inVolume[i];
-            zeroCount += (Math.abs(inVolume[i]) <= 0.0) ? 1 : 0;
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the inReal and
-       * outReal to be the same buffer.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          tempReal = inReal[i] * inVolume[i];
          sumPV += tempReal;
          sumV += inVolume[i];
          zeroCount += (Math.abs(inVolume[i]) <= 0.0) ? 1 : 0;
          i = i + 1;
-         /* Read the trailing values before writing the output, since the caller
-          * may pass the same buffer for an input and the output.
-          */
-         trailingVolume = inVolume[trailingIdx];
-         tempReal = inReal[trailingIdx] * trailingVolume;
-         /* Each branch writes its own output: a branch that only zeroes the sums
-          * is if-converted into a mask on their dependency chain, hint or not.
-          */
-         if( zeroCount >= optInTimePeriod ) {
-            /* Zero, then subtract the departing bar: a non-finite price times its
-             * zero volume is NaN, not zero.
-             */
-            tempPV = 0.0;
-            tempV = 0.0;
-            sumPV = 0.0 - tempReal;
-            sumV = 0.0 - trailingVolume;
-            outReal[outIdx * outStride] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-         } else {
-            /* Snapshot both sums before removing the trailing bar, mirroring the
-             * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-             * dead window, that order is what makes this bit-identical to
-             * SMA(inReal*inVolume)/SMA(inVolume).
-             */
-            tempPV = sumPV;
-            tempV = sumV;
-            sumPV -= tempReal;
-            sumV -= trailingVolume;
-            outReal[outIdx * outStride] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-         }
-         zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
-         trailingIdx = trailingIdx + 1;
-         outIdx = outIdx + 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      if( zeroCount >= optInTimePeriod ) {
+         sumPV = 0.0;
+         sumV = 0.0;
+      }
+      outReal[outIdx * outStride] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* The batch's steps, the leaving bar read at its step, and its re-sums
+       * from the bars before i.
+       */
+      while( i <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = inReal[trailingIdx] * inVolume[trailingIdx];
+            u0 = 0.0;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = inVolume[trailingIdx];
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               pv = inReal[j] * inVolume[j];
+               tempReal = t0 + pv;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+               tempReal = u0 + inVolume[j];
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+            }
+            sumPV = t0 + t1 + (t2 + t3);
+            sumV = u0 + u1 + (u2 + u3);
+         }
+         trailingVolume = inVolume[trailingIdx];
+         trailingPV = inReal[trailingIdx] * trailingVolume;
+         trailingIdx = trailingIdx + 1;
+         tempReal = inReal[i] * inVolume[i];
+         pvSum = sumPV + (tempReal - trailingPV);
+         vSum = sumV + (inVolume[i] - trailingVolume);
+         sumPV = pvSum;
+         sumV = vSum;
+         zeroCount += (Math.abs(inVolume[i]) <= 0.0) ? 1 : 0;
+         zeroCount -= (Math.abs(trailingVolume) <= 0.0) ? 1 : 0;
+         i = i + 1;
+         if( zeroCount >= optInTimePeriod ) {
+            sumPV = 0.0;
+            sumV = 0.0;
+            pvSum = 0.0;
+            vSum = 0.0;
+            outReal[outIdx * outStride] = pvSum / (double)optInTimePeriod / (vSum / (double)optInTimePeriod);
+         } else {
+            outReal[outIdx * outStride] = pvSum / (double)optInTimePeriod / (vSum / (double)optInTimePeriod);
+         }
+         outIdx += 1;
+      }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -255941,7 +262648,10 @@ public final class Core {
       sp.optInTimePeriod = optInTimePeriod;
       sp.sumPV = sumPV;
       sp.sumV = sumV;
+      sp.lookbackTotal = lookbackTotal;
       sp.zeroCount = zeroCount;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -255957,6 +262667,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -255975,6 +262686,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -256724,6 +263436,9 @@ public final class Core {
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -256825,11 +263540,19 @@ public final class Core {
       double sumD;
       double sumCi;
       double sumSignal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int lookbackTotal;
       int lookbackChannel;
       int lookbackAverage;
       int today;
       int outIdx;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nAp;
       int nDev;
       int nCi;
@@ -257069,41 +263792,129 @@ public final class Core {
       outWT1[0] = wt1;
       outWT2[0] = sumSignal / (double)optInSignalPeriod;
       outIdx = 1;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-      /* Stable zone. One bar past the first output every stage is past its seed,
-       * at every reachable parameter triple: the shortest case, 2/1/1, arrives
-       * with the deviation average and the oscillator smoothing both one bar
-       * into their recursions. So nothing here branches on a counter, and the
-       * stores always run -- which is what keeps the managed backends' peek
-       * frames from carrying a seeded output local.
-       */
-      while( today <= endIdx ) {
-         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-         esa = Math.fma(beta1, esa, k1 * ap);
-         num = ap - esa;
-         if( ap == prevAp && esa == prevEsa ) {
-            num = 0.0;
+      if( optInSignalPeriod == 1 ) {
+         /* sma.c's copy at period 1. */
+         while( today <= endIdx ) {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            esa = Math.fma(beta1, esa, k1 * ap);
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa ) {
+               num = 0.0;
+            }
+            dev = Math.abs(num);
+            d = Math.fma(beta1, d, k1 * dev);
+            scaledDev = 0.015 * d;
+            if( scaledDev > 0.0 ) {
+               ci = num / scaledDev;
+            } else {
+               ci = 0.0;
+            }
+            wt1 = Math.fma(beta2, wt1, k2 * ci);
+            outWT1[outIdx] = wt1;
+            outWT2[outIdx] = wt1;
+            outIdx = outIdx + 1;
+            prevAp = ap;
+            prevEsa = esa;
+            today = today + 1;
          }
-         dev = Math.abs(num);
-         d = Math.fma(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
-         if( scaledDev > 0.0 ) {
-            ci = num / scaledDev;
-         } else {
-            ci = 0.0;
+      } else {
+         resumInterval = 4096;
+         while( resumInterval < 32 * optInSignalPeriod ) {
+            resumInterval <<= 1;
          }
-         wt1 = Math.fma(beta2, wt1, k2 * ci);
-         wtBuffer[wtBuffer_Idx] = wt1;
-         sumSignal = sumSignal + wt1;
-         outWT1[outIdx] = wt1;
-         outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         wtBuffer_Idx++;
-         if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
-         sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-         prevAp = ap;
-         prevEsa = esa;
-         today = today + 1;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( today <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( today <= runEndIdx ) {
+               ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+               esa = Math.fma(beta1, esa, k1 * ap);
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.abs(num);
+               d = Math.fma(beta1, d, k1 * dev);
+               scaledDev = 0.015 * d;
+               if( scaledDev > 0.0 ) {
+                  ci = num / scaledDev;
+               } else {
+                  ci = 0.0;
+               }
+               wt1 = Math.fma(beta2, wt1, k2 * ci);
+               /* sma.c's step. */
+               sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+               wtBuffer[wtBuffer_Idx] = wt1;
+               outWT1[outIdx] = wt1;
+               outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+               outIdx = outIdx + 1;
+               wtBuffer_Idx++;
+               if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+               prevAp = ap;
+               prevEsa = esa;
+               today = today + 1;
+            }
+            /* sma.c's re-sum of the previous window, in its order: the ring's
+             * current slot holds the oldest value.
+             */
+            if( today <= endIdx ) {
+               t0 = wtBuffer[wtBuffer_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = wtBuffer_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += wtBuffer[j];
+                  t2 += wtBuffer[j + 1];
+                  t3 += wtBuffer[j + 2];
+                  t0 += wtBuffer[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += wtBuffer[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += wtBuffer[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += wtBuffer[j + 2];
+               }
+               for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < wtBuffer_Idx ) {
+                  t0 += wtBuffer[j];
+                  t1 += wtBuffer[j + 1];
+                  t2 += wtBuffer[j + 2];
+                  t3 += wtBuffer[j + 3];
+                  j += 4;
+               }
+               if( j < wtBuffer_Idx ) {
+                  t0 += wtBuffer[j];
+               }
+               if( j + 1 < wtBuffer_Idx ) {
+                  t1 += wtBuffer[j + 1];
+               }
+               if( j + 2 < wtBuffer_Idx ) {
+                  t2 += wtBuffer[j + 2];
+               }
+               for( j = wtBuffer_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sumSignal = t0 + t1 + (t2 + t3);
+               runEndIdx = today + resumInterval - 1;
+            }
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -257140,11 +263951,19 @@ public final class Core {
       double sumD;
       double sumCi;
       double sumSignal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int lookbackTotal;
       int lookbackChannel;
       int lookbackAverage;
       int today;
       int outIdx;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nAp;
       int nDev;
       int nCi;
@@ -257316,34 +264135,124 @@ public final class Core {
       outWT1[0] = wt1;
       outWT2[0] = sumSignal / (double)optInSignalPeriod;
       outIdx = 1;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-      while( today <= endIdx ) {
-         ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
-         esa = Math.fma(beta1, esa, k1 * ap);
-         num = ap - esa;
-         if( ap == prevAp && esa == prevEsa ) {
-            num = 0.0;
+      if( optInSignalPeriod == 1 ) {
+         while( today <= endIdx ) {
+            ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+            esa = Math.fma(beta1, esa, k1 * ap);
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa ) {
+               num = 0.0;
+            }
+            dev = Math.abs(num);
+            d = Math.fma(beta1, d, k1 * dev);
+            scaledDev = 0.015 * d;
+            if( scaledDev > 0.0 ) {
+               ci = num / scaledDev;
+            } else {
+               ci = 0.0;
+            }
+            wt1 = Math.fma(beta2, wt1, k2 * ci);
+            outWT1[outIdx] = wt1;
+            outWT2[outIdx] = wt1;
+            outIdx = outIdx + 1;
+            prevAp = ap;
+            prevEsa = esa;
+            today = today + 1;
          }
-         dev = Math.abs(num);
-         d = Math.fma(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
-         if( scaledDev > 0.0 ) {
-            ci = num / scaledDev;
-         } else {
-            ci = 0.0;
+      } else {
+         resumInterval = 4096;
+         while( resumInterval < 32 * optInSignalPeriod ) {
+            resumInterval <<= 1;
          }
-         wt1 = Math.fma(beta2, wt1, k2 * ci);
-         wtBuffer[wtBuffer_Idx] = wt1;
-         sumSignal = sumSignal + wt1;
-         outWT1[outIdx] = wt1;
-         outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         wtBuffer_Idx++;
-         if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
-         sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-         prevAp = ap;
-         prevEsa = esa;
-         today = today + 1;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( today <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( today <= runEndIdx ) {
+               ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+               esa = Math.fma(beta1, esa, k1 * ap);
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.abs(num);
+               d = Math.fma(beta1, d, k1 * dev);
+               scaledDev = 0.015 * d;
+               if( scaledDev > 0.0 ) {
+                  ci = num / scaledDev;
+               } else {
+                  ci = 0.0;
+               }
+               wt1 = Math.fma(beta2, wt1, k2 * ci);
+               sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+               wtBuffer[wtBuffer_Idx] = wt1;
+               outWT1[outIdx] = wt1;
+               outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+               outIdx = outIdx + 1;
+               wtBuffer_Idx++;
+               if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+               prevAp = ap;
+               prevEsa = esa;
+               today = today + 1;
+            }
+            if( today <= endIdx ) {
+               t0 = wtBuffer[wtBuffer_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = wtBuffer_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += wtBuffer[j];
+                  t2 += wtBuffer[j + 1];
+                  t3 += wtBuffer[j + 2];
+                  t0 += wtBuffer[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += wtBuffer[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += wtBuffer[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += wtBuffer[j + 2];
+               }
+               for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < wtBuffer_Idx ) {
+                  t0 += wtBuffer[j];
+                  t1 += wtBuffer[j + 1];
+                  t2 += wtBuffer[j + 2];
+                  t3 += wtBuffer[j + 3];
+                  j += 4;
+               }
+               if( j < wtBuffer_Idx ) {
+                  t0 += wtBuffer[j];
+               }
+               if( j + 1 < wtBuffer_Idx ) {
+                  t1 += wtBuffer[j + 1];
+               }
+               if( j + 2 < wtBuffer_Idx ) {
+                  t2 += wtBuffer[j + 2];
+               }
+               for( j = wtBuffer_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sumSignal = t0 + t1 + (t2 + t3);
+               runEndIdx = today + resumInterval - 1;
+            }
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -257536,6 +264445,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using wavetrend_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live WAVETREND stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#wavetrend} over the same series.
@@ -257567,11 +264478,16 @@ public final class Core {
       private double sumSignal;
       private int wtBuffer_Idx;
       private int maxIdx_wtBuffer;
+      private int resumIntervalMask;
+      private int advancedCount;
       private double[] cb_wtBuffer;
       private double cur_outWT1;
       private double cur_outWT2;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private WavetrendStream( Core core ) { this.core = core; }
 
@@ -257607,6 +264523,9 @@ public final class Core {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("WAVETREND advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private WavetrendStream( WavetrendStream other ) {
@@ -257626,9 +264545,12 @@ public final class Core {
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.cb_wtBuffer = other.cb_wtBuffer.clone();
          this.cur_outWT1 = other.cur_outWT1;
          this.cur_outWT2 = other.cur_outWT2;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -257652,6 +264574,28 @@ public final class Core {
        * start a new one.
        */
       public void update( double inHigh, double inLow, double inClose, WavetrendOut out ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
+            requireArgument("WAVETREND update", "out", out);
+            core.wavetrendStepImpl(this, inHigh, inLow, inClose);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow, inClose, out);
+         }
+         out.wT1 = this.cur_outWT1;
+         out.wT2 = this.cur_outWT2;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.sumSignal = wavetrendRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow, double inClose, WavetrendOut out ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("WAVETREND update", RetCode.OUT_OF_RANGE_END_INDEX);
          requireArgument("WAVETREND update", "out", out);
@@ -257659,8 +264603,7 @@ public final class Core {
             throw nonFiniteBar("WAVETREND update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          core.wavetrendStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
-         out.wT1 = this.cur_outWT1;
-         out.wT2 = this.cur_outWT2;
+         runEvents();
       }
 
       /**
@@ -257681,6 +264624,7 @@ public final class Core {
          double ci;
          double num;
          double scaledDev;
+         double sum;
          double cur_outWT1;
          double cur_outWT2;
          double d = sp.d;
@@ -257702,9 +264646,9 @@ public final class Core {
             ci = 0.0;
          }
          wt1 = Math.fma(sp.beta2, wt1, sp.k2 * ci);
-         sumSignal = sumSignal + wt1;
+         sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
          cur_outWT1 = wt1;
-         cur_outWT2 = sumSignal / (double)sp.optInSignalPeriod;
+         cur_outWT2 = (sp.optInSignalPeriod == 1) ? wt1 : sum / (double)sp.optInSignalPeriod;
          out.wT1 = cur_outWT1;
          out.wT2 = cur_outWT2;
       }
@@ -257759,6 +264703,69 @@ public final class Core {
       /** Simple average of the oscillator line. */
       public double wT2;
    }
+   private static double wavetrendRefresh( WavetrendStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_wtBuffer[sp.wtBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.wtBuffer_Idx + 1;
+      while( j + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_wtBuffer[j];
+         t2 += sp.cb_wtBuffer[j + 1];
+         t3 += sp.cb_wtBuffer[j + 2];
+         t0 += sp.cb_wtBuffer[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSignalPeriod ) {
+         t1 += sp.cb_wtBuffer[j];
+      }
+      if( j + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_wtBuffer[j + 1];
+      }
+      if( j + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_wtBuffer[j + 2];
+      }
+      for( j = (sp.optInSignalPeriod - sp.wtBuffer_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.wtBuffer_Idx ) {
+         t0 += sp.cb_wtBuffer[j];
+         t1 += sp.cb_wtBuffer[j + 1];
+         t2 += sp.cb_wtBuffer[j + 2];
+         t3 += sp.cb_wtBuffer[j + 3];
+         j += 4;
+      }
+      if( j < sp.wtBuffer_Idx ) {
+         t0 += sp.cb_wtBuffer[j];
+      }
+      if( j + 1 < sp.wtBuffer_Idx ) {
+         t1 += sp.cb_wtBuffer[j + 1];
+      }
+      if( j + 2 < sp.wtBuffer_Idx ) {
+         t2 += sp.cb_wtBuffer[j + 2];
+      }
+      for( j = sp.wtBuffer_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
       double ap;
@@ -257766,6 +264773,7 @@ public final class Core {
       double ci;
       double num;
       double scaledDev;
+      double sum;
       ap = (inHigh + inLow + inClose) / 3.0;
       sp.esa = Math.fma(sp.beta1, sp.esa, sp.k1 * ap);
       num = ap - sp.esa;
@@ -257781,15 +264789,15 @@ public final class Core {
          ci = 0.0;
       }
       sp.wt1 = Math.fma(sp.beta2, sp.wt1, sp.k2 * ci);
+      sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+      sp.sumSignal = sum;
       sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1;
-      sp.sumSignal = sp.sumSignal + sp.wt1;
       sp.cur_outWT1 = sp.wt1;
-      sp.cur_outWT2 = sp.sumSignal / (double)sp.optInSignalPeriod;
+      sp.cur_outWT2 = (sp.optInSignalPeriod == 1) ? sp.wt1 : sum / (double)sp.optInSignalPeriod;
       sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
       if( sp.wtBuffer_Idx > sp.maxIdx_wtBuffer ) {
          sp.wtBuffer_Idx = 0;
       }
-      sp.sumSignal = sp.sumSignal - sp.cb_wtBuffer[sp.wtBuffer_Idx];
       sp.prevAp = ap;
       sp.prevEsa = sp.esa;
    }
@@ -257813,11 +264821,20 @@ public final class Core {
       double sumD;
       double sumCi;
       double sumSignal;
+      double sum = 0;
+      double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int lookbackTotal;
       int lookbackChannel;
       int lookbackAverage;
       int today;
       int outIdx;
+      int j = 0;
+      int resumInterval;
+      int barsUntilResum;
       int nAp;
       int nDev = 0;
       int nCi = 0;
@@ -257852,36 +264869,10 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
-       * typical price's distance from its own exponential average, normalised by
-       * an exponential average of that distance's absolute value and by Lambert's
-       * CCI constant, then smoothed.
-       *
-       *    ap  = (H + L + C)/3
-       *    esa = EMA(ap, n1)
-       *    d   = EMA(|ap - esa|, n1)
-       *    ci  = (ap - esa) / (0.015 * d)
-       *    WT1 = EMA(ci, n2)        WT2 = SMA(WT1, n3)
-       *
-       * The middle stage is an exponential CCI, not TA_CCI: cci.c averages with
-       * an SMA and takes the mean deviation around that window's own SMA, where
-       * this uses two exponential averages.
-       *
-       * Bit-identical to the composed chain on moving data: each stage seeds as
-       * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
-       * never (period-1), or an EMA unstable period breaks it.
-       */
-      /* This ptr will point on a circular buffer of at least
-       * "optInSignalPeriod" element.
-       */
       lookbackTotal = wavetrendLookback(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -257893,12 +264884,6 @@ public final class Core {
       wtBuffer_Idx = 0;
       lookbackChannel = emaLookback(optInChannelPeriod);
       lookbackAverage = emaLookback(optInAveragePeriod);
-      /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-       * level. Each subtraction is exact only from an operand in [0.5,1): at a
-       * period of 2 or less that is k, above it beta. Above it beta stays as the
-       * divide wrote it: a register last written by a subtraction costs each FMA
-       * reading it one more cycle on Intel P-cores.
-       */
       beta1 = (double)(optInChannelPeriod - 1) / (double)(optInChannelPeriod + 1);
       k1 = 1.0 - beta1;
       if( beta1 < 0.5 ) {
@@ -257920,10 +264905,6 @@ public final class Core {
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      /* The first-bar seed does not move with startIdx: esa starts on bar 0,
-       * each later stage on its feeder's value where the default seeds it, and
-       * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
-       */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          today = 0;
          while( today <= startIdx ) {
@@ -257971,12 +264952,8 @@ public final class Core {
          }
       } else {
          today = startIdx - lookbackTotal;
-         /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
-          * completes the signal window, so it leaves the first output in the state.
-          */
          while( today <= startIdx ) {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            /* Stage 1: the exponential average of the typical price. */
             if( nAp < optInChannelPeriod ) {
                sumEsa = sumEsa + ap;
                if( nAp == optInChannelPeriod - 1 ) {
@@ -257985,26 +264962,8 @@ public final class Core {
             } else {
                esa = Math.fma(beta1, esa, k1 * ap);
             }
-            /* Stage 2: the exponential average of the absolute distance, over what
-             * stage 1 publishes. The counter is compared before it is subtracted,
-             * never after: the Rust backend renders these as usize.
-             */
             if( nAp >= lookbackChannel ) {
                nDev = nAp - lookbackChannel;
-               /* GUARD 1, the fixpoint test. With a constant input the exponential
-                * step stops moving once k*|ap - esa| falls under half an ulp, and
-                * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
-                * frozen residue is a real non-zero distance, so the naive form
-                * divides it by its own exponential average and walks to
-                * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
-                * but rounding. When the pair has not moved, the average has reached
-                * its fixpoint and the distance is exactly that residue, so the
-                * numerator is taken as zero. The test is exact, so it is
-                * independent of scale and period.
-                *
-                * Only once prevEsa is an average: on the bar that seeds esa it is
-                * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
-                */
                num = ap - esa;
                if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
                   num = 0.0;
@@ -258018,15 +264977,8 @@ public final class Core {
                } else {
                   d = Math.fma(beta1, d, k1 * dev);
                }
-               /* Stage 3: the oscillator, then its own smoothing. */
                if( nDev >= lookbackChannel ) {
                   nCi = nDev - lookbackChannel;
-                  /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
-                   * not the deviation: 0.015*d underflows to zero while d is still
-                   * non-zero (#395). A zero divisor is 0/0 -- no distance against no
-                   * average distance -- so the oscillator reads its neutral 0.0
-                   * (#112), as tsi.c does.
-                   */
                   scaledDev = 0.015 * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
@@ -258055,13 +265007,9 @@ public final class Core {
             today = today + 1;
          }
       }
-      /* The first output. The warm-up's last pass stored this bar's WT1 into the
-       * ring and added it to the running sum, so the average is ready here.
-       */
       outWT1[0 * outStride] = wt1;
       outWT2[0 * outStride] = sumSignal / (double)optInSignalPeriod;
       outIdx = 1;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
       /* Stable zone. One bar past the first output every stage is past its seed,
        * at every reachable parameter triple: the shortest case, 2/1/1, arrives
        * with the deviation average and the oscillator smoothing both one bar
@@ -258069,7 +265017,69 @@ public final class Core {
        * stores always run -- which is what keeps the managed backends' peek
        * frames from carrying a seeded output local.
        */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      barsUntilResum = resumInterval;
       while( today <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = wtBuffer[wtBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = wtBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += wtBuffer[j];
+               t2 += wtBuffer[j + 1];
+               t3 += wtBuffer[j + 2];
+               t0 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += wtBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += wtBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += wtBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < wtBuffer_Idx ) {
+               t0 += wtBuffer[j];
+               t1 += wtBuffer[j + 1];
+               t2 += wtBuffer[j + 2];
+               t3 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < wtBuffer_Idx ) {
+               t0 += wtBuffer[j];
+            }
+            if( j + 1 < wtBuffer_Idx ) {
+               t1 += wtBuffer[j + 1];
+            }
+            if( j + 2 < wtBuffer_Idx ) {
+               t2 += wtBuffer[j + 2];
+            }
+            for( j = wtBuffer_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+         }
          ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
          esa = Math.fma(beta1, esa, k1 * ap);
          num = ap - esa;
@@ -258085,14 +265095,14 @@ public final class Core {
             ci = 0.0;
          }
          wt1 = Math.fma(beta2, wt1, k2 * ci);
+         sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+         sumSignal = sum;
          wtBuffer[wtBuffer_Idx] = wt1;
-         sumSignal = sumSignal + wt1;
          outWT1[outIdx * outStride] = wt1;
-         outWT2[outIdx * outStride] = sumSignal / (double)optInSignalPeriod;
+         outWT2[outIdx * outStride] = (optInSignalPeriod == 1) ? wt1 : sum / (double)optInSignalPeriod;
          outIdx = outIdx + 1;
          wtBuffer_Idx++;
          if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
-         sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
          prevAp = ap;
          prevEsa = esa;
          today = today + 1;
@@ -258119,6 +265129,8 @@ public final class Core {
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement.value - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement.value - 1) * outStride];
@@ -258132,6 +265144,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -258151,6 +265164,7 @@ public final class Core {
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

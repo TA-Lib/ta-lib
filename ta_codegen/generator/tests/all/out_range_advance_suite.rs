@@ -216,6 +216,67 @@ fn assert_ceiling_is_answered_first(what: &str, lang: &str, body: &str) {
     );
 }
 
+/// The cold event body a periodic `Update` leaves for, once its first test,
+/// the handle check aside, is the event count. Java's hot path folds the finite
+/// test into that one condition, so its accepted bar must sit behind it.
+fn periodic_event(name: &str, lang: &str, upper: &str, src: &str, hot: &str) -> Option<String> {
+    let first = hot
+        .trim_start_matches(['{', '\n'])
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && *l != "if( !stream ) return TA_BAD_PARAM;")?;
+    if !first.contains("nextEvent") && !first.contains("next_event") {
+        assert!(!hot.contains("nextEvent") && !hot.contains("next_event"), "{name}/{lang}: the event count is not tested first:\n{hot}");
+        return None;
+    }
+    if lang == "java" {
+        assert!(
+            first.contains("&& Double.isFinite("),
+            "{name}/java: the hot step is not behind the finite test:\n{hot}"
+        );
+    }
+    let sig: Box<dyn Fn(&str) -> bool> = match lang {
+        "c" => {
+            let c = format!("TA_RetCode TA_{upper}_UpdateEvent( ");
+            Box::new(move |l: &str| l.starts_with("static TA_COLD ") && l.contains(&c))
+        }
+        "rust" => Box::new(|l: &str| l.starts_with("fn update_event(")),
+        "java" => Box::new(|l: &str| l.starts_with("private void updateEvent(")),
+        "csharp" => Box::new(|l: &str| l.starts_with("private ") && l.contains(" UpdateEvent( ")),
+        "ts" => Box::new(|l: &str| l.starts_with("function ") && l.contains("UpdateEvent(sp: ")),
+        "go" => {
+            let go = format!("func (sp *{upper}Stream) updateEvent(");
+            Box::new(move |l: &str| l.starts_with(&go))
+        }
+        other => panic!("unknown backend {other}"),
+    };
+    Some(body_of(src, sig))
+}
+
+/// [`assert_ceiling_is_answered_first`] for an event body, which takes the
+/// handle as `sp` and has no presence check of its own.
+fn assert_event_answers_ceiling_first(what: &str, lang: &str, body: &str) {
+    match lang {
+        "c" => assert!(
+            body.starts_with(concat!(
+                "{\n   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )\n",
+                "      return TA_OUT_OF_RANGE_END_INDEX;\n"
+            )),
+            "{what}: rule rU4 is not answered first:\n{body}"
+        ),
+        "ts" => assert_ceiling_is_answered_first(what, lang, &body.replace("sp.", "this.")),
+        "rust" => {
+            let head: Vec<&str> = body.trim_start_matches(['{', '\n']).lines().map(str::trim).take(2).collect();
+            assert_eq!(head[0], ceiling_needle(lang), "{what}: rule rU4 is not the first thing answered:\n{body}");
+            assert!(
+                head[1].starts_with("return (") && head[1].ends_with(", RetCode::OutOfRangeEndIndex);"),
+                "{what}: rule rU4 does not answer TA_OUT_OF_RANGE_END_INDEX:\n{body}"
+            );
+        }
+        _ => assert_ceiling_is_answered_first(what, lang, body),
+    }
+}
+
 /// The full non-finite test, as that backend spells it — every bar input, joined
 /// exactly as the emitter joins them, so an anchor here cannot drift off a
 /// renamed or re-ordered condition and start matching nothing.
@@ -379,14 +440,23 @@ fn only_an_accepted_bar_advances_the_range() {
             let s = section(&name, lang);
             let (advance, reject) = spellings(lang);
 
-            let upd = entry_body(&s, lang, &upper, "update");
+            let hot = entry_body(&s, lang, &upper, "update");
+            // A periodic event's `Update` tests one count first and leaves for
+            // the event, which then answers every rule below.
+            let event = periodic_event(&name, lang, &upper, &s, &hot);
+            let upd = event.clone().unwrap_or_else(|| hot.clone());
             let scalar = finite_test(lang, &bars);
+            if event.is_some() && lang != "java" {
+                no_advance_on_any_reject(&format!("{name}/{lang} Update"), &hot, &scalar, advance, reject);
+            }
+            // Rust's event hands back its code beside the value.
+            let ev_reject = if event.is_some() && lang == "rust" { "RetCode::BadParam);" } else { reject };
             updates += no_advance_on_any_reject(
                 &format!("{name}/{lang} Update"),
                 &upd,
                 &scalar,
                 advance,
-                reject,
+                ev_reject,
             );
             // The accepted bar IS still counted, so deleting the advance
             // outright fails here rather than passing the check above.
@@ -427,6 +497,11 @@ fn only_an_accepted_bar_advances_the_range() {
             // Rule rU4, on the two entry points that count a bar. `Peek` is
             // exempt and must stay so.
             for (verb, body) in [("Update", &upd), ("Advance", &adv)] {
+                if event.is_some() && verb == "Update" {
+                    assert_event_answers_ceiling_first(&format!("{name}/{lang} UpdateEvent"), lang, body);
+                    ceilings += 1;
+                    continue;
+                }
                 assert_ceiling_is_answered_first(
                     &format!("{name}/{lang} {verb}"),
                     lang,

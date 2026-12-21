@@ -10,6 +10,9 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (#472).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -190,6 +193,23 @@
       double rcma2;
       double rcma3;
       double rcma4;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int next1;
+      int next2;
+      int next3;
+      int next4;
+      int sigNext;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -260,12 +280,13 @@
          return RetCode.BAD_PARAM ;
       }
       /* Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-       * its consumer needs: keep every running sum's add/subtract order and the
-       * left-to-right weighted sum, or the composite differential stops being
-       * exact. Each ring holds its stage's last SMA-period values, so the only
-       * inputs read are the current bar and each leg's lagged denominator,
-       * both at or after the slot the outputs write: outKST or outKSTSignal
-       * may alias inReal.
+       * its consumer needs: keep sma.c's running-sum order in every sum, its
+       * copy at period 1, and the left-to-right weighted sum, or the composite
+       * differential stops being exact. The slot each sum's first step reads
+       * holds 0.0, so that step is the exact add that ends sma.c's seed. Each
+       * ring holds its stage's last SMA-period values, so the only inputs read
+       * are the current bar and each leg's lagged denominator, both at or after
+       * the slot the outputs write: outKST or outKSTSignal may alias inReal.
        */
       lookbackTotal = kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
       if( startIdx < lookbackTotal ) {
@@ -314,6 +335,7 @@
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
          inIdx += 1;
       }
+      ring1[ring1_Idx] = 0.0;
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
       while( inIdx < sigStart ) {
@@ -326,6 +348,7 @@
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
          inIdx += 1;
       }
+      ring2[ring2_Idx] = 0.0;
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
       while( inIdx < sigStart ) {
@@ -338,6 +361,7 @@
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
          inIdx += 1;
       }
+      ring3[ring3_Idx] = 0.0;
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
       while( inIdx < sigStart ) {
@@ -350,100 +374,1003 @@
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      ring4[ring4_Idx] = 0.0;
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      next1 = sigStart + interval1;
+      next2 = sigStart + interval2;
+      next3 = sigStart + interval3;
+      next4 = sigStart + interval4;
+      sigNext = startIdx + sigInterval;
+      /* Each sum re-sums as sma.c does, counting from its own first output:
+       * the legs' from sigStart, the signal's from startIdx.
+       */
       inIdx = sigStart;
       while( inIdx < startIdx ) {
-         prior = inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         inIdx += 1;
+         runEndIdx = startIdx - 1;
+         if( next1 <= runEndIdx ) {
+            runEndIdx = next1 - 1;
+         }
+         if( next2 <= runEndIdx ) {
+            runEndIdx = next2 - 1;
+         }
+         if( next3 <= runEndIdx ) {
+            runEndIdx = next3 - 1;
+         }
+         if( next4 <= runEndIdx ) {
+            runEndIdx = next4 - 1;
+         }
+         while( inIdx <= runEndIdx ) {
+            prior = inReal[den1];
+            den1 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total1 += roc - ring1[ring1_Idx];
+            rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+            ring1[ring1_Idx] = roc;
+            ring1_Idx++;
+            if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+            prior = inReal[den2];
+            den2 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total2 += roc - ring2[ring2_Idx];
+            rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+            ring2[ring2_Idx] = roc;
+            ring2_Idx++;
+            if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+            prior = inReal[den3];
+            den3 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total3 += roc - ring3[ring3_Idx];
+            rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+            ring3[ring3_Idx] = roc;
+            ring3_Idx++;
+            if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+            prior = inReal[den4];
+            den4 += 1;
+            roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total4 += roc - ring4[ring4_Idx];
+            rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+            ring4[ring4_Idx] = roc;
+            ring4_Idx++;
+            if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+            kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+            sigTotal += kst;
+            sigRing[sigRing_Idx] = kst;
+            sigRing_Idx++;
+            if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+            inIdx += 1;
+         }
+         if( inIdx <= endIdx && inIdx == next1 ) {
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+            next1 += interval1;
+         }
+         if( inIdx <= endIdx && inIdx == next2 ) {
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+            next2 += interval2;
+         }
+         if( inIdx <= endIdx && inIdx == next3 ) {
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+            next3 += interval3;
+         }
+         if( inIdx <= endIdx && inIdx == next4 ) {
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+            next4 += interval4;
+         }
       }
+      sigRing[sigRing_Idx] = 0.0;
       outIdx = 0;
-      while( inIdx <= endIdx ) {
-         prior = inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
-         outKST[outIdx] = kst;
-         outKSTSignal[outIdx] = sig;
-         outIdx += 1;
-         inIdx += 1;
+      if( optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 ) {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
+      } else {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -487,6 +1414,23 @@
       double rcma2;
       double rcma3;
       double rcma4;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int next1;
+      int next2;
+      int next3;
+      int next4;
+      int sigNext;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -603,6 +1547,7 @@
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
          inIdx += 1;
       }
+      ring1[ring1_Idx] = 0.0;
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
       while( inIdx < sigStart ) {
@@ -615,6 +1560,7 @@
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
          inIdx += 1;
       }
+      ring2[ring2_Idx] = 0.0;
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
       while( inIdx < sigStart ) {
@@ -627,6 +1573,7 @@
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
          inIdx += 1;
       }
+      ring3[ring3_Idx] = 0.0;
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
       while( inIdx < sigStart ) {
@@ -639,100 +1586,1000 @@
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      ring4[ring4_Idx] = 0.0;
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      next1 = sigStart + interval1;
+      next2 = sigStart + interval2;
+      next3 = sigStart + interval3;
+      next4 = sigStart + interval4;
+      sigNext = startIdx + sigInterval;
       inIdx = sigStart;
       while( inIdx < startIdx ) {
-         prior = (double)inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = (double)inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = (double)inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = (double)inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         inIdx += 1;
+         runEndIdx = startIdx - 1;
+         if( next1 <= runEndIdx ) {
+            runEndIdx = next1 - 1;
+         }
+         if( next2 <= runEndIdx ) {
+            runEndIdx = next2 - 1;
+         }
+         if( next3 <= runEndIdx ) {
+            runEndIdx = next3 - 1;
+         }
+         if( next4 <= runEndIdx ) {
+            runEndIdx = next4 - 1;
+         }
+         while( inIdx <= runEndIdx ) {
+            prior = (double)inReal[den1];
+            den1 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total1 += roc - ring1[ring1_Idx];
+            rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+            ring1[ring1_Idx] = roc;
+            ring1_Idx++;
+            if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+            prior = (double)inReal[den2];
+            den2 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total2 += roc - ring2[ring2_Idx];
+            rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+            ring2[ring2_Idx] = roc;
+            ring2_Idx++;
+            if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+            prior = (double)inReal[den3];
+            den3 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total3 += roc - ring3[ring3_Idx];
+            rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+            ring3[ring3_Idx] = roc;
+            ring3_Idx++;
+            if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+            prior = (double)inReal[den4];
+            den4 += 1;
+            roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+            total4 += roc - ring4[ring4_Idx];
+            rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+            ring4[ring4_Idx] = roc;
+            ring4_Idx++;
+            if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+            kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+            sigTotal += kst;
+            sigRing[sigRing_Idx] = kst;
+            sigRing_Idx++;
+            if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+            inIdx += 1;
+         }
+         if( inIdx <= endIdx && inIdx == next1 ) {
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+            next1 += interval1;
+         }
+         if( inIdx <= endIdx && inIdx == next2 ) {
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+            next2 += interval2;
+         }
+         if( inIdx <= endIdx && inIdx == next3 ) {
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+            next3 += interval3;
+         }
+         if( inIdx <= endIdx && inIdx == next4 ) {
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+            next4 += interval4;
+         }
       }
+      sigRing[sigRing_Idx] = 0.0;
       outIdx = 0;
-      while( inIdx <= endIdx ) {
-         prior = (double)inReal[den1];
-         den1 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
-         ring1[ring1_Idx] = roc;
-         ring1_Idx++;
-         if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
-         prior = (double)inReal[den2];
-         den2 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
-         ring2[ring2_Idx] = roc;
-         ring2_Idx++;
-         if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
-         prior = (double)inReal[den3];
-         den3 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
-         ring3[ring3_Idx] = roc;
-         ring3_Idx++;
-         if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
-         prior = (double)inReal[den4];
-         den4 += 1;
-         roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
-         ring4[ring4_Idx] = roc;
-         ring4_Idx++;
-         if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
-         kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
-         sigRing[sigRing_Idx] = kst;
-         sigRing_Idx++;
-         if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
-         outKST[outIdx] = kst;
-         outKSTSignal[outIdx] = sig;
-         outIdx += 1;
-         inIdx += 1;
+      if( optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 ) {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = (double)inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = (optInSMA1Period == 1) ? roc : total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = (double)inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = (optInSMA2Period == 1) ? roc : total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = (double)inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = (optInSMA3Period == 1) ? roc : total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = (double)inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = (optInSMA4Period == 1) ? roc : total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
+      } else {
+         while( inIdx <= endIdx ) {
+            runEndIdx = endIdx;
+            if( next1 <= runEndIdx ) {
+               runEndIdx = next1 - 1;
+            }
+            if( next2 <= runEndIdx ) {
+               runEndIdx = next2 - 1;
+            }
+            if( next3 <= runEndIdx ) {
+               runEndIdx = next3 - 1;
+            }
+            if( next4 <= runEndIdx ) {
+               runEndIdx = next4 - 1;
+            }
+            if( sigNext <= runEndIdx ) {
+               runEndIdx = sigNext - 1;
+            }
+            while( inIdx <= runEndIdx ) {
+               prior = (double)inReal[den1];
+               den1 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total1 += roc - ring1[ring1_Idx];
+               rcma1 = total1 / (double)optInSMA1Period;
+               ring1[ring1_Idx] = roc;
+               ring1_Idx++;
+               if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
+               prior = (double)inReal[den2];
+               den2 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total2 += roc - ring2[ring2_Idx];
+               rcma2 = total2 / (double)optInSMA2Period;
+               ring2[ring2_Idx] = roc;
+               ring2_Idx++;
+               if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
+               prior = (double)inReal[den3];
+               den3 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total3 += roc - ring3[ring3_Idx];
+               rcma3 = total3 / (double)optInSMA3Period;
+               ring3[ring3_Idx] = roc;
+               ring3_Idx++;
+               if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
+               prior = (double)inReal[den4];
+               den4 += 1;
+               roc = (prior != 0.0) ? ((double)inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
+               total4 += roc - ring4[ring4_Idx];
+               rcma4 = total4 / (double)optInSMA4Period;
+               ring4[ring4_Idx] = roc;
+               ring4_Idx++;
+               if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
+               kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+               sigTotal += kst - sigRing[sigRing_Idx];
+               sig = sigTotal / (double)optInSignalPeriod;
+               sigRing[sigRing_Idx] = kst;
+               sigRing_Idx++;
+               if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+               outKST[outIdx] = kst;
+               outKSTSignal[outIdx] = sig;
+               outIdx += 1;
+               inIdx += 1;
+            }
+            if( inIdx <= endIdx && inIdx == next1 ) {
+               t0 = ring1[ring1_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring1_Idx + 1;
+               while( j + 3 < optInSMA1Period ) {
+                  t1 += ring1[j];
+                  t2 += ring1[j + 1];
+                  t3 += ring1[j + 2];
+                  t0 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA1Period ) {
+                  t1 += ring1[j];
+               }
+               if( j + 1 < optInSMA1Period ) {
+                  t2 += ring1[j + 1];
+               }
+               if( j + 2 < optInSMA1Period ) {
+                  t3 += ring1[j + 2];
+               }
+               for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring1_Idx ) {
+                  t0 += ring1[j];
+                  t1 += ring1[j + 1];
+                  t2 += ring1[j + 2];
+                  t3 += ring1[j + 3];
+                  j += 4;
+               }
+               if( j < ring1_Idx ) {
+                  t0 += ring1[j];
+               }
+               if( j + 1 < ring1_Idx ) {
+                  t1 += ring1[j + 1];
+               }
+               if( j + 2 < ring1_Idx ) {
+                  t2 += ring1[j + 2];
+               }
+               for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total1 = t0 + t1 + (t2 + t3);
+               next1 += interval1;
+            }
+            if( inIdx <= endIdx && inIdx == next2 ) {
+               t0 = ring2[ring2_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring2_Idx + 1;
+               while( j + 3 < optInSMA2Period ) {
+                  t1 += ring2[j];
+                  t2 += ring2[j + 1];
+                  t3 += ring2[j + 2];
+                  t0 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA2Period ) {
+                  t1 += ring2[j];
+               }
+               if( j + 1 < optInSMA2Period ) {
+                  t2 += ring2[j + 1];
+               }
+               if( j + 2 < optInSMA2Period ) {
+                  t3 += ring2[j + 2];
+               }
+               for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring2_Idx ) {
+                  t0 += ring2[j];
+                  t1 += ring2[j + 1];
+                  t2 += ring2[j + 2];
+                  t3 += ring2[j + 3];
+                  j += 4;
+               }
+               if( j < ring2_Idx ) {
+                  t0 += ring2[j];
+               }
+               if( j + 1 < ring2_Idx ) {
+                  t1 += ring2[j + 1];
+               }
+               if( j + 2 < ring2_Idx ) {
+                  t2 += ring2[j + 2];
+               }
+               for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total2 = t0 + t1 + (t2 + t3);
+               next2 += interval2;
+            }
+            if( inIdx <= endIdx && inIdx == next3 ) {
+               t0 = ring3[ring3_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring3_Idx + 1;
+               while( j + 3 < optInSMA3Period ) {
+                  t1 += ring3[j];
+                  t2 += ring3[j + 1];
+                  t3 += ring3[j + 2];
+                  t0 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA3Period ) {
+                  t1 += ring3[j];
+               }
+               if( j + 1 < optInSMA3Period ) {
+                  t2 += ring3[j + 1];
+               }
+               if( j + 2 < optInSMA3Period ) {
+                  t3 += ring3[j + 2];
+               }
+               for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring3_Idx ) {
+                  t0 += ring3[j];
+                  t1 += ring3[j + 1];
+                  t2 += ring3[j + 2];
+                  t3 += ring3[j + 3];
+                  j += 4;
+               }
+               if( j < ring3_Idx ) {
+                  t0 += ring3[j];
+               }
+               if( j + 1 < ring3_Idx ) {
+                  t1 += ring3[j + 1];
+               }
+               if( j + 2 < ring3_Idx ) {
+                  t2 += ring3[j + 2];
+               }
+               for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total3 = t0 + t1 + (t2 + t3);
+               next3 += interval3;
+            }
+            if( inIdx <= endIdx && inIdx == next4 ) {
+               t0 = ring4[ring4_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = ring4_Idx + 1;
+               while( j + 3 < optInSMA4Period ) {
+                  t1 += ring4[j];
+                  t2 += ring4[j + 1];
+                  t3 += ring4[j + 2];
+                  t0 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < optInSMA4Period ) {
+                  t1 += ring4[j];
+               }
+               if( j + 1 < optInSMA4Period ) {
+                  t2 += ring4[j + 1];
+               }
+               if( j + 2 < optInSMA4Period ) {
+                  t3 += ring4[j + 2];
+               }
+               for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < ring4_Idx ) {
+                  t0 += ring4[j];
+                  t1 += ring4[j + 1];
+                  t2 += ring4[j + 2];
+                  t3 += ring4[j + 3];
+                  j += 4;
+               }
+               if( j < ring4_Idx ) {
+                  t0 += ring4[j];
+               }
+               if( j + 1 < ring4_Idx ) {
+                  t1 += ring4[j + 1];
+               }
+               if( j + 2 < ring4_Idx ) {
+                  t2 += ring4[j + 2];
+               }
+               for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               total4 = t0 + t1 + (t2 + t3);
+               next4 += interval4;
+            }
+            if( inIdx <= endIdx && inIdx == sigNext ) {
+               t0 = sigRing[sigRing_Idx];
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = sigRing_Idx + 1;
+               while( j + 3 < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+                  t2 += sigRing[j + 1];
+                  t3 += sigRing[j + 2];
+                  t0 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < optInSignalPeriod ) {
+                  t1 += sigRing[j];
+               }
+               if( j + 1 < optInSignalPeriod ) {
+                  t2 += sigRing[j + 1];
+               }
+               if( j + 2 < optInSignalPeriod ) {
+                  t3 += sigRing[j + 2];
+               }
+               for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               j = 0;
+               while( j + 3 < sigRing_Idx ) {
+                  t0 += sigRing[j];
+                  t1 += sigRing[j + 1];
+                  t2 += sigRing[j + 2];
+                  t3 += sigRing[j + 3];
+                  j += 4;
+               }
+               if( j < sigRing_Idx ) {
+                  t0 += sigRing[j];
+               }
+               if( j + 1 < sigRing_Idx ) {
+                  t1 += sigRing[j + 1];
+               }
+               if( j + 2 < sigRing_Idx ) {
+                  t2 += sigRing[j + 2];
+               }
+               for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               sigTotal = t0 + t1 + (t2 + t3);
+               sigNext += sigInterval;
+            }
+         }
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -957,6 +2804,8 @@
    }
 /**** Streaming API *****/
 
+/* Using kst_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live KST stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#kst} over the same series.
@@ -997,6 +2846,16 @@
       private int maxIdx_ring3;
       private int maxIdx_ring4;
       private int maxIdx_sigRing;
+      private int interval1Mask;
+      private int barsUntil1Residue;
+      private int interval2Mask;
+      private int barsUntil2Residue;
+      private int interval3Mask;
+      private int barsUntil3Residue;
+      private int interval4Mask;
+      private int barsUntil4Residue;
+      private int sigIntervalMask;
+      private int advancedCount;
       private int ringPos_den1;
       private int ringCap_den1;
       private double[] ring_den1_inReal;
@@ -1018,6 +2877,9 @@
       private double cur_outKSTSignal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private KstStream( Core core ) { this.core = core; }
 
@@ -1053,6 +2915,9 @@
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("KST advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private KstStream( KstStream other ) {
@@ -1081,6 +2946,16 @@
          this.maxIdx_ring3 = other.maxIdx_ring3;
          this.maxIdx_ring4 = other.maxIdx_ring4;
          this.maxIdx_sigRing = other.maxIdx_sigRing;
+         this.interval1Mask = other.interval1Mask;
+         this.barsUntil1Residue = other.barsUntil1Residue;
+         this.interval2Mask = other.interval2Mask;
+         this.barsUntil2Residue = other.barsUntil2Residue;
+         this.interval3Mask = other.interval3Mask;
+         this.barsUntil3Residue = other.barsUntil3Residue;
+         this.interval4Mask = other.interval4Mask;
+         this.barsUntil4Residue = other.barsUntil4Residue;
+         this.sigIntervalMask = other.sigIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_den1 = other.ringPos_den1;
          this.ringCap_den1 = other.ringCap_den1;
          this.ring_den1_inReal = other.ring_den1_inReal.clone();
@@ -1100,6 +2975,7 @@
          this.cb_sigRing = other.cb_sigRing.clone();
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -1123,6 +2999,48 @@
        * start a new one.
        */
       public void update( double inReal, KstOut out ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            requireArgument("KST update", "out", out);
+            core.kstStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal, out);
+         }
+         out.kst = this.cur_outKST;
+         out.kstSignal = this.cur_outKSTSignal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval1Mask) == this.barsUntil1Residue )
+            this.total1 = kstRefresh(this);
+         int next = this.outRangeCount + ((this.barsUntil1Residue + this.advancedCount - this.outRangeCount - 1) & this.interval1Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval2Mask) == this.barsUntil2Residue )
+            this.total2 = kstRefresh2(this);
+         next = this.outRangeCount + ((this.barsUntil2Residue + this.advancedCount - this.outRangeCount - 1) & this.interval2Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval3Mask) == this.barsUntil3Residue )
+            this.total3 = kstRefresh3(this);
+         next = this.outRangeCount + ((this.barsUntil3Residue + this.advancedCount - this.outRangeCount - 1) & this.interval3Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.interval4Mask) == this.barsUntil4Residue )
+            this.total4 = kstRefresh4(this);
+         next = this.outRangeCount + ((this.barsUntil4Residue + this.advancedCount - this.outRangeCount - 1) & this.interval4Mask);
+         if( next < nextEvent )
+            nextEvent = next;
+         if( ((this.outRangeCount - this.advancedCount) & this.sigIntervalMask) == 0 )
+            this.sigTotal = kstRefresh5(this);
+         next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.sigIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal, KstOut out ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("KST update", RetCode.OUT_OF_RANGE_END_INDEX);
          requireArgument("KST update", "out", out);
@@ -1130,8 +3048,7 @@
             throw nonFiniteBar("KST update", "inReal");
          core.kstStepImpl(this, inReal);
          this.outRangeCount++;
-         out.kst = this.cur_outKST;
-         out.kstSignal = this.cur_outKSTSignal;
+         runEvents();
       }
 
       /**
@@ -1151,6 +3068,7 @@
          double roc;
          double kst;
          double sig;
+         double sum;
          double rcma1;
          double rcma2;
          double rcma3;
@@ -1175,16 +3093,6 @@
          double pkVal2 = 0.0;
          int pkSlot3 = -1;
          double pkVal3 = 0.0;
-         int pkSlot4;
-         double pkVal4;
-         int pkSlot5;
-         double pkVal5;
-         int pkSlot6;
-         double pkVal6;
-         int pkSlot7;
-         double pkVal7;
-         int pkSlot8;
-         double pkVal8;
          if( sp.ringCap_den1 == 0 ) {
             pkSlot0 = 0;
             pkVal0 = inReal;
@@ -1203,58 +3111,23 @@
          }
          prior = (sp.ringPos_den1 != pkSlot0) ? sp.ring_den1_inReal[sp.ringPos_den1] : pkVal0;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)sp.optInSMA1Period;
-         pkSlot4 = ring1_Idx;
-         pkVal4 = roc;
-         ring1_Idx = ring1_Idx + 1;
-         if( ring1_Idx > sp.maxIdx_ring1 ) {
-            ring1_Idx = 0;
-         }
-         total1 -= (ring1_Idx != pkSlot4) ? sp.cb_ring1[ring1_Idx] : pkVal4;
+         sum = total1 + (roc - sp.cb_ring1[ring1_Idx]);
+         rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / (double)sp.optInSMA1Period;
          prior = (sp.ringPos_den2 != pkSlot1) ? sp.ring_den2_inReal[sp.ringPos_den2] : pkVal1;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)sp.optInSMA2Period;
-         pkSlot5 = ring2_Idx;
-         pkVal5 = roc;
-         ring2_Idx = ring2_Idx + 1;
-         if( ring2_Idx > sp.maxIdx_ring2 ) {
-            ring2_Idx = 0;
-         }
-         total2 -= (ring2_Idx != pkSlot5) ? sp.cb_ring2[ring2_Idx] : pkVal5;
+         sum = total2 + (roc - sp.cb_ring2[ring2_Idx]);
+         rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / (double)sp.optInSMA2Period;
          prior = (sp.ringPos_den3 != pkSlot2) ? sp.ring_den3_inReal[sp.ringPos_den3] : pkVal2;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)sp.optInSMA3Period;
-         pkSlot6 = ring3_Idx;
-         pkVal6 = roc;
-         ring3_Idx = ring3_Idx + 1;
-         if( ring3_Idx > sp.maxIdx_ring3 ) {
-            ring3_Idx = 0;
-         }
-         total3 -= (ring3_Idx != pkSlot6) ? sp.cb_ring3[ring3_Idx] : pkVal6;
+         sum = total3 + (roc - sp.cb_ring3[ring3_Idx]);
+         rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / (double)sp.optInSMA3Period;
          prior = (sp.ringPos_den4 != pkSlot3) ? sp.ring_den4_inReal[sp.ringPos_den4] : pkVal3;
          roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)sp.optInSMA4Period;
-         pkSlot7 = ring4_Idx;
-         pkVal7 = roc;
-         ring4_Idx = ring4_Idx + 1;
-         if( ring4_Idx > sp.maxIdx_ring4 ) {
-            ring4_Idx = 0;
-         }
-         total4 -= (ring4_Idx != pkSlot7) ? sp.cb_ring4[ring4_Idx] : pkVal7;
+         sum = total4 + (roc - sp.cb_ring4[ring4_Idx]);
+         rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / (double)sp.optInSMA4Period;
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)sp.optInSignalPeriod;
-         pkSlot8 = sigRing_Idx;
-         pkVal8 = kst;
-         sigRing_Idx = sigRing_Idx + 1;
-         if( sigRing_Idx > sp.maxIdx_sigRing ) {
-            sigRing_Idx = 0;
-         }
-         sigTotal -= (sigRing_Idx != pkSlot8) ? sp.cb_sigRing[sigRing_Idx] : pkVal8;
+         sum = sigTotal + (kst - sp.cb_sigRing[sigRing_Idx]);
+         sig = (sp.optInSignalPeriod == 1) ? kst : sum / (double)sp.optInSignalPeriod;
          cur_outKST = kst;
          cur_outKSTSignal = sig;
          out.kst = cur_outKST;
@@ -1311,12 +3184,328 @@
       /** Simple moving average of the line. */
       public double kstSignal;
    }
+   private static double kstRefresh( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring1[sp.ring1_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring1_Idx + 1;
+      while( j + 3 < sp.optInSMA1Period ) {
+         t1 += sp.cb_ring1[j];
+         t2 += sp.cb_ring1[j + 1];
+         t3 += sp.cb_ring1[j + 2];
+         t0 += sp.cb_ring1[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA1Period ) {
+         t1 += sp.cb_ring1[j];
+      }
+      if( j + 1 < sp.optInSMA1Period ) {
+         t2 += sp.cb_ring1[j + 1];
+      }
+      if( j + 2 < sp.optInSMA1Period ) {
+         t3 += sp.cb_ring1[j + 2];
+      }
+      for( j = (sp.optInSMA1Period - sp.ring1_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring1_Idx ) {
+         t0 += sp.cb_ring1[j];
+         t1 += sp.cb_ring1[j + 1];
+         t2 += sp.cb_ring1[j + 2];
+         t3 += sp.cb_ring1[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring1_Idx ) {
+         t0 += sp.cb_ring1[j];
+      }
+      if( j + 1 < sp.ring1_Idx ) {
+         t1 += sp.cb_ring1[j + 1];
+      }
+      if( j + 2 < sp.ring1_Idx ) {
+         t2 += sp.cb_ring1[j + 2];
+      }
+      for( j = sp.ring1_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh2( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring2[sp.ring2_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring2_Idx + 1;
+      while( j + 3 < sp.optInSMA2Period ) {
+         t1 += sp.cb_ring2[j];
+         t2 += sp.cb_ring2[j + 1];
+         t3 += sp.cb_ring2[j + 2];
+         t0 += sp.cb_ring2[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA2Period ) {
+         t1 += sp.cb_ring2[j];
+      }
+      if( j + 1 < sp.optInSMA2Period ) {
+         t2 += sp.cb_ring2[j + 1];
+      }
+      if( j + 2 < sp.optInSMA2Period ) {
+         t3 += sp.cb_ring2[j + 2];
+      }
+      for( j = (sp.optInSMA2Period - sp.ring2_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring2_Idx ) {
+         t0 += sp.cb_ring2[j];
+         t1 += sp.cb_ring2[j + 1];
+         t2 += sp.cb_ring2[j + 2];
+         t3 += sp.cb_ring2[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring2_Idx ) {
+         t0 += sp.cb_ring2[j];
+      }
+      if( j + 1 < sp.ring2_Idx ) {
+         t1 += sp.cb_ring2[j + 1];
+      }
+      if( j + 2 < sp.ring2_Idx ) {
+         t2 += sp.cb_ring2[j + 2];
+      }
+      for( j = sp.ring2_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh3( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring3[sp.ring3_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring3_Idx + 1;
+      while( j + 3 < sp.optInSMA3Period ) {
+         t1 += sp.cb_ring3[j];
+         t2 += sp.cb_ring3[j + 1];
+         t3 += sp.cb_ring3[j + 2];
+         t0 += sp.cb_ring3[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA3Period ) {
+         t1 += sp.cb_ring3[j];
+      }
+      if( j + 1 < sp.optInSMA3Period ) {
+         t2 += sp.cb_ring3[j + 1];
+      }
+      if( j + 2 < sp.optInSMA3Period ) {
+         t3 += sp.cb_ring3[j + 2];
+      }
+      for( j = (sp.optInSMA3Period - sp.ring3_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring3_Idx ) {
+         t0 += sp.cb_ring3[j];
+         t1 += sp.cb_ring3[j + 1];
+         t2 += sp.cb_ring3[j + 2];
+         t3 += sp.cb_ring3[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring3_Idx ) {
+         t0 += sp.cb_ring3[j];
+      }
+      if( j + 1 < sp.ring3_Idx ) {
+         t1 += sp.cb_ring3[j + 1];
+      }
+      if( j + 2 < sp.ring3_Idx ) {
+         t2 += sp.cb_ring3[j + 2];
+      }
+      for( j = sp.ring3_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh4( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_ring4[sp.ring4_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.ring4_Idx + 1;
+      while( j + 3 < sp.optInSMA4Period ) {
+         t1 += sp.cb_ring4[j];
+         t2 += sp.cb_ring4[j + 1];
+         t3 += sp.cb_ring4[j + 2];
+         t0 += sp.cb_ring4[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSMA4Period ) {
+         t1 += sp.cb_ring4[j];
+      }
+      if( j + 1 < sp.optInSMA4Period ) {
+         t2 += sp.cb_ring4[j + 1];
+      }
+      if( j + 2 < sp.optInSMA4Period ) {
+         t3 += sp.cb_ring4[j + 2];
+      }
+      for( j = (sp.optInSMA4Period - sp.ring4_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.ring4_Idx ) {
+         t0 += sp.cb_ring4[j];
+         t1 += sp.cb_ring4[j + 1];
+         t2 += sp.cb_ring4[j + 2];
+         t3 += sp.cb_ring4[j + 3];
+         j += 4;
+      }
+      if( j < sp.ring4_Idx ) {
+         t0 += sp.cb_ring4[j];
+      }
+      if( j + 1 < sp.ring4_Idx ) {
+         t1 += sp.cb_ring4[j + 1];
+      }
+      if( j + 2 < sp.ring4_Idx ) {
+         t2 += sp.cb_ring4[j + 2];
+      }
+      for( j = sp.ring4_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private static double kstRefresh5( KstStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = sp.cb_sigRing[sp.sigRing_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = sp.sigRing_Idx + 1;
+      while( j + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_sigRing[j];
+         t2 += sp.cb_sigRing[j + 1];
+         t3 += sp.cb_sigRing[j + 2];
+         t0 += sp.cb_sigRing[j + 3];
+         j += 4;
+      }
+      if( j < sp.optInSignalPeriod ) {
+         t1 += sp.cb_sigRing[j];
+      }
+      if( j + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_sigRing[j + 1];
+      }
+      if( j + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_sigRing[j + 2];
+      }
+      for( j = (sp.optInSignalPeriod - sp.sigRing_Idx) & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      j = 0;
+      while( j + 3 < sp.sigRing_Idx ) {
+         t0 += sp.cb_sigRing[j];
+         t1 += sp.cb_sigRing[j + 1];
+         t2 += sp.cb_sigRing[j + 2];
+         t3 += sp.cb_sigRing[j + 3];
+         j += 4;
+      }
+      if( j < sp.sigRing_Idx ) {
+         t0 += sp.cb_sigRing[j];
+      }
+      if( j + 1 < sp.sigRing_Idx ) {
+         t1 += sp.cb_sigRing[j + 1];
+      }
+      if( j + 2 < sp.sigRing_Idx ) {
+         t2 += sp.cb_sigRing[j + 2];
+      }
+      for( j = sp.sigRing_Idx & 3; j > 0; j -= 1 ) {
+         tempReal = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void kstStepImpl( KstStream sp, double inReal )
    {
       double prior;
       double roc;
       double kst;
       double sig;
+      double sum;
       double rcma1;
       double rcma2;
       double rcma3;
@@ -1339,53 +3528,53 @@
       }
       prior = sp.ring_den1_inReal[sp.ringPos_den1];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total1 += roc;
-      rcma1 = sp.total1 / (double)sp.optInSMA1Period;
+      sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx]);
+      sp.total1 = sum;
+      rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / (double)sp.optInSMA1Period;
       sp.cb_ring1[sp.ring1_Idx] = roc;
       sp.ring1_Idx = sp.ring1_Idx + 1;
       if( sp.ring1_Idx > sp.maxIdx_ring1 ) {
          sp.ring1_Idx = 0;
       }
-      sp.total1 -= sp.cb_ring1[sp.ring1_Idx];
       prior = sp.ring_den2_inReal[sp.ringPos_den2];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total2 += roc;
-      rcma2 = sp.total2 / (double)sp.optInSMA2Period;
+      sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx]);
+      sp.total2 = sum;
+      rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / (double)sp.optInSMA2Period;
       sp.cb_ring2[sp.ring2_Idx] = roc;
       sp.ring2_Idx = sp.ring2_Idx + 1;
       if( sp.ring2_Idx > sp.maxIdx_ring2 ) {
          sp.ring2_Idx = 0;
       }
-      sp.total2 -= sp.cb_ring2[sp.ring2_Idx];
       prior = sp.ring_den3_inReal[sp.ringPos_den3];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total3 += roc;
-      rcma3 = sp.total3 / (double)sp.optInSMA3Period;
+      sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx]);
+      sp.total3 = sum;
+      rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / (double)sp.optInSMA3Period;
       sp.cb_ring3[sp.ring3_Idx] = roc;
       sp.ring3_Idx = sp.ring3_Idx + 1;
       if( sp.ring3_Idx > sp.maxIdx_ring3 ) {
          sp.ring3_Idx = 0;
       }
-      sp.total3 -= sp.cb_ring3[sp.ring3_Idx];
       prior = sp.ring_den4_inReal[sp.ringPos_den4];
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-      sp.total4 += roc;
-      rcma4 = sp.total4 / (double)sp.optInSMA4Period;
+      sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx]);
+      sp.total4 = sum;
+      rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / (double)sp.optInSMA4Period;
       sp.cb_ring4[sp.ring4_Idx] = roc;
       sp.ring4_Idx = sp.ring4_Idx + 1;
       if( sp.ring4_Idx > sp.maxIdx_ring4 ) {
          sp.ring4_Idx = 0;
       }
-      sp.total4 -= sp.cb_ring4[sp.ring4_Idx];
       kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-      sp.sigTotal += kst;
-      sig = sp.sigTotal / (double)sp.optInSignalPeriod;
+      sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx]);
+      sp.sigTotal = sum;
+      sig = (sp.optInSignalPeriod == 1) ? kst : sum / (double)sp.optInSignalPeriod;
       sp.cb_sigRing[sp.sigRing_Idx] = kst;
       sp.sigRing_Idx = sp.sigRing_Idx + 1;
       if( sp.sigRing_Idx > sp.maxIdx_sigRing ) {
          sp.sigRing_Idx = 0;
       }
-      sp.sigTotal -= sp.cb_sigRing[sp.sigRing_Idx];
       sp.cur_outKST = kst;
       sp.cur_outKSTSignal = sig;
       ringPosL_den1 = sp.ringPos_den1;
@@ -1421,17 +3610,34 @@
       int den4;
       double prior = 0;
       double roc = 0;
-      double kst = 0;
+      double kst;
       double sig = 0;
+      double sum = 0;
       double total1;
       double total2;
       double total3;
       double total4;
       double sigTotal;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
+      double tempReal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
+      int j = 0;
+      int interval1;
+      int interval2;
+      int interval3;
+      int interval4;
+      int sigInterval;
+      int barsUntil1;
+      int barsUntil2;
+      int barsUntil3;
+      int barsUntil4;
+      int barsUntilSig;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1 = 0;
@@ -1502,14 +3708,6 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-       * its consumer needs: keep every running sum's add/subtract order and the
-       * left-to-right weighted sum, or the composite differential stops being
-       * exact. Each ring holds its stage's last SMA-period values, so the only
-       * inputs read are the current bar and each leg's lagged denominator,
-       * both at or after the slot the outputs write: outKST or outKSTSignal
-       * may alias inReal.
-       */
       lookbackTotal = kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -1547,7 +3745,7 @@
       total1 = total2;
       inIdx = sigStart - (optInSMA1Period - 1);
       den1 = inIdx - optInROC1Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -1559,7 +3757,7 @@
       }
       inIdx = sigStart - (optInSMA2Period - 1);
       den2 = inIdx - optInROC2Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -1571,7 +3769,7 @@
       }
       inIdx = sigStart - (optInSMA3Period - 1);
       den3 = inIdx - optInROC3Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -1583,7 +3781,7 @@
       }
       inIdx = sigStart - (optInSMA4Period - 1);
       den4 = inIdx - optInROC4Period;
-      while( inIdx < sigStart ) {
+      while( inIdx <= sigStart ) {
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
@@ -1593,44 +3791,310 @@
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
          inIdx += 1;
       }
+      interval1 = 4096;
+      while( interval1 < 32 * optInSMA1Period ) {
+         interval1 <<= 1;
+      }
+      interval2 = 4096;
+      while( interval2 < 32 * optInSMA2Period ) {
+         interval2 <<= 1;
+      }
+      interval3 = 4096;
+      while( interval3 < 32 * optInSMA3Period ) {
+         interval3 <<= 1;
+      }
+      interval4 = 4096;
+      while( interval4 < 32 * optInSMA4Period ) {
+         interval4 <<= 1;
+      }
+      sigInterval = 4096;
+      while( sigInterval < 32 * optInSignalPeriod ) {
+         sigInterval <<= 1;
+      }
+      /* sigStart's bar ends each leg's seed, as in sma.c's stream. */
+      rcma1 = total1 / (double)optInSMA1Period;
+      rcma2 = total2 / (double)optInSMA2Period;
+      rcma3 = total3 / (double)optInSMA3Period;
+      rcma4 = total4 / (double)optInSMA4Period;
       inIdx = sigStart;
-      while( inIdx < startIdx ) {
+      kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
+      sigTotal += kst;
+      sigRing[sigRing_Idx] = kst;
+      sigRing_Idx++;
+      if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
+      inIdx += 1;
+      barsUntil1 = interval1;
+      barsUntil2 = interval2;
+      barsUntil3 = interval3;
+      barsUntil4 = interval4;
+      /* The legs' re-sums count from sigStart, so they run through the bars
+       * before the first output too.
+       */
+      while( inIdx <= startIdx ) {
+         barsUntil1 -= 1;
+         if( barsUntil1 <= 0 ) {
+            barsUntil1 = interval1;
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil2 -= 1;
+         if( barsUntil2 <= 0 ) {
+            barsUntil2 = interval2;
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil3 -= 1;
+         if( barsUntil3 <= 0 ) {
+            barsUntil3 = interval3;
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil4 -= 1;
+         if( barsUntil4 <= 0 ) {
+            barsUntil4 = interval4;
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+         }
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
+         sum = total1 + (roc - ring1[ring1_Idx]);
+         total1 = sum;
+         rcma1 = (optInSMA1Period == 1) ? roc : sum / (double)optInSMA1Period;
          ring1[ring1_Idx] = roc;
          ring1_Idx++;
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
+         sum = total2 + (roc - ring2[ring2_Idx]);
+         total2 = sum;
+         rcma2 = (optInSMA2Period == 1) ? roc : sum / (double)optInSMA2Period;
          ring2[ring2_Idx] = roc;
          ring2_Idx++;
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
+         sum = total3 + (roc - ring3[ring3_Idx]);
+         total3 = sum;
+         rcma3 = (optInSMA3Period == 1) ? roc : sum / (double)optInSMA3Period;
          ring3[ring3_Idx] = roc;
          ring3_Idx++;
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
+         sum = total4 + (roc - ring4[ring4_Idx]);
+         total4 = sum;
+         rcma4 = (optInSMA4Period == 1) ? roc : sum / (double)optInSMA4Period;
          ring4[ring4_Idx] = roc;
          ring4_Idx++;
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
          sigTotal += kst;
          sigRing[sigRing_Idx] = kst;
@@ -1639,50 +4103,339 @@
          inIdx += 1;
       }
       outIdx = 0;
+      outKST[outIdx * outStride] = kst;
+      outKSTSignal[outIdx * outStride] = (optInSignalPeriod == 1) ? kst : sigTotal / (double)optInSignalPeriod;
+      outIdx += 1;
+      barsUntilSig = sigInterval;
       while( inIdx <= endIdx ) {
+         barsUntil1 -= 1;
+         if( barsUntil1 <= 0 ) {
+            barsUntil1 = interval1;
+            t0 = ring1[ring1_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring1_Idx + 1;
+            while( j + 3 < optInSMA1Period ) {
+               t1 += ring1[j];
+               t2 += ring1[j + 1];
+               t3 += ring1[j + 2];
+               t0 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA1Period ) {
+               t1 += ring1[j];
+            }
+            if( j + 1 < optInSMA1Period ) {
+               t2 += ring1[j + 1];
+            }
+            if( j + 2 < optInSMA1Period ) {
+               t3 += ring1[j + 2];
+            }
+            for( j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring1_Idx ) {
+               t0 += ring1[j];
+               t1 += ring1[j + 1];
+               t2 += ring1[j + 2];
+               t3 += ring1[j + 3];
+               j += 4;
+            }
+            if( j < ring1_Idx ) {
+               t0 += ring1[j];
+            }
+            if( j + 1 < ring1_Idx ) {
+               t1 += ring1[j + 1];
+            }
+            if( j + 2 < ring1_Idx ) {
+               t2 += ring1[j + 2];
+            }
+            for( j = ring1_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total1 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil2 -= 1;
+         if( barsUntil2 <= 0 ) {
+            barsUntil2 = interval2;
+            t0 = ring2[ring2_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring2_Idx + 1;
+            while( j + 3 < optInSMA2Period ) {
+               t1 += ring2[j];
+               t2 += ring2[j + 1];
+               t3 += ring2[j + 2];
+               t0 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA2Period ) {
+               t1 += ring2[j];
+            }
+            if( j + 1 < optInSMA2Period ) {
+               t2 += ring2[j + 1];
+            }
+            if( j + 2 < optInSMA2Period ) {
+               t3 += ring2[j + 2];
+            }
+            for( j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring2_Idx ) {
+               t0 += ring2[j];
+               t1 += ring2[j + 1];
+               t2 += ring2[j + 2];
+               t3 += ring2[j + 3];
+               j += 4;
+            }
+            if( j < ring2_Idx ) {
+               t0 += ring2[j];
+            }
+            if( j + 1 < ring2_Idx ) {
+               t1 += ring2[j + 1];
+            }
+            if( j + 2 < ring2_Idx ) {
+               t2 += ring2[j + 2];
+            }
+            for( j = ring2_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total2 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil3 -= 1;
+         if( barsUntil3 <= 0 ) {
+            barsUntil3 = interval3;
+            t0 = ring3[ring3_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring3_Idx + 1;
+            while( j + 3 < optInSMA3Period ) {
+               t1 += ring3[j];
+               t2 += ring3[j + 1];
+               t3 += ring3[j + 2];
+               t0 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA3Period ) {
+               t1 += ring3[j];
+            }
+            if( j + 1 < optInSMA3Period ) {
+               t2 += ring3[j + 1];
+            }
+            if( j + 2 < optInSMA3Period ) {
+               t3 += ring3[j + 2];
+            }
+            for( j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring3_Idx ) {
+               t0 += ring3[j];
+               t1 += ring3[j + 1];
+               t2 += ring3[j + 2];
+               t3 += ring3[j + 3];
+               j += 4;
+            }
+            if( j < ring3_Idx ) {
+               t0 += ring3[j];
+            }
+            if( j + 1 < ring3_Idx ) {
+               t1 += ring3[j + 1];
+            }
+            if( j + 2 < ring3_Idx ) {
+               t2 += ring3[j + 2];
+            }
+            for( j = ring3_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total3 = t0 + t1 + (t2 + t3);
+         }
+         barsUntil4 -= 1;
+         if( barsUntil4 <= 0 ) {
+            barsUntil4 = interval4;
+            t0 = ring4[ring4_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = ring4_Idx + 1;
+            while( j + 3 < optInSMA4Period ) {
+               t1 += ring4[j];
+               t2 += ring4[j + 1];
+               t3 += ring4[j + 2];
+               t0 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < optInSMA4Period ) {
+               t1 += ring4[j];
+            }
+            if( j + 1 < optInSMA4Period ) {
+               t2 += ring4[j + 1];
+            }
+            if( j + 2 < optInSMA4Period ) {
+               t3 += ring4[j + 2];
+            }
+            for( j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < ring4_Idx ) {
+               t0 += ring4[j];
+               t1 += ring4[j + 1];
+               t2 += ring4[j + 2];
+               t3 += ring4[j + 3];
+               j += 4;
+            }
+            if( j < ring4_Idx ) {
+               t0 += ring4[j];
+            }
+            if( j + 1 < ring4_Idx ) {
+               t1 += ring4[j + 1];
+            }
+            if( j + 2 < ring4_Idx ) {
+               t2 += ring4[j + 2];
+            }
+            for( j = ring4_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            total4 = t0 + t1 + (t2 + t3);
+         }
+         barsUntilSig -= 1;
+         if( barsUntilSig <= 0 ) {
+            barsUntilSig = sigInterval;
+            t0 = sigRing[sigRing_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = sigRing_Idx + 1;
+            while( j + 3 < optInSignalPeriod ) {
+               t1 += sigRing[j];
+               t2 += sigRing[j + 1];
+               t3 += sigRing[j + 2];
+               t0 += sigRing[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod ) {
+               t1 += sigRing[j];
+            }
+            if( j + 1 < optInSignalPeriod ) {
+               t2 += sigRing[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod ) {
+               t3 += sigRing[j + 2];
+            }
+            for( j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < sigRing_Idx ) {
+               t0 += sigRing[j];
+               t1 += sigRing[j + 1];
+               t2 += sigRing[j + 2];
+               t3 += sigRing[j + 3];
+               j += 4;
+            }
+            if( j < sigRing_Idx ) {
+               t0 += sigRing[j];
+            }
+            if( j + 1 < sigRing_Idx ) {
+               t1 += sigRing[j + 1];
+            }
+            if( j + 2 < sigRing_Idx ) {
+               t2 += sigRing[j + 2];
+            }
+            for( j = sigRing_Idx & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sigTotal = t0 + t1 + (t2 + t3);
+         }
          prior = inReal[den1];
          den1 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total1 += roc;
-         rcma1 = total1 / (double)optInSMA1Period;
+         sum = total1 + (roc - ring1[ring1_Idx]);
+         total1 = sum;
+         rcma1 = (optInSMA1Period == 1) ? roc : sum / (double)optInSMA1Period;
          ring1[ring1_Idx] = roc;
          ring1_Idx++;
          if( ring1_Idx > maxIdx_ring1 ) { ring1_Idx = 0; }
-         total1 -= ring1[ring1_Idx];
          prior = inReal[den2];
          den2 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total2 += roc;
-         rcma2 = total2 / (double)optInSMA2Period;
+         sum = total2 + (roc - ring2[ring2_Idx]);
+         total2 = sum;
+         rcma2 = (optInSMA2Period == 1) ? roc : sum / (double)optInSMA2Period;
          ring2[ring2_Idx] = roc;
          ring2_Idx++;
          if( ring2_Idx > maxIdx_ring2 ) { ring2_Idx = 0; }
-         total2 -= ring2[ring2_Idx];
          prior = inReal[den3];
          den3 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total3 += roc;
-         rcma3 = total3 / (double)optInSMA3Period;
+         sum = total3 + (roc - ring3[ring3_Idx]);
+         total3 = sum;
+         rcma3 = (optInSMA3Period == 1) ? roc : sum / (double)optInSMA3Period;
          ring3[ring3_Idx] = roc;
          ring3_Idx++;
          if( ring3_Idx > maxIdx_ring3 ) { ring3_Idx = 0; }
-         total3 -= ring3[ring3_Idx];
          prior = inReal[den4];
          den4 += 1;
          roc = (prior != 0.0) ? (inReal[inIdx] / prior - 1.0) * 100.0 : 0.0;
-         total4 += roc;
-         rcma4 = total4 / (double)optInSMA4Period;
+         sum = total4 + (roc - ring4[ring4_Idx]);
+         total4 = sum;
+         rcma4 = (optInSMA4Period == 1) ? roc : sum / (double)optInSMA4Period;
          ring4[ring4_Idx] = roc;
          ring4_Idx++;
          if( ring4_Idx > maxIdx_ring4 ) { ring4_Idx = 0; }
-         total4 -= ring4[ring4_Idx];
          kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
-         sigTotal += kst;
-         sig = sigTotal / (double)optInSignalPeriod;
+         sum = sigTotal + (kst - sigRing[sigRing_Idx]);
+         sigTotal = sum;
+         sig = (optInSignalPeriod == 1) ? kst : sum / (double)optInSignalPeriod;
          sigRing[sigRing_Idx] = kst;
          sigRing_Idx++;
          if( sigRing_Idx > maxIdx_sigRing ) { sigRing_Idx = 0; }
-         sigTotal -= sigRing[sigRing_Idx];
          outKST[outIdx * outStride] = kst;
          outKSTSignal[outIdx * outStride] = sig;
          outIdx += 1;
@@ -1763,6 +4516,16 @@
       sp.maxIdx_ring3 = maxIdx_ring3;
       sp.maxIdx_ring4 = maxIdx_ring4;
       sp.maxIdx_sigRing = maxIdx_sigRing;
+      sp.interval1Mask = interval1 - 1;
+      sp.barsUntil1Residue = (outIdx + barsUntil1 - 1) & (interval1 - 1);
+      sp.interval2Mask = interval2 - 1;
+      sp.barsUntil2Residue = (outIdx + barsUntil2 - 1) & (interval2 - 1);
+      sp.interval3Mask = interval3 - 1;
+      sp.barsUntil3Residue = (outIdx + barsUntil3 - 1) & (interval3 - 1);
+      sp.interval4Mask = interval4 - 1;
+      sp.barsUntil4Residue = (outIdx + barsUntil4 - 1) & (interval4 - 1);
+      sp.sigIntervalMask = sigInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_den1 = 0;
       sp.ringCap_den1 = cap_den1;
       sp.ring_den1_inReal = capRing_den1_inReal;
@@ -1792,6 +4555,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -1811,6 +4575,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

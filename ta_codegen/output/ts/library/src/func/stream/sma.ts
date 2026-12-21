@@ -12,6 +12,8 @@ import type { sma } from '../batch/sma.ts';
 
 /**** Streaming API *****/
 
+/* Using sma_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live SMA stream: one value per closed bar, bit-identical to {@link sma} over
  * the same series. Open it with {@link smaOpen} or {@link smaOpenAndFill}; there
@@ -28,6 +30,12 @@ export class SmaStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  lookbackTotal: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -35,6 +43,10 @@ export class SmaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -70,6 +82,10 @@ export class SmaStream {
       throw streamFailure('SMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -82,8 +98,8 @@ export class SmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +smaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('SMA update', 'real');
@@ -107,19 +123,15 @@ export class SmaStream {
     }
     const sp = this;
     const inReal = real;
-    let tempReal = 0;
+    let sum = 0;
     let cur_outReal = 0;
     let periodTotal = sp.periodTotal;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    if (sp.ringCap_trailingIdx === 0) {
-      pkSlot0 = 0;
-      pkVal0 = inReal;
+    if (sp.optInTimePeriod === 1) {
+      cur_outReal = inReal;
+      return cur_outReal;
     }
-    periodTotal += inReal;
-    tempReal = periodTotal;
-    periodTotal -= ((sp.ringPos_trailingIdx !== pkSlot0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal0);
-    cur_outReal = tempReal / sp.optInTimePeriod;
+    sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+    cur_outReal = sum / sp.optInTimePeriod;
     return cur_outReal;
   }
 
@@ -138,30 +150,84 @@ export class SmaStream {
     const c = new SmaStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
+    c.lookbackTotal = this.lookbackTotal;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function smaStepImpl(sp: SmaStream, inReal: number): void {
-  let tempReal = 0;
-  let ringPosL_trailingIdx = 0;
-  if (sp.ringCap_trailingIdx === 0) {
-    sp.ring_trailingIdx_inReal[0] = inReal;
+function smaRunEvents(sp: SmaStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (sp.optInTimePeriod !== 1) {
+    if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+      sp.periodTotal = smaRefresh(sp);
+    }
+    const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+    if (next < nextEvent) {
+      nextEvent = next;
+    }
   }
-  sp.periodTotal += inReal;
-  tempReal = sp.periodTotal;
-  sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  sp.cur_outReal = tempReal / sp.optInTimePeriod;
+  sp.nextEvent = nextEvent;
+}
+
+function smaUpdateEvent(sp: SmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('SMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SMA update', 'real');
+  }
+  smaStepImpl(sp, real);
+  sp.outRangeCount++;
+  smaRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function smaRefresh(sp: SmaStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function smaStepImpl(sp: SmaStream, inReal: number): void {
+  let sum = 0;
+  let ringPosL_trailingIdx = 0;
+  let ringCapL_trailingIdx = 0;
+  if (sp.optInTimePeriod === 1) {
+    sp.cur_outReal = inReal;
+    return;
+  }
+  sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+  sp.periodTotal = sum;
+  sp.cur_outReal = sum / sp.optInTimePeriod;
+  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
   ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
   sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
@@ -175,9 +241,18 @@ function smaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
+  const core = sp.core;
   let periodTotal = 0;
+  let sum = 0;
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
@@ -196,52 +271,90 @@ function smaOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
+  if (optInTimePeriod === 1) {
+    let fillLb = smaLookbackPositional(optInTimePeriod, core);
+    if (startIdx > fillLb) {
+      fillLb = startIdx;
+    }
+    if (historyLen < fillLb + 1) {
+      return RetCode.INSUFFICIENT_HISTORY;
+    }
+    sp.optInTimePeriod = optInTimePeriod;
+    sp.periodTotal = 0;
+    sp.lookbackTotal = 0;
+    sp.resumIntervalMask = 0;
+    sp.advancedCount = 0;
+    sp.ringPos_trailingIdx = 0;
+    sp.ringCap_trailingIdx = 0;
+    sp.ring_trailingIdx_inReal = new Float64Array(1);
+    outBegIdx.value = fillLb;
+    outNBElement.value = historyLen - fillLb;
+    if (outStride === 0) {
+      outReal[0] = inReal[historyLen - 1];
+    } else {
+      for (let fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++) {
+        outReal[fillIdx] = inReal[fillLb + fillIdx];
+      }
+    }
+    sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+    return RetCode.SUCCESS;
+  }
   lookbackTotal = (optInTimePeriod - 1);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      periodTotal += inReal[i];
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the inReal and
-   * outReal to be the same buffer.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     periodTotal += inReal[i];
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= inReal[trailingIdx];
-    trailingIdx = trailingIdx + 1;
-    outReal[((outIdx * outStride) | 0)] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    i += 1;
   }
-  /* All done. Indicate the output limits and return. */
+  outIdx = 0;
+  outReal[((outIdx * outStride) | 0)] = periodTotal / optInTimePeriod;
+  outIdx += 1;
+  barsUntilResum = resumInterval;
+  /* A stream never runs in place: read the leaving value at its step. The
+   * re-sum reads only bars before i, which the ring of leaving values
+   * already holds: a window that includes i costs the stream a second ring.
+   */
+  while (i <= endIdx) {
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = inReal[trailingIdx];
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        tempReal = t0 + inReal[j];
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+    }
+    sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+    periodTotal = sum;
+    i += 1;
+    trailingIdx += 1;
+    outReal[((outIdx * outStride) | 0)] = sum / optInTimePeriod;
+    outIdx += 1;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 0 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -249,6 +362,9 @@ function smaOpenImpl(
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
+  sp.lookbackTotal = lookbackTotal;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -271,6 +387,7 @@ export function smaOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    smaRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -297,6 +414,7 @@ export function smaOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    smaRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -420,28 +538,47 @@ export function smaOpenAndFill(real: ArrayLike<number>, options?: SmaOptions): S
 
 /** @internal */
 export function smaStepTape(sp: SmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
-  let tempReal = 0;
-  sp.periodTotal += inReal;
-  tempReal = sp.periodTotal;
-  sp.periodTotal -= tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-  sp.cur_outReal = tempReal / sp.optInTimePeriod;
+  let sum = 0;
+  sum = sp.periodTotal + (inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
+  sp.periodTotal = sum;
+  sp.cur_outReal = sum / sp.optInTimePeriod;
   sp.outRangeCount++;
   return sp.cur_outReal;
 }
 
 /** @internal */
-export function smaPeekTape(sp: SmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
+export function smaTapeEvent(sp: SmaStream, tape: Float64Array, tapeBase: number, tapeMask: number): number {
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    t0 = 0.0;
+    t1 = 0.0;
+    t2 = 0.0;
+    t3 = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
+    for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+      tempReal = t0 + tape[(tapeBase - j) & tapeMask];
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+    }
+    sp.periodTotal = t0 + t1 + (t2 + t3);
+  }
+  const next = sp.outRangeCount + 1;
+  return (sp.advancedCount - next) & sp.resumIntervalMask;
+}
+
+/** @internal */
+export function smaPeekTape(sp: SmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
+  let sum = 0;
   let cur_outReal = 0;
   let periodTotal = sp.periodTotal;
-  let pkSlot0 = -1;
-  let pkVal0 = 0;
-  pkSlot0 = tapeBase & tapeMask;
-  pkVal0 = inReal;
-  periodTotal += inReal;
-  tempReal = periodTotal;
-  periodTotal -= ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0);
-  cur_outReal = tempReal / sp.optInTimePeriod;
+  sum = periodTotal + (inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
+  cur_outReal = sum / sp.optInTimePeriod;
   return cur_outReal;
 }
 

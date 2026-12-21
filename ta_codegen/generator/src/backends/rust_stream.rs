@@ -31,6 +31,7 @@ use std::fmt::Write;
 use crate::helper_registry::HelperRegistry;
 use crate::ir::{CircBuf, EnumDef, Expr, FuncDef, ParamType, Statement, VarType};
 use crate::registry::Registry;
+use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common;
@@ -191,12 +192,18 @@ impl streaming::NameMap for RustStreamNames {
     fn extrema_mask(&self) -> String {
         "sp.xMask".to_string()
     }
+    fn out_count(&self) -> String {
+        "self.out.count".to_string()
+    }
 }
 
 /// [`RustStreamNames`] for a tape frame (#445).
 struct RustTapeNames {
     names: RustStreamNames,
     tape: streaming::TapeNames,
+    /// The output count as this frame reads it: a step tape frame takes it as
+    /// a parameter, a peek tape frame reads its own handle.
+    count: &'static str,
 }
 
 impl streaming::NameMap for RustTapeNames {
@@ -241,6 +248,9 @@ impl streaming::NameMap for RustTapeNames {
     }
     fn tape(&self) -> Option<streaming::TapeNames> {
         Some(self.tape.clone())
+    }
+    fn out_count(&self) -> String {
+        self.count.to_string()
     }
 }
 
@@ -356,8 +366,10 @@ fn build_typing_from(
             for_range_lowering: true,
             window_loops: false,
             open_frame: false,
+            run_counter: None,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
+            int_param_min: super::rust_lang::int_param_mins(func),
             bounds_asserts: false,
             index_vars,
             real_vars,
@@ -820,25 +832,68 @@ fn emit_loop(
     typing.ctx.one_path_open = one_path_open;
     let fields = state_fields(func, model, &typing);
     let split = StateSplit::of(func, &fields, &[model]).with_lead(handle_layout::lead_fields(func, &[model]));
+    // A split state hands its buffers to the step as parameters, which the
+    // event's out-of-line value would need too.
+    let event = if split.is_split() { None } else { rust_event_cut(model) };
     emit_handle_struct(o, func);
+    if event.is_some() {
+        let close = o.rfind("}\n").expect("the handle struct just emitted");
+        o.insert_str(
+            close,
+            "    /// The first `out.count` `update` cannot take its fast path at: the step\n    /// to it lands on a re-sum, or it is the ceiling.\n    next_event: usize,\n",
+        );
+    }
     emit_state_struct_from(o, func, &fields, &split);
 
     let taped = registry.in_tape_set(&func.name.to_lowercase());
     let _ = writeln!(o, "impl Core {{");
-    emit_step(o, func, model, &typing, &split, enums, registry, helpers, counter);
+    let ctx = build_step_ctx(func, &[model], &typing);
+    if let Some(ev) = &event {
+        emit_refresh(o, func, model, ev, &typing, &split, &ctx, registry, helpers);
+    }
+    let ev_frame = if event.is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    emit_step(o, func, model, &typing, &split, enums, registry, helpers, counter, ev_frame);
     if taped {
         emit_step_tape_impl(o, func, &[model], None, &typing, &split, enums, registry, helpers, counter);
     }
+    let open_at = o.len();
     emit_open_internal(o, func, model, &typing, &split, model.body, enums, registry, helpers, counter);
+    if event.is_some() {
+        let handle = stream_type_name(func);
+        let opened = o.split_off(open_at).replace(
+            &format!("{handle} {{ state, out: OutRange {{ beg_idx: *outBegIdx, count: *outNBElement }} }}"),
+            &format!("{handle}::with_next_event(state, OutRange {{ beg_idx: *outBegIdx, count: *outNBElement }})"),
+        );
+        o.push_str(&opened);
+    }
     emit_open_internal_wrapper(o, func, model, model.open_needs_last_bar_only(), enums);
     emit_open_wrapper(o, func, enums);
     emit_open_and_fill_wrapper(o, func, enums);
     emit_open_and_fill_internal_wrapper(o, func, enums);
     let _ = writeln!(o, "}}\n");
 
-    let ctx = build_step_ctx(func, &[model], &typing);
-    let frame = build_peek_frame(func, model, &split.names(), &typing, &split, &ctx, enums, registry, helpers, counter);
+    let frame = build_peek_frame(func, model, &split.names(), &typing, &split, &ctx, enums, registry, helpers, counter, ev_frame);
+    let extra = event.as_ref().map(|ev| event_methods(func, model, ev, &split, &ctx, registry, helpers));
     emit_update_and_peek(o, func, &split, false, frame.as_deref(), None);
+    if let Some((head, methods)) = extra {
+        let at = o.rfind("    pub fn update(").expect("update just emitted");
+        let body = o[at..].find("{\n").expect("update's body") + at + 2;
+        let ceiling = out_range_ceiling_guard("        ");
+        assert_eq!(&o[body..body + ceiling.len()], ceiling, "update opens with the ceiling it hands to the event");
+        o.replace_range(body..body + ceiling.len(), &head);
+        let at = o.rfind("    pub fn advance(&mut self)").expect("advance just emitted");
+        let count = advance_out_count("        ");
+        let after = o[at..].find(&count).expect("advance counts the bar") + at + count.len();
+        o.insert_str(
+            after,
+            &format!(
+                "        self.state.{} += 1;\n        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {{\n            self.next_event += 1;\n        }}\n",
+                periodic::ADVANCED
+            ),
+        );
+        let end = o.rfind("}\n").expect("the update impl just emitted");
+        o.insert_str(end, &methods);
+    }
     if taped {
         emit_tape_methods(o, func, &[model], None, &typing, &split, enums, registry, helpers, counter);
     }
@@ -1658,6 +1713,13 @@ fn build_step_ctx(func: &FuncDef, models: &[&StreamModel], typing: &Typing) -> R
                 ctx.real_array_vars.insert(format!("x_{arr}"));
             }
         }
+        if !model.periodic.is_empty() {
+            for f in periodic::state_fields(&model.periodic) {
+                ctx.index_vars.insert(f);
+            }
+            ctx.index_vars.insert("self.out.count".to_string());
+            ctx.index_vars.insert(TAPE_COUNT.to_string());
+        }
         for name in &model.out_feedback {
             let f = format!("lastOut_{name}");
             if out_is_int(func, name) {
@@ -1860,9 +1922,11 @@ fn peek_frame_arm(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
     indent: usize,
+    ev: EventFrame,
 ) -> Option<String> {
     let pad = " ".repeat(indent);
     let transition = streaming::build_transition(model, names).ok()?;
+    let transition = periodic::frame_transition(model, transition, names, ev);
     let pt = if names.tape().is_some() {
         streaming::tape_peek_transition(model, names, &transition, Some(VarType::Index))
     } else {
@@ -2031,8 +2095,9 @@ fn build_peek_frame(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
+    ev: EventFrame,
 ) -> Option<String> {
-    let arm = peek_frame_arm(func, model, names, typing, ctx, enums, registry, helpers, counter, 12)?;
+    let arm = peek_frame_arm(func, model, names, typing, ctx, enums, registry, helpers, counter, 12, ev)?;
     let mut out = peek_frame_head(func, split, &arm);
     out.push_str(&arm);
     let _ = writeln!(out, "        }}");
@@ -2057,8 +2122,8 @@ fn build_peek_frame_dual(
     counter: &Cell<usize>,
 ) -> Option<String> {
     let (ma, mb) = (&dmp.mode_a, &dmp.mode_b);
-    let a = peek_frame_arm(func, ma, names, typing, ctx, enums, registry, helpers, counter, 16)?;
-    let b = peek_frame_arm(func, mb, names, typing, ctx, enums, registry, helpers, counter, 16)?;
+    let a = peek_frame_arm(func, ma, names, typing, ctx, enums, registry, helpers, counter, 16, EventFrame::Whole)?;
+    let b = peek_frame_arm(func, mb, names, typing, ctx, enums, registry, helpers, counter, 16, EventFrame::Whole)?;
     let mut rest = String::new();
     // Identity (HMA period 1) short-circuits ahead of the predicate, as it does
     // in the batch and in Open: it is a property of the function, not of a mode.
@@ -2099,11 +2164,12 @@ fn emit_step(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
+    ev: EventFrame,
 ) {
     emit_step_sig(o, func, split, false);
     split.assert_unshadowed(func, model.temps.iter().map(|(n, _)| n));
     let ctx = build_step_ctx(func, &[model], typing);
-    emit_step_body(o, func, model, typing, &split.names(), &ctx, enums, registry, helpers, counter, 8);
+    emit_step_body(o, func, model, typing, &split.names(), &ctx, enums, registry, helpers, counter, 8, ev);
     emit_step_end(o, func, false);
 }
 
@@ -2209,15 +2275,20 @@ fn emit_step_body(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
     indent: usize,
+    ev: EventFrame,
 ) {
     let pad = " ".repeat(indent);
-    for (name, ty) in &streaming::step_temps(model, names.tape().as_ref()) {
+    let transition = streaming::build_transition(model, names)
+        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let transition = periodic::frame_transition(model, transition, names, ev);
+    let mut temps = streaming::step_temps(model, names.tape().as_ref());
+    if ev == EventFrame::Hot {
+        temps = streaming::temps_used(&temps, &transition);
+    }
+    for (name, ty) in &temps {
         let (rty, default) = field_type_and_default(typing, name, ty, false);
         o.push_str(&decl_line(&pad, name, &rty, default.as_ref()));
     }
-
-    let transition = streaming::build_transition(model, names)
-        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
     // C's `*outReal = 0;` must type as f64: float integer literals written to
     // a REAL output become float literals (the renderer's ArrayAccess-target
     // wrap does this for batch writes; the step's `(*out)` deref needs it here).
@@ -3122,19 +3193,6 @@ fn emit_capture(
                 "        if capLag_{v} < {fwd} || cap_{v} > historyLen as i64 {{\n            return Err(RetCode::InternalError);\n        }}",
                 fwd = ring.fwd
             );
-            for win in &ring.served {
-                let opt_real_params: Vec<String> = func
-                    .optional_inputs
-                    .iter()
-                    .filter(|p| p.param_type == ParamType::Real)
-                    .map(|p| p.name.clone())
-                    .collect();
-                let cap = render_expr(&win.cap, &typing.ctx, &opt_real_params, registry, helpers);
-                let _ = writeln!(
-                    o,
-                    "        if cap_{v} < ({cap}) as i64 {{\n            return Err(RetCode::InternalError);\n        }}"
-                );
-            }
         } else {
             let _ = writeln!(
                 o,
@@ -3145,6 +3203,20 @@ fn emit_capture(
                 o,
                 "        if cap_{v} < {min} || cap_{v} > historyLen as i64 {{\n            return Err(RetCode::InternalError);\n        }}",
                 min = i32::from(ring.lag_ge1)
+            );
+        }
+        for win in &ring.served {
+            let opt_real_params: Vec<String> = func
+                .optional_inputs
+                .iter()
+                .filter(|p| p.param_type == ParamType::Real)
+                .map(|p| p.name.clone())
+                .collect();
+            let floor = streaming::served_cap_floor(ring, win);
+            let cap = render_expr(&floor, &typing.ctx, &opt_real_params, registry, helpers);
+            let _ = writeln!(
+                o,
+                "        if cap_{v} < ({cap}) as i64 {{\n            return Err(RetCode::InternalError);\n        }}"
             );
         }
         let _ = writeln!(
@@ -3282,9 +3354,8 @@ fn emit_capture(
         f.push(name.clone());
     }
     for (name, _ty) in scalars {
-        if model.parity.as_ref().is_some_and(|p| &p.field == name) {
-            // Synthetic parity field: seeded to the NEXT bar's parity.
-            f.push(format!("{name}: historyLen % 2"));
+        if let Some(seed) = periodic::synthetic_seed(model, name) {
+            f.push(format!("{name}: {seed}"));
         } else if typing.extrema_i32.contains(name) {
             f.push(format!("{name}: ({name}) as i32"));
         } else {
@@ -3863,6 +3934,14 @@ fn tape_args(t: &streaming::TapeNames) -> String {
 
 /// `ctx` with the tape typed as the rings it replaces, which the FMA classifier
 /// reads: typed otherwise, a tape read silently moves a fusion site.
+/// The parameter a step tape frame reads the output count from.
+const TAPE_COUNT: &str = "n";
+
+/// Whether a step reads the handle's output count.
+fn counts_bars(models: &[&StreamModel]) -> bool {
+    models.iter().any(|m| !m.periodic.is_empty())
+}
+
 fn tape_step_ctx(ctx: &RustRenderCtx, t: &streaming::TapeNames) -> RustRenderCtx {
     let mut ctx = ctx.clone();
     ctx.vec_vars.insert(t.buf.clone());
@@ -3900,6 +3979,154 @@ fn tape_covered(models: &[&StreamModel], t: &streaming::TapeNames) -> Vec<(Strin
     out
 }
 
+/// The periodic event a plain loop model's `update` and `peek` take off their
+/// hot path.
+fn rust_event_cut(model: &StreamModel) -> Option<periodic::EventCut> {
+    if model.periodic.is_empty() {
+        return None;
+    }
+    let names = RustStreamNames { bare_bufs: false };
+    let transition = streaming::build_transition(model, &names).ok()?;
+    periodic::cut(model, &transition, &names)
+}
+
+/// The event's value out of line, inside `impl Core`.
+#[allow(clippy::too_many_arguments)]
+fn emit_refresh(
+    o: &mut String,
+    func: &FuncDef,
+    model: &StreamModel,
+    ev: &periodic::EventCut,
+    typing: &Typing,
+    split: &StateSplit,
+    ctx: &RustRenderCtx,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) {
+    let opt_real_params: Vec<String> =
+        func.optional_inputs.iter().filter(|p| p.param_type == ParamType::Real).map(|p| p.name.clone()).collect();
+    for (k, event, value) in ev.refreshes() {
+        let _ = writeln!(
+            o,
+            "    #[cold]\n    #[inline(never)]\n    fn {}_refresh{}(sp: &{}) -> f64 {{",
+            snake(func),
+            periodic::refresh_suffix(k),
+            split.sp_ty
+        );
+        for (name, ty) in &streaming::temps_used(&model.temps, &event.body) {
+            let (rty, default) = field_type_and_default(typing, name, ty, false);
+            o.push_str(&decl_line("        ", name, &rty, default.as_ref()));
+        }
+        let body = respell(func, &event.body, ctx, helpers, false);
+        let var_inits: HashMap<String, &Expr> = HashMap::new();
+        let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
+        let counter = Cell::new(0usize);
+        for st in &body {
+            o.push_str(&render_statement(
+                st, 8, ctx, &[], &var_inits, &output_names, &opt_real_params, &HashMap::new(), registry, helpers, &counter,
+            ));
+        }
+        let _ = writeln!(o, "        {}\n    }}\n", render_expr(value, ctx, &opt_real_params, registry, helpers));
+    }
+}
+
+/// `update`'s head with an event, and the handle methods behind it:
+/// `run_events`, the cold update that makes every check `update` skips, and
+/// the cold peek.
+#[allow(clippy::too_many_arguments)]
+fn event_methods(
+    func: &FuncDef,
+    model: &StreamModel,
+    ev: &periodic::EventCut,
+    split: &StateSplit,
+    ctx: &RustRenderCtx,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) -> (String, String) {
+    let sn = snake(func);
+    let vt = value_type(func);
+    let ret = open_value_tuple_names(func);
+    let bars = streaming::input_array_names(func);
+    let sig_bars: Vec<String> = bars.iter().map(|b| format!("{b}: f64")).collect();
+    let fwd = bars.join(", ");
+    let opt_real_params: Vec<String> =
+        func.optional_inputs.iter().filter(|p| p.param_type == ParamType::Real).map(|p| p.name.clone()).collect();
+    // The event's expressions read the handle: the step's `sp.` is `self.state.`.
+    let on_self = |e: &Expr| -> String {
+        periodic::rebase_state(&render_expr(e, ctx, &opt_real_params, registry, helpers), "sp.", "self.state.")
+    };
+    let names = RustStreamNames { bare_bufs: false };
+    let zero: Vec<String> = func
+        .outputs
+        .iter()
+        .map(|o| if out_is_int(func, &o.name) { "0".to_string() } else { "0.0".to_string() })
+        .collect();
+    let zero = if zero.len() == 1 { zero[0].clone() } else { format!("({})", zero.join(", ")) };
+    let finite: Vec<String> = bars.iter().map(|b| format!("!{b}.is_finite()")).collect();
+    let mut head = String::new();
+    let _ = writeln!(
+        head,
+        "        if self.out.count >= self.next_event {{\n            let ({ret}, retCode) = self.update_event({fwd});\n            return match retCode {{\n                RetCode::Success => Ok({ret}),\n                e => Err(e),\n            }};\n        }}"
+    );
+    let mut m = String::new();
+    let _ = writeln!(
+        m,
+        "\n    fn with_next_event(state: {}, out: OutRange) -> {} {{\n        let mut s = {} {{ state, out, next_event: 0 }};\n        s.run_events();\n        s\n    }}\n",
+        state_type_name(func),
+        stream_type_name(func),
+        stream_type_name(func)
+    );
+    let _ = writeln!(m, "    #[cold]\n    #[inline(never)]\n    fn run_events(&mut self) {{");
+    let _ = writeln!(m, "        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;");
+    let body = ev
+        .calls(model, &names)
+        .into_iter()
+        .zip(&model.periodic)
+        .map(|((due, targets), p)| {
+            let due = crate::backends::builtins::strip_unlikely(&due).0.clone();
+            let mut t = format!("if {} {{\n", on_self(&due));
+            for (target, k) in &targets {
+                let _ = writeln!(t, "    {} = Core::{sn}_refresh{}(&self.state);", on_self(target), periodic::refresh_suffix(*k));
+            }
+            t.push_str("}\n");
+            let mask = format!("self.state.{}", p.mask);
+            let residue = p.residue.as_ref().map(|r| format!("self.state.{r}"));
+            let at = periodic::due_residue_text(&format!("self.state.{}", periodic::ADVANCED), residue.as_deref());
+            let at = if residue.is_some() { format!("({at})") } else { at };
+            let next = format!("self.out.count + ({at}.wrapping_sub(self.out.count + 1) & {mask})");
+            let _ = write!(t, "let next = {next};\nif next < next_event {{\n    next_event = next;\n}}");
+            t
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let indent = |text: &str, pad: &str| text.lines().map(|l| format!("{pad}{l}")).collect::<Vec<_>>().join("\n");
+    match periodic::live_guard(model, &names) {
+        Some(g) => {
+            let _ = writeln!(m, "        if {} {{\n{}\n        }}", on_self(&g), indent(&body, "            "));
+        }
+        None => {
+            let _ = writeln!(m, "{}", indent(&body, "        "));
+        }
+    }
+    let _ = writeln!(m, "        self.next_event = next_event;\n    }}\n");
+    // A pair, not a `Result`: inlined into a caller, a `Result` comes back
+    // through memory, and the merge with the fast path's value then costs every
+    // update a store and a reload.
+    let _ = writeln!(m, "    #[cold]\n    #[inline(never)]\n    fn update_event(&mut self, {}) -> ({vt}, RetCode) {{", sig_bars.join(", "));
+    let _ = writeln!(
+        m,
+        "        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {{\n            return ({zero}, RetCode::OutOfRangeEndIndex);\n        }}"
+    );
+    if !finite.is_empty() {
+        let _ = writeln!(m, "        if {} {{\n            return ({zero}, RetCode::BadParam);\n        }}", finite.join(" || "));
+    }
+    let cs_args = cs_step_args(&handle_candle_settings(func));
+    let _ = writeln!(m, "        let {ret} = Core::{sn}_step_impl({}, {cs_args}{fwd});", split.step_args());
+    m.push_str(&advance_out_count("        "));
+    let _ = writeln!(m, "        self.run_events();\n        ({ret}, RetCode::Success)\n    }}");
+    (head, m)
+}
+
 /// `<name>_step_tape_impl`, the committing tape frame, inside `impl Core`. Not
 /// emitted for a function that keeps no history of its input: its `step_tape`
 /// runs the ordinary step.
@@ -3920,11 +4147,19 @@ fn emit_step_tape_impl(
     if tape_covered(models, &t).is_empty() {
         return;
     }
-    let names = RustTapeNames { names: split.names(), tape: t.clone() };
+    let names = RustTapeNames { names: split.names(), tape: t.clone(), count: TAPE_COUNT };
     let ctx = tape_step_ctx(&build_step_ctx(func, models, typing), &t);
-    emit_step_sig_as(o, func, split, "step_tape_impl", &format!(", {}", tape_params(&t)), false);
+    let event = registry.tape_event(&func.name.to_lowercase());
+    let count = if tape_step_counts(models, event) { format!(", {TAPE_COUNT}: usize") } else { String::new() };
+    emit_step_sig_as(o, func, split, "step_tape_impl", &format!("{count}, {}", tape_params(&t)), false);
     match dual {
-        None => emit_step_body(o, func, models[0], typing, &names, &ctx, enums, registry, helpers, counter, 8),
+        None if event => {
+            emit_step_body(o, func, models[0], typing, &names, &ctx, enums, registry, helpers, counter, 8, EventFrame::Hot);
+            emit_step_end(o, func, false);
+            emit_tape_event(o, func, models[0], typing, split, &ctx, enums, registry, helpers, counter);
+            return;
+        }
+        None => emit_step_body(o, func, models[0], typing, &names, &ctx, enums, registry, helpers, counter, 8, EventFrame::Whole),
         Some(dmp) => {
             let opt_real_params: Vec<String> = func
                 .optional_inputs
@@ -3935,13 +4170,70 @@ fn emit_step_tape_impl(
             let pred = params_on_state(func, &dmp.predicate);
             let pred = render_expr(&pred, &ctx, &opt_real_params, registry, helpers);
             let _ = writeln!(o, "        if {pred} {{");
-            emit_step_body(o, func, &dmp.mode_a, typing, &names, &ctx, enums, registry, helpers, counter, 12);
+            emit_step_body(o, func, &dmp.mode_a, typing, &names, &ctx, enums, registry, helpers, counter, 12, EventFrame::Whole);
             let _ = writeln!(o, "        }} else {{");
-            emit_step_body(o, func, &dmp.mode_b, typing, &names, &ctx, enums, registry, helpers, counter, 12);
+            emit_step_body(o, func, &dmp.mode_b, typing, &names, &ctx, enums, registry, helpers, counter, 12, EventFrame::Whole);
             let _ = writeln!(o, "        }}");
         }
     }
     emit_step_end(o, func, false);
+}
+
+/// Whether a tape step takes the output count: not when its periodic event
+/// runs ahead of it, in `<name>_tape_event`.
+fn tape_step_counts(models: &[&StreamModel], event: bool) -> bool {
+    counts_bars(models) && !event
+}
+
+/// `<name>_tape_event`, inside `impl Core`: the event a bank runs after the
+/// tape step when its countdown runs out, with `tapeBase` where the next bar
+/// goes; returns how many later steps may skip it.
+#[allow(clippy::too_many_arguments)]
+fn emit_tape_event(
+    o: &mut String,
+    func: &FuncDef,
+    model: &StreamModel,
+    typing: &Typing,
+    split: &StateSplit,
+    ctx: &RustRenderCtx,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let t = tape_names(func);
+    let names = RustTapeNames { names: split.names(), tape: t.clone(), count: TAPE_COUNT };
+    let transition = streaming::build_transition(model, &names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let ev = periodic::cut(model, &transition, &names).expect("a tape event is cut");
+    let (ev_body, target, value) = ev.single();
+    let mask = streaming::NameMap::state(&names, &model.periodic[0].mask);
+    let mut then_body = ev_body.to_vec();
+    then_body.push(Statement::Assign { target: target.clone(), value: value.clone(), compound: false });
+    let due = periodic::due(model, &names).expect("a tape event is periodic");
+    let event = [Statement::If { condition: due, then_body, else_body: Vec::new(), cond_comments: Vec::new() }];
+    let _ = writeln!(
+        o,
+        "    fn {}_tape_event(sp: &mut {}{}, {TAPE_COUNT}: usize, {}) -> usize {{",
+        snake(func),
+        split.sp_ty,
+        split.step_params(),
+        tape_params(&t)
+    );
+    for (name, ty) in &streaming::temps_used(&model.temps, ev_body) {
+        let (rty, default) = field_type_and_default(typing, name, ty, false);
+        o.push_str(&decl_line("        ", name, &rty, default.as_ref()));
+    }
+    let opt_real_params: Vec<String> =
+        func.optional_inputs.iter().filter(|p| p.param_type == ParamType::Real).map(|p| p.name.clone()).collect();
+    let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
+    let var_inits: HashMap<String, &Expr> = HashMap::new();
+    for st in &respell(func, &event, ctx, helpers, false) {
+        o.push_str(&render_statement(
+            st, 8, ctx, &[], &var_inits, &output_names, &opt_real_params, enums, registry, helpers, counter,
+        ));
+    }
+    let advanced = streaming::NameMap::state(&names, periodic::ADVANCED);
+    let _ = writeln!(o, "        let next = {TAPE_COUNT} + 1;\n        {advanced}.wrapping_sub(next) & {mask}\n    }}\n");
 }
 
 /// The handle's `step_tape` / `peek_tape` / `tape_detach`, over a Loop model or
@@ -3970,8 +4262,11 @@ fn emit_tape_methods(
     let params = tape_params(&t);
     emit_tape_impl_head(o, func);
 
+    let event = registry.tape_event(&func.name.to_lowercase());
     let (step, step_tape) = if covered.is_empty() {
         ("step_impl", String::new())
+    } else if tape_step_counts(models, event) {
+        ("step_tape_impl", format!("self.out.count, {}, ", tape_args(&t)))
     } else {
         ("step_tape_impl", format!("{}, ", tape_args(&t)))
     };
@@ -3983,15 +4278,24 @@ fn emit_tape_methods(
     );
     o.push_str(&advance_out_count("        "));
     let _ = writeln!(o, "        {ret}\n    }}\n");
+    let ev_frame = if event { EventFrame::Hot } else { EventFrame::Whole };
+    if event {
+        let _ = writeln!(
+            o,
+            "    pub(crate) fn tape_event(&mut self, {params}) -> usize {{\n        Core::{sn}_tape_event({}, self.out.count, {})\n    }}\n",
+            split.step_args(),
+            tape_args(&t)
+        );
+    }
 
     let _ = writeln!(o, "    pub(crate) fn peek_tape(&self, {params}, {bars}: f64) -> Result<{vt}, RetCode> {{");
     if covered.is_empty() {
         let _ = writeln!(o, "        self.peek({bars})");
     } else {
-        let names = RustTapeNames { names: split.names(), tape: t.clone() };
+        let names = RustTapeNames { names: split.names(), tape: t.clone(), count: "self.out.count" };
         let ctx = tape_step_ctx(&build_step_ctx(func, models, typing), &t);
         let frame = match dual {
-            None => build_peek_frame(func, models[0], &names, typing, split, &ctx, enums, registry, helpers, counter),
+            None => build_peek_frame(func, models[0], &names, typing, split, &ctx, enums, registry, helpers, counter, ev_frame),
             Some(dmp) => {
                 let opt_real_params: Vec<String> = func
                     .optional_inputs
@@ -4206,9 +4510,9 @@ fn emit_dual_mode(
     let pred_sp = params_on_state(func, &dmp.predicate);
     let pred_sp = render_expr(&pred_sp, &ctx, &opt_real_params, registry, helpers);
     let _ = writeln!(o, "        if {pred_sp} {{");
-    emit_step_body(o, func, ma, &typing, &names, &ctx, enums, registry, helpers, counter, 12);
+    emit_step_body(o, func, ma, &typing, &names, &ctx, enums, registry, helpers, counter, 12, EventFrame::Whole);
     let _ = writeln!(o, "        }} else {{");
-    emit_step_body(o, func, mb, &typing, &names, &ctx, enums, registry, helpers, counter, 12);
+    emit_step_body(o, func, mb, &typing, &names, &ctx, enums, registry, helpers, counter, 12, EventFrame::Whole);
     let _ = writeln!(o, "        }}");
     emit_step_end(o, func, false);
     let taped = registry.in_tape_set(&func.name.to_lowercase());
@@ -4332,8 +4636,10 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
             open_frame: false,
+            run_counter: None,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
+            int_param_min: super::rust_lang::int_param_mins(func),
         bounds_asserts: false,
         index_vars,
         real_vars: HashSet::new(),
@@ -4938,6 +5244,19 @@ fn emit_dispatch_tape_methods(
     }
     let _ = writeln!(o, "            }}\n        }}\n        Ok({ret})\n    }}\n");
 
+    if registry.tape_event(&func.name.to_lowercase()) {
+        let _ = writeln!(o, "    pub(crate) fn tape_event(&mut self, {params}) -> usize {{");
+        let _ = writeln!(o, "        match &mut self.state.sub {{");
+        let arms: Vec<_> = dp.arms.iter().filter(|a| a.supported).collect();
+        for arm in arms.iter().filter(|a| registry.tape_event(&a.callee)) {
+            let _ = writeln!(o, "            {sub_enum}::{}(sub) => sub.tape_event({}),", callee_variant(&arm.callee), tape_args(&t));
+        }
+        if dp.identity.is_some() || arms.iter().any(|a| !registry.tape_event(&a.callee)) {
+            let _ = writeln!(o, "            _ => usize::MAX,");
+        }
+        let _ = writeln!(o, "        }}\n    }}\n");
+    }
+
     let _ = writeln!(o, "    pub(crate) fn tape_detach(&mut self) -> usize {{");
     let _ = writeln!(o, "        match &mut self.state.sub {{");
     if dp.identity.is_some() {
@@ -4948,6 +5267,8 @@ fn emit_dispatch_tape_methods(
     }
     let _ = writeln!(o, "        }}\n    }}\n}}\n");
 }
+
+const BANK_COUNTDOWN: &str = "bankEventCountdown";
 
 // ---------------------------------------------------------------------------
 // Period-bank tier (MAVP): a bank of sub-MA streams advanced in lockstep,
@@ -5022,6 +5343,11 @@ fn emit_period_bank(
     state_fields.push(("tapeMask".into(), "usize".into(), String::new()));
     state_fields.push(("tapePos".into(), "usize".into(), String::new()));
     state_fields.push(("tape".into(), "Vec<f64>".into(), String::new()));
+    let event = registry.tape_event(&plan.callee);
+    if event {
+        state_fields.push((BANK_COUNTDOWN.into(), "usize".into(), String::new()));
+    }
+    let tape_init = if event { format!("tapeMask, tapePos, tape, {BANK_COUNTDOWN}: 0, ") } else { "tapeMask, tapePos, tape, ".to_string() };
     let bank_note = if registry.window_labels(&func.name.to_lowercase()).is_empty() {
         format!("One sub-{} stream per period in [{min}, {max}], advanced in lockstep.", callee.to_uppercase())
     } else {
@@ -5031,7 +5357,8 @@ fn emit_period_bank(
         )
     };
     let split = StateSplit::of(func, &state_fields, &[]);
-    emit_state_struct_decl(o, func, &state, &state_fields, &split, &[("bank", bank_note)]);
+    let countdown_note = "Bank steps left before one lands on a `tape_event`; 0 is always safe.".to_string();
+    emit_state_struct_decl(o, func, &state, &state_fields, &split, &[("bank", bank_note), (BANK_COUNTDOWN, countdown_note)]);
 
     let _ = writeln!(o, "impl Core {{");
 
@@ -5054,8 +5381,25 @@ fn emit_period_bank(
     let _ = writeln!(o, "                (*{out}) = subValue;");
     let _ = writeln!(o, "            }}");
     let _ = writeln!(o, "        }}");
+    if event {
+        let _ = writeln!(
+            o,
+            "        if sp.{BANK_COUNTDOWN} == 0 {{\n            sp.{BANK_COUNTDOWN} = Core::{}_bank_event(&mut sp.bank, &sp.tape, tapeBase + 1, sp.tapeMask);\n        }} else {{\n            sp.{BANK_COUNTDOWN} -= 1;\n        }}",
+            snake(func)
+        );
+    }
     let _ = writeln!(o, "        sp.cur_{out} = (*{out});");
     emit_step_end(o, func, false);
+    if event {
+        let _ = writeln!(
+            o,
+            "    #[cold]\n    #[inline(never)]\n    fn {}_bank_event(bank: &mut [{subty}], tape: &[f64], tapeBase: usize, tapeMask: usize) -> usize {{",
+            snake(func)
+        );
+        let _ = writeln!(o, "        let mut next = usize::MAX;\n        for sub in bank.iter_mut() {{");
+        let _ = writeln!(o, "            let n = sub.tape_event(tape, tapeBase, tapeMask);\n            if n < next {{\n                next = n;\n            }}");
+        let _ = writeln!(o, "        }}\n        next\n    }}\n");
+    }
 
     // --- tape open: sized by the deepest lag any slot reads -----------------
     // Strictly above `reach`: at size == reach the deepest read lands on the
@@ -5222,7 +5566,7 @@ fn emit_period_bank(
             "            self.{callee_sn}(historyLen - 1, historyLen - 1, {price}, {}, &mut out1)?;",
             opts_of("cp")
         );
-        let _ = writeln!(o, "            let state = {state} {{ {params_join}, bank: Vec::new(), tapeMask, tapePos, tape, cur_{out}: out1[0] }};");
+        let _ = writeln!(o, "            let state = {state} {{ {params_join}, bank: Vec::new(), {tape_init}cur_{out}: out1[0] }};");
         let _ = writeln!(
             o,
             "            return Ok(({handle} {{ {cs_ctor}state, out: OutRange {{ beg_idx: subStart, count: historyLen - subStart }} }}, out1[0]));"
@@ -5233,7 +5577,7 @@ fn emit_period_bank(
     let _ = writeln!(o, "        let mut cp: i32 = {period}[historyLen - 1] as i32;");
     let _ = writeln!(o, "        if cp < {min} {{\n            cp = {min};\n        }} else if cp > {max} {{\n            cp = {max};\n        }}");
     let _ = writeln!(o, "        let lastValue_{out}: f64 = scratch[(cp - {min}) as usize];");
-    let _ = writeln!(o, "        let state = {state} {{ {params_join}, bank, tapeMask, tapePos, tape, cur_{out}: lastValue_{out} }};");
+    let _ = writeln!(o, "        let state = {state} {{ {params_join}, bank, {tape_init}cur_{out}: lastValue_{out} }};");
     let _ = writeln!(
         o,
         "        Ok(({handle} {{ {cs_ctor}state, out: OutRange {{ beg_idx: subStart, count: historyLen - subStart }} }}, lastValue_{out}))"
@@ -5279,7 +5623,7 @@ fn emit_period_bank(
         let _ = writeln!(o, "                t = t1 + 1;");
         let _ = writeln!(o, "            }}");
         let _ = writeln!(o, "            let (tape, tapeMask, tapePos) = Core::{fn_sn}_tape_open({price}, lookbackTotal);");
-        let _ = writeln!(o, "            let state = {state} {{ {params_join}, bank: Vec::new(), tapeMask, tapePos, tape, cur_{out}: {out}[historyLen - 1 - lookbackTotal] }};");
+        let _ = writeln!(o, "            let state = {state} {{ {params_join}, bank: Vec::new(), {tape_init}cur_{out}: {out}[historyLen - 1 - lookbackTotal] }};");
         let _ = writeln!(
             o,
             "            return Ok(({handle} {{ {cs_ctor}state, out: OutRange {{ beg_idx: lookbackTotal, count: historyLen - lookbackTotal }} }}, OutRange {{ beg_idx: lookbackTotal, count: historyLen - lookbackTotal }}));"
@@ -5292,7 +5636,7 @@ fn emit_period_bank(
     let _ = writeln!(o, "        let mut cp: i32 = {period}[lookbackTotal] as i32;");
     let _ = writeln!(o, "        if cp < {min} {{\n            cp = {min};\n        }} else if cp > {max} {{\n            cp = {max};\n        }}");
     let _ = writeln!(o, "        {out}[0] = scratch[(cp - {min}) as usize];");
-    let _ = writeln!(o, "        let mut state = {state} {{ {params_join}, bank, tapeMask, tapePos, tape, cur_{out}: {out}[0] }};");
+    let _ = writeln!(o, "        let mut state = {state} {{ {params_join}, bank, {tape_init}cur_{out}: {out}[0] }};");
     let _ = writeln!(o, "        let mut t: usize = lookbackTotal + 1;");
     let _ = writeln!(o, "        while t < historyLen {{");
     let _ = writeln!(o, "            {out}[t - lookbackTotal] = Core::{}_step_impl(&mut state, {price}[t], {period}[t]);", snake(func));
@@ -5524,7 +5868,7 @@ fn emit_composed_step(
         };
         if frame {
             o.push_str(&peek_frame_arm(
-                func, model, &names, typing, &ctx, enums, registry, helpers, counter, indent,
+                func, model, &names, typing, &ctx, enums, registry, helpers, counter, indent, EventFrame::Whole,
             )?);
         } else {
             let transition = streaming::build_transition(model, &names)

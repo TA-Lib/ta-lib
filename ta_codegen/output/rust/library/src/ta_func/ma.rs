@@ -1183,6 +1183,13 @@ impl MaStream {
         Ok(outReal)
     }
 
+    pub(crate) fn tape_event(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize) -> usize {
+        match &mut self.state.sub {
+            MaSub::Sma(sub) => sub.tape_event(tape, tapeBase, tapeMask),
+            _ => usize::MAX,
+        }
+    }
+
     pub(crate) fn tape_detach(&mut self) -> usize {
         match &mut self.state.sub {
             MaSub::Identity => 0,

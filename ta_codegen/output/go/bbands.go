@@ -102,14 +102,17 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 			return BadParam
 		}
 		var maTotal float64
+		var maTrailing float64
 		var shift float64
 		var varTotal1 float64
 		var varTotal2 float64
-		var meanValue1 float64
-		var variance float64
 		var _invPeriod float64
 		var _tempReal float64
 		var _peakTotal2 float64
+		var t0 float64
+		var t1 float64
+		var t2 float64
+		var t3 float64
 		var _i int32
 		var _j int32
 		var _outIdx int32
@@ -117,6 +120,8 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		var _windowStart int32
 		var _lookbackTotal int32
 		var _barsSinceReseed int32
+		var _runEndIdx int32
+		var _resumInterval int32
 		_lookbackTotal = optInTimePeriod - 1
 		if startIdx < _lookbackTotal {
 			startIdx = _lookbackTotal
@@ -130,6 +135,7 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		_trailingIdx = startIdx - _lookbackTotal
 		shift = inReal[_trailingIdx]
 		maTotal = 0.0
+		maTrailing = 0.0
 		varTotal1 = 0.0
 		varTotal2 = 0.0
 		_j = _trailingIdx
@@ -145,82 +151,49 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		}
 		_i = startIdx
 		_outIdx = 0
+		_resumInterval = 4096
+		for _resumInterval < 32*optInTimePeriod {
+			_resumInterval <<= 1
+		}
+		_runEndIdx = startIdx + _resumInterval - 1
 		_barsSinceReseed = 32 * optInTimePeriod
 		_peakTotal2 = varTotal2
-		for {
-			maTotal += inReal[_i]
-			_tempReal = inReal[_i] - shift
-			varTotal1 += _tempReal
-			_tempReal = float64(_tempReal * _tempReal)
-			varTotal2 += _tempReal
-			var _T3 float64
-			if varTotal2 > _peakTotal2 {
-				_T3 = varTotal2
-			} else {
-				_T3 = _peakTotal2
+		for _i <= endIdx {
+			if _runEndIdx > endIdx {
+				_runEndIdx = endIdx
 			}
-			_peakTotal2 = _T3
-			meanValue1 = float64(varTotal1 * _invPeriod)
-			variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
-			tempBuffer1[_outIdx] = maTotal / float64(optInTimePeriod)
-			maTotal -= inReal[_trailingIdx]
-			_tempReal = inReal[_trailingIdx] - shift
-			varTotal1 -= _tempReal
-			_tempReal = float64(_tempReal * _tempReal)
-			varTotal2 -= _tempReal
-			_trailingIdx += 1
-			_barsSinceReseed -= 1
-			if variance < float64(1e-6*float64(_peakTotal2*_invPeriod)) || _barsSinceReseed <= 0 {
-				_barsSinceReseed = 32 * optInTimePeriod
-				_windowStart = _i - _lookbackTotal
-				_tempReal = 0.0
-				for _j = _windowStart; _j <= _i; _j += 1 {
-					_tempReal += inReal[_j]
+			maTotal, _i, maTrailing, shift, varTotal1, varTotal2, _peakTotal2, _outIdx, _trailingIdx, _barsSinceReseed = bbandsImplRun1(inReal, _invPeriod, tempBuffer1, optInTimePeriod, _windowStart, _lookbackTotal, _j, tempBuffer2, _runEndIdx, maTotal, _i, maTrailing, shift, varTotal1, varTotal2, _peakTotal2, _outIdx, _trailingIdx, _barsSinceReseed)
+			if _i <= endIdx {
+				t0 = maTrailing
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - _lookbackTotal
+				for _j+3 < _i {
+					t1 += inReal[_j]
+					t2 += inReal[_j+1]
+					t3 += inReal[_j+2]
+					t0 += inReal[_j+3]
+					_j += 4
 				}
-				shift = float64(_tempReal * _invPeriod)
-				varTotal1 = 0.0
-				varTotal2 = 0.0
-				for _j = _windowStart; _j <= _i; _j += 1 {
-					_tempReal = inReal[_j] - shift
-					varTotal1 += _tempReal
-					_tempReal = float64(_tempReal * _tempReal)
-					varTotal2 += _tempReal
+				if _j < _i {
+					t1 += inReal[_j]
 				}
-				meanValue1 = float64(varTotal1 * _invPeriod)
-				variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
-				if variance < float64(1e-6*float64(varTotal2*_invPeriod)) {
-					shift = inReal[_i]
-					varTotal1 = 0.0
-					varTotal2 = 0.0
-					for _j = _windowStart; _j <= _i; _j += 1 {
-						_tempReal = inReal[_j] - shift
-						varTotal1 += _tempReal
-						_tempReal = float64(_tempReal * _tempReal)
-						varTotal2 += _tempReal
-					}
-					meanValue1 = float64(varTotal1 * _invPeriod)
-					variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
+				if _j+1 < _i {
+					t2 += inReal[_j+1]
 				}
-				_peakTotal2 = varTotal2
-				if variance < float64(1e-12*float64(varTotal2*_invPeriod)) {
-					variance = 0.0
+				if _j+2 < _i {
+					t3 += inReal[_j+2]
 				}
-				_tempReal = inReal[_windowStart] - shift
-				varTotal1 -= _tempReal
-				_tempReal = float64(_tempReal * _tempReal)
-				varTotal2 -= _tempReal
-			}
-			var _T4 float64
-			if variance != 0.0 {
-				_T4 = math.Sqrt(variance)
-			} else {
-				_T4 = 0.0
-			}
-			tempBuffer2[_outIdx] = _T4
-			_outIdx += 1
-			_i += 1
-			if !(_i <= endIdx) {
-				break
+				for _j = optInTimePeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				maTotal = t0 + t1 + (t2 + t3)
+				_runEndIdx = _i + _resumInterval - 1
 			}
 		}
 		*outNBElement = _outIdx
@@ -235,8 +208,8 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 				for _k6 := range _r7 {
 					tempReal = float64(tempBuffer2[i+int32(_k6)] * optInNbDevUp)
 					tempReal2 = outRealMiddleBand[i+int32(_k6)]
-					_r7[_k6] = tempReal2 + tempReal
 					outRealLowerBand[i+int32(_k6)] = tempReal2 - tempReal
+					_r7[_k6] = tempReal2 + tempReal
 				}
 			}
 		} else {
@@ -246,8 +219,8 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 				for _k9 := range _r10 {
 					tempReal = tempBuffer2[i+int32(_k9)]
 					tempReal2 = outRealMiddleBand[i+int32(_k9)]
-					_r10[_k9] = math.FMA(tempReal, optInNbDevUp, tempReal2)
 					outRealLowerBand[i+int32(_k9)] = tempReal2 - float64(tempReal*optInNbDevDn)
+					_r10[_k9] = math.FMA(tempReal, optInNbDevUp, tempReal2)
 				}
 			}
 		}
@@ -374,6 +347,91 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		}
 	}
 	return Success
+}
+
+//go:noinline
+func bbandsImplRun1(inReal []float64, _invPeriod float64, tempBuffer1 []float64, optInTimePeriod, _windowStart, _lookbackTotal, _j int32, tempBuffer2 []float64, _runEndIdx int32, maTotal float64, _i int32, maTrailing, shift, varTotal1, varTotal2, _peakTotal2 float64, _outIdx, _trailingIdx, _barsSinceReseed int32) (float64, int32, float64, float64, float64, float64, float64, int32, int32, int32) {
+	var _tempReal float64
+	var meanValue1 float64
+	var variance float64
+	_cvt1 := float64(optInTimePeriod)
+	for {
+		maTotal += inReal[_i] - maTrailing
+		_tempReal = inReal[_i] - shift
+		varTotal1 += _tempReal
+		_tempReal = float64(_tempReal * _tempReal)
+		varTotal2 += _tempReal
+		var _T3 float64
+		if varTotal2 > _peakTotal2 {
+			_T3 = varTotal2
+		} else {
+			_T3 = _peakTotal2
+		}
+		_peakTotal2 = _T3
+		meanValue1 = float64(varTotal1 * _invPeriod)
+		variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
+		tempBuffer1[_outIdx] = maTotal / _cvt1
+		maTrailing = inReal[_trailingIdx]
+		_tempReal = inReal[_trailingIdx] - shift
+		varTotal1 -= _tempReal
+		_tempReal = float64(_tempReal * _tempReal)
+		varTotal2 -= _tempReal
+		_trailingIdx += 1
+		_barsSinceReseed -= 1
+		if variance < float64(1e-6*float64(_peakTotal2*_invPeriod)) || _barsSinceReseed <= 0 {
+			_barsSinceReseed = 32 * optInTimePeriod
+			_windowStart = _i - _lookbackTotal
+			_tempReal = 0.0
+			for _j = _windowStart; _j <= _i; _j += 1 {
+				_tempReal += inReal[_j]
+			}
+			shift = float64(_tempReal * _invPeriod)
+			varTotal1 = 0.0
+			varTotal2 = 0.0
+			for _j = _windowStart; _j <= _i; _j += 1 {
+				_tempReal = inReal[_j] - shift
+				varTotal1 += _tempReal
+				_tempReal = float64(_tempReal * _tempReal)
+				varTotal2 += _tempReal
+			}
+			meanValue1 = float64(varTotal1 * _invPeriod)
+			variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
+			if variance < float64(1e-6*float64(varTotal2*_invPeriod)) {
+				shift = inReal[_i]
+				varTotal1 = 0.0
+				varTotal2 = 0.0
+				for _j = _windowStart; _j <= _i; _j += 1 {
+					_tempReal = inReal[_j] - shift
+					varTotal1 += _tempReal
+					_tempReal = float64(_tempReal * _tempReal)
+					varTotal2 += _tempReal
+				}
+				meanValue1 = float64(varTotal1 * _invPeriod)
+				variance = float64(varTotal2*_invPeriod) - float64(meanValue1*meanValue1)
+			}
+			_peakTotal2 = varTotal2
+			if variance < float64(1e-12*float64(varTotal2*_invPeriod)) {
+				variance = 0.0
+			}
+			_tempReal = inReal[_windowStart] - shift
+			varTotal1 -= _tempReal
+			_tempReal = float64(_tempReal * _tempReal)
+			varTotal2 -= _tempReal
+		}
+		var _T4 float64
+		if variance != 0.0 {
+			_T4 = math.Sqrt(variance)
+		} else {
+			_T4 = 0.0
+		}
+		tempBuffer2[_outIdx] = _T4
+		_outIdx += 1
+		_i += 1
+		if !(_i <= _runEndIdx) {
+			break
+		}
+	}
+	return maTotal, _i, maTrailing, shift, varTotal1, varTotal2, _peakTotal2, _outIdx, _trailingIdx, _barsSinceReseed
 }
 
 // BBANDSLookback returns how many leading bars [Core.BBANDS] consumes before

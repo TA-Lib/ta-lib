@@ -2443,9 +2443,11 @@ fn rust_batch_body_reslices_its_inputs_past_the_empty_range_exit() {
     assert!(reslice > exit, "the reslice must follow the exit: {body}");
 }
 
-/// SMA's declaration rendered over `body`, streaming off; the batch body.
+/// SMA's declaration rendered over `body`, streaming off and no alternate,
+/// which would render in its place; the batch body.
 fn sma_impl_over(body: Vec<ir::Statement>) -> String {
     let (mut func, enums) = load_indicator("sma");
+    func.alternates.clear();
     func.body = body.clone();
     func.private_body = body;
     func.streaming = false;
@@ -2511,6 +2513,7 @@ fn rust_keeps_the_initializer_of_a_local_read_before_it_is_overwritten() {
             compound: false,
         },
     ];
+    func.alternates.clear();
     func.body = body.clone();
     func.private_body = body;
     func.streaming = false;

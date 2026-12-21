@@ -167,6 +167,10 @@ Work that only prepares the next bar, such as dropping the change that leaves th
 window, goes after the bar's output: a peek keeps nothing past its last output
 store, so it skips that work (`cmou.c`).
 
+In a stream body, divide a local copy of a running total, never the carried
+total just stored: when its update read a ring, C# reloads it on every Update's
+output path (`sma.c`).
+
 ## Rescan loops: write the window start INLINE
 
 A body that rebuilds a window sum -- the periodic re-anchor `TA_VAR`,
@@ -185,9 +189,11 @@ for( j = windowStart; j <= today; j++ )
 ```
 
 `streaming.rs`'s `match_cursor_anchored_loop` matches `for( v = <cursor> - E;
-v <= <cursor>; v++ )` and nothing else, and that match is what puts the rescan on
-the stream classifier's primary path. The named form is not recognised as a
-window at all: its index bookkeeping reads a non-index symbol, the classifier
+v <= <cursor>; v++ )`, or `v < <cursor>`, and nothing else, and that match is
+what puts the rescan on the stream classifier's primary path. A window that stops
+before the cursor and reaches no deeper than a trailing index's ring reads that
+ring, so the stream keeps no second buffer for it (`sma.c`). The named form is
+not recognised as a window at all: its index bookkeeping reads a non-index symbol, the classifier
 retries in absolute-index (extrema) mode, and the loop is lowered through a
 synthesised mask ring instead.
 

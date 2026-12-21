@@ -26,6 +26,7 @@ use std::fmt::Write as _;
 use crate::helper_registry::HelperRegistry;
 use crate::ir::{EnumDef, Expr, FuncDef, ParamType, Statement, VarType};
 use crate::registry::Registry;
+use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, circ_storages, CircState, DispatchPlan, StreamModel, StreamPlan};
 
 use super::c::{
@@ -1037,11 +1038,18 @@ fn emit_out_range(o: &mut String, func: &FuncDef) {
 /// `TA_<N>_Advance`: count a bar the caller declined to feed. Shares `Update`'s
 /// producer for the increment, so the two ways a handle counts a bar cannot
 /// drift apart at the ceiling.
-fn emit_advance(o: &mut String, func: &FuncDef) {
+fn emit_advance(o: &mut String, func: &FuncDef, event: bool) {
     let _ = writeln!(o, "{}\n{{", advance_signature(func));
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
     o.push_str(step_index_guard());
     emit_range_head_advance(o, "   ", "stream");
+    if event {
+        let _ = writeln!(
+            o,
+            "   stream->{}++;\n   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )\n      stream->nextEvent++;",
+            periodic::ADVANCED
+        );
+    }
     let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
 }
 
@@ -1215,8 +1223,20 @@ pub fn generate(
             emit_state_struct(&mut o, func, model);
             emit_release(&mut o, func, model);
             emit_step(&mut o, func, model, enums, registry, helpers, &counter);
+            let open_at = o.len();
             emit_open_core_body(&mut o, func, model, model.body, enums, registry, helpers, &counter);
-            emit_update(&mut o, func, false);
+            if event_cut(model).is_some() {
+                let n = uname(func);
+                let opened = o.split_off(open_at).replace(
+                    "sp->outRangeCount = *outNBElement;\n",
+                    &format!("sp->outRangeCount = *outNBElement;\n      TA_{n}_RunEvents( sp );\n"),
+                );
+                o.push_str(&opened);
+                emit_update_event(&mut o, func);
+                emit_update_hot(&mut o, func);
+            } else {
+                emit_update(&mut o, func, false);
+            }
             emit_peek_loop(&mut o, func, model, enums, registry, helpers, &counter);
             emit_close(&mut o, func, model);
             if registry.in_tape_set(&func.name.to_lowercase()) {
@@ -1245,7 +1265,7 @@ pub fn generate(
     // five and a new tier gets them without being asked.
     emit_value(&mut o, func);
     emit_out_range(&mut o, func);
-    emit_advance(&mut o, func);
+    emit_advance(&mut o, func, matches!(&plan, StreamPlan::Loop(m) if event_cut(m).is_some()));
     // Tier-DEPENDENT: what a handle owns differs per tier, so `emit_clone` takes
     // the plan. It is still emitted here rather than per arm so that a tier
     // cannot be added without one.
@@ -1449,7 +1469,9 @@ fn fuses_at(o: &str, sig: &str) -> Option<usize> {
 ///
 /// Needs no `Registry`/`HelperRegistry`: a state field's declaration is
 /// derived from the stream model alone, never from a rendered expression.
-pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -> String {
+///
+/// `tape_event` answers [`Registry::tape_event`] for a period bank's callee.
+pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup, tape_event: &dyn Fn(&str) -> bool) -> String {
     let resolved = func.resolved_for(crate::ir::Lang::C);
     let func: &FuncDef = &resolved;
     let plan = streaming::validate_streamable(func, lookup)
@@ -1466,7 +1488,7 @@ pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -
             }
         }
         StreamPlan::DualMode(dmp) => emit_dual_state_struct(&mut o, func, &dmp.mode_a, &dmp.mode_b),
-        StreamPlan::PeriodBank(pbp) => emit_period_bank_struct(&mut o, func, pbp),
+        StreamPlan::PeriodBank(pbp) => emit_period_bank_struct(&mut o, func, pbp, tape_event(&pbp.callee)),
     }
     o
 }
@@ -3190,6 +3212,24 @@ fn emit_dispatch_tape(
     }
     let _ = writeln!(o, "   default:\n      break;\n   }}\n}}\n");
 
+    // --- TapeEvent ------------------------------------------------------------
+    if registry.tape_event(&func.name.to_lowercase()) {
+        let _ = writeln!(
+            o,
+            "/* Private function, not in public API. */\nTA_COLD int TA_{n}_TapeEvent( struct TA_{n}_Stream *stream, {TAPE_PARAMS} )\n{{"
+        );
+        if let Some(cond) = identity_cond {
+            let _ = writeln!(o, "   if( {cond} ) return INT_MAX;");
+        }
+        let _ = writeln!(o, "   switch( stream->{} )\n   {{", dp.param);
+        for arm in arms.iter().filter(|a| registry.tape_event(&a.callee)) {
+            let cp = callee_prefix(&arm.callee);
+            let _ = writeln!(o, "   case {}:", case_of(&arm.label));
+            let _ = writeln!(o, "      return {cp}_TapeEvent( (struct {cp}_Stream *)stream->sub, tape, tapeBase, tapeMask );");
+        }
+        let _ = writeln!(o, "   default:\n      return INT_MAX;\n   }}\n}}\n");
+    }
+
     // --- TapeDetach -----------------------------------------------------------
     let _ = writeln!(
         o,
@@ -3587,7 +3627,7 @@ fn emit_dual_frame_body(
             let _ = writeln!(o, "   }}\n   else\n   {{");
         }
         let (mut decls, mut body) = (String::new(), String::new());
-        emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 6, frame, tape);
+        emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 6, frame, tape, EventFrame::Whole);
         o.push_str(&decls);
         if !decls.is_empty() {
             let _ = writeln!(o);
@@ -3796,7 +3836,14 @@ fn emit_cur_capture(o: &mut String, indent: &str, func: &FuncDef, strided: bool)
 }
 
 fn emit_state_struct(o: &mut String, func: &FuncDef, model: &StreamModel) {
-    emit_state_struct_ex(o, func, model, Vec::new(), &handle_layout::lead_fields(func, &[model]));
+    let mut extra = Vec::new();
+    if event_cut(model).is_some() {
+        extra.push(StructLine::Comment(
+            "/* The first outRangeCount Update cannot take its fast path at: the step\n      to it lands on a re-sum, or it is the ceiling. */".to_string(),
+        ));
+        extra.push(StructLine::typed(&VarType::Integer, "nextEvent", false));
+    }
+    emit_state_struct_ex(o, func, model, extra, &handle_layout::lead_fields(func, &[model]));
 }
 
 /// The struct's non-`model.state` fields, in declaration order, with the type
@@ -3950,7 +3997,8 @@ fn emit_release_dual(o: &mut String, func: &FuncDef, ma: &StreamModel, mb: &Stre
 /// handle; `Peek` carries every store in a local — a buffer element in the
 /// shadow pair [`streaming::peek_transition`] builds, a state field in a bind of
 /// its own name — so that nothing it computes reaches the caller's handle.
-#[derive(Clone, Copy, PartialEq, Eq)]
+
+#[derive(Clone, Copy, PartialEq)]
 enum StepFrame {
     Commit,
     Peek,
@@ -3973,12 +4021,16 @@ fn emit_step(
     let n = uname(func);
     let bars = bar_params_sig(func);
     let outs = out_params_sig(func);
+    if let Some(ev) = event_cut(model) {
+        emit_event_helpers(o, func, model, &ev, registry, helpers, counter);
+    }
     let _ = writeln!(
         o,
         "/* Private function, not in public API. */\nstatic void TA_{n}_StepImpl( struct TA_{n}_Stream *sp, {bars}{outs} )\n{{"
     );
     let (mut decls, mut body) = (String::new(), String::new());
-    emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Commit, None);
+    let ev = if event_cut(model).is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Commit, None, ev);
     o.push_str(&decls);
     if !decls.is_empty() {
         let _ = writeln!(o);
@@ -4555,6 +4607,7 @@ fn peek_localized(
 /// A carried scalar's load is a STATEMENT here (`x = sp->x;`) rather than an
 /// initializer, because `Peek` has not yet rejected a null handle where the
 /// declarations go.
+#[allow(clippy::too_many_arguments)]
 fn emit_step_inner(
     decls: &mut String,
     body: &mut String,
@@ -4566,6 +4619,7 @@ fn emit_step_inner(
     indent: usize,
     frame: StepFrame,
     tape: Option<&streaming::TapeNames>,
+    ev: EventFrame,
 ) {
     let pad = " ".repeat(indent);
     let tape_names = tape.map(|t| CTapeNames(t.clone()));
@@ -4575,6 +4629,7 @@ fn emit_step_inner(
     };
     let transition = streaming::build_transition(model, names)
         .unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let transition = periodic::frame_transition(model, transition, names, ev);
     // Peek localizes every field it writes instead, which is the stronger
     // property — the reload the election removes cannot survive a store that
     // never reaches the handle. `stream_base` makes `sp->x` and `x` classify
@@ -4599,6 +4654,7 @@ fn emit_step_inner(
     };
     let transition = counts_as_adds(&apply_step_scalars(&transition, &elected));
     let temps = match frame {
+        StepFrame::Commit if ev == EventFrame::Hot => streaming::temps_used(&streaming::step_temps(model, tape), &transition),
         StepFrame::Commit => streaming::step_temps(model, tape),
         StepFrame::Peek => streaming::temps_used(&model.temps, &transition),
     };
@@ -4891,6 +4947,46 @@ pub fn peek_tape_signature(func: &FuncDef) -> String {
     )
 }
 
+/// `TA_<N>_TapeEvent`: the event a bank runs after `TA_<N>_StepTape` when its
+/// countdown runs out, with `tapeBase` where the next bar goes; returns how
+/// many later steps may skip it.
+pub fn tape_event_signature(func: &FuncDef) -> String {
+    let n = uname(func);
+    format!("int TA_{n}_TapeEvent( struct TA_{n}_Stream *sp, {TAPE_PARAMS} )")
+}
+
+/// The body of [`tape_event_signature`] for a model whose tape step left its
+/// event out.
+fn emit_tape_event(
+    o: &mut String,
+    func: &FuncDef,
+    model: &StreamModel,
+    tape: &streaming::TapeNames,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let names = CTapeNames(tape.clone());
+    let transition = streaming::build_transition(model, &names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let ev = periodic::cut(model, &transition, &names).expect("a tape event is cut");
+    let (ev_body, target, value) = ev.single();
+    let p = &model.periodic[0];
+    let due = periodic::due(model, &names).expect("a tape event is periodic");
+    let mask = streaming::NameMap::state(&names, &p.mask);
+    let count = streaming::NameMap::out_count(&names);
+    let mut then_body = ev_body.to_vec();
+    then_body.push(Statement::Assign { target: target.clone(), value: value.clone(), compound: false });
+    let event = Statement::If { condition: due, then_body, else_body: Vec::new(), cond_comments: Vec::new() };
+    let _ = writeln!(o, "/* Private function, not in public API. */\nTA_COLD {}\n{{", tape_event_signature(func));
+    for (name, ty) in &streaming::temps_used(&model.temps, ev_body) {
+        let _ = writeln!(o, "   {};", c_decl(ty, name));
+    }
+    let _ = writeln!(o, "   int next;\n");
+    o.push_str(&render_statement_stream(&event, 3, &HashMap::new(), registry, helpers, counter));
+    let advanced = streaming::NameMap::state(&names, periodic::ADVANCED);
+    let _ = writeln!(o, "   next = {count} + 1;\n   return {};\n}}\n", periodic::steps_to_due_text("next", &mask, &advanced));
+}
+
 /// `TA_<N>_TapeDetach`: free the buffers the tape replaces on a handle opened
 /// the ordinary way, and answer the deepest lag its steps will read.
 pub fn tape_detach_signature(func: &FuncDef) -> String {
@@ -4946,6 +5042,11 @@ fn emit_tape_entries(
     let bar_args = streaming::input_array_names(func).join(", ");
     let out_args: String = func.outputs.iter().map(|x| x.name.clone()).collect::<Vec<_>>().join(", ");
     let unused_tape = "   (void)tape;\n   (void)tapeBase;\n   (void)tapeMask;\n";
+    let event = registry.tape_event(&func.name.to_lowercase());
+    let step_ev = if event { EventFrame::Hot } else { EventFrame::Whole };
+    if event {
+        emit_tape_event(o, func, models[0], &tape, registry, helpers, counter);
+    }
 
     // --- StepTape -----------------------------------------------------------
     let _ = writeln!(o, "/* Private function, not in public API. */\n{}\n{{", step_tape_signature(func));
@@ -4956,7 +5057,7 @@ fn emit_tape_entries(
         emit_dual_frame_body(o, func, dmp, enums, registry, helpers, counter, StepFrame::Commit, Some(&tape));
     } else {
         let (mut decls, mut body) = (String::new(), String::new());
-        emit_step_inner(&mut decls, &mut body, models[0], enums, registry, helpers, counter, 3, StepFrame::Commit, Some(&tape));
+        emit_step_inner(&mut decls, &mut body, models[0], enums, registry, helpers, counter, 3, StepFrame::Commit, Some(&tape), step_ev);
         o.push_str(&decls);
         if !decls.is_empty() {
             let _ = writeln!(o);
@@ -4976,7 +5077,7 @@ fn emit_tape_entries(
             emit_dual_frame_body(&mut frame, func, dmp, enums, registry, helpers, counter, StepFrame::Peek, Some(&tape));
         } else {
             let (mut decls, mut body) = (String::new(), String::new());
-            emit_step_inner(&mut decls, &mut body, models[0], enums, registry, helpers, counter, 3, StepFrame::Peek, Some(&tape));
+            emit_step_inner(&mut decls, &mut body, models[0], enums, registry, helpers, counter, 3, StepFrame::Peek, Some(&tape), step_ev);
             frame.push_str(&decls);
             if !decls.is_empty() {
                 frame.push('\n');
@@ -5006,7 +5107,7 @@ fn emit_tape_entries(
 /// State struct for a period bank (MAVP): the optional params, the bank of
 /// per-period sub handles, the scratch the bank writes its outputs into, and
 /// the tape of recent prices every slot reads its history from.
-fn emit_period_bank_struct(o: &mut String, func: &FuncDef, plan: &streaming::PeriodBankPlan) {
+fn emit_period_bank_struct(o: &mut String, func: &FuncDef, plan: &streaming::PeriodBankPlan, event: bool) {
     let subty = format!("struct {}_Stream", callee_prefix(&plan.callee));
     let mut lines = handle_head_lines(func);
     lines.push(StructLine::typed(&VarType::Integer, "nBank", false));
@@ -5015,8 +5116,16 @@ fn emit_period_bank_struct(o: &mut String, func: &FuncDef, plan: &streaming::Per
     lines.push(StructLine::typed(&VarType::Integer, "tapeMask", false));
     lines.push(StructLine::typed(&VarType::Integer, "tapePos", true));
     lines.push(StructLine::typed(&VarType::RealPointer, "tape", false));
+    if event {
+        lines.push(StructLine::Comment(format!("/* {BANK_COUNTDOWN_DOC} */")));
+        lines.push(StructLine::typed(&VarType::Integer, BANK_COUNTDOWN, true));
+    }
     render_state_struct(o, func, lines, &BTreeSet::new());
 }
+
+/// A period bank's countdown to its next tape event, when its callee has one.
+pub const BANK_COUNTDOWN: &str = "bankEventCountdown";
+const BANK_COUNTDOWN_DOC: &str = "Bank steps left before one lands on a tape event; 0 is always safe.";
 
 /// Emit the period-bank stream section (MAVP): a moving average whose period
 /// varies per bar. Open builds a bank of `maxPeriod - minPeriod + 1` sub-MA
@@ -5134,6 +5243,7 @@ fn emit_period_bank(
         let _ = writeln!(o, "   if( !sp->scratch ) {{ TA_{n}_Close( sp ); return TA_ALLOC_ERR; }}");
     };
     // One committed bar: into the tape, then through every slot.
+    let event = registry.tape_event(&plan.callee);
     let step_bank = |o: &mut String, pad: &str, h: &str, bar: &str| {
         let _ = writeln!(o, "{pad}{h}tapePos = ({h}tapePos + 1) & {h}tapeMask;");
         let _ = writeln!(o, "{pad}{h}tape[{h}tapePos] = {bar};");
@@ -5143,10 +5253,27 @@ fn emit_period_bank(
             o,
             "{pad}   {pre}_StepTape( {h}bank[k], {h}tape, tapeBase, {h}tapeMask, {bar}, &{h}scratch[k] );"
         );
+        if event {
+            let c = format!("{h}{BANK_COUNTDOWN}");
+            let sp = h.trim_end_matches("->");
+            let _ = writeln!(o, "{pad}if( TA_UNLIKELY({c} == 0) )\n{pad}   {c} = TA_{n}_BankEvent( {sp}, tapeBase + 1 );\n{pad}else\n{pad}   {c}--;");
+        }
     };
 
     // --- state struct -------------------------------------------------------
-    emit_period_bank_struct(o, func, plan);
+    emit_period_bank_struct(o, func, plan, event);
+
+    // --- BankEvent ----------------------------------------------------------
+    if event {
+        let _ = writeln!(
+            o,
+            "/* Private function, not in public API. */\nstatic TA_COLD int TA_{n}_BankEvent( struct TA_{n}_Stream *sp, int tapeBase )\n{{"
+        );
+        let _ = writeln!(o, "   int k, steps, next = INT_MAX;\n");
+        let _ = writeln!(o, "   for( k = 0; k < sp->nBank; k++ )\n   {{");
+        let _ = writeln!(o, "      steps = {pre}_TapeEvent( sp->bank[k], sp->tape, tapeBase, sp->tapeMask );");
+        let _ = writeln!(o, "      if( steps < next ) next = steps;\n   }}\n   return next;\n}}\n");
+    }
 
     // --- TapeOpen -----------------------------------------------------------
     let _ = writeln!(
@@ -5723,6 +5850,8 @@ fn alloc_and_capture(
                 // bars 0..historyLen-1, so the next update handles bar
                 // historyLen. Flipped each update (see build_transition).
                 let _ = writeln!(s, "{pad}sp->{name} = historyLen % 2;");
+            } else if let Some(seed) = periodic::mask_seed(model, name) {
+                let _ = writeln!(s, "{pad}sp->{name} = {seed};");
             } else if matches!(
                 ty,
                 VarType::RealArray(_) | VarType::IntArray(_)
@@ -5758,14 +5887,6 @@ fn alloc_and_capture(
                     fwd = ring.fwd,
                     eid = crate::internal_error_ids::site(&format!("ringlag.{v}"))
                 );
-                for win in &ring.served {
-                    let cap = render_expression(&win.cap, registry, helpers, counter);
-                    let _ = writeln!(
-                        s,
-                        "{pad}if( sp->ringCap_{v} < (int)({cap}) ) {{ {pre}{sp_fail}TA_{n}_ReleaseImpl( sp ); return TA_INTERNAL_ERROR({eid}); }}",
-                        eid = crate::internal_error_ids::site(&format!("winring.{}", win.var))
-                    );
-                }
             } else {
                 let _ = writeln!(s, "{pad}sp->ringCap_{v} = (int)({} - {v});", model.cursor);
                 let _ = writeln!(
@@ -5773,6 +5894,14 @@ fn alloc_and_capture(
                     "{pad}if( sp->ringCap_{v} < {min} || sp->ringCap_{v} > historyLen ) {{ {pre}{sp_fail}TA_{n}_ReleaseImpl( sp ); return TA_INTERNAL_ERROR({eid}); }}",
                     min = i32::from(ring.lag_ge1),
                     eid = crate::internal_error_ids::site(&format!("ringcap.{v}"))
+                );
+            }
+            for win in &ring.served {
+                let cap = render_expression(&streaming::served_cap_floor(ring, win), registry, helpers, counter);
+                let _ = writeln!(
+                    s,
+                    "{pad}if( sp->ringCap_{v} < (int)({cap}) ) {{ {pre}{sp_fail}TA_{n}_ReleaseImpl( sp ); return TA_INTERNAL_ERROR({eid}); }}",
+                    eid = crate::internal_error_ids::site(&format!("winring.{}", win.var))
                 );
             }
         } else if back > 0 {
@@ -6198,6 +6327,23 @@ fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool) {
     }
 }
 
+/// [`emit_update`] for a model whose event left the step.
+fn emit_update_hot(o: &mut String, func: &FuncDef) {
+    let n = uname(func);
+    let args = arg_names(&format!("{}{}", bar_params_sig(func), out_params_sig(func)));
+    let _ = writeln!(o, "{}\n{{", update_signature(func));
+    let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
+    let _ = writeln!(
+        o,
+        "   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )\n      return TA_{n}_UpdateEvent( stream, {args} );"
+    );
+    o.push_str(&presence_guard(func, Frame::Step));
+    o.push_str(&finite_bar_check(func, "   ", "TA_BAD_PARAM"));
+    let _ = writeln!(o, "   TA_{n}_StepImpl( stream, {args} );");
+    emit_range_head_advance(o, "   ", "stream");
+    let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
+}
+
 /// `Peek` — the transition against the caller's own handle, inline.
 ///
 /// `sp` is `const`, which is the whole contract: every store the frame would
@@ -6246,9 +6392,105 @@ fn emit_peek_loop(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
 ) {
+    let ev = if event_cut(model).is_some() { EventFrame::Hot } else { EventFrame::Whole };
     let (mut decls, mut body) = (String::new(), String::new());
-    emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Peek, None);
+    emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Peek, None, ev);
     emit_peek(o, func, &decls, &body, false);
+}
+
+/// The periodic event a plain loop model's step and peek leave out.
+fn event_cut(model: &StreamModel) -> Option<periodic::EventCut> {
+    if model.periodic.is_empty() {
+        return None;
+    }
+    let transition = streaming::build_transition(model, &CNames).ok()?;
+    periodic::cut(model, &transition, &CNames)
+}
+
+/// The event's values out of line, and `RunEvents`: it runs every event due
+/// at the count the handle stands at, so a peek there reads a total that is
+/// already fresh.
+fn emit_event_helpers(
+    o: &mut String,
+    func: &FuncDef,
+    model: &StreamModel,
+    ev: &periodic::EventCut,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let n = uname(func);
+    for (k, event, value) in ev.refreshes() {
+        let sfx = periodic::refresh_suffix(k);
+        let _ = writeln!(o, "/* Private function, not in public API. */\nstatic TA_COLD double TA_{n}_Refresh{sfx}( const struct TA_{n}_Stream *sp )\n{{");
+        let temps = streaming::temps_used(&model.temps, &event.body);
+        for (name, ty) in &temps {
+            let _ = writeln!(o, "   {};", c_decl(ty, name));
+        }
+        if !temps.is_empty() {
+            let _ = writeln!(o);
+        }
+        for s in &event.body {
+            o.push_str(&render_statement_stream(s, 3, &HashMap::new(), registry, helpers, counter));
+        }
+        let _ = writeln!(o, "   return {};\n}}\n", render_expression(value, registry, helpers, counter));
+    }
+    let _ = writeln!(o, "/* Private function, not in public API. */\nstatic TA_COLD void TA_{n}_RunEvents( struct TA_{n}_Stream *sp )\n{{");
+    let _ = writeln!(o, "   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;\n   int next;\n");
+    let mut body = String::new();
+    for ((due, targets), p) in ev.calls(model, &CNames).into_iter().zip(&model.periodic) {
+        let due = crate::backends::builtins::strip_unlikely(&due).0.clone();
+        let _ = writeln!(body, "   if( {} )", render_expression(&due, registry, helpers, counter));
+        let calls: Vec<String> = targets
+            .iter()
+            .map(|(t, k)| format!("{} = TA_{n}_Refresh{}( sp );", render_expression(t, registry, helpers, counter), periodic::refresh_suffix(*k)))
+            .collect();
+        if let [one] = calls.as_slice() {
+            let _ = writeln!(body, "      {one}");
+        } else {
+            let _ = writeln!(body, "   {{");
+            for c in &calls {
+                let _ = writeln!(body, "      {c}");
+            }
+            let _ = writeln!(body, "   }}");
+        }
+        let mask = format!("sp->{}", p.mask);
+        let residue = p.residue.as_ref().map(|r| format!("sp->{r}"));
+        let at = periodic::due_residue_text(&format!("sp->{}", periodic::ADVANCED), residue.as_deref());
+        let next = periodic::next_event_text("sp->outRangeCount", &mask, &at);
+        let _ = write!(body, "   next = {next};\n   if( next < nextEvent )\n      nextEvent = next;\n");
+    }
+    match periodic::live_guard(model, &CNames) {
+        Some(g) => {
+            let _ = writeln!(o, "   if( {} )\n   {{", render_expression(&g, registry, helpers, counter));
+            for l in body.lines() {
+                let _ = writeln!(o, "   {l}");
+            }
+            let _ = writeln!(o, "   }}");
+        }
+        None => o.push_str(&body),
+    }
+    let _ = writeln!(o, "   sp->nextEvent = nextEvent;\n}}\n");
+}
+
+/// `Update`'s every check in its order, the step, then the events its count
+/// lands on: the hot path tests `nextEvent` in place of the ceiling, which
+/// `nextEvent` never passes.
+fn emit_update_event(o: &mut String, func: &FuncDef) {
+    let n = uname(func);
+    let args = arg_names(&format!("{}{}", bar_params_sig(func), out_params_sig(func)));
+    let _ = writeln!(
+        o,
+        "/* Private function, not in public API. */\nstatic TA_COLD TA_RetCode TA_{n}_UpdateEvent( struct TA_{n}_Stream *sp, {}{} )\n{{",
+        bar_params_sig(func),
+        out_params_sig(func)
+    );
+    o.push_str(&step_index_guard().replace("stream->", "sp->"));
+    o.push_str(&presence_guard(func, Frame::Step));
+    o.push_str(&finite_bar_check(func, "   ", "TA_BAD_PARAM"));
+    let _ = writeln!(o, "   TA_{n}_StepImpl( sp, {args} );");
+    emit_range_head_advance(o, "   ", "sp");
+    let _ = writeln!(o, "   TA_{n}_RunEvents( sp );\n   return TA_SUCCESS;\n}}\n");
 }
 
 fn emit_close_from(o: &mut String, func: &FuncDef, needs_release: bool) {

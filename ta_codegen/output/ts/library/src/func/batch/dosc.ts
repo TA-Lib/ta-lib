@@ -19,6 +19,9 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
  *                normal double (#633).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -67,6 +70,7 @@ export function doscImpl(
   let sum1 = 0;
   let sum2 = 0;
   let sumSignal = 0;
+  let trailingDS = 0;
   let lookbackTotal = 0;
   let lookbackRSI = 0;
   let lookbackEMA1 = 0;
@@ -79,6 +83,12 @@ export function doscImpl(
   let nRsi = 0;
   let n1 = 0;
   let n2 = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
   let maxIdx_dsBuffer = 0;
@@ -386,65 +396,134 @@ export function doscImpl(
   if (dsBuffer_Idx > maxIdx_dsBuffer) {
     dsBuffer_Idx = 0;
   }
-  sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+  trailingDS = dsBuffer[dsBuffer_Idx];
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInSignalPeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  runEndIdx = startIdx + resumInterval - 1;
   /* Stable zone. */
   while (today <= endIdx) {
-    tempValue1 = inReal[today];
-    today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
-    prevLoss *= (optInTimePeriod - 1);
-    prevGain *= (optInTimePeriod - 1);
-    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta;
-    prevLoss += gainDelta - tempValue2;
-    prevLoss *= invPeriod;
-    prevGain *= invPeriod;
-    tempValue1 = prevGain + prevLoss;
-    if (tempValue1 >= 2.2250738585072014e-308) {
-      rsiValue = 100.0 * (prevGain / tempValue1);
-    } else {
-      rsiValue = 50.0;
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
     }
-    {
-      const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    while (today <= runEndIdx) {
+      tempValue1 = inReal[today];
+      today = today + 1;
+      tempValue2 = tempValue1 - prevValue;
+      prevValue = tempValue1;
+      prevLoss *= (optInTimePeriod - 1);
+      prevGain *= (optInTimePeriod - 1);
+      gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+      prevGain += gainDelta;
+      prevLoss += gainDelta - tempValue2;
+      prevLoss *= invPeriod;
+      prevGain *= invPeriod;
+      tempValue1 = prevGain + prevLoss;
+      if (tempValue1 >= 2.2250738585072014e-308) {
+        rsiValue = 100.0 * (prevGain / tempValue1);
+      } else {
+        rsiValue = 50.0;
+      }
+      {
+        const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        ema1 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      {
+        const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        ema2 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      dsBuffer[dsBuffer_Idx] = ema2;
+      sumSignal = sumSignal + (ema2 - trailingDS);
+      outReal[outIdx] = ema2 - sumSignal / optInSignalPeriod;
+      outIdx = outIdx + 1;
+      dsBuffer_Idx++;
+      if (dsBuffer_Idx > maxIdx_dsBuffer) {
+        dsBuffer_Idx = 0;
+      }
+      trailingDS = dsBuffer[dsBuffer_Idx];
     }
-    {
-      const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    /* sma.c's re-sum of the previous window, in its order: the ring's
+     * current slot holds the oldest value.
+     */
+    if (today <= endIdx) {
+      t0 = dsBuffer[dsBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      i = dsBuffer_Idx + 1;
+      while (i + 3 < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+        t2 += dsBuffer[i + 1];
+        t3 += dsBuffer[i + 2];
+        t0 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+      }
+      if (i + 1 < optInSignalPeriod) {
+        t2 += dsBuffer[i + 1];
+      }
+      if (i + 2 < optInSignalPeriod) {
+        t3 += dsBuffer[i + 2];
+      }
+      for (i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      i = 0;
+      while (i + 3 < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+        t1 += dsBuffer[i + 1];
+        t2 += dsBuffer[i + 2];
+        t3 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+      }
+      if (i + 1 < dsBuffer_Idx) {
+        t1 += dsBuffer[i + 1];
+      }
+      if (i + 2 < dsBuffer_Idx) {
+        t2 += dsBuffer[i + 2];
+      }
+      for (i = dsBuffer_Idx & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      sumSignal = t0 + t1 + (t2 + t3);
+      runEndIdx = today + resumInterval - 1;
     }
-    dsBuffer[dsBuffer_Idx] = ema2;
-    sumSignal = sumSignal + ema2;
-    outReal[outIdx] = ema2 - sumSignal / optInSignalPeriod;
-    outIdx = outIdx + 1;
-    dsBuffer_Idx++;
-    if (dsBuffer_Idx > maxIdx_dsBuffer) {
-      dsBuffer_Idx = 0;
-    }
-    sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
   }
   if (dsBuffer.length === 32) {
     dosc_dsBuffer_slot = dsBuffer;

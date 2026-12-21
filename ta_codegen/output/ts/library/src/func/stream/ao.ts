@@ -12,6 +12,8 @@ import type { ao } from '../batch/ao.ts';
 
 /**** Streaming API *****/
 
+/* Using ao_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live AO stream: one value per closed bar, bit-identical to {@link ao} over the
  * same series. Open it with {@link aoOpen} or {@link aoOpenAndFill}; there is
@@ -32,6 +34,12 @@ export class AoStream {
   /** @internal */
   sumSlow: number = 0;
   /** @internal */
+  fastIntervalMask: number = 0;
+  /** @internal */
+  slowIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingFastIdx: number = 0;
   /** @internal */
   ringCap_trailingFastIdx: number = 0;
@@ -45,6 +53,10 @@ export class AoStream {
   ring_trailingSlowIdx_derived: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -80,6 +92,10 @@ export class AoStream {
       throw streamFailure('AO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -93,8 +109,8 @@ export class AoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('AO update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +aoUpdateEvent(this, high, low);
     }
     if (!Number.isFinite(high) || !Number.isFinite(low)) {
       throw nonFiniteBar('AO update', !Number.isFinite(high) ? 'high' : 'low');
@@ -120,27 +136,16 @@ export class AoStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
+    let fast = 0;
+    let slow = 0;
     let medianPrice = 0;
-    let tempReal = 0;
     let cur_outReal = 0;
     let sumFast = sp.sumFast;
     let sumSlow = sp.sumSlow;
     medianPrice = (inHigh + inLow) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
-    /* Snapshot the oscillator before either total drops its trailing bar,
-     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-     */
-    tempReal = sumFast / sp.optInFastPeriod - sumSlow / sp.optInSlowPeriod;
-    /* Read both trailing bars before writing the output. When startIdx is
-     * clamped to the lookback the longer window's trailing index equals
-     * outIdx exactly, so a store hoisted above this would read back the
-     * value it had just overwritten whenever the caller aliases outReal
-     * over inHigh or inLow.
-     */
-    sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-    sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-    cur_outReal = tempReal;
+    fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+    slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+    cur_outReal = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
     return cur_outReal;
   }
 
@@ -161,6 +166,9 @@ export class AoStream {
     c.optInSlowPeriod = this.optInSlowPeriod;
     c.sumFast = this.sumFast;
     c.sumSlow = this.sumSlow;
+    c.fastIntervalMask = this.fastIntervalMask;
+    c.slowIntervalMask = this.slowIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingFastIdx = this.ringPos_trailingFastIdx;
     c.ringCap_trailingFastIdx = this.ringCap_trailingFastIdx;
     c.ring_trailingFastIdx_derived = this.ring_trailingFastIdx_derived.slice();
@@ -168,35 +176,101 @@ export class AoStream {
     c.ringCap_trailingSlowIdx = this.ringCap_trailingSlowIdx;
     c.ring_trailingSlowIdx_derived = this.ring_trailingSlowIdx_derived.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function aoStepImpl(sp: AoStream, inHigh: number, inLow: number): void {
-  let medianPrice = 0;
+function aoRunEvents(sp: AoStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.fastIntervalMask) === 0) {
+    sp.sumFast = aoRefresh(sp);
+  }
+  let next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.fastIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  if (((sp.outRangeCount - sp.advancedCount) & sp.slowIntervalMask) === 0) {
+    sp.sumSlow = aoRefresh2(sp);
+  }
+  next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.slowIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function aoUpdateEvent(sp: AoStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('AO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('AO update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  aoStepImpl(sp, high, low);
+  sp.outRangeCount++;
+  aoRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function aoRefresh(sp: AoStream): number {
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+  for (j = sp.optInFastPeriod - 1; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingFastIdx_derived[(sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx) ? sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx : sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function aoRefresh2(sp: AoStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let k = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+  for (k = sp.optInSlowPeriod - 1; k >= 1; k -= 1) {
+    tempReal = t0 + sp.ring_trailingSlowIdx_derived[(sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx) ? sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx : sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function aoStepImpl(sp: AoStream, inHigh: number, inLow: number): void {
+  let fast = 0;
+  let slow = 0;
+  let medianPrice = 0;
   let ringPosL_trailingFastIdx = 0;
   let ringPosL_trailingSlowIdx = 0;
   let ringCapL_trailingFastIdx = 0;
   let ringCapL_trailingSlowIdx = 0;
   medianPrice = (inHigh + inLow) / 2.0;
-  sp.sumFast += medianPrice;
-  sp.sumSlow += medianPrice;
-  /* Snapshot the oscillator before either total drops its trailing bar,
-   * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-   */
-  tempReal = sp.sumFast / sp.optInFastPeriod - sp.sumSlow / sp.optInSlowPeriod;
-  /* Read both trailing bars before writing the output. When startIdx is
-   * clamped to the lookback the longer window's trailing index equals
-   * outIdx exactly, so a store hoisted above this would read back the
-   * value it had just overwritten whenever the caller aliases outReal
-   * over inHigh or inLow.
-   */
-  sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-  sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-  sp.cur_outReal = tempReal;
+  fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+  slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+  sp.sumFast = fast;
+  sp.sumSlow = slow;
+  sp.cur_outReal = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
   ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
   ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
   sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
@@ -225,14 +299,26 @@ function aoOpenImpl(
 ): RetCode {
   const core = sp.core;
   let sumFast = 0;
+  let fast = 0;
   let sumSlow = 0;
+  let slow = 0;
   let medianPrice = 0;
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
+  let k = 0;
   let outIdx = 0;
   let trailingFastIdx = 0;
   let trailingSlowIdx = 0;
   let lookbackTotal = 0;
+  let fastInterval = 0;
+  let slowInterval = 0;
+  let barsUntilFast = 0;
+  let barsUntilSlow = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -256,63 +342,29 @@ function aoOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): the
-   * spread between a short and a long simple moving average of the median
-   * price, drawn as a zero-centred histogram.
-   *
-   *    median_t = (high_t + low_t) / 2
-   *    AO_t     = SMA(median, fast)_t - SMA(median, slow)_t
-   *
-   * Both legs are plain SMAs, so there is no seeding convention to get wrong
-   * and no cross-library divergence of the kind an EMA brings.
-   *
-   * This is two copies of ta_codegen/input/sma/sma.c walking one derived
-   * series, sharing a single pass: the same running-sum order, the same
-   * snapshot of each total before the trailing bar leaves it, and the same
-   * divide by the period. Keeping the arithmetic identical is what makes the
-   * composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
-   * and a TA_SUB -- bit-exact rather than merely close, so any future drift
-   * in either path is a hard failure instead of a tolerance argument.
-   *
-   * In particular each total is DIVIDED by its period; it is not multiplied
-   * by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
-   * costs it up to one ULP against TA_SMA. Dividing buys the memcmp
-   * differential, which is the stronger of the two gates (#117, #118).
-   *
-   * An inverted pair (fast > slow) is NOT swapped, unlike MACD and APO. The
-   * lookback is well defined either way and the result is simply -AO, so the
-   * swap would buy nothing and would have to be duplicated in ao_lookback.
-   */
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
   lookbackTotal = aoLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
+  fastInterval = 4096;
+  while (fastInterval < ((32 * optInFastPeriod) | 0)) {
+    fastInterval <<= 1;
+  }
+  slowInterval = 4096;
+  while (slowInterval < ((32 * optInSlowPeriod) | 0)) {
+    slowInterval <<= 1;
+  }
   sumFast = 0.0;
   sumSlow = 0.0;
   trailingFastIdx = startIdx - (optInFastPeriod - 1);
   trailingSlowIdx = startIdx - (optInSlowPeriod - 1);
-  /* Add-up both initial periods, except for the last value.
-   *
-   * One pass over the longer warm-up window replaces two overlapping passes.
-   * A bar inside the shorter window is added to that total as it is reached,
-   * so each total still accumulates exactly the same bars in exactly the same
-   * ascending order two separate loops would have given it -- which is what
-   * keeps each leg bit-identical to the TA_SMA called with this same startIdx.
-   */
   i = startIdx - lookbackTotal;
-  while (i < startIdx) {
+  while (i <= startIdx) {
     medianPrice = (inHigh[i] + inLow[i]) / 2.0;
     if (i >= trailingFastIdx) {
       sumFast += medianPrice;
@@ -322,38 +374,62 @@ function aoOpenImpl(
     }
     i = i + 1;
   }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
   outIdx = 0;
+  outReal[((outIdx * outStride) | 0)] = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
+  outIdx += 1;
+  barsUntilFast = fastInterval;
+  barsUntilSlow = slowInterval;
+  /* A stream never runs in place: read each leaving value at its step, and
+   * re-sum each total from the bars before i on its own bars.
+   */
   while (i <= endIdx) {
+    barsUntilFast -= 1;
+    if (barsUntilFast <= 0) {
+      barsUntilFast = fastInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+      for (j = i - (optInFastPeriod - 1); j < i; j += 1) {
+        tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumFast = t0 + t1 + (t2 + t3);
+    }
+    barsUntilSlow -= 1;
+    if (barsUntilSlow <= 0) {
+      barsUntilSlow = slowInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+      for (k = i - (optInSlowPeriod - 1); k < i; k += 1) {
+        tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSlow = t0 + t1 + (t2 + t3);
+    }
     medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
+    fast = sumFast + (medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0);
+    slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
+    sumFast = fast;
+    sumSlow = slow;
     i = i + 1;
-    /* Snapshot the oscillator before either total drops its trailing bar,
-     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-     */
-    tempReal = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
-    /* Read both trailing bars before writing the output. When startIdx is
-     * clamped to the lookback the longer window's trailing index equals
-     * outIdx exactly, so a store hoisted above this would read back the
-     * value it had just overwritten whenever the caller aliases outReal
-     * over inHigh or inLow.
-     */
-    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
     trailingFastIdx = trailingFastIdx + 1;
     trailingSlowIdx = trailingSlowIdx + 1;
-    outReal[((outIdx * outStride) | 0)] = tempReal;
-    outIdx = outIdx + 1;
+    outReal[((outIdx * outStride) | 0)] = fast / optInFastPeriod - slow / optInSlowPeriod;
+    outIdx += 1;
   }
-  /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingFastIdx = i - trailingFastIdx;
-  if (cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen) {
+  if (cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen || cap_trailingFastIdx < optInFastPeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingFastIdx = cap_trailingFastIdx > 0 ? cap_trailingFastIdx : 1;
@@ -362,7 +438,7 @@ function aoOpenImpl(
     capRing_trailingFastIdx_derived[fillJ - (historyLen - cap_trailingFastIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
   }
   const cap_trailingSlowIdx = i - trailingSlowIdx;
-  if (cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen) {
+  if (cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen || cap_trailingSlowIdx < optInSlowPeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingSlowIdx = cap_trailingSlowIdx > 0 ? cap_trailingSlowIdx : 1;
@@ -374,6 +450,9 @@ function aoOpenImpl(
   sp.optInSlowPeriod = optInSlowPeriod;
   sp.sumFast = sumFast;
   sp.sumSlow = sumSlow;
+  sp.fastIntervalMask = (fastInterval - 1) | 0;
+  sp.slowIntervalMask = (slowInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingFastIdx = 0;
   sp.ringCap_trailingFastIdx = cap_trailingFastIdx;
   sp.ring_trailingFastIdx_derived = capRing_trailingFastIdx_derived;
@@ -401,6 +480,7 @@ export function aoOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    aoRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -429,6 +509,7 @@ export function aoOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    aoRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

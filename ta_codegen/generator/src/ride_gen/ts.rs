@@ -22,7 +22,7 @@ pub(crate) fn generate_ts_ridealong(funcs: &[FuncDef]) -> String {
 // BigInt arithmetic on every input byte.
 const RIDE_TS_SUPPORT: &str = r#"
 // ---- ride-along: batch-vs-stream on caller-supplied data ----
-const RIDE_MAX_BARS = 4096;
+const RIDE_MAX_BARS = 32768;
 const RIDE_SEEN_N = 2048;
 const rideSeenA = new Int32Array(RIDE_SEEN_N);
 const rideSeenB = new Int32Array(RIDE_SEEN_N);
@@ -97,10 +97,13 @@ class RideResult {
   out = -1;
   m = 0;
   lb = -1;
+  at = 0;
+  adv = 0;
   rej = 0;
   rcBatch = 0;
   rcOpen = 0;
   rcFill = 0;
+  peekBars = 0;
   batch = 0n;
   stream = 0n;
   benign: number[] = [0];
@@ -108,8 +111,8 @@ class RideResult {
   emit(): string {
     let s = `,"ride_ok":${this.ok ? 1 : 0},"ride_skip":${this.skip},"ride_dedup":${this.dedup}`
       + `,"ride_open_bars":${this.openBars},"ride_fill_bars":${this.fillBars},"ride_benign":${this.benign[0]}`
-      + `,"ride_m":${this.m},"ride_lb":${this.lb},"ride_rej":${this.rej}`
-      + `,"ride_rc_batch":${this.rcBatch},"ride_rc_open":${this.rcOpen},"ride_rc_fill":${this.rcFill}`;
+      + `,"ride_m":${this.m},"ride_lb":${this.lb},"ride_at":${this.at},"ride_adv":${this.adv},"ride_rej":${this.rej}`
+      + `,"ride_rc_batch":${this.rcBatch},"ride_rc_open":${this.rcOpen},"ride_rc_fill":${this.rcFill},"ride_peek":${this.peekBars}`;
     if (!this.ok) {
       s += `,"ride_leg":${this.leg},"ride_bar":${this.bar},"ride_out":${this.out}`
         + `,"ride_batch":"${hex64(this.batch)}","ride_stream":"${hex64(this.stream)}"`;
@@ -141,7 +144,8 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     let args_m = slices("m");
     // The reject leg hands every entry point the SAME range.
     let args_rej = slices("m");
-    let args_open = slices("lb + 1");
+    let args_open = slices("oh");
+    let args_fill = slices("fh");
     let api = crate::server_gen::TsPublic::new(func);
     let opt_names: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
     let mut sig_opts = String::new();
@@ -189,7 +193,7 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
         }
     };
 
-    let cmp_bar = |indent: &str, idx: &str, barexpr: &str| -> String {
+    let cmp_bar = |indent: &str, idx: &str, barexpr: &str, counter: &str, leg: i32| -> String {
         let mut c = String::new();
         let _ = writeln!(c, "{indent}cmp = true;");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
@@ -206,8 +210,35 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
                 );
             }
         }
-        let _ = writeln!(c, "{indent}if (cmp) r.openBars++;");
-        let _ = writeln!(c, "{indent}if (!cmp) {{ r.ok = false; r.leg = 1; r.bar = {barexpr}; }}");
+        let _ = writeln!(c, "{indent}if (cmp) r.{counter}++;");
+        let _ = writeln!(c, "{indent}if (!cmp) {{ r.ok = false; r.leg = {leg}; r.bar = {barexpr}; }}");
+        c
+    };
+
+    let upd_bare = upd_args.trim_end().trim_end_matches(',').to_string();
+    let peek_decl = |indent: &str| -> String {
+        if multi { format!("{indent}const po = new {holder}();\n") } else { format!("{indent}let pv = 0;\n") }
+    };
+    let peek_call = |indent: &str, stv: &str, leg: i32| -> String {
+        let call = if multi { format!("{stv}.peek({upd_args}po);") } else { format!("pv = {stv}.peek({upd_bare});") };
+        format!("{indent}if (peek) {{ try {{ {call} }} catch (_e) {{ r.ok = false; r.leg = {leg}; r.bar = t; break; }} }}\n")
+    };
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |indent: &str, leg: i32| -> String {
+        let mut c = String::new();
+        let _ = writeln!(c, "{indent}if (r.ok && peek) {{");
+        let _ = writeln!(c, "{indent}  let pc = true;");
+        for k in 0..outs.len() {
+            let uv = val(k);
+            let pvk = if multi { uv.replacen("uo.", "po.", 1) } else { "pv".to_string() };
+            let _ = writeln!(
+                c,
+                "{indent}  if (pc && float64Bits({pvk}) !== float64Bits({uv})) {{ pc = false; r.out = {k}; r.batch = float64Bits({uv}); r.stream = float64Bits({pvk}); }}"
+            );
+        }
+        let _ = writeln!(c, "{indent}  if (pc) r.peekBars++;");
+        let _ = writeln!(c, "{indent}  if (!pc) {{ r.ok = false; r.leg = {leg}; r.bar = t; }}");
+        let _ = writeln!(c, "{indent}}}");
         c
     };
 
@@ -238,7 +269,7 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = writeln!(s, "  if ({name}.length < navail) navail = {name}.length;");
     }
-    s.push_str("  let m = lb >= 0 ? 2 * lb + 10 : navail;\n");
+    s.push_str("  let m = lb >= 0 && int(p, 'ride_whole', 0) === 0 ? 2 * lb + 10 : navail;\n");
     s.push_str("  if (m > navail) m = navail;\n");
     s.push_str("  r.m = m;\n");
     s.push_str("  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }\n");
@@ -248,11 +279,26 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(s, "!rideFinite({name}, m) || ");
     }
-    s.push_str("false) { r.skip = 4; return; }\n\n");
+    s.push_str("false) { r.skip = 4; return; }\n");
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    s.push_str("  let at = int(p, 'ride_open_at', 0);\n");
+    s.push_str("  if (lb < 0 || at < lb + 1 || at > m) at = 0;\n");
+    s.push_str("  r.at = at > 0 ? at : lb + 1;\n");
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    s.push_str("  let adv = int(p, 'ride_advance_at', 0);\n");
+    s.push_str("  if (lb < 0 || adv < r.at || adv >= m) adv = 0;\n");
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    s.push_str("  const peek = int(p, 'ride_peek', 0) !== 0;\n\n");
 
     s.push_str("  let hash = rideKey();\n");
     let _ = writeln!(s, "  hash = rideMixStr(hash, 'TA_{}');", func.name.to_uppercase());
     s.push_str("  hash = rideMix(hash, m);\n");
+    s.push_str("  hash = rideMix(hash, at);\n");
+    s.push_str("  hash = rideMix(hash, adv);\n");
     s.push_str("  hash = rideMix(hash, rideGen);\n");
     s.push_str("  hash = rideMix(hash, int(p, 'unstablePeriod', 0));\n");
     for opt in &func.optional_inputs {
@@ -262,8 +308,8 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
         let _ = writeln!(s, "  hash = rideMixArr(hash, {name}, m);");
     }
     s.push_str("  const slot = hash.a & (RIDE_SEEN_N - 1);\n");
-    s.push_str("  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {\n");
-    s.push_str("    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;\n  }\n\n");
+    s.push_str("  if (!peek && rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {\n");
+    s.push_str("    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;\n  }\n\n");
 
     s.push_str(&ref_decl);
     s.push_str("  let beg = 0;\n  let nb = 0;\n");
@@ -300,7 +346,9 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("    return;\n  }\n");
     s.push_str("  if (lb < 0) { r.skip = 7; return; }\n");
     s.push_str("  if (nb === 0) { r.skip = 5; return; }\n");
-    s.push_str("  if (beg !== lb) { r.skip = 6; return; }\n\n");
+    s.push_str("  if (beg !== lb) { r.skip = 6; return; }\n");
+    s.push_str("  const oh = at > 0 ? at : lb + 1;\n");
+    s.push_str("  const fh = at > 0 ? at : m;\n\n");
 
     // Leg 1
     s.push_str("  try {\n");
@@ -311,14 +359,18 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     } else {
         s.push_str("    let uv = st.value();\n");
     }
-    s.push_str(&cmp_bar("    ", "lb - beg", "lb"));
-    s.push_str("    for (let t = lb + 1; r.ok && t < m; t++) {\n");
+    s.push_str(&cmp_bar("    ", "oh - 1 - beg", "oh - 1", "openBars", 1));
+    s.push_str(&peek_decl("    "));
+    s.push_str("    for (let t = oh; r.ok && t < m; t++) {\n");
+    s.push_str("      if (t === adv) { st.advance(); st.advance(); r.adv = t; }\n");
+    s.push_str(&peek_call("      ", "st", 5));
     if multi {
         let _ = writeln!(s, "      st.update({upd_args}uo);");
     } else {
         let _ = writeln!(s, "      uv = st.update({});", upd_args.trim_end().trim_end_matches(','));
     }
-    s.push_str(&cmp_bar("      ", "t - beg", "t"));
+    s.push_str(&cmp_bar("      ", "t - beg", "t", "openBars", 1));
+    s.push_str(&peek_cmp("      ", 5));
     s.push_str("    }\n");
     s.push_str("  } catch (_e) { r.ok = false; r.leg = 1; }\n\n");
 
@@ -326,13 +378,13 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("  if (r.ok) {\n");
     s.push_str(&fill_decl);
     s.push_str("    try {\n");
-    let _ = writeln!(s, "      const f2 = {};", api.open_and_fill(&args_m, &opt_names, "core", &fill_args));
+    let _ = writeln!(s, "      const f2 = {};", api.open_and_fill(&args_fill, &opt_names, "core", &fill_args));
     s.push_str("      const st2 = f2.stream;\n");
-    let result_lens = api.result_keys().iter().map(|k| format!(" || f2.{k}.length !== nb")).collect::<Vec<_>>().concat();
+    let result_lens = api.result_keys().iter().map(|k| format!(" || f2.{k}.length !== fh - lb")).collect::<Vec<_>>().concat();
     let _ = writeln!(s, "      if (f2.begIdx !== beg{result_lens}) {{ r.ok = false; r.leg = 2; }}");
-    s.push_str("      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }\n");
+    s.push_str("      if (st2.outRange().begIdx !== beg || st2.outRange().count !== fh - lb) { r.ok = false; r.leg = 2; }\n");
     s.push_str("      if (r.ok) {\n");
-    s.push_str("        for (let k = 0; k < nb; k++) {\n");
+    s.push_str("        for (let k = 0; k < fh - lb; k++) {\n");
     s.push_str("          let cmp = true;\n");
     for (k, (is_int, slot)) in slot_of.iter().enumerate() {
         if *is_int {
@@ -350,10 +402,25 @@ fn emit_ts_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("          if (cmp) r.fillBars++;\n");
     s.push_str("          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }\n");
     s.push_str("        }\n      }\n");
+    if multi {
+        let _ = writeln!(s, "      const uo = new {holder}();");
+    }
+    s.push_str(&peek_decl("      "));
+    s.push_str("      for (let t = fh; r.ok && t < m; t++) {\n");
+    s.push_str("        let cmp: boolean;\n");
+    s.push_str(&peek_call("        ", "st2", 6));
+    if multi {
+        let _ = writeln!(s, "        st2.update({upd_args}uo);");
+    } else {
+        let _ = writeln!(s, "        const uv = st2.update({});", upd_args.trim_end().trim_end_matches(','));
+    }
+    s.push_str(&cmp_bar("        ", "t - beg", "t", "fillBars", 2));
+    s.push_str(&peek_cmp("        ", 6));
+    s.push_str("      }\n");
     s.push_str("    } catch (_e) { r.ok = false; r.leg = 2; }\n");
     s.push_str("  }\n\n");
 
-    s.push_str("  if (r.ok) {\n");
+    s.push_str("  if (r.ok && !peek) {\n");
     s.push_str("    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;\n");
     s.push_str("    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;\n");
     s.push_str("  }\n");

@@ -87,17 +87,28 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 	var den4 int32
 	var prior float64
 	var roc float64
-	var kst float64
-	var sig float64
 	var total1 float64
 	var total2 float64
 	var total3 float64
 	var total4 float64
 	var sigTotal float64
-	var rcma1 float64
-	var rcma2 float64
-	var rcma3 float64
-	var rcma4 float64
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var runEndIdx int32
+	var interval1 int32
+	var interval2 int32
+	var interval3 int32
+	var interval4 int32
+	var sigInterval int32
+	var next1 int32
+	var next2 int32
+	var next3 int32
+	var next4 int32
+	var sigNext int32
 	var ring1 []float64
 	var local_ring1 [30]float64
 	var ring1_Idx int32
@@ -259,6 +270,7 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 		}
 		den1 += int32(_n0)
 	}
+	ring1[ring1_Idx] = 0.0
 	inIdx = sigStart - (optInSMA2Period - 1)
 	den2 = inIdx - optInROC2Period
 	if _n4 := int(sigStart) - int(inIdx); _n4 > 0 {
@@ -281,6 +293,7 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 		}
 		den2 += int32(_n4)
 	}
+	ring2[ring2_Idx] = 0.0
 	inIdx = sigStart - (optInSMA3Period - 1)
 	den3 = inIdx - optInROC3Period
 	if _n8 := int(sigStart) - int(inIdx); _n8 > 0 {
@@ -303,6 +316,7 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 		}
 		den3 += int32(_n8)
 	}
+	ring3[ring3_Idx] = 0.0
 	inIdx = sigStart - (optInSMA4Period - 1)
 	den4 = inIdx - optInROC4Period
 	if _n12 := int(sigStart) - int(inIdx); _n12 > 0 {
@@ -325,181 +339,1250 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 		}
 		den4 += int32(_n12)
 	}
-	inIdx = sigStart
-	if _n16 := int(startIdx) - int(inIdx); _n16 > 0 {
-		_r18 := inReal[den1:][:_n16]
-		_r19 := inReal[den2:][:_n16]
-		_r20 := inReal[den3:][:_n16]
-		_r21 := inReal[den4:][:_n16]
-		for _k17 := range _r18 {
-			prior = _r18[_k17]
-			var _T22 float64
-			if prior != 0.0 {
-				_T22 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
-			} else {
-				_T22 = 0.0
-			}
-			roc = _T22
-			total1 += roc
-			rcma1 = total1 / float64(optInSMA1Period)
-			ring1[ring1_Idx] = roc
-			ring1_Idx++
-			if ring1_Idx > maxIdx_ring1 {
-				ring1_Idx = 0
-			}
-			total1 -= ring1[ring1_Idx]
-			prior = _r19[_k17]
-			var _T23 float64
-			if prior != 0.0 {
-				_T23 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
-			} else {
-				_T23 = 0.0
-			}
-			roc = _T23
-			total2 += roc
-			rcma2 = total2 / float64(optInSMA2Period)
-			ring2[ring2_Idx] = roc
-			ring2_Idx++
-			if ring2_Idx > maxIdx_ring2 {
-				ring2_Idx = 0
-			}
-			total2 -= ring2[ring2_Idx]
-			prior = _r20[_k17]
-			var _T24 float64
-			if prior != 0.0 {
-				_T24 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
-			} else {
-				_T24 = 0.0
-			}
-			roc = _T24
-			total3 += roc
-			rcma3 = total3 / float64(optInSMA3Period)
-			ring3[ring3_Idx] = roc
-			ring3_Idx++
-			if ring3_Idx > maxIdx_ring3 {
-				ring3_Idx = 0
-			}
-			total3 -= ring3[ring3_Idx]
-			prior = _r21[_k17]
-			var _T25 float64
-			if prior != 0.0 {
-				_T25 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
-			} else {
-				_T25 = 0.0
-			}
-			roc = _T25
-			total4 += roc
-			rcma4 = total4 / float64(optInSMA4Period)
-			ring4[ring4_Idx] = roc
-			ring4_Idx++
-			if ring4_Idx > maxIdx_ring4 {
-				ring4_Idx = 0
-			}
-			total4 -= ring4[ring4_Idx]
-			kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
-			sigTotal += kst
-			sigRing[sigRing_Idx] = kst
-			sigRing_Idx++
-			if sigRing_Idx > maxIdx_sigRing {
-				sigRing_Idx = 0
-			}
-		}
-		den1 += int32(_n16)
-		den2 += int32(_n16)
-		den3 += int32(_n16)
-		den4 += int32(_n16)
-		inIdx += int32(_n16)
+	ring4[ring4_Idx] = 0.0
+	interval1 = 4096
+	for interval1 < 32*optInSMA1Period {
+		interval1 <<= 1
 	}
-	outIdx = 0
-	if _n26 := int(endIdx) - int(inIdx) + 1; _n26 > 0 {
-		_r28 := inReal[den1:][:_n26]
-		_r29 := inReal[den2:][:_n26]
-		_r30 := inReal[den3:][:_n26]
-		_r31 := inReal[den4:][:_n26]
-		_r32 := outKST[outIdx:][:_n26]
-		_r33 := outKSTSignal[outIdx:][:_n26]
-		for _k27 := range _r28 {
-			prior = _r28[_k27]
-			var _T34 float64
-			if prior != 0.0 {
-				_T34 = float64((inReal[inIdx+int32(_k27)]/prior - 1.0) * 100.0)
-			} else {
-				_T34 = 0.0
-			}
-			roc = _T34
-			total1 += roc
-			rcma1 = total1 / float64(optInSMA1Period)
-			ring1[ring1_Idx] = roc
-			ring1_Idx++
-			if ring1_Idx > maxIdx_ring1 {
-				ring1_Idx = 0
-			}
-			total1 -= ring1[ring1_Idx]
-			prior = _r29[_k27]
-			var _T35 float64
-			if prior != 0.0 {
-				_T35 = float64((inReal[inIdx+int32(_k27)]/prior - 1.0) * 100.0)
-			} else {
-				_T35 = 0.0
-			}
-			roc = _T35
-			total2 += roc
-			rcma2 = total2 / float64(optInSMA2Period)
-			ring2[ring2_Idx] = roc
-			ring2_Idx++
-			if ring2_Idx > maxIdx_ring2 {
-				ring2_Idx = 0
-			}
-			total2 -= ring2[ring2_Idx]
-			prior = _r30[_k27]
-			var _T36 float64
-			if prior != 0.0 {
-				_T36 = float64((inReal[inIdx+int32(_k27)]/prior - 1.0) * 100.0)
-			} else {
-				_T36 = 0.0
-			}
-			roc = _T36
-			total3 += roc
-			rcma3 = total3 / float64(optInSMA3Period)
-			ring3[ring3_Idx] = roc
-			ring3_Idx++
-			if ring3_Idx > maxIdx_ring3 {
-				ring3_Idx = 0
-			}
-			total3 -= ring3[ring3_Idx]
-			prior = _r31[_k27]
-			var _T37 float64
-			if prior != 0.0 {
-				_T37 = float64((inReal[inIdx+int32(_k27)]/prior - 1.0) * 100.0)
-			} else {
-				_T37 = 0.0
-			}
-			roc = _T37
-			total4 += roc
-			rcma4 = total4 / float64(optInSMA4Period)
-			ring4[ring4_Idx] = roc
-			ring4_Idx++
-			if ring4_Idx > maxIdx_ring4 {
-				ring4_Idx = 0
-			}
-			total4 -= ring4[ring4_Idx]
-			kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
-			sigTotal += kst
-			sig = sigTotal / float64(optInSignalPeriod)
-			sigRing[sigRing_Idx] = kst
-			sigRing_Idx++
-			if sigRing_Idx > maxIdx_sigRing {
-				sigRing_Idx = 0
-			}
-			sigTotal -= sigRing[sigRing_Idx]
-			_r32[_k27] = kst
-			_r33[_k27] = sig
+	interval2 = 4096
+	for interval2 < 32*optInSMA2Period {
+		interval2 <<= 1
+	}
+	interval3 = 4096
+	for interval3 < 32*optInSMA3Period {
+		interval3 <<= 1
+	}
+	interval4 = 4096
+	for interval4 < 32*optInSMA4Period {
+		interval4 <<= 1
+	}
+	sigInterval = 4096
+	for sigInterval < 32*optInSignalPeriod {
+		sigInterval <<= 1
+	}
+	next1 = sigStart + interval1
+	next2 = sigStart + interval2
+	next3 = sigStart + interval3
+	next4 = sigStart + interval4
+	sigNext = startIdx + sigInterval
+	inIdx = sigStart
+	for inIdx < startIdx {
+		runEndIdx = startIdx - 1
+		if next1 <= runEndIdx {
+			runEndIdx = next1 - 1
 		}
-		outIdx += int32(_n26)
+		if next2 <= runEndIdx {
+			runEndIdx = next2 - 1
+		}
+		if next3 <= runEndIdx {
+			runEndIdx = next3 - 1
+		}
+		if next4 <= runEndIdx {
+			runEndIdx = next4 - 1
+		}
+		if _n16 := int(runEndIdx) - int(inIdx) + 1; _n16 > 0 {
+			_r18 := inReal[den1:][:_n16]
+			_r19 := inReal[den2:][:_n16]
+			_r20 := inReal[den3:][:_n16]
+			_r21 := inReal[den4:][:_n16]
+			total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx = kstImplRun1(_r18, inReal, inIdx, ring1, optInSMA1Period, maxIdx_ring1, _r19, ring2, optInSMA2Period, maxIdx_ring2, _r20, ring3, optInSMA3Period, maxIdx_ring3, _r21, ring4, optInSMA4Period, maxIdx_ring4, sigRing, maxIdx_sigRing, total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx)
+			den1 += int32(_n16)
+			den2 += int32(_n16)
+			den3 += int32(_n16)
+			den4 += int32(_n16)
+			inIdx += int32(_n16)
+		}
+		if inIdx <= endIdx && inIdx == next1 {
+			t0 = ring1[ring1_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring1_Idx + 1
+			for j+3 < optInSMA1Period {
+				t1 += ring1[j]
+				t2 += ring1[j+1]
+				t3 += ring1[j+2]
+				t0 += ring1[j+3]
+				j += 4
+			}
+			if j < optInSMA1Period {
+				t1 += ring1[j]
+			}
+			if j+1 < optInSMA1Period {
+				t2 += ring1[j+1]
+			}
+			if j+2 < optInSMA1Period {
+				t3 += ring1[j+2]
+			}
+			for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring1_Idx {
+				t0 += ring1[j]
+				t1 += ring1[j+1]
+				t2 += ring1[j+2]
+				t3 += ring1[j+3]
+				j += 4
+			}
+			if j < ring1_Idx {
+				t0 += ring1[j]
+			}
+			if j+1 < ring1_Idx {
+				t1 += ring1[j+1]
+			}
+			if j+2 < ring1_Idx {
+				t2 += ring1[j+2]
+			}
+			for j = ring1_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total1 = t0 + t1 + (t2 + t3)
+			next1 += interval1
+		}
+		if inIdx <= endIdx && inIdx == next2 {
+			t0 = ring2[ring2_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring2_Idx + 1
+			for j+3 < optInSMA2Period {
+				t1 += ring2[j]
+				t2 += ring2[j+1]
+				t3 += ring2[j+2]
+				t0 += ring2[j+3]
+				j += 4
+			}
+			if j < optInSMA2Period {
+				t1 += ring2[j]
+			}
+			if j+1 < optInSMA2Period {
+				t2 += ring2[j+1]
+			}
+			if j+2 < optInSMA2Period {
+				t3 += ring2[j+2]
+			}
+			for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring2_Idx {
+				t0 += ring2[j]
+				t1 += ring2[j+1]
+				t2 += ring2[j+2]
+				t3 += ring2[j+3]
+				j += 4
+			}
+			if j < ring2_Idx {
+				t0 += ring2[j]
+			}
+			if j+1 < ring2_Idx {
+				t1 += ring2[j+1]
+			}
+			if j+2 < ring2_Idx {
+				t2 += ring2[j+2]
+			}
+			for j = ring2_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total2 = t0 + t1 + (t2 + t3)
+			next2 += interval2
+		}
+		if inIdx <= endIdx && inIdx == next3 {
+			t0 = ring3[ring3_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring3_Idx + 1
+			for j+3 < optInSMA3Period {
+				t1 += ring3[j]
+				t2 += ring3[j+1]
+				t3 += ring3[j+2]
+				t0 += ring3[j+3]
+				j += 4
+			}
+			if j < optInSMA3Period {
+				t1 += ring3[j]
+			}
+			if j+1 < optInSMA3Period {
+				t2 += ring3[j+1]
+			}
+			if j+2 < optInSMA3Period {
+				t3 += ring3[j+2]
+			}
+			for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring3_Idx {
+				t0 += ring3[j]
+				t1 += ring3[j+1]
+				t2 += ring3[j+2]
+				t3 += ring3[j+3]
+				j += 4
+			}
+			if j < ring3_Idx {
+				t0 += ring3[j]
+			}
+			if j+1 < ring3_Idx {
+				t1 += ring3[j+1]
+			}
+			if j+2 < ring3_Idx {
+				t2 += ring3[j+2]
+			}
+			for j = ring3_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total3 = t0 + t1 + (t2 + t3)
+			next3 += interval3
+		}
+		if inIdx <= endIdx && inIdx == next4 {
+			t0 = ring4[ring4_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring4_Idx + 1
+			for j+3 < optInSMA4Period {
+				t1 += ring4[j]
+				t2 += ring4[j+1]
+				t3 += ring4[j+2]
+				t0 += ring4[j+3]
+				j += 4
+			}
+			if j < optInSMA4Period {
+				t1 += ring4[j]
+			}
+			if j+1 < optInSMA4Period {
+				t2 += ring4[j+1]
+			}
+			if j+2 < optInSMA4Period {
+				t3 += ring4[j+2]
+			}
+			for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring4_Idx {
+				t0 += ring4[j]
+				t1 += ring4[j+1]
+				t2 += ring4[j+2]
+				t3 += ring4[j+3]
+				j += 4
+			}
+			if j < ring4_Idx {
+				t0 += ring4[j]
+			}
+			if j+1 < ring4_Idx {
+				t1 += ring4[j+1]
+			}
+			if j+2 < ring4_Idx {
+				t2 += ring4[j+2]
+			}
+			for j = ring4_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total4 = t0 + t1 + (t2 + t3)
+			next4 += interval4
+		}
+	}
+	sigRing[sigRing_Idx] = 0.0
+	outIdx = 0
+	if optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 {
+		for inIdx <= endIdx {
+			runEndIdx = endIdx
+			if next1 <= runEndIdx {
+				runEndIdx = next1 - 1
+			}
+			if next2 <= runEndIdx {
+				runEndIdx = next2 - 1
+			}
+			if next3 <= runEndIdx {
+				runEndIdx = next3 - 1
+			}
+			if next4 <= runEndIdx {
+				runEndIdx = next4 - 1
+			}
+			if sigNext <= runEndIdx {
+				runEndIdx = sigNext - 1
+			}
+			if _n30 := int(runEndIdx) - int(inIdx) + 1; _n30 > 0 {
+				_r32 := inReal[den1:][:_n30]
+				_r33 := inReal[den2:][:_n30]
+				_r34 := inReal[den3:][:_n30]
+				_r35 := inReal[den4:][:_n30]
+				_r36 := outKST[outIdx:][:_n30]
+				_r37 := outKSTSignal[outIdx:][:_n30]
+				total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx = kstImplRun2(_r32, inReal, inIdx, ring1, optInSMA1Period, maxIdx_ring1, _r33, ring2, optInSMA2Period, maxIdx_ring2, _r34, ring3, optInSMA3Period, maxIdx_ring3, _r35, ring4, optInSMA4Period, maxIdx_ring4, sigRing, optInSignalPeriod, maxIdx_sigRing, _r36, _r37, total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx)
+				den1 += int32(_n30)
+				den2 += int32(_n30)
+				den3 += int32(_n30)
+				den4 += int32(_n30)
+				inIdx += int32(_n30)
+				outIdx += int32(_n30)
+			}
+			if inIdx <= endIdx && inIdx == next1 {
+				t0 = ring1[ring1_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring1_Idx + 1
+				for j+3 < optInSMA1Period {
+					t1 += ring1[j]
+					t2 += ring1[j+1]
+					t3 += ring1[j+2]
+					t0 += ring1[j+3]
+					j += 4
+				}
+				if j < optInSMA1Period {
+					t1 += ring1[j]
+				}
+				if j+1 < optInSMA1Period {
+					t2 += ring1[j+1]
+				}
+				if j+2 < optInSMA1Period {
+					t3 += ring1[j+2]
+				}
+				for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring1_Idx {
+					t0 += ring1[j]
+					t1 += ring1[j+1]
+					t2 += ring1[j+2]
+					t3 += ring1[j+3]
+					j += 4
+				}
+				if j < ring1_Idx {
+					t0 += ring1[j]
+				}
+				if j+1 < ring1_Idx {
+					t1 += ring1[j+1]
+				}
+				if j+2 < ring1_Idx {
+					t2 += ring1[j+2]
+				}
+				for j = ring1_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total1 = t0 + t1 + (t2 + t3)
+				next1 += interval1
+			}
+			if inIdx <= endIdx && inIdx == next2 {
+				t0 = ring2[ring2_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring2_Idx + 1
+				for j+3 < optInSMA2Period {
+					t1 += ring2[j]
+					t2 += ring2[j+1]
+					t3 += ring2[j+2]
+					t0 += ring2[j+3]
+					j += 4
+				}
+				if j < optInSMA2Period {
+					t1 += ring2[j]
+				}
+				if j+1 < optInSMA2Period {
+					t2 += ring2[j+1]
+				}
+				if j+2 < optInSMA2Period {
+					t3 += ring2[j+2]
+				}
+				for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring2_Idx {
+					t0 += ring2[j]
+					t1 += ring2[j+1]
+					t2 += ring2[j+2]
+					t3 += ring2[j+3]
+					j += 4
+				}
+				if j < ring2_Idx {
+					t0 += ring2[j]
+				}
+				if j+1 < ring2_Idx {
+					t1 += ring2[j+1]
+				}
+				if j+2 < ring2_Idx {
+					t2 += ring2[j+2]
+				}
+				for j = ring2_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total2 = t0 + t1 + (t2 + t3)
+				next2 += interval2
+			}
+			if inIdx <= endIdx && inIdx == next3 {
+				t0 = ring3[ring3_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring3_Idx + 1
+				for j+3 < optInSMA3Period {
+					t1 += ring3[j]
+					t2 += ring3[j+1]
+					t3 += ring3[j+2]
+					t0 += ring3[j+3]
+					j += 4
+				}
+				if j < optInSMA3Period {
+					t1 += ring3[j]
+				}
+				if j+1 < optInSMA3Period {
+					t2 += ring3[j+1]
+				}
+				if j+2 < optInSMA3Period {
+					t3 += ring3[j+2]
+				}
+				for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring3_Idx {
+					t0 += ring3[j]
+					t1 += ring3[j+1]
+					t2 += ring3[j+2]
+					t3 += ring3[j+3]
+					j += 4
+				}
+				if j < ring3_Idx {
+					t0 += ring3[j]
+				}
+				if j+1 < ring3_Idx {
+					t1 += ring3[j+1]
+				}
+				if j+2 < ring3_Idx {
+					t2 += ring3[j+2]
+				}
+				for j = ring3_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total3 = t0 + t1 + (t2 + t3)
+				next3 += interval3
+			}
+			if inIdx <= endIdx && inIdx == next4 {
+				t0 = ring4[ring4_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring4_Idx + 1
+				for j+3 < optInSMA4Period {
+					t1 += ring4[j]
+					t2 += ring4[j+1]
+					t3 += ring4[j+2]
+					t0 += ring4[j+3]
+					j += 4
+				}
+				if j < optInSMA4Period {
+					t1 += ring4[j]
+				}
+				if j+1 < optInSMA4Period {
+					t2 += ring4[j+1]
+				}
+				if j+2 < optInSMA4Period {
+					t3 += ring4[j+2]
+				}
+				for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring4_Idx {
+					t0 += ring4[j]
+					t1 += ring4[j+1]
+					t2 += ring4[j+2]
+					t3 += ring4[j+3]
+					j += 4
+				}
+				if j < ring4_Idx {
+					t0 += ring4[j]
+				}
+				if j+1 < ring4_Idx {
+					t1 += ring4[j+1]
+				}
+				if j+2 < ring4_Idx {
+					t2 += ring4[j+2]
+				}
+				for j = ring4_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total4 = t0 + t1 + (t2 + t3)
+				next4 += interval4
+			}
+			if inIdx <= endIdx && inIdx == sigNext {
+				t0 = sigRing[sigRing_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = sigRing_Idx + 1
+				for j+3 < optInSignalPeriod {
+					t1 += sigRing[j]
+					t2 += sigRing[j+1]
+					t3 += sigRing[j+2]
+					t0 += sigRing[j+3]
+					j += 4
+				}
+				if j < optInSignalPeriod {
+					t1 += sigRing[j]
+				}
+				if j+1 < optInSignalPeriod {
+					t2 += sigRing[j+1]
+				}
+				if j+2 < optInSignalPeriod {
+					t3 += sigRing[j+2]
+				}
+				for j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < sigRing_Idx {
+					t0 += sigRing[j]
+					t1 += sigRing[j+1]
+					t2 += sigRing[j+2]
+					t3 += sigRing[j+3]
+					j += 4
+				}
+				if j < sigRing_Idx {
+					t0 += sigRing[j]
+				}
+				if j+1 < sigRing_Idx {
+					t1 += sigRing[j+1]
+				}
+				if j+2 < sigRing_Idx {
+					t2 += sigRing[j+2]
+				}
+				for j = sigRing_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				sigTotal = t0 + t1 + (t2 + t3)
+				sigNext += sigInterval
+			}
+		}
+	} else {
+		for inIdx <= endIdx {
+			runEndIdx = endIdx
+			if next1 <= runEndIdx {
+				runEndIdx = next1 - 1
+			}
+			if next2 <= runEndIdx {
+				runEndIdx = next2 - 1
+			}
+			if next3 <= runEndIdx {
+				runEndIdx = next3 - 1
+			}
+			if next4 <= runEndIdx {
+				runEndIdx = next4 - 1
+			}
+			if sigNext <= runEndIdx {
+				runEndIdx = sigNext - 1
+			}
+			if _n47 := int(runEndIdx) - int(inIdx) + 1; _n47 > 0 {
+				_r49 := inReal[den1:][:_n47]
+				_r50 := inReal[den2:][:_n47]
+				_r51 := inReal[den3:][:_n47]
+				_r52 := inReal[den4:][:_n47]
+				_r53 := outKST[outIdx:][:_n47]
+				_r54 := outKSTSignal[outIdx:][:_n47]
+				total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx = kstImplRun3(_r49, inReal, inIdx, ring1, optInSMA1Period, maxIdx_ring1, _r50, ring2, optInSMA2Period, maxIdx_ring2, _r51, ring3, optInSMA3Period, maxIdx_ring3, _r52, ring4, optInSMA4Period, maxIdx_ring4, sigRing, optInSignalPeriod, maxIdx_sigRing, _r53, _r54, total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx)
+				den1 += int32(_n47)
+				den2 += int32(_n47)
+				den3 += int32(_n47)
+				den4 += int32(_n47)
+				inIdx += int32(_n47)
+				outIdx += int32(_n47)
+			}
+			if inIdx <= endIdx && inIdx == next1 {
+				t0 = ring1[ring1_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring1_Idx + 1
+				for j+3 < optInSMA1Period {
+					t1 += ring1[j]
+					t2 += ring1[j+1]
+					t3 += ring1[j+2]
+					t0 += ring1[j+3]
+					j += 4
+				}
+				if j < optInSMA1Period {
+					t1 += ring1[j]
+				}
+				if j+1 < optInSMA1Period {
+					t2 += ring1[j+1]
+				}
+				if j+2 < optInSMA1Period {
+					t3 += ring1[j+2]
+				}
+				for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring1_Idx {
+					t0 += ring1[j]
+					t1 += ring1[j+1]
+					t2 += ring1[j+2]
+					t3 += ring1[j+3]
+					j += 4
+				}
+				if j < ring1_Idx {
+					t0 += ring1[j]
+				}
+				if j+1 < ring1_Idx {
+					t1 += ring1[j+1]
+				}
+				if j+2 < ring1_Idx {
+					t2 += ring1[j+2]
+				}
+				for j = ring1_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total1 = t0 + t1 + (t2 + t3)
+				next1 += interval1
+			}
+			if inIdx <= endIdx && inIdx == next2 {
+				t0 = ring2[ring2_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring2_Idx + 1
+				for j+3 < optInSMA2Period {
+					t1 += ring2[j]
+					t2 += ring2[j+1]
+					t3 += ring2[j+2]
+					t0 += ring2[j+3]
+					j += 4
+				}
+				if j < optInSMA2Period {
+					t1 += ring2[j]
+				}
+				if j+1 < optInSMA2Period {
+					t2 += ring2[j+1]
+				}
+				if j+2 < optInSMA2Period {
+					t3 += ring2[j+2]
+				}
+				for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring2_Idx {
+					t0 += ring2[j]
+					t1 += ring2[j+1]
+					t2 += ring2[j+2]
+					t3 += ring2[j+3]
+					j += 4
+				}
+				if j < ring2_Idx {
+					t0 += ring2[j]
+				}
+				if j+1 < ring2_Idx {
+					t1 += ring2[j+1]
+				}
+				if j+2 < ring2_Idx {
+					t2 += ring2[j+2]
+				}
+				for j = ring2_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total2 = t0 + t1 + (t2 + t3)
+				next2 += interval2
+			}
+			if inIdx <= endIdx && inIdx == next3 {
+				t0 = ring3[ring3_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring3_Idx + 1
+				for j+3 < optInSMA3Period {
+					t1 += ring3[j]
+					t2 += ring3[j+1]
+					t3 += ring3[j+2]
+					t0 += ring3[j+3]
+					j += 4
+				}
+				if j < optInSMA3Period {
+					t1 += ring3[j]
+				}
+				if j+1 < optInSMA3Period {
+					t2 += ring3[j+1]
+				}
+				if j+2 < optInSMA3Period {
+					t3 += ring3[j+2]
+				}
+				for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring3_Idx {
+					t0 += ring3[j]
+					t1 += ring3[j+1]
+					t2 += ring3[j+2]
+					t3 += ring3[j+3]
+					j += 4
+				}
+				if j < ring3_Idx {
+					t0 += ring3[j]
+				}
+				if j+1 < ring3_Idx {
+					t1 += ring3[j+1]
+				}
+				if j+2 < ring3_Idx {
+					t2 += ring3[j+2]
+				}
+				for j = ring3_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total3 = t0 + t1 + (t2 + t3)
+				next3 += interval3
+			}
+			if inIdx <= endIdx && inIdx == next4 {
+				t0 = ring4[ring4_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = ring4_Idx + 1
+				for j+3 < optInSMA4Period {
+					t1 += ring4[j]
+					t2 += ring4[j+1]
+					t3 += ring4[j+2]
+					t0 += ring4[j+3]
+					j += 4
+				}
+				if j < optInSMA4Period {
+					t1 += ring4[j]
+				}
+				if j+1 < optInSMA4Period {
+					t2 += ring4[j+1]
+				}
+				if j+2 < optInSMA4Period {
+					t3 += ring4[j+2]
+				}
+				for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < ring4_Idx {
+					t0 += ring4[j]
+					t1 += ring4[j+1]
+					t2 += ring4[j+2]
+					t3 += ring4[j+3]
+					j += 4
+				}
+				if j < ring4_Idx {
+					t0 += ring4[j]
+				}
+				if j+1 < ring4_Idx {
+					t1 += ring4[j+1]
+				}
+				if j+2 < ring4_Idx {
+					t2 += ring4[j+2]
+				}
+				for j = ring4_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				total4 = t0 + t1 + (t2 + t3)
+				next4 += interval4
+			}
+			if inIdx <= endIdx && inIdx == sigNext {
+				t0 = sigRing[sigRing_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = sigRing_Idx + 1
+				for j+3 < optInSignalPeriod {
+					t1 += sigRing[j]
+					t2 += sigRing[j+1]
+					t3 += sigRing[j+2]
+					t0 += sigRing[j+3]
+					j += 4
+				}
+				if j < optInSignalPeriod {
+					t1 += sigRing[j]
+				}
+				if j+1 < optInSignalPeriod {
+					t2 += sigRing[j+1]
+				}
+				if j+2 < optInSignalPeriod {
+					t3 += sigRing[j+2]
+				}
+				for j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < sigRing_Idx {
+					t0 += sigRing[j]
+					t1 += sigRing[j+1]
+					t2 += sigRing[j+2]
+					t3 += sigRing[j+3]
+					j += 4
+				}
+				if j < sigRing_Idx {
+					t0 += sigRing[j]
+				}
+				if j+1 < sigRing_Idx {
+					t1 += sigRing[j+1]
+				}
+				if j+2 < sigRing_Idx {
+					t2 += sigRing[j+2]
+				}
+				for j = sigRing_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				sigTotal = t0 + t1 + (t2 + t3)
+				sigNext += sigInterval
+			}
+		}
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
 	return Success
+}
+
+//go:noinline
+func kstImplRun1(_r18, inReal []float64, inIdx int32, ring1 []float64, optInSMA1Period, maxIdx_ring1 int32, _r19, ring2 []float64, optInSMA2Period, maxIdx_ring2 int32, _r20, ring3 []float64, optInSMA3Period, maxIdx_ring3 int32, _r21, ring4 []float64, optInSMA4Period, maxIdx_ring4 int32, sigRing []float64, maxIdx_sigRing int32, total1 float64, ring1_Idx int32, total2 float64, ring2_Idx int32, total3 float64, ring3_Idx int32, total4 float64, ring4_Idx int32, sigTotal float64, sigRing_Idx int32) (float64, int32, float64, int32, float64, int32, float64, int32, float64, int32) {
+	var prior float64
+	var roc float64
+	var rcma1 float64
+	var rcma2 float64
+	var rcma3 float64
+	var rcma4 float64
+	var kst float64
+	_cvt1 := float64(optInSMA1Period)
+	_cvt2 := float64(optInSMA2Period)
+	_cvt3 := float64(optInSMA3Period)
+	_cvt4 := float64(optInSMA4Period)
+	_r19 = _r19[:len(_r18)]
+	_r20 = _r20[:len(_r18)]
+	_r21 = _r21[:len(_r18)]
+	for _k17 := range _r18 {
+		prior = _r18[_k17]
+		var _T22 float64
+		if prior != 0.0 {
+			_T22 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
+		} else {
+			_T22 = 0.0
+		}
+		roc = _T22
+		total1 += roc - ring1[ring1_Idx]
+		var _T23 float64
+		if optInSMA1Period == 1 {
+			_T23 = roc
+		} else {
+			_T23 = total1 / _cvt1
+		}
+		rcma1 = _T23
+		ring1[ring1_Idx] = roc
+		ring1_Idx++
+		if ring1_Idx > maxIdx_ring1 {
+			ring1_Idx = 0
+		}
+		prior = _r19[_k17]
+		var _T24 float64
+		if prior != 0.0 {
+			_T24 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
+		} else {
+			_T24 = 0.0
+		}
+		roc = _T24
+		total2 += roc - ring2[ring2_Idx]
+		var _T25 float64
+		if optInSMA2Period == 1 {
+			_T25 = roc
+		} else {
+			_T25 = total2 / _cvt2
+		}
+		rcma2 = _T25
+		ring2[ring2_Idx] = roc
+		ring2_Idx++
+		if ring2_Idx > maxIdx_ring2 {
+			ring2_Idx = 0
+		}
+		prior = _r20[_k17]
+		var _T26 float64
+		if prior != 0.0 {
+			_T26 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
+		} else {
+			_T26 = 0.0
+		}
+		roc = _T26
+		total3 += roc - ring3[ring3_Idx]
+		var _T27 float64
+		if optInSMA3Period == 1 {
+			_T27 = roc
+		} else {
+			_T27 = total3 / _cvt3
+		}
+		rcma3 = _T27
+		ring3[ring3_Idx] = roc
+		ring3_Idx++
+		if ring3_Idx > maxIdx_ring3 {
+			ring3_Idx = 0
+		}
+		prior = _r21[_k17]
+		var _T28 float64
+		if prior != 0.0 {
+			_T28 = float64((inReal[inIdx+int32(_k17)]/prior - 1.0) * 100.0)
+		} else {
+			_T28 = 0.0
+		}
+		roc = _T28
+		total4 += roc - ring4[ring4_Idx]
+		var _T29 float64
+		if optInSMA4Period == 1 {
+			_T29 = roc
+		} else {
+			_T29 = total4 / _cvt4
+		}
+		rcma4 = _T29
+		ring4[ring4_Idx] = roc
+		ring4_Idx++
+		if ring4_Idx > maxIdx_ring4 {
+			ring4_Idx = 0
+		}
+		kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
+		sigTotal += kst
+		sigRing[sigRing_Idx] = kst
+		sigRing_Idx++
+		if sigRing_Idx > maxIdx_sigRing {
+			sigRing_Idx = 0
+		}
+	}
+	return total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx
+}
+
+//go:noinline
+func kstImplRun2(_r32, inReal []float64, inIdx int32, ring1 []float64, optInSMA1Period, maxIdx_ring1 int32, _r33, ring2 []float64, optInSMA2Period, maxIdx_ring2 int32, _r34, ring3 []float64, optInSMA3Period, maxIdx_ring3 int32, _r35, ring4 []float64, optInSMA4Period, maxIdx_ring4 int32, sigRing []float64, optInSignalPeriod, maxIdx_sigRing int32, _r36, _r37 []float64, total1 float64, ring1_Idx int32, total2 float64, ring2_Idx int32, total3 float64, ring3_Idx int32, total4 float64, ring4_Idx int32, sigTotal float64, sigRing_Idx int32) (float64, int32, float64, int32, float64, int32, float64, int32, float64, int32) {
+	var prior float64
+	var roc float64
+	var rcma1 float64
+	var rcma2 float64
+	var rcma3 float64
+	var rcma4 float64
+	var kst float64
+	var sig float64
+	_cvt1 := float64(optInSMA1Period)
+	_cvt2 := float64(optInSMA2Period)
+	_cvt3 := float64(optInSMA3Period)
+	_cvt4 := float64(optInSMA4Period)
+	_cvt5 := float64(optInSignalPeriod)
+	_r33 = _r33[:len(_r32)]
+	_r34 = _r34[:len(_r32)]
+	_r35 = _r35[:len(_r32)]
+	_r36 = _r36[:len(_r32)]
+	_r37 = _r37[:len(_r32)]
+	for _k31 := range _r32 {
+		prior = _r32[_k31]
+		var _T38 float64
+		if prior != 0.0 {
+			_T38 = float64((inReal[inIdx+int32(_k31)]/prior - 1.0) * 100.0)
+		} else {
+			_T38 = 0.0
+		}
+		roc = _T38
+		total1 += roc - ring1[ring1_Idx]
+		var _T39 float64
+		if optInSMA1Period == 1 {
+			_T39 = roc
+		} else {
+			_T39 = total1 / _cvt1
+		}
+		rcma1 = _T39
+		ring1[ring1_Idx] = roc
+		ring1_Idx++
+		if ring1_Idx > maxIdx_ring1 {
+			ring1_Idx = 0
+		}
+		prior = _r33[_k31]
+		var _T40 float64
+		if prior != 0.0 {
+			_T40 = float64((inReal[inIdx+int32(_k31)]/prior - 1.0) * 100.0)
+		} else {
+			_T40 = 0.0
+		}
+		roc = _T40
+		total2 += roc - ring2[ring2_Idx]
+		var _T41 float64
+		if optInSMA2Period == 1 {
+			_T41 = roc
+		} else {
+			_T41 = total2 / _cvt2
+		}
+		rcma2 = _T41
+		ring2[ring2_Idx] = roc
+		ring2_Idx++
+		if ring2_Idx > maxIdx_ring2 {
+			ring2_Idx = 0
+		}
+		prior = _r34[_k31]
+		var _T42 float64
+		if prior != 0.0 {
+			_T42 = float64((inReal[inIdx+int32(_k31)]/prior - 1.0) * 100.0)
+		} else {
+			_T42 = 0.0
+		}
+		roc = _T42
+		total3 += roc - ring3[ring3_Idx]
+		var _T43 float64
+		if optInSMA3Period == 1 {
+			_T43 = roc
+		} else {
+			_T43 = total3 / _cvt3
+		}
+		rcma3 = _T43
+		ring3[ring3_Idx] = roc
+		ring3_Idx++
+		if ring3_Idx > maxIdx_ring3 {
+			ring3_Idx = 0
+		}
+		prior = _r35[_k31]
+		var _T44 float64
+		if prior != 0.0 {
+			_T44 = float64((inReal[inIdx+int32(_k31)]/prior - 1.0) * 100.0)
+		} else {
+			_T44 = 0.0
+		}
+		roc = _T44
+		total4 += roc - ring4[ring4_Idx]
+		var _T45 float64
+		if optInSMA4Period == 1 {
+			_T45 = roc
+		} else {
+			_T45 = total4 / _cvt4
+		}
+		rcma4 = _T45
+		ring4[ring4_Idx] = roc
+		ring4_Idx++
+		if ring4_Idx > maxIdx_ring4 {
+			ring4_Idx = 0
+		}
+		kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
+		sigTotal += kst - sigRing[sigRing_Idx]
+		var _T46 float64
+		if optInSignalPeriod == 1 {
+			_T46 = kst
+		} else {
+			_T46 = sigTotal / _cvt5
+		}
+		sig = _T46
+		sigRing[sigRing_Idx] = kst
+		sigRing_Idx++
+		if sigRing_Idx > maxIdx_sigRing {
+			sigRing_Idx = 0
+		}
+		_r36[_k31] = kst
+		_r37[_k31] = sig
+	}
+	return total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx
+}
+
+//go:noinline
+func kstImplRun3(_r49, inReal []float64, inIdx int32, ring1 []float64, optInSMA1Period, maxIdx_ring1 int32, _r50, ring2 []float64, optInSMA2Period, maxIdx_ring2 int32, _r51, ring3 []float64, optInSMA3Period, maxIdx_ring3 int32, _r52, ring4 []float64, optInSMA4Period, maxIdx_ring4 int32, sigRing []float64, optInSignalPeriod, maxIdx_sigRing int32, _r53, _r54 []float64, total1 float64, ring1_Idx int32, total2 float64, ring2_Idx int32, total3 float64, ring3_Idx int32, total4 float64, ring4_Idx int32, sigTotal float64, sigRing_Idx int32) (float64, int32, float64, int32, float64, int32, float64, int32, float64, int32) {
+	var prior float64
+	var roc float64
+	var rcma1 float64
+	var rcma2 float64
+	var rcma3 float64
+	var rcma4 float64
+	var kst float64
+	var sig float64
+	_cvt1 := float64(optInSMA1Period)
+	_cvt2 := float64(optInSMA2Period)
+	_cvt3 := float64(optInSMA3Period)
+	_cvt4 := float64(optInSMA4Period)
+	_cvt5 := float64(optInSignalPeriod)
+	_r50 = _r50[:len(_r49)]
+	_r51 = _r51[:len(_r49)]
+	_r52 = _r52[:len(_r49)]
+	_r53 = _r53[:len(_r49)]
+	_r54 = _r54[:len(_r49)]
+	for _k48 := range _r49 {
+		prior = _r49[_k48]
+		var _T55 float64
+		if prior != 0.0 {
+			_T55 = float64((inReal[inIdx+int32(_k48)]/prior - 1.0) * 100.0)
+		} else {
+			_T55 = 0.0
+		}
+		roc = _T55
+		total1 += roc - ring1[ring1_Idx]
+		rcma1 = total1 / _cvt1
+		ring1[ring1_Idx] = roc
+		ring1_Idx++
+		if ring1_Idx > maxIdx_ring1 {
+			ring1_Idx = 0
+		}
+		prior = _r50[_k48]
+		var _T56 float64
+		if prior != 0.0 {
+			_T56 = float64((inReal[inIdx+int32(_k48)]/prior - 1.0) * 100.0)
+		} else {
+			_T56 = 0.0
+		}
+		roc = _T56
+		total2 += roc - ring2[ring2_Idx]
+		rcma2 = total2 / _cvt2
+		ring2[ring2_Idx] = roc
+		ring2_Idx++
+		if ring2_Idx > maxIdx_ring2 {
+			ring2_Idx = 0
+		}
+		prior = _r51[_k48]
+		var _T57 float64
+		if prior != 0.0 {
+			_T57 = float64((inReal[inIdx+int32(_k48)]/prior - 1.0) * 100.0)
+		} else {
+			_T57 = 0.0
+		}
+		roc = _T57
+		total3 += roc - ring3[ring3_Idx]
+		rcma3 = total3 / _cvt3
+		ring3[ring3_Idx] = roc
+		ring3_Idx++
+		if ring3_Idx > maxIdx_ring3 {
+			ring3_Idx = 0
+		}
+		prior = _r52[_k48]
+		var _T58 float64
+		if prior != 0.0 {
+			_T58 = float64((inReal[inIdx+int32(_k48)]/prior - 1.0) * 100.0)
+		} else {
+			_T58 = 0.0
+		}
+		roc = _T58
+		total4 += roc - ring4[ring4_Idx]
+		rcma4 = total4 / _cvt4
+		ring4[ring4_Idx] = roc
+		ring4_Idx++
+		if ring4_Idx > maxIdx_ring4 {
+			ring4_Idx = 0
+		}
+		kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
+		sigTotal += kst - sigRing[sigRing_Idx]
+		sig = sigTotal / _cvt5
+		sigRing[sigRing_Idx] = kst
+		sigRing_Idx++
+		if sigRing_Idx > maxIdx_sigRing {
+			sigRing_Idx = 0
+		}
+		_r53[_k48] = kst
+		_r54[_k48] = sig
+	}
+	return total1, ring1_Idx, total2, ring2_Idx, total3, ring3_Idx, total4, ring4_Idx, sigTotal, sigRing_Idx
 }
 
 // KSTLookback returns how many leading bars [Core.KST] consumes before its
@@ -666,6 +1749,8 @@ func (c *Core) KST(startIdx, endIdx int, inReal []float64, optInROC1Period, optI
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using kst_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // KSTStream is a live KST over a growing series: [KSTStream.Update] takes each
 // new closed bar and returns the values [Core.KST] computes at that bar over
 // the same series. Open one with [Core.KSTOpen] or [Core.KSTOpenAndFill].
@@ -697,6 +1782,16 @@ type KSTStream struct {
 	maxIdx_ring3      int32
 	maxIdx_ring4      int32
 	maxIdx_sigRing    int32
+	interval1Mask     int
+	barsUntil1Residue int
+	interval2Mask     int
+	barsUntil2Residue int
+	interval3Mask     int
+	barsUntil3Residue int
+	interval4Mask     int
+	barsUntil4Residue int
+	sigIntervalMask   int
+	advancedCount     int
 	ringPos_den1      int32
 	ringCap_den1      int32
 	ring_den1_inReal  []float64
@@ -716,6 +1811,7 @@ type KSTStream struct {
 	cb_sigRing        []float64
 	cur_outKST        float64
 	cur_outKSTSignal  float64
+	nextEvent         int
 	outRangeBegIdx    int
 	outRangeCount     int
 }
@@ -734,6 +1830,10 @@ func (sp *KSTStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -742,8 +1842,8 @@ func (sp *KSTStream) Advance() error {
 // [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both before
 // anything changes.
 func (sp *KSTStream) Update(inReal float64) (float64, float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inReal)
 	}
 	if inReal-inReal != 0 {
 		return 0, 0, BadParam
@@ -753,6 +1853,7 @@ func (sp *KSTStream) Update(inReal float64) (float64, float64, error) {
 	var roc float64
 	var kst float64
 	var sig float64
+	var sum float64
 	var rcma1 float64
 	var rcma2 float64
 	var rcma3 float64
@@ -781,31 +1882,21 @@ func (sp *KSTStream) Update(inReal float64) (float64, float64, error) {
 		_T13 = 0.0
 	}
 	roc = _T13
-	sp.total1 += roc
-	rcma1 = sp.total1 / float64(sp.optInSMA1Period)
+	sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx])
+	sp.total1 = sum
+	var _T14 float64
+	if sp.optInSMA1Period == 1 {
+		_T14 = roc
+	} else {
+		_T14 = sum / float64(sp.optInSMA1Period)
+	}
+	rcma1 = _T14
 	sp.cb_ring1[sp.ring1_Idx] = roc
 	sp.ring1_Idx = sp.ring1_Idx + 1
 	if sp.ring1_Idx > sp.maxIdx_ring1 {
 		sp.ring1_Idx = 0
 	}
-	sp.total1 -= sp.cb_ring1[sp.ring1_Idx]
 	prior = sp.ring_den2_inReal[sp.ringPos_den2]
-	var _T14 float64
-	if prior != 0.0 {
-		_T14 = float64((inReal/prior - 1.0) * 100.0)
-	} else {
-		_T14 = 0.0
-	}
-	roc = _T14
-	sp.total2 += roc
-	rcma2 = sp.total2 / float64(sp.optInSMA2Period)
-	sp.cb_ring2[sp.ring2_Idx] = roc
-	sp.ring2_Idx = sp.ring2_Idx + 1
-	if sp.ring2_Idx > sp.maxIdx_ring2 {
-		sp.ring2_Idx = 0
-	}
-	sp.total2 -= sp.cb_ring2[sp.ring2_Idx]
-	prior = sp.ring_den3_inReal[sp.ringPos_den3]
 	var _T15 float64
 	if prior != 0.0 {
 		_T15 = float64((inReal/prior - 1.0) * 100.0)
@@ -813,39 +1904,79 @@ func (sp *KSTStream) Update(inReal float64) (float64, float64, error) {
 		_T15 = 0.0
 	}
 	roc = _T15
-	sp.total3 += roc
-	rcma3 = sp.total3 / float64(sp.optInSMA3Period)
+	sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx])
+	sp.total2 = sum
+	var _T16 float64
+	if sp.optInSMA2Period == 1 {
+		_T16 = roc
+	} else {
+		_T16 = sum / float64(sp.optInSMA2Period)
+	}
+	rcma2 = _T16
+	sp.cb_ring2[sp.ring2_Idx] = roc
+	sp.ring2_Idx = sp.ring2_Idx + 1
+	if sp.ring2_Idx > sp.maxIdx_ring2 {
+		sp.ring2_Idx = 0
+	}
+	prior = sp.ring_den3_inReal[sp.ringPos_den3]
+	var _T17 float64
+	if prior != 0.0 {
+		_T17 = float64((inReal/prior - 1.0) * 100.0)
+	} else {
+		_T17 = 0.0
+	}
+	roc = _T17
+	sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx])
+	sp.total3 = sum
+	var _T18 float64
+	if sp.optInSMA3Period == 1 {
+		_T18 = roc
+	} else {
+		_T18 = sum / float64(sp.optInSMA3Period)
+	}
+	rcma3 = _T18
 	sp.cb_ring3[sp.ring3_Idx] = roc
 	sp.ring3_Idx = sp.ring3_Idx + 1
 	if sp.ring3_Idx > sp.maxIdx_ring3 {
 		sp.ring3_Idx = 0
 	}
-	sp.total3 -= sp.cb_ring3[sp.ring3_Idx]
 	prior = sp.ring_den4_inReal[sp.ringPos_den4]
-	var _T16 float64
+	var _T19 float64
 	if prior != 0.0 {
-		_T16 = float64((inReal/prior - 1.0) * 100.0)
+		_T19 = float64((inReal/prior - 1.0) * 100.0)
 	} else {
-		_T16 = 0.0
+		_T19 = 0.0
 	}
-	roc = _T16
-	sp.total4 += roc
-	rcma4 = sp.total4 / float64(sp.optInSMA4Period)
+	roc = _T19
+	sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx])
+	sp.total4 = sum
+	var _T20 float64
+	if sp.optInSMA4Period == 1 {
+		_T20 = roc
+	} else {
+		_T20 = sum / float64(sp.optInSMA4Period)
+	}
+	rcma4 = _T20
 	sp.cb_ring4[sp.ring4_Idx] = roc
 	sp.ring4_Idx = sp.ring4_Idx + 1
 	if sp.ring4_Idx > sp.maxIdx_ring4 {
 		sp.ring4_Idx = 0
 	}
-	sp.total4 -= sp.cb_ring4[sp.ring4_Idx]
 	kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
-	sp.sigTotal += kst
-	sig = sp.sigTotal / float64(sp.optInSignalPeriod)
+	sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx])
+	sp.sigTotal = sum
+	var _T21 float64
+	if sp.optInSignalPeriod == 1 {
+		_T21 = kst
+	} else {
+		_T21 = sum / float64(sp.optInSignalPeriod)
+	}
+	sig = _T21
 	sp.cb_sigRing[sp.sigRing_Idx] = kst
 	sp.sigRing_Idx = sp.sigRing_Idx + 1
 	if sp.sigRing_Idx > sp.maxIdx_sigRing {
 		sp.sigRing_Idx = 0
 	}
-	sp.sigTotal -= sp.cb_sigRing[sp.sigRing_Idx]
 	sp.cur_outKST = kst
 	sp.cur_outKSTSignal = sig
 	ringPosL_den1 = sp.ringPos_den1
@@ -889,6 +2020,7 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 	var roc float64
 	var kst float64
 	var sig float64
+	var sum float64
 	var rcma1 float64
 	var rcma2 float64
 	var rcma3 float64
@@ -913,16 +2045,6 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 	var pkVal2 float64
 	pkSlot3 := int32(-1)
 	var pkVal3 float64
-	var pkSlot4 int32
-	var pkVal4 float64
-	var pkSlot5 int32
-	var pkVal5 float64
-	var pkSlot6 int32
-	var pkVal6 float64
-	var pkSlot7 int32
-	var pkVal7 float64
-	var pkSlot8 int32
-	var pkVal8 float64
 	if sp.ringCap_den1 == 0 {
 		pkSlot0 = 0
 		pkVal0 = inReal
@@ -953,21 +2075,14 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 		_T1 = 0.0
 	}
 	roc = _T1
-	total1 += roc
-	rcma1 = total1 / float64(sp.optInSMA1Period)
-	pkSlot4 = ring1_Idx
-	pkVal4 = roc
-	ring1_Idx = ring1_Idx + 1
-	if ring1_Idx > sp.maxIdx_ring1 {
-		ring1_Idx = 0
-	}
+	sum = total1 + (roc - sp.cb_ring1[ring1_Idx])
 	var _T2 float64
-	if ring1_Idx != pkSlot4 {
-		_T2 = sp.cb_ring1[ring1_Idx]
+	if sp.optInSMA1Period == 1 {
+		_T2 = roc
 	} else {
-		_T2 = pkVal4
+		_T2 = sum / float64(sp.optInSMA1Period)
 	}
-	total1 -= _T2
+	rcma1 = _T2
 	var _T3 float64
 	if sp.ringPos_den2 != pkSlot1 {
 		_T3 = sp.ring_den2_inReal[sp.ringPos_den2]
@@ -982,21 +2097,14 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 		_T4 = 0.0
 	}
 	roc = _T4
-	total2 += roc
-	rcma2 = total2 / float64(sp.optInSMA2Period)
-	pkSlot5 = ring2_Idx
-	pkVal5 = roc
-	ring2_Idx = ring2_Idx + 1
-	if ring2_Idx > sp.maxIdx_ring2 {
-		ring2_Idx = 0
-	}
+	sum = total2 + (roc - sp.cb_ring2[ring2_Idx])
 	var _T5 float64
-	if ring2_Idx != pkSlot5 {
-		_T5 = sp.cb_ring2[ring2_Idx]
+	if sp.optInSMA2Period == 1 {
+		_T5 = roc
 	} else {
-		_T5 = pkVal5
+		_T5 = sum / float64(sp.optInSMA2Period)
 	}
-	total2 -= _T5
+	rcma2 = _T5
 	var _T6 float64
 	if sp.ringPos_den3 != pkSlot2 {
 		_T6 = sp.ring_den3_inReal[sp.ringPos_den3]
@@ -1011,21 +2119,14 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 		_T7 = 0.0
 	}
 	roc = _T7
-	total3 += roc
-	rcma3 = total3 / float64(sp.optInSMA3Period)
-	pkSlot6 = ring3_Idx
-	pkVal6 = roc
-	ring3_Idx = ring3_Idx + 1
-	if ring3_Idx > sp.maxIdx_ring3 {
-		ring3_Idx = 0
-	}
+	sum = total3 + (roc - sp.cb_ring3[ring3_Idx])
 	var _T8 float64
-	if ring3_Idx != pkSlot6 {
-		_T8 = sp.cb_ring3[ring3_Idx]
+	if sp.optInSMA3Period == 1 {
+		_T8 = roc
 	} else {
-		_T8 = pkVal6
+		_T8 = sum / float64(sp.optInSMA3Period)
 	}
-	total3 -= _T8
+	rcma3 = _T8
 	var _T9 float64
 	if sp.ringPos_den4 != pkSlot3 {
 		_T9 = sp.ring_den4_inReal[sp.ringPos_den4]
@@ -1040,37 +2141,23 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 		_T10 = 0.0
 	}
 	roc = _T10
-	total4 += roc
-	rcma4 = total4 / float64(sp.optInSMA4Period)
-	pkSlot7 = ring4_Idx
-	pkVal7 = roc
-	ring4_Idx = ring4_Idx + 1
-	if ring4_Idx > sp.maxIdx_ring4 {
-		ring4_Idx = 0
-	}
+	sum = total4 + (roc - sp.cb_ring4[ring4_Idx])
 	var _T11 float64
-	if ring4_Idx != pkSlot7 {
-		_T11 = sp.cb_ring4[ring4_Idx]
+	if sp.optInSMA4Period == 1 {
+		_T11 = roc
 	} else {
-		_T11 = pkVal7
+		_T11 = sum / float64(sp.optInSMA4Period)
 	}
-	total4 -= _T11
+	rcma4 = _T11
 	kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
-	sigTotal += kst
-	sig = sigTotal / float64(sp.optInSignalPeriod)
-	pkSlot8 = sigRing_Idx
-	pkVal8 = kst
-	sigRing_Idx = sigRing_Idx + 1
-	if sigRing_Idx > sp.maxIdx_sigRing {
-		sigRing_Idx = 0
-	}
+	sum = sigTotal + (kst - sp.cb_sigRing[sigRing_Idx])
 	var _T12 float64
-	if sigRing_Idx != pkSlot8 {
-		_T12 = sp.cb_sigRing[sigRing_Idx]
+	if sp.optInSignalPeriod == 1 {
+		_T12 = kst
 	} else {
-		_T12 = pkVal8
+		_T12 = sum / float64(sp.optInSignalPeriod)
 	}
-	sigTotal -= _T12
+	sig = _T12
 	cur_outKST = kst
 	cur_outKSTSignal = sig
 	return cur_outKST, cur_outKSTSignal, nil
@@ -1098,6 +2185,578 @@ func (sp *KSTStream) Clone() *KSTStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *KSTStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.interval1Mask == sp.barsUntil1Residue {
+		sp.total1 = kstRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.barsUntil1Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval1Mask); next < nextEvent {
+		nextEvent = next
+	}
+	if (sp.outRangeCount-sp.advancedCount)&sp.interval2Mask == sp.barsUntil2Residue {
+		sp.total2 = kstRefresh2(sp)
+	}
+	if next := sp.outRangeCount + ((sp.barsUntil2Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval2Mask); next < nextEvent {
+		nextEvent = next
+	}
+	if (sp.outRangeCount-sp.advancedCount)&sp.interval3Mask == sp.barsUntil3Residue {
+		sp.total3 = kstRefresh3(sp)
+	}
+	if next := sp.outRangeCount + ((sp.barsUntil3Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval3Mask); next < nextEvent {
+		nextEvent = next
+	}
+	if (sp.outRangeCount-sp.advancedCount)&sp.interval4Mask == sp.barsUntil4Residue {
+		sp.total4 = kstRefresh4(sp)
+	}
+	if next := sp.outRangeCount + ((sp.barsUntil4Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval4Mask); next < nextEvent {
+		nextEvent = next
+	}
+	if (sp.outRangeCount-sp.advancedCount)&sp.sigIntervalMask == 0 {
+		sp.sigTotal = kstRefresh5(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.sigIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *KSTStream) updateEvent(inReal float64) (float64, float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, 0, OutOfRangeEndIndex
+	}
+	if inReal-inReal != 0 {
+		return 0, 0, BadParam
+	}
+	sp.outRangeCount++
+	var prior float64
+	var roc float64
+	var kst float64
+	var sig float64
+	var sum float64
+	var rcma1 float64
+	var rcma2 float64
+	var rcma3 float64
+	var rcma4 float64
+	var ringPosL_den1 int32
+	var ringPosL_den2 int32
+	var ringPosL_den3 int32
+	var ringPosL_den4 int32
+	if sp.ringCap_den1 == 0 {
+		sp.ring_den1_inReal[0] = inReal
+	}
+	if sp.ringCap_den2 == 0 {
+		sp.ring_den2_inReal[0] = inReal
+	}
+	if sp.ringCap_den3 == 0 {
+		sp.ring_den3_inReal[0] = inReal
+	}
+	if sp.ringCap_den4 == 0 {
+		sp.ring_den4_inReal[0] = inReal
+	}
+	prior = sp.ring_den1_inReal[sp.ringPos_den1]
+	var _T13 float64
+	if prior != 0.0 {
+		_T13 = float64((inReal/prior - 1.0) * 100.0)
+	} else {
+		_T13 = 0.0
+	}
+	roc = _T13
+	sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx])
+	sp.total1 = sum
+	var _T14 float64
+	if sp.optInSMA1Period == 1 {
+		_T14 = roc
+	} else {
+		_T14 = sum / float64(sp.optInSMA1Period)
+	}
+	rcma1 = _T14
+	sp.cb_ring1[sp.ring1_Idx] = roc
+	sp.ring1_Idx = sp.ring1_Idx + 1
+	if sp.ring1_Idx > sp.maxIdx_ring1 {
+		sp.ring1_Idx = 0
+	}
+	prior = sp.ring_den2_inReal[sp.ringPos_den2]
+	var _T15 float64
+	if prior != 0.0 {
+		_T15 = float64((inReal/prior - 1.0) * 100.0)
+	} else {
+		_T15 = 0.0
+	}
+	roc = _T15
+	sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx])
+	sp.total2 = sum
+	var _T16 float64
+	if sp.optInSMA2Period == 1 {
+		_T16 = roc
+	} else {
+		_T16 = sum / float64(sp.optInSMA2Period)
+	}
+	rcma2 = _T16
+	sp.cb_ring2[sp.ring2_Idx] = roc
+	sp.ring2_Idx = sp.ring2_Idx + 1
+	if sp.ring2_Idx > sp.maxIdx_ring2 {
+		sp.ring2_Idx = 0
+	}
+	prior = sp.ring_den3_inReal[sp.ringPos_den3]
+	var _T17 float64
+	if prior != 0.0 {
+		_T17 = float64((inReal/prior - 1.0) * 100.0)
+	} else {
+		_T17 = 0.0
+	}
+	roc = _T17
+	sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx])
+	sp.total3 = sum
+	var _T18 float64
+	if sp.optInSMA3Period == 1 {
+		_T18 = roc
+	} else {
+		_T18 = sum / float64(sp.optInSMA3Period)
+	}
+	rcma3 = _T18
+	sp.cb_ring3[sp.ring3_Idx] = roc
+	sp.ring3_Idx = sp.ring3_Idx + 1
+	if sp.ring3_Idx > sp.maxIdx_ring3 {
+		sp.ring3_Idx = 0
+	}
+	prior = sp.ring_den4_inReal[sp.ringPos_den4]
+	var _T19 float64
+	if prior != 0.0 {
+		_T19 = float64((inReal/prior - 1.0) * 100.0)
+	} else {
+		_T19 = 0.0
+	}
+	roc = _T19
+	sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx])
+	sp.total4 = sum
+	var _T20 float64
+	if sp.optInSMA4Period == 1 {
+		_T20 = roc
+	} else {
+		_T20 = sum / float64(sp.optInSMA4Period)
+	}
+	rcma4 = _T20
+	sp.cb_ring4[sp.ring4_Idx] = roc
+	sp.ring4_Idx = sp.ring4_Idx + 1
+	if sp.ring4_Idx > sp.maxIdx_ring4 {
+		sp.ring4_Idx = 0
+	}
+	kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
+	sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx])
+	sp.sigTotal = sum
+	var _T21 float64
+	if sp.optInSignalPeriod == 1 {
+		_T21 = kst
+	} else {
+		_T21 = sum / float64(sp.optInSignalPeriod)
+	}
+	sig = _T21
+	sp.cb_sigRing[sp.sigRing_Idx] = kst
+	sp.sigRing_Idx = sp.sigRing_Idx + 1
+	if sp.sigRing_Idx > sp.maxIdx_sigRing {
+		sp.sigRing_Idx = 0
+	}
+	sp.cur_outKST = kst
+	sp.cur_outKSTSignal = sig
+	ringPosL_den1 = sp.ringPos_den1
+	sp.ring_den1_inReal[ringPosL_den1] = inReal
+	ringPosL_den1 = ringPosL_den1 + 1
+	if ringPosL_den1 >= sp.ringCap_den1 {
+		ringPosL_den1 = 0
+	}
+	sp.ringPos_den1 = ringPosL_den1
+	ringPosL_den2 = sp.ringPos_den2
+	sp.ring_den2_inReal[ringPosL_den2] = inReal
+	ringPosL_den2 = ringPosL_den2 + 1
+	if ringPosL_den2 >= sp.ringCap_den2 {
+		ringPosL_den2 = 0
+	}
+	sp.ringPos_den2 = ringPosL_den2
+	ringPosL_den3 = sp.ringPos_den3
+	sp.ring_den3_inReal[ringPosL_den3] = inReal
+	ringPosL_den3 = ringPosL_den3 + 1
+	if ringPosL_den3 >= sp.ringCap_den3 {
+		ringPosL_den3 = 0
+	}
+	sp.ringPos_den3 = ringPosL_den3
+	ringPosL_den4 = sp.ringPos_den4
+	sp.ring_den4_inReal[ringPosL_den4] = inReal
+	ringPosL_den4 = ringPosL_den4 + 1
+	if ringPosL_den4 >= sp.ringCap_den4 {
+		ringPosL_den4 = 0
+	}
+	sp.ringPos_den4 = ringPosL_den4
+	sp.runEvents()
+	return sp.cur_outKST, sp.cur_outKSTSignal, nil
+}
+
+//go:noinline
+func kstRefresh(sp *KSTStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_ring1 []float64
+	var optInSMA1Period int32
+	var ring1_Idx int32
+	t0 = sp.cb_ring1[sp.ring1_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.ring1_Idx + 1
+	cb_ring1 = sp.cb_ring1
+	optInSMA1Period = sp.optInSMA1Period
+	for j+3 < optInSMA1Period {
+		t1 += cb_ring1[j]
+		t2 += cb_ring1[j+1]
+		t3 += cb_ring1[j+2]
+		t0 += cb_ring1[j+3]
+		j += 4
+	}
+	if j < sp.optInSMA1Period {
+		t1 += sp.cb_ring1[j]
+	}
+	if j+1 < sp.optInSMA1Period {
+		t2 += sp.cb_ring1[j+1]
+	}
+	if j+2 < sp.optInSMA1Period {
+		t3 += sp.cb_ring1[j+2]
+	}
+	optInSMA1Period = sp.optInSMA1Period
+	ring1_Idx = sp.ring1_Idx
+	for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_ring1 = sp.cb_ring1
+	ring1_Idx = sp.ring1_Idx
+	for j+3 < ring1_Idx {
+		t0 += cb_ring1[j]
+		t1 += cb_ring1[j+1]
+		t2 += cb_ring1[j+2]
+		t3 += cb_ring1[j+3]
+		j += 4
+	}
+	if j < sp.ring1_Idx {
+		t0 += sp.cb_ring1[j]
+	}
+	if j+1 < sp.ring1_Idx {
+		t1 += sp.cb_ring1[j+1]
+	}
+	if j+2 < sp.ring1_Idx {
+		t2 += sp.cb_ring1[j+2]
+	}
+	ring1_Idx = sp.ring1_Idx
+	for j = ring1_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func kstRefresh2(sp *KSTStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_ring2 []float64
+	var optInSMA2Period int32
+	var ring2_Idx int32
+	t0 = sp.cb_ring2[sp.ring2_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.ring2_Idx + 1
+	cb_ring2 = sp.cb_ring2
+	optInSMA2Period = sp.optInSMA2Period
+	for j+3 < optInSMA2Period {
+		t1 += cb_ring2[j]
+		t2 += cb_ring2[j+1]
+		t3 += cb_ring2[j+2]
+		t0 += cb_ring2[j+3]
+		j += 4
+	}
+	if j < sp.optInSMA2Period {
+		t1 += sp.cb_ring2[j]
+	}
+	if j+1 < sp.optInSMA2Period {
+		t2 += sp.cb_ring2[j+1]
+	}
+	if j+2 < sp.optInSMA2Period {
+		t3 += sp.cb_ring2[j+2]
+	}
+	optInSMA2Period = sp.optInSMA2Period
+	ring2_Idx = sp.ring2_Idx
+	for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_ring2 = sp.cb_ring2
+	ring2_Idx = sp.ring2_Idx
+	for j+3 < ring2_Idx {
+		t0 += cb_ring2[j]
+		t1 += cb_ring2[j+1]
+		t2 += cb_ring2[j+2]
+		t3 += cb_ring2[j+3]
+		j += 4
+	}
+	if j < sp.ring2_Idx {
+		t0 += sp.cb_ring2[j]
+	}
+	if j+1 < sp.ring2_Idx {
+		t1 += sp.cb_ring2[j+1]
+	}
+	if j+2 < sp.ring2_Idx {
+		t2 += sp.cb_ring2[j+2]
+	}
+	ring2_Idx = sp.ring2_Idx
+	for j = ring2_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func kstRefresh3(sp *KSTStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_ring3 []float64
+	var optInSMA3Period int32
+	var ring3_Idx int32
+	t0 = sp.cb_ring3[sp.ring3_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.ring3_Idx + 1
+	cb_ring3 = sp.cb_ring3
+	optInSMA3Period = sp.optInSMA3Period
+	for j+3 < optInSMA3Period {
+		t1 += cb_ring3[j]
+		t2 += cb_ring3[j+1]
+		t3 += cb_ring3[j+2]
+		t0 += cb_ring3[j+3]
+		j += 4
+	}
+	if j < sp.optInSMA3Period {
+		t1 += sp.cb_ring3[j]
+	}
+	if j+1 < sp.optInSMA3Period {
+		t2 += sp.cb_ring3[j+1]
+	}
+	if j+2 < sp.optInSMA3Period {
+		t3 += sp.cb_ring3[j+2]
+	}
+	optInSMA3Period = sp.optInSMA3Period
+	ring3_Idx = sp.ring3_Idx
+	for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_ring3 = sp.cb_ring3
+	ring3_Idx = sp.ring3_Idx
+	for j+3 < ring3_Idx {
+		t0 += cb_ring3[j]
+		t1 += cb_ring3[j+1]
+		t2 += cb_ring3[j+2]
+		t3 += cb_ring3[j+3]
+		j += 4
+	}
+	if j < sp.ring3_Idx {
+		t0 += sp.cb_ring3[j]
+	}
+	if j+1 < sp.ring3_Idx {
+		t1 += sp.cb_ring3[j+1]
+	}
+	if j+2 < sp.ring3_Idx {
+		t2 += sp.cb_ring3[j+2]
+	}
+	ring3_Idx = sp.ring3_Idx
+	for j = ring3_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func kstRefresh4(sp *KSTStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_ring4 []float64
+	var optInSMA4Period int32
+	var ring4_Idx int32
+	t0 = sp.cb_ring4[sp.ring4_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.ring4_Idx + 1
+	cb_ring4 = sp.cb_ring4
+	optInSMA4Period = sp.optInSMA4Period
+	for j+3 < optInSMA4Period {
+		t1 += cb_ring4[j]
+		t2 += cb_ring4[j+1]
+		t3 += cb_ring4[j+2]
+		t0 += cb_ring4[j+3]
+		j += 4
+	}
+	if j < sp.optInSMA4Period {
+		t1 += sp.cb_ring4[j]
+	}
+	if j+1 < sp.optInSMA4Period {
+		t2 += sp.cb_ring4[j+1]
+	}
+	if j+2 < sp.optInSMA4Period {
+		t3 += sp.cb_ring4[j+2]
+	}
+	optInSMA4Period = sp.optInSMA4Period
+	ring4_Idx = sp.ring4_Idx
+	for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_ring4 = sp.cb_ring4
+	ring4_Idx = sp.ring4_Idx
+	for j+3 < ring4_Idx {
+		t0 += cb_ring4[j]
+		t1 += cb_ring4[j+1]
+		t2 += cb_ring4[j+2]
+		t3 += cb_ring4[j+3]
+		j += 4
+	}
+	if j < sp.ring4_Idx {
+		t0 += sp.cb_ring4[j]
+	}
+	if j+1 < sp.ring4_Idx {
+		t1 += sp.cb_ring4[j+1]
+	}
+	if j+2 < sp.ring4_Idx {
+		t2 += sp.cb_ring4[j+2]
+	}
+	ring4_Idx = sp.ring4_Idx
+	for j = ring4_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func kstRefresh5(sp *KSTStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_sigRing []float64
+	var optInSignalPeriod int32
+	var sigRing_Idx int32
+	t0 = sp.cb_sigRing[sp.sigRing_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.sigRing_Idx + 1
+	cb_sigRing = sp.cb_sigRing
+	optInSignalPeriod = sp.optInSignalPeriod
+	for j+3 < optInSignalPeriod {
+		t1 += cb_sigRing[j]
+		t2 += cb_sigRing[j+1]
+		t3 += cb_sigRing[j+2]
+		t0 += cb_sigRing[j+3]
+		j += 4
+	}
+	if j < sp.optInSignalPeriod {
+		t1 += sp.cb_sigRing[j]
+	}
+	if j+1 < sp.optInSignalPeriod {
+		t2 += sp.cb_sigRing[j+1]
+	}
+	if j+2 < sp.optInSignalPeriod {
+		t3 += sp.cb_sigRing[j+2]
+	}
+	optInSignalPeriod = sp.optInSignalPeriod
+	sigRing_Idx = sp.sigRing_Idx
+	for j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_sigRing = sp.cb_sigRing
+	sigRing_Idx = sp.sigRing_Idx
+	for j+3 < sigRing_Idx {
+		t0 += cb_sigRing[j]
+		t1 += cb_sigRing[j+1]
+		t2 += cb_sigRing[j+2]
+		t3 += cb_sigRing[j+3]
+		j += 4
+	}
+	if j < sp.sigRing_Idx {
+		t0 += sp.cb_sigRing[j]
+	}
+	if j+1 < sp.sigRing_Idx {
+		t1 += sp.cb_sigRing[j+1]
+	}
+	if j+2 < sp.sigRing_Idx {
+		t2 += sp.cb_sigRing[j+2]
+	}
+	sigRing_Idx = sp.sigRing_Idx
+	for j = sigRing_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
 func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outKST, outKSTSignal []float64, outStride int32) RetCode {
 	var outIdx int32
 	var inIdx int32
@@ -1111,6 +2770,7 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	var roc float64
 	var kst float64
 	var sig float64
+	var sum float64
 	var total1 float64
 	var total2 float64
 	var total3 float64
@@ -1120,6 +2780,22 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	var rcma2 float64
 	var rcma3 float64
 	var rcma4 float64
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var interval1 int32
+	var interval2 int32
+	var interval3 int32
+	var interval4 int32
+	var sigInterval int32
+	var barsUntil1 int32
+	var barsUntil2 int32
+	var barsUntil3 int32
+	var barsUntil4 int32
+	var barsUntilSig int32
 	var ring1 []float64
 	var ring1_Idx int32
 	var maxIdx_ring1 int32
@@ -1237,16 +2913,16 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	total1 = total2
 	inIdx = sigStart - (optInSMA1Period - 1)
 	den1 = inIdx - optInROC1Period
-	for inIdx < sigStart {
+	for inIdx <= sigStart {
 		prior = inReal[den1]
 		den1 += 1
-		var _T17 float64
+		var _T22 float64
 		if prior != 0.0 {
-			_T17 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T22 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T17 = 0.0
+			_T22 = 0.0
 		}
-		roc = _T17
+		roc = _T22
 		total1 += roc
 		ring1[ring1_Idx] = roc
 		ring1_Idx++
@@ -1257,16 +2933,16 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	}
 	inIdx = sigStart - (optInSMA2Period - 1)
 	den2 = inIdx - optInROC2Period
-	for inIdx < sigStart {
+	for inIdx <= sigStart {
 		prior = inReal[den2]
 		den2 += 1
-		var _T18 float64
+		var _T23 float64
 		if prior != 0.0 {
-			_T18 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T23 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T18 = 0.0
+			_T23 = 0.0
 		}
-		roc = _T18
+		roc = _T23
 		total2 += roc
 		ring2[ring2_Idx] = roc
 		ring2_Idx++
@@ -1277,16 +2953,16 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	}
 	inIdx = sigStart - (optInSMA3Period - 1)
 	den3 = inIdx - optInROC3Period
-	for inIdx < sigStart {
+	for inIdx <= sigStart {
 		prior = inReal[den3]
 		den3 += 1
-		var _T19 float64
+		var _T24 float64
 		if prior != 0.0 {
-			_T19 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T24 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T19 = 0.0
+			_T24 = 0.0
 		}
-		roc = _T19
+		roc = _T24
 		total3 += roc
 		ring3[ring3_Idx] = roc
 		ring3_Idx++
@@ -1297,16 +2973,16 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	}
 	inIdx = sigStart - (optInSMA4Period - 1)
 	den4 = inIdx - optInROC4Period
-	for inIdx < sigStart {
+	for inIdx <= sigStart {
 		prior = inReal[den4]
 		den4 += 1
-		var _T20 float64
+		var _T25 float64
 		if prior != 0.0 {
-			_T20 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T25 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T20 = 0.0
+			_T25 = 0.0
 		}
-		roc = _T20
+		roc = _T25
 		total4 += roc
 		ring4[ring4_Idx] = roc
 		ring4_Idx++
@@ -1315,76 +2991,364 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 		}
 		inIdx += 1
 	}
+	interval1 = 4096
+	for interval1 < 32*optInSMA1Period {
+		interval1 <<= 1
+	}
+	interval2 = 4096
+	for interval2 < 32*optInSMA2Period {
+		interval2 <<= 1
+	}
+	interval3 = 4096
+	for interval3 < 32*optInSMA3Period {
+		interval3 <<= 1
+	}
+	interval4 = 4096
+	for interval4 < 32*optInSMA4Period {
+		interval4 <<= 1
+	}
+	sigInterval = 4096
+	for sigInterval < 32*optInSignalPeriod {
+		sigInterval <<= 1
+	}
+	rcma1 = total1 / float64(optInSMA1Period)
+	rcma2 = total2 / float64(optInSMA2Period)
+	rcma3 = total3 / float64(optInSMA3Period)
+	rcma4 = total4 / float64(optInSMA4Period)
 	inIdx = sigStart
-	for inIdx < startIdx {
+	kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
+	sigTotal += kst
+	sigRing[sigRing_Idx] = kst
+	sigRing_Idx++
+	if sigRing_Idx > maxIdx_sigRing {
+		sigRing_Idx = 0
+	}
+	inIdx += 1
+	barsUntil1 = interval1
+	barsUntil2 = interval2
+	barsUntil3 = interval3
+	barsUntil4 = interval4
+	for inIdx <= startIdx {
+		barsUntil1 -= 1
+		if barsUntil1 <= 0 {
+			barsUntil1 = interval1
+			t0 = ring1[ring1_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring1_Idx + 1
+			for j+3 < optInSMA1Period {
+				t1 += ring1[j]
+				t2 += ring1[j+1]
+				t3 += ring1[j+2]
+				t0 += ring1[j+3]
+				j += 4
+			}
+			if j < optInSMA1Period {
+				t1 += ring1[j]
+			}
+			if j+1 < optInSMA1Period {
+				t2 += ring1[j+1]
+			}
+			if j+2 < optInSMA1Period {
+				t3 += ring1[j+2]
+			}
+			for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring1_Idx {
+				t0 += ring1[j]
+				t1 += ring1[j+1]
+				t2 += ring1[j+2]
+				t3 += ring1[j+3]
+				j += 4
+			}
+			if j < ring1_Idx {
+				t0 += ring1[j]
+			}
+			if j+1 < ring1_Idx {
+				t1 += ring1[j+1]
+			}
+			if j+2 < ring1_Idx {
+				t2 += ring1[j+2]
+			}
+			for j = ring1_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total1 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil2 -= 1
+		if barsUntil2 <= 0 {
+			barsUntil2 = interval2
+			t0 = ring2[ring2_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring2_Idx + 1
+			for j+3 < optInSMA2Period {
+				t1 += ring2[j]
+				t2 += ring2[j+1]
+				t3 += ring2[j+2]
+				t0 += ring2[j+3]
+				j += 4
+			}
+			if j < optInSMA2Period {
+				t1 += ring2[j]
+			}
+			if j+1 < optInSMA2Period {
+				t2 += ring2[j+1]
+			}
+			if j+2 < optInSMA2Period {
+				t3 += ring2[j+2]
+			}
+			for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring2_Idx {
+				t0 += ring2[j]
+				t1 += ring2[j+1]
+				t2 += ring2[j+2]
+				t3 += ring2[j+3]
+				j += 4
+			}
+			if j < ring2_Idx {
+				t0 += ring2[j]
+			}
+			if j+1 < ring2_Idx {
+				t1 += ring2[j+1]
+			}
+			if j+2 < ring2_Idx {
+				t2 += ring2[j+2]
+			}
+			for j = ring2_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total2 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil3 -= 1
+		if barsUntil3 <= 0 {
+			barsUntil3 = interval3
+			t0 = ring3[ring3_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring3_Idx + 1
+			for j+3 < optInSMA3Period {
+				t1 += ring3[j]
+				t2 += ring3[j+1]
+				t3 += ring3[j+2]
+				t0 += ring3[j+3]
+				j += 4
+			}
+			if j < optInSMA3Period {
+				t1 += ring3[j]
+			}
+			if j+1 < optInSMA3Period {
+				t2 += ring3[j+1]
+			}
+			if j+2 < optInSMA3Period {
+				t3 += ring3[j+2]
+			}
+			for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring3_Idx {
+				t0 += ring3[j]
+				t1 += ring3[j+1]
+				t2 += ring3[j+2]
+				t3 += ring3[j+3]
+				j += 4
+			}
+			if j < ring3_Idx {
+				t0 += ring3[j]
+			}
+			if j+1 < ring3_Idx {
+				t1 += ring3[j+1]
+			}
+			if j+2 < ring3_Idx {
+				t2 += ring3[j+2]
+			}
+			for j = ring3_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total3 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil4 -= 1
+		if barsUntil4 <= 0 {
+			barsUntil4 = interval4
+			t0 = ring4[ring4_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring4_Idx + 1
+			for j+3 < optInSMA4Period {
+				t1 += ring4[j]
+				t2 += ring4[j+1]
+				t3 += ring4[j+2]
+				t0 += ring4[j+3]
+				j += 4
+			}
+			if j < optInSMA4Period {
+				t1 += ring4[j]
+			}
+			if j+1 < optInSMA4Period {
+				t2 += ring4[j+1]
+			}
+			if j+2 < optInSMA4Period {
+				t3 += ring4[j+2]
+			}
+			for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring4_Idx {
+				t0 += ring4[j]
+				t1 += ring4[j+1]
+				t2 += ring4[j+2]
+				t3 += ring4[j+3]
+				j += 4
+			}
+			if j < ring4_Idx {
+				t0 += ring4[j]
+			}
+			if j+1 < ring4_Idx {
+				t1 += ring4[j+1]
+			}
+			if j+2 < ring4_Idx {
+				t2 += ring4[j+2]
+			}
+			for j = ring4_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total4 = t0 + t1 + (t2 + t3)
+		}
 		prior = inReal[den1]
 		den1 += 1
-		var _T21 float64
+		var _T26 float64
 		if prior != 0.0 {
-			_T21 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T26 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T21 = 0.0
+			_T26 = 0.0
 		}
-		roc = _T21
-		total1 += roc
-		rcma1 = total1 / float64(optInSMA1Period)
+		roc = _T26
+		sum = total1 + (roc - ring1[ring1_Idx])
+		total1 = sum
+		var _T27 float64
+		if optInSMA1Period == 1 {
+			_T27 = roc
+		} else {
+			_T27 = sum / float64(optInSMA1Period)
+		}
+		rcma1 = _T27
 		ring1[ring1_Idx] = roc
 		ring1_Idx++
 		if ring1_Idx > maxIdx_ring1 {
 			ring1_Idx = 0
 		}
-		total1 -= ring1[ring1_Idx]
 		prior = inReal[den2]
 		den2 += 1
-		var _T22 float64
+		var _T28 float64
 		if prior != 0.0 {
-			_T22 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T28 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T22 = 0.0
+			_T28 = 0.0
 		}
-		roc = _T22
-		total2 += roc
-		rcma2 = total2 / float64(optInSMA2Period)
+		roc = _T28
+		sum = total2 + (roc - ring2[ring2_Idx])
+		total2 = sum
+		var _T29 float64
+		if optInSMA2Period == 1 {
+			_T29 = roc
+		} else {
+			_T29 = sum / float64(optInSMA2Period)
+		}
+		rcma2 = _T29
 		ring2[ring2_Idx] = roc
 		ring2_Idx++
 		if ring2_Idx > maxIdx_ring2 {
 			ring2_Idx = 0
 		}
-		total2 -= ring2[ring2_Idx]
 		prior = inReal[den3]
 		den3 += 1
-		var _T23 float64
+		var _T30 float64
 		if prior != 0.0 {
-			_T23 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T30 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T23 = 0.0
+			_T30 = 0.0
 		}
-		roc = _T23
-		total3 += roc
-		rcma3 = total3 / float64(optInSMA3Period)
+		roc = _T30
+		sum = total3 + (roc - ring3[ring3_Idx])
+		total3 = sum
+		var _T31 float64
+		if optInSMA3Period == 1 {
+			_T31 = roc
+		} else {
+			_T31 = sum / float64(optInSMA3Period)
+		}
+		rcma3 = _T31
 		ring3[ring3_Idx] = roc
 		ring3_Idx++
 		if ring3_Idx > maxIdx_ring3 {
 			ring3_Idx = 0
 		}
-		total3 -= ring3[ring3_Idx]
 		prior = inReal[den4]
 		den4 += 1
-		var _T24 float64
+		var _T32 float64
 		if prior != 0.0 {
-			_T24 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T32 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T24 = 0.0
+			_T32 = 0.0
 		}
-		roc = _T24
-		total4 += roc
-		rcma4 = total4 / float64(optInSMA4Period)
+		roc = _T32
+		sum = total4 + (roc - ring4[ring4_Idx])
+		total4 = sum
+		var _T33 float64
+		if optInSMA4Period == 1 {
+			_T33 = roc
+		} else {
+			_T33 = sum / float64(optInSMA4Period)
+		}
+		rcma4 = _T33
 		ring4[ring4_Idx] = roc
 		ring4_Idx++
 		if ring4_Idx > maxIdx_ring4 {
 			ring4_Idx = 0
 		}
-		total4 -= ring4[ring4_Idx]
 		kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
 		sigTotal += kst
 		sigRing[sigRing_Idx] = kst
@@ -1395,84 +3359,409 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 		inIdx += 1
 	}
 	outIdx = 0
+	outKST[outIdx*outStride] = kst
+	var _T34 float64
+	if optInSignalPeriod == 1 {
+		_T34 = kst
+	} else {
+		_T34 = sigTotal / float64(optInSignalPeriod)
+	}
+	outKSTSignal[outIdx*outStride] = _T34
+	outIdx += 1
+	barsUntilSig = sigInterval
 	for inIdx <= endIdx {
+		barsUntil1 -= 1
+		if barsUntil1 <= 0 {
+			barsUntil1 = interval1
+			t0 = ring1[ring1_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring1_Idx + 1
+			for j+3 < optInSMA1Period {
+				t1 += ring1[j]
+				t2 += ring1[j+1]
+				t3 += ring1[j+2]
+				t0 += ring1[j+3]
+				j += 4
+			}
+			if j < optInSMA1Period {
+				t1 += ring1[j]
+			}
+			if j+1 < optInSMA1Period {
+				t2 += ring1[j+1]
+			}
+			if j+2 < optInSMA1Period {
+				t3 += ring1[j+2]
+			}
+			for j = (optInSMA1Period - ring1_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring1_Idx {
+				t0 += ring1[j]
+				t1 += ring1[j+1]
+				t2 += ring1[j+2]
+				t3 += ring1[j+3]
+				j += 4
+			}
+			if j < ring1_Idx {
+				t0 += ring1[j]
+			}
+			if j+1 < ring1_Idx {
+				t1 += ring1[j+1]
+			}
+			if j+2 < ring1_Idx {
+				t2 += ring1[j+2]
+			}
+			for j = ring1_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total1 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil2 -= 1
+		if barsUntil2 <= 0 {
+			barsUntil2 = interval2
+			t0 = ring2[ring2_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring2_Idx + 1
+			for j+3 < optInSMA2Period {
+				t1 += ring2[j]
+				t2 += ring2[j+1]
+				t3 += ring2[j+2]
+				t0 += ring2[j+3]
+				j += 4
+			}
+			if j < optInSMA2Period {
+				t1 += ring2[j]
+			}
+			if j+1 < optInSMA2Period {
+				t2 += ring2[j+1]
+			}
+			if j+2 < optInSMA2Period {
+				t3 += ring2[j+2]
+			}
+			for j = (optInSMA2Period - ring2_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring2_Idx {
+				t0 += ring2[j]
+				t1 += ring2[j+1]
+				t2 += ring2[j+2]
+				t3 += ring2[j+3]
+				j += 4
+			}
+			if j < ring2_Idx {
+				t0 += ring2[j]
+			}
+			if j+1 < ring2_Idx {
+				t1 += ring2[j+1]
+			}
+			if j+2 < ring2_Idx {
+				t2 += ring2[j+2]
+			}
+			for j = ring2_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total2 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil3 -= 1
+		if barsUntil3 <= 0 {
+			barsUntil3 = interval3
+			t0 = ring3[ring3_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring3_Idx + 1
+			for j+3 < optInSMA3Period {
+				t1 += ring3[j]
+				t2 += ring3[j+1]
+				t3 += ring3[j+2]
+				t0 += ring3[j+3]
+				j += 4
+			}
+			if j < optInSMA3Period {
+				t1 += ring3[j]
+			}
+			if j+1 < optInSMA3Period {
+				t2 += ring3[j+1]
+			}
+			if j+2 < optInSMA3Period {
+				t3 += ring3[j+2]
+			}
+			for j = (optInSMA3Period - ring3_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring3_Idx {
+				t0 += ring3[j]
+				t1 += ring3[j+1]
+				t2 += ring3[j+2]
+				t3 += ring3[j+3]
+				j += 4
+			}
+			if j < ring3_Idx {
+				t0 += ring3[j]
+			}
+			if j+1 < ring3_Idx {
+				t1 += ring3[j+1]
+			}
+			if j+2 < ring3_Idx {
+				t2 += ring3[j+2]
+			}
+			for j = ring3_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total3 = t0 + t1 + (t2 + t3)
+		}
+		barsUntil4 -= 1
+		if barsUntil4 <= 0 {
+			barsUntil4 = interval4
+			t0 = ring4[ring4_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = ring4_Idx + 1
+			for j+3 < optInSMA4Period {
+				t1 += ring4[j]
+				t2 += ring4[j+1]
+				t3 += ring4[j+2]
+				t0 += ring4[j+3]
+				j += 4
+			}
+			if j < optInSMA4Period {
+				t1 += ring4[j]
+			}
+			if j+1 < optInSMA4Period {
+				t2 += ring4[j+1]
+			}
+			if j+2 < optInSMA4Period {
+				t3 += ring4[j+2]
+			}
+			for j = (optInSMA4Period - ring4_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < ring4_Idx {
+				t0 += ring4[j]
+				t1 += ring4[j+1]
+				t2 += ring4[j+2]
+				t3 += ring4[j+3]
+				j += 4
+			}
+			if j < ring4_Idx {
+				t0 += ring4[j]
+			}
+			if j+1 < ring4_Idx {
+				t1 += ring4[j+1]
+			}
+			if j+2 < ring4_Idx {
+				t2 += ring4[j+2]
+			}
+			for j = ring4_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			total4 = t0 + t1 + (t2 + t3)
+		}
+		barsUntilSig -= 1
+		if barsUntilSig <= 0 {
+			barsUntilSig = sigInterval
+			t0 = sigRing[sigRing_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = sigRing_Idx + 1
+			for j+3 < optInSignalPeriod {
+				t1 += sigRing[j]
+				t2 += sigRing[j+1]
+				t3 += sigRing[j+2]
+				t0 += sigRing[j+3]
+				j += 4
+			}
+			if j < optInSignalPeriod {
+				t1 += sigRing[j]
+			}
+			if j+1 < optInSignalPeriod {
+				t2 += sigRing[j+1]
+			}
+			if j+2 < optInSignalPeriod {
+				t3 += sigRing[j+2]
+			}
+			for j = (optInSignalPeriod - sigRing_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < sigRing_Idx {
+				t0 += sigRing[j]
+				t1 += sigRing[j+1]
+				t2 += sigRing[j+2]
+				t3 += sigRing[j+3]
+				j += 4
+			}
+			if j < sigRing_Idx {
+				t0 += sigRing[j]
+			}
+			if j+1 < sigRing_Idx {
+				t1 += sigRing[j+1]
+			}
+			if j+2 < sigRing_Idx {
+				t2 += sigRing[j+2]
+			}
+			for j = sigRing_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sigTotal = t0 + t1 + (t2 + t3)
+		}
 		prior = inReal[den1]
 		den1 += 1
-		var _T25 float64
+		var _T35 float64
 		if prior != 0.0 {
-			_T25 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T35 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T25 = 0.0
+			_T35 = 0.0
 		}
-		roc = _T25
-		total1 += roc
-		rcma1 = total1 / float64(optInSMA1Period)
+		roc = _T35
+		sum = total1 + (roc - ring1[ring1_Idx])
+		total1 = sum
+		var _T36 float64
+		if optInSMA1Period == 1 {
+			_T36 = roc
+		} else {
+			_T36 = sum / float64(optInSMA1Period)
+		}
+		rcma1 = _T36
 		ring1[ring1_Idx] = roc
 		ring1_Idx++
 		if ring1_Idx > maxIdx_ring1 {
 			ring1_Idx = 0
 		}
-		total1 -= ring1[ring1_Idx]
 		prior = inReal[den2]
 		den2 += 1
-		var _T26 float64
+		var _T37 float64
 		if prior != 0.0 {
-			_T26 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T37 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T26 = 0.0
+			_T37 = 0.0
 		}
-		roc = _T26
-		total2 += roc
-		rcma2 = total2 / float64(optInSMA2Period)
+		roc = _T37
+		sum = total2 + (roc - ring2[ring2_Idx])
+		total2 = sum
+		var _T38 float64
+		if optInSMA2Period == 1 {
+			_T38 = roc
+		} else {
+			_T38 = sum / float64(optInSMA2Period)
+		}
+		rcma2 = _T38
 		ring2[ring2_Idx] = roc
 		ring2_Idx++
 		if ring2_Idx > maxIdx_ring2 {
 			ring2_Idx = 0
 		}
-		total2 -= ring2[ring2_Idx]
 		prior = inReal[den3]
 		den3 += 1
-		var _T27 float64
+		var _T39 float64
 		if prior != 0.0 {
-			_T27 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T39 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T27 = 0.0
+			_T39 = 0.0
 		}
-		roc = _T27
-		total3 += roc
-		rcma3 = total3 / float64(optInSMA3Period)
+		roc = _T39
+		sum = total3 + (roc - ring3[ring3_Idx])
+		total3 = sum
+		var _T40 float64
+		if optInSMA3Period == 1 {
+			_T40 = roc
+		} else {
+			_T40 = sum / float64(optInSMA3Period)
+		}
+		rcma3 = _T40
 		ring3[ring3_Idx] = roc
 		ring3_Idx++
 		if ring3_Idx > maxIdx_ring3 {
 			ring3_Idx = 0
 		}
-		total3 -= ring3[ring3_Idx]
 		prior = inReal[den4]
 		den4 += 1
-		var _T28 float64
+		var _T41 float64
 		if prior != 0.0 {
-			_T28 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
+			_T41 = float64((inReal[inIdx]/prior - 1.0) * 100.0)
 		} else {
-			_T28 = 0.0
+			_T41 = 0.0
 		}
-		roc = _T28
-		total4 += roc
-		rcma4 = total4 / float64(optInSMA4Period)
+		roc = _T41
+		sum = total4 + (roc - ring4[ring4_Idx])
+		total4 = sum
+		var _T42 float64
+		if optInSMA4Period == 1 {
+			_T42 = roc
+		} else {
+			_T42 = sum / float64(optInSMA4Period)
+		}
+		rcma4 = _T42
 		ring4[ring4_Idx] = roc
 		ring4_Idx++
 		if ring4_Idx > maxIdx_ring4 {
 			ring4_Idx = 0
 		}
-		total4 -= ring4[ring4_Idx]
 		kst = math.FMA(3.0, rcma3, rcma1+float64(2.0*rcma2)) + float64(4.0*rcma4)
-		sigTotal += kst
-		sig = sigTotal / float64(optInSignalPeriod)
+		sum = sigTotal + (kst - sigRing[sigRing_Idx])
+		sigTotal = sum
+		var _T43 float64
+		if optInSignalPeriod == 1 {
+			_T43 = kst
+		} else {
+			_T43 = sum / float64(optInSignalPeriod)
+		}
+		sig = _T43
 		sigRing[sigRing_Idx] = kst
 		sigRing_Idx++
 		if sigRing_Idx > maxIdx_sigRing {
 			sigRing_Idx = 0
 		}
-		sigTotal -= sigRing[sigRing_Idx]
 		outKST[outIdx*outStride] = kst
 		outKSTSignal[outIdx*outStride] = sig
 		outIdx += 1
@@ -1548,6 +3837,16 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	sp.maxIdx_ring3 = maxIdx_ring3
 	sp.maxIdx_ring4 = maxIdx_ring4
 	sp.maxIdx_sigRing = maxIdx_sigRing
+	sp.interval1Mask = int(interval1 - 1)
+	sp.barsUntil1Residue = (int(outIdx) + int(barsUntil1) - 1) & int(interval1-1)
+	sp.interval2Mask = int(interval2 - 1)
+	sp.barsUntil2Residue = (int(outIdx) + int(barsUntil2) - 1) & int(interval2-1)
+	sp.interval3Mask = int(interval3 - 1)
+	sp.barsUntil3Residue = (int(outIdx) + int(barsUntil3) - 1) & int(interval3-1)
+	sp.interval4Mask = int(interval4 - 1)
+	sp.barsUntil4Residue = (int(outIdx) + int(barsUntil4) - 1) & int(interval4-1)
+	sp.sigIntervalMask = int(sigInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_den1 = 0
 	sp.ringCap_den1 = cap_den1
 	sp.ring_den1_inReal = capRing_den1_inReal
@@ -1577,6 +3876,7 @@ func (c *Core) kstOpenAndFillInternal(inReal []float64, startIdx, optInROC1Perio
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -1590,6 +3890,7 @@ func (c *Core) kstOpenInternal(inReal []float64, startIdx, optInROC1Period, optI
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

@@ -538,14 +538,14 @@ fn go_renders_an_exact_product_unfused() {
 }
 
 /// A loop whose passes depend on no other runs a group of passes over cuts
-/// proved once per group, then a scalar tail: eight for ADD's one store, four
-/// for TRANGE's branches, every pass of a group being the tail's pass on its
-/// own element. SMA and SUM carry a sum, EXP calls out, and MAX's merge runs
-/// inside its block loop: none is unrolled.
+/// proved once per group, then a scalar tail: eight for ADD's one store and
+/// SMA's period-1 copy, four for TRANGE's branches, every pass of a group being
+/// the tail's pass on its own element. SMA's running sum and SUM carry a sum,
+/// EXP calls out, and MAX's merge runs inside its block loop: none is unrolled.
 #[test]
 fn go_independent_passes_are_unrolled() {
     if !common::sweep_filtered() {
-        for (name, width) in [("add", 8), ("trange", 4)] {
+        for (name, width) in [("add", 8), ("sma", 8), ("trange", 4)] {
             let body = batch_body(name);
             let loops = unrolled_loops(&body);
             let [u] = loops.as_slice() else { panic!("{name}: not one unrolled loop:\n{body}") };
@@ -559,7 +559,7 @@ fn go_independent_passes_are_unrolled() {
                 assert_eq!(pass, &expected, "{name}: pass {e} of a group is not the tail's pass on its element:\n{body}");
             }
         }
-        for name in ["sma", "sum", "exp", "max"] {
+        for name in ["sum", "exp", "max"] {
             assert!(unrolled_loops(&batch_body(name)).is_empty(), "{name}: unrolled:\n{}", batch_body(name));
         }
     }
@@ -711,7 +711,8 @@ fn go_a_stateful_loop_calling_out_over_a_ring_is_not_re_sliced() {
 /// SWAK_GAUSS shifts its output through `y2 = y1; y1 = y` into nested fused
 /// sums: both its loops keep their checks. WAVETREND's `prevEsa = esa` feeds
 /// no fused sum, and T3's chain copies no carried value: both range over
-/// re-slices. Over the corpus no re-sliced loop holds such a shift.
+/// re-slices. Over the corpus no re-sliced loop holds such a shift; a value
+/// declared in the pass, as KST's lowered period-1 ternaries are, carries none.
 #[test]
 fn go_a_two_variable_shift_into_a_fused_sum_is_not_re_sliced() {
     let copy = regex::Regex::new(r"^\s*(\w+) = (\w+)$").unwrap();
@@ -733,7 +734,10 @@ fn go_a_two_variable_shift_into_a_fused_sum_is_not_re_sliced() {
                 let (p, q) = (&c[1], &c[2]);
                 let named = |v: &str| regex::Regex::new(&format!(r"\b{v}\b")).unwrap();
                 let fused = pass.iter().any(|l| l.contains("math.FMA(") && named(p).is_match(l));
-                let carried = pass.iter().find(|l| named(q).is_match(l)).is_some_and(|l| !l.trim_start().starts_with(&format!("{q} = ")));
+                let carried = pass.iter().find(|l| named(q).is_match(l)).is_some_and(|l| {
+                    let l = l.trim_start();
+                    !l.starts_with(&format!("{q} = ")) && !l.starts_with(&format!("var {q} "))
+                });
                 assert!(!(fused && carried && written(pass, p) == 1 && written(pass, q) >= 1), "{name}: a re-sliced loop shifts `{q}` into `{p}`, read by a fused sum:\n{}", pass.join("\n"));
             }
             loops += 1;

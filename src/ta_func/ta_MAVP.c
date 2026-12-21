@@ -704,7 +704,22 @@ struct TA_MAVP_Stream {
    int tapeMask;
    int tapePos;
    double *tape;
+   /* Bank steps left before one lands on a tape event; 0 is always safe. */
+   int bankEventCountdown;
 };
+
+/* Private function, not in public API. */
+static TA_COLD int TA_MAVP_BankEvent( struct TA_MAVP_Stream *sp, int tapeBase )
+{
+   int k, steps, next = INT_MAX;
+
+   for( k = 0; k < sp->nBank; k++ )
+   {
+      steps = TA_MA_TapeEvent( sp->bank[k], sp->tape, tapeBase, sp->tapeMask );
+      if( steps < next ) next = steps;
+   }
+   return next;
+}
 
 /* Private function, not in public API. */
 static TA_RetCode TA_MAVP_TapeOpen( struct TA_MAVP_Stream *sp, const double inReal[], int historyLen, int reach )
@@ -977,6 +992,10 @@ TA_LIB_API TA_RetCode TA_MAVP_OpenAndFill( TA_MAVP_Stream **stream, const double
       tapeBase = sp->tapePos + sp->tapeMask + 1;
       for( k = 0; k < sp->nBank; k++ )
          TA_MA_StepTape( sp->bank[k], sp->tape, tapeBase, sp->tapeMask, inReal[t], &sp->scratch[k] );
+      if( TA_UNLIKELY(sp->bankEventCountdown == 0) )
+         sp->bankEventCountdown = TA_MAVP_BankEvent( sp, tapeBase + 1 );
+      else
+         sp->bankEventCountdown--;
       cpReal = inPeriods[t];
       if( !(cpReal >= optInMinPeriod) ) cp = optInMinPeriod;
       else if( cpReal > optInMaxPeriod ) cp = optInMaxPeriod;
@@ -1009,6 +1028,10 @@ TA_LIB_API TA_RetCode TA_MAVP_Update( TA_MAVP_Stream *stream, double inReal, dou
    tapeBase = stream->tapePos + stream->tapeMask + 1;
    for( k = 0; k < stream->nBank; k++ )
       TA_MA_StepTape( stream->bank[k], stream->tape, tapeBase, stream->tapeMask, inReal, &stream->scratch[k] );
+   if( TA_UNLIKELY(stream->bankEventCountdown == 0) )
+      stream->bankEventCountdown = TA_MAVP_BankEvent( stream, tapeBase + 1 );
+   else
+      stream->bankEventCountdown--;
    cpReal = inPeriods;
    if( !(cpReal >= stream->optInMinPeriod) ) cp = stream->optInMinPeriod;
    else if( cpReal > stream->optInMaxPeriod ) cp = stream->optInMaxPeriod;

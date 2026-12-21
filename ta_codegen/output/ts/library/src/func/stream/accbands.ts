@@ -13,6 +13,8 @@ import type { accbands } from '../batch/accbands.ts';
 
 /**** Streaming API *****/
 
+/* Using accbands_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live ACCBANDS stream: one value per closed bar, bit-identical to
  * {@link accbands} over the same series. Open it with {@link accbandsOpen} or
@@ -33,6 +35,18 @@ export class AccbandsStream {
   /** @internal */
   periodTotalLower: number = 0;
   /** @internal */
+  trailingUpper: number = 0;
+  /** @internal */
+  trailingMiddle: number = 0;
+  /** @internal */
+  trailingLower: number = 0;
+  /** @internal */
+  lookbackTotal: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -48,6 +62,10 @@ export class AccbandsStream {
   cur_outRealMiddleBand: number = 0;
   /** @internal */
   cur_outRealLowerBand: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -83,6 +101,10 @@ export class AccbandsStream {
       throw streamFailure('ACCBANDS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -100,8 +122,8 @@ export class AccbandsStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: AccbandsOut): AccbandsOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ACCBANDS update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return accbandsUpdateEvent(this, high, low, close, out);
     }
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ACCBANDS update', 'AccbandsOut');
@@ -144,45 +166,39 @@ export class AccbandsStream {
     const inLow = low;
     const inClose = close;
     let tempUpper = 0;
-    let tempMiddle = 0;
     let tempLower = 0;
     let tempReal = 0;
+    let sumUpper = 0;
+    let sumMiddle = 0;
+    let sumLower = 0;
     let cur_outRealLowerBand = 0;
     let cur_outRealMiddleBand = 0;
     let cur_outRealUpperBand = 0;
     let periodTotalLower = sp.periodTotalLower;
     let periodTotalMiddle = sp.periodTotalMiddle;
     let periodTotalUpper = sp.periodTotalUpper;
-    /* Add the incoming bar to each running sum. */
+    let trailingLower = sp.trailingLower;
+    let trailingMiddle = sp.trailingMiddle;
+    let trailingUpper = sp.trailingUpper;
     tempReal = inHigh + inLow;
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow)))) {
       tempReal = 4 * (inHigh - inLow) / tempReal;
-      periodTotalUpper += inHigh * (1 + tempReal);
-      periodTotalLower += inLow * (1 - tempReal);
+      tempUpper = inHigh * (1 + tempReal);
+      tempLower = inLow * (1 - tempReal);
     } else {
-      periodTotalUpper += inHigh;
-      periodTotalLower += inLow;
+      tempUpper = inHigh;
+      tempLower = inLow;
     }
-    periodTotalMiddle += inClose;
-    /* Record the current window sums. */
-    tempUpper = periodTotalUpper;
-    tempMiddle = periodTotalMiddle;
-    tempLower = periodTotalLower;
-    /* Remove the trailing bar from each running sum. */
+    sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+    sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
+    sumLower = periodTotalLower + (tempLower - trailingLower);
     tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])))) {
-      tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-      periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
-      periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
     } else {
-      periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-      periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
     }
-    periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
-    /* Write the three bands. */
-    cur_outRealUpperBand = tempUpper / sp.optInTimePeriod;
-    cur_outRealMiddleBand = tempMiddle / sp.optInTimePeriod;
-    cur_outRealLowerBand = tempLower / sp.optInTimePeriod;
+    cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
+    cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
+    cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
     if (out === undefined) {
       out = new AccbandsOut();
     }
@@ -226,6 +242,12 @@ export class AccbandsStream {
     c.periodTotalUpper = this.periodTotalUpper;
     c.periodTotalMiddle = this.periodTotalMiddle;
     c.periodTotalLower = this.periodTotalLower;
+    c.trailingUpper = this.trailingUpper;
+    c.trailingMiddle = this.trailingMiddle;
+    c.trailingLower = this.trailingLower;
+    c.lookbackTotal = this.lookbackTotal;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inHigh = this.ring_trailingIdx_inHigh.slice();
@@ -234,6 +256,7 @@ export class AccbandsStream {
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
     c.cur_outRealLowerBand = this.cur_outRealLowerBand;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -255,43 +278,253 @@ export class AccbandsOut {
   outLowerBand: number = NaN;
 }
 
-function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inClose: number): void {
+function accbandsRunEvents(sp: AccbandsStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.periodTotalUpper = accbandsRefresh(sp);
+    sp.periodTotalMiddle = accbandsRefresh2(sp);
+    sp.periodTotalLower = accbandsRefresh3(sp);
+  }
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function accbandsUpdateEvent(sp: AccbandsStream, high: number, low: number, close: number, out?: AccbandsOut): AccbandsOut {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('ACCBANDS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('ACCBANDS update', 'AccbandsOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ACCBANDS update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  accbandsStepImpl(sp, high, low, close);
+  sp.outRangeCount++;
+  accbandsRunEvents(sp);
+  if (out === undefined) {
+    out = new AccbandsOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
+function accbandsRefresh(sp: AccbandsStream): number {
   let tempUpper = 0;
-  let tempMiddle = 0;
   let tempLower = 0;
   let tempReal = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
+  let l0 = 0;
+  let l1 = 0;
+  let l2 = 0;
+  let l3 = 0;
+  let j = 0;
+  u0 = 0.0;
+  u1 = 0.0;
+  u2 = 0.0;
+  u3 = sp.trailingUpper;
+  m0 = 0.0;
+  m1 = 0.0;
+  m2 = 0.0;
+  m3 = sp.trailingMiddle;
+  l0 = 0.0;
+  l1 = 0.0;
+  l2 = 0.0;
+  l3 = sp.trailingLower;
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j])))) {
+      tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+    } else {
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    }
+    tempReal = u0 + tempUpper;
+    u0 = u1;
+    u1 = u2;
+    u2 = u3;
+    u3 = tempReal;
+    tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    m0 = m1;
+    m1 = m2;
+    m2 = m3;
+    m3 = tempReal;
+    tempReal = l0 + tempLower;
+    l0 = l1;
+    l1 = l2;
+    l2 = l3;
+    l3 = tempReal;
+  }
+  return u0 + u1 + (u2 + u3);
+}
+
+function accbandsRefresh2(sp: AccbandsStream): number {
+  let tempUpper = 0;
+  let tempLower = 0;
+  let tempReal = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
+  let l0 = 0;
+  let l1 = 0;
+  let l2 = 0;
+  let l3 = 0;
+  let j = 0;
+  u0 = 0.0;
+  u1 = 0.0;
+  u2 = 0.0;
+  u3 = sp.trailingUpper;
+  m0 = 0.0;
+  m1 = 0.0;
+  m2 = 0.0;
+  m3 = sp.trailingMiddle;
+  l0 = 0.0;
+  l1 = 0.0;
+  l2 = 0.0;
+  l3 = sp.trailingLower;
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j])))) {
+      tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+    } else {
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    }
+    tempReal = u0 + tempUpper;
+    u0 = u1;
+    u1 = u2;
+    u2 = u3;
+    u3 = tempReal;
+    tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    m0 = m1;
+    m1 = m2;
+    m2 = m3;
+    m3 = tempReal;
+    tempReal = l0 + tempLower;
+    l0 = l1;
+    l1 = l2;
+    l2 = l3;
+    l3 = tempReal;
+  }
+  return m0 + m1 + (m2 + m3);
+}
+
+function accbandsRefresh3(sp: AccbandsStream): number {
+  let tempUpper = 0;
+  let tempLower = 0;
+  let tempReal = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
+  let l0 = 0;
+  let l1 = 0;
+  let l2 = 0;
+  let l3 = 0;
+  let j = 0;
+  u0 = 0.0;
+  u1 = 0.0;
+  u2 = 0.0;
+  u3 = sp.trailingUpper;
+  m0 = 0.0;
+  m1 = 0.0;
+  m2 = 0.0;
+  m3 = sp.trailingMiddle;
+  l0 = 0.0;
+  l1 = 0.0;
+  l2 = 0.0;
+  l3 = sp.trailingLower;
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] + sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) + Math.abs(sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j])))) {
+      tempReal = 4 * (sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]) / tempReal;
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 + tempReal);
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * (1 - tempReal);
+    } else {
+      tempUpper = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+      tempLower = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    }
+    tempReal = u0 + tempUpper;
+    u0 = u1;
+    u1 = u2;
+    u2 = u3;
+    u3 = tempReal;
+    tempReal = m0 + sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    m0 = m1;
+    m1 = m2;
+    m2 = m3;
+    m3 = tempReal;
+    tempReal = l0 + tempLower;
+    l0 = l1;
+    l1 = l2;
+    l2 = l3;
+    l3 = tempReal;
+  }
+  return l0 + l1 + (l2 + l3);
+}
+
+function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inClose: number): void {
+  let tempUpper = 0;
+  let tempLower = 0;
+  let tempReal = 0;
+  let sumUpper = 0;
+  let sumMiddle = 0;
+  let sumLower = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
-  /* Add the incoming bar to each running sum. */
   tempReal = inHigh + inLow;
   if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow)))) {
     tempReal = 4 * (inHigh - inLow) / tempReal;
-    sp.periodTotalUpper += inHigh * (1 + tempReal);
-    sp.periodTotalLower += inLow * (1 - tempReal);
+    tempUpper = inHigh * (1 + tempReal);
+    tempLower = inLow * (1 - tempReal);
   } else {
-    sp.periodTotalUpper += inHigh;
-    sp.periodTotalLower += inLow;
+    tempUpper = inHigh;
+    tempLower = inLow;
   }
-  sp.periodTotalMiddle += inClose;
-  /* Record the current window sums. */
-  tempUpper = sp.periodTotalUpper;
-  tempMiddle = sp.periodTotalMiddle;
-  tempLower = sp.periodTotalLower;
-  /* Remove the trailing bar from each running sum. */
+  sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper);
+  sumMiddle = sp.periodTotalMiddle + (inClose - sp.trailingMiddle);
+  sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower);
+  sp.periodTotalUpper = sumUpper;
+  sp.periodTotalMiddle = sumMiddle;
+  sp.periodTotalLower = sumLower;
   tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
   if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])))) {
     tempReal = 4 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-    sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
-    sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
+    sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1 + tempReal);
+    sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1 - tempReal);
   } else {
-    sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-    sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+    sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+    sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
   }
-  sp.periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
-  /* Write the three bands. */
-  sp.cur_outRealUpperBand = tempUpper / sp.optInTimePeriod;
-  sp.cur_outRealMiddleBand = tempMiddle / sp.optInTimePeriod;
-  sp.cur_outRealLowerBand = tempLower / sp.optInTimePeriod;
+  sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+  sp.cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
+  sp.cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
+  sp.cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -321,13 +554,33 @@ function accbandsOpenImpl(
   let periodTotalMiddle = 0;
   let periodTotalLower = 0;
   let tempUpper = 0;
-  let tempMiddle = 0;
   let tempLower = 0;
+  let trailingUpper = 0;
+  let trailingMiddle = 0;
+  let trailingLower = 0;
   let tempReal = 0;
+  let sumUpper = 0;
+  let sumMiddle = 0;
+  let sumLower = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
+  let l0 = 0;
+  let l1 = 0;
+  let l2 = 0;
+  let l3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -346,52 +599,21 @@ function accbandsOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
   lookbackTotal = smaLookbackPositional(optInTimePeriod, core);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Each band is a simple moving average maintained as a running sum over a
-   * shared trailing window (all three share optInTimePeriod, so one trailing
-   * index walks all three windows in lockstep):
-   *    middle = SMA( close )
-   *    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
-   *    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
-   * When high+low is zero the upper/lower map degenerates to high/low.
-   * Fusing the three moving averages into one loop is bit-identical to the
-   * former "two scratch buffers + three sma() calls": each accumulator's
-   * add/record/subtract order is unchanged, and the High/Low map is a pure
-   * function recomputed from the raw trailing bar.
-   */
   periodTotalUpper = 0.0;
   periodTotalMiddle = 0.0;
   periodTotalLower = 0.0;
   trailingIdx = startIdx - lookbackTotal;
-  /* Warm up the running sums with the initial period,
-   * except for the last value.
-   */
   i = trailingIdx;
-  while (i < startIdx) {
-    /* The band factor 4*(H-L)/(H+L) is a ratio of two prices, so it is
-     * scale-free -- but H+L is a sum that CANCELS when the two prices have
-     * opposite signs, and the factor then blows up on what is left of the
-     * operands' last bits. Test the sum against ITS OWN operands, not against
-     * a fixed band: an absolute threshold answers "cancelled" for every bar
-     * of an instrument quoted small enough to fall under it, and widened
-     * every band it touched (issue #253). Same test on all three sites, so
-     * the bar that enters a running sum is the one that later leaves it.
-     */
+  while (i <= startIdx) {
     tempReal = inHigh[i] + inLow[i];
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
       tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
@@ -404,50 +626,109 @@ function accbandsOpenImpl(
     periodTotalMiddle += inClose[i];
     i = i + 1;
   }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the input and output to be the
-   * same buffer: every trailing bar is read before any output is written.
-   */
   outIdx = 0;
+  outRealUpperBand[((outIdx * outStride) | 0)] = periodTotalUpper / optInTimePeriod;
+  outRealMiddleBand[((outIdx * outStride) | 0)] = periodTotalMiddle / optInTimePeriod;
+  outRealLowerBand[((outIdx * outStride) | 0)] = periodTotalLower / optInTimePeriod;
+  outIdx += 1;
+  tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+  if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
+    tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+    trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+    trailingLower = inLow[trailingIdx] * (1 - tempReal);
+  } else {
+    trailingUpper = inHigh[trailingIdx];
+    trailingLower = inLow[trailingIdx];
+  }
+  trailingMiddle = inClose[trailingIdx];
+  trailingIdx = trailingIdx + 1;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  barsUntilResum = resumInterval;
   while (i <= endIdx) {
-    /* Add the incoming bar to each running sum. */
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = trailingUpper;
+      m0 = 0.0;
+      m1 = 0.0;
+      m2 = 0.0;
+      m3 = trailingMiddle;
+      l0 = 0.0;
+      l1 = 0.0;
+      l2 = 0.0;
+      l3 = trailingLower;
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        tempReal = inHigh[j] + inLow[j];
+        if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[j]) + Math.abs(inLow[j])))) {
+          tempReal = 4 * (inHigh[j] - inLow[j]) / tempReal;
+          tempUpper = inHigh[j] * (1 + tempReal);
+          tempLower = inLow[j] * (1 - tempReal);
+        } else {
+          tempUpper = inHigh[j];
+          tempLower = inLow[j];
+        }
+        tempReal = u0 + tempUpper;
+        u0 = u1;
+        u1 = u2;
+        u2 = u3;
+        u3 = tempReal;
+        tempReal = m0 + inClose[j];
+        m0 = m1;
+        m1 = m2;
+        m2 = m3;
+        m3 = tempReal;
+        tempReal = l0 + tempLower;
+        l0 = l1;
+        l1 = l2;
+        l2 = l3;
+        l3 = tempReal;
+      }
+      periodTotalUpper = u0 + u1 + (u2 + u3);
+      periodTotalMiddle = m0 + m1 + (m2 + m3);
+      periodTotalLower = l0 + l1 + (l2 + l3);
+    }
     tempReal = inHigh[i] + inLow[i];
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
       tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-      periodTotalUpper += inHigh[i] * (1 + tempReal);
-      periodTotalLower += inLow[i] * (1 - tempReal);
+      tempUpper = inHigh[i] * (1 + tempReal);
+      tempLower = inLow[i] * (1 - tempReal);
     } else {
-      periodTotalUpper += inHigh[i];
-      periodTotalLower += inLow[i];
+      tempUpper = inHigh[i];
+      tempLower = inLow[i];
     }
-    periodTotalMiddle += inClose[i];
+    sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+    sumMiddle = periodTotalMiddle + (inClose[i] - trailingMiddle);
+    sumLower = periodTotalLower + (tempLower - trailingLower);
+    periodTotalUpper = sumUpper;
+    periodTotalMiddle = sumMiddle;
+    periodTotalLower = sumLower;
     i = i + 1;
-    /* Record the current window sums. */
-    tempUpper = periodTotalUpper;
-    tempMiddle = periodTotalMiddle;
-    tempLower = periodTotalLower;
-    /* Remove the trailing bar from each running sum. */
     tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
       tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-      periodTotalUpper -= inHigh[trailingIdx] * (1 + tempReal);
-      periodTotalLower -= inLow[trailingIdx] * (1 - tempReal);
+      trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+      trailingLower = inLow[trailingIdx] * (1 - tempReal);
     } else {
-      periodTotalUpper -= inHigh[trailingIdx];
-      periodTotalLower -= inLow[trailingIdx];
+      trailingUpper = inHigh[trailingIdx];
+      trailingLower = inLow[trailingIdx];
     }
-    periodTotalMiddle -= inClose[trailingIdx];
+    trailingMiddle = inClose[trailingIdx];
     trailingIdx = trailingIdx + 1;
-    /* Write the three bands. */
-    outRealUpperBand[((outIdx * outStride) | 0)] = tempUpper / optInTimePeriod;
-    outRealMiddleBand[((outIdx * outStride) | 0)] = tempMiddle / optInTimePeriod;
-    outRealLowerBand[((outIdx * outStride) | 0)] = tempLower / optInTimePeriod;
+    outRealUpperBand[((outIdx * outStride) | 0)] = sumUpper / optInTimePeriod;
+    outRealMiddleBand[((outIdx * outStride) | 0)] = sumMiddle / optInTimePeriod;
+    outRealLowerBand[((outIdx * outStride) | 0)] = sumLower / optInTimePeriod;
     outIdx = outIdx + 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -461,6 +742,12 @@ function accbandsOpenImpl(
   sp.periodTotalUpper = periodTotalUpper;
   sp.periodTotalMiddle = periodTotalMiddle;
   sp.periodTotalLower = periodTotalLower;
+  sp.trailingUpper = trailingUpper;
+  sp.trailingMiddle = trailingMiddle;
+  sp.trailingLower = trailingLower;
+  sp.lookbackTotal = lookbackTotal;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inHigh = capRing_trailingIdx_inHigh;
@@ -491,6 +778,7 @@ export function accbandsOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    accbandsRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -521,6 +809,7 @@ export function accbandsOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    accbandsRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

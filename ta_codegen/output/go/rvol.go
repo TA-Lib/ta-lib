@@ -26,6 +26,14 @@ func (c *Core) rvolImpl(startIdx, endIdx int32, inVolume []float64, optInTimePer
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var runEndIdx int32
+	var resumInterval int32
 	var nullRun int32
 	var liveIn int32
 	if startIdx < 0 || startIdx > IndexMax {
@@ -48,42 +56,144 @@ func (c *Core) rvolImpl(startIdx, endIdx int32, inVolume []float64, optInTimePer
 		*outNBElement = 0
 		return Success
 	}
-	periodTotal = 0.0
 	trailingIdx = startIdx - lookbackTotal
-	nullRun = 0
-	i = trailingIdx
-	if _n0 := int(startIdx) - int(i); _n0 > 0 {
-		_r2 := inVolume[i:][:_n0]
-		for _k1 := range _r2 {
-			periodTotal += _r2[_k1]
-			liveIn = b2i(!(math.Abs(_r2[_k1]) <= 0.0))
-			nullRun = (nullRun + 1) & (liveIn - 1)
+	if optInTimePeriod == 1 {
+		i = startIdx
+		outIdx = 0
+		if _n0 := int(endIdx) - int(i) + 1; _n0 > 0 {
+			_r2 := inVolume[trailingIdx:][:_n0:_n0]
+			_r3 := inVolume[i:][:_n0:_n0]
+			_r4 := outReal[outIdx:][:_n0:_n0]
+			_k1 := 0
+			for ; _k1+4 <= _n0; _k1 += 4 {
+				_g5 := _r2[_k1 : _k1+4 : _k1+4]
+				_g6 := _r3[_k1 : _k1+4 : _k1+4]
+				_g7 := _r4[_k1 : _k1+4 : _k1+4]
+				trailingVolume = _g5[0]
+				baseline = trailingVolume
+				todayVolume = _g6[0]
+				_g7[0] = todayVolume / baseline
+				trailingVolume = _g5[1]
+				baseline = trailingVolume
+				todayVolume = _g6[1]
+				_g7[1] = todayVolume / baseline
+				trailingVolume = _g5[2]
+				baseline = trailingVolume
+				todayVolume = _g6[2]
+				_g7[2] = todayVolume / baseline
+				trailingVolume = _g5[3]
+				baseline = trailingVolume
+				todayVolume = _g6[3]
+				_g7[3] = todayVolume / baseline
+			}
+			_t8 := _r2[_k1:]
+			_t9 := _r3[_k1:][:len(_t8)]
+			_t10 := _r4[_k1:][:len(_t8)]
+			for _j11 := range _t8 {
+				trailingVolume = _t8[_j11]
+				baseline = trailingVolume
+				todayVolume = _t9[_j11]
+				_t10[_j11] = todayVolume / baseline
+			}
+			outIdx += int32(_n0)
 		}
-		i += int32(_n0)
-	}
-	outIdx = 0
-	if _n3 := int(endIdx) - int(i) + 1; _n3 > 0 {
-		_r5 := inVolume[trailingIdx:][:_n3]
-		_r6 := inVolume[i:][:_n3]
-		_r7 := outReal[outIdx:][:_n3]
-		for _k4 := range _r5 {
-			baseline = periodTotal / float64(optInTimePeriod)
-			trailingVolume = _r5[_k4]
-			todayVolume = _r6[_k4]
-			_r7[_k4] = todayVolume / baseline
-			periodTotal -= trailingVolume
-			periodTotal += todayVolume
-			liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
-			nullRun = (nullRun + 1) & (liveIn - 1)
-			if nullRun >= optInTimePeriod {
-				periodTotal = 0.0
+	} else {
+		periodTotal = 0.0
+		nullRun = 0
+		i = trailingIdx
+		if _n12 := int(startIdx) - int(i); _n12 > 0 {
+			_r14 := inVolume[i:][:_n12]
+			for _k13 := range _r14 {
+				periodTotal += _r14[_k13]
+				liveIn = b2i(!(math.Abs(_r14[_k13]) <= 0.0))
+				nullRun = (nullRun + 1) & (liveIn - 1)
+			}
+			i += int32(_n12)
+		}
+		resumInterval = 4096
+		for resumInterval < 32*optInTimePeriod {
+			resumInterval <<= 1
+		}
+		trailingVolume = inVolume[trailingIdx]
+		trailingIdx = trailingIdx + 1
+		todayVolume = inVolume[i]
+		i = i + 1
+		outIdx = 0
+		outReal[outIdx] = todayVolume / (periodTotal / float64(optInTimePeriod))
+		outIdx = outIdx + 1
+		runEndIdx = startIdx + resumInterval - 1
+		for i <= endIdx {
+			if runEndIdx > endIdx {
+				runEndIdx = endIdx
+			}
+			if _n15 := int(runEndIdx) - int(i) + 1; _n15 > 0 {
+				_r17 := inVolume[trailingIdx:][:_n15]
+				_r18 := inVolume[i:][:_n15]
+				_r19 := outReal[outIdx:][:_n15]
+				periodTotal, todayVolume, trailingVolume, nullRun = rvolImplRun1(_r17, optInTimePeriod, _r18, _r19, periodTotal, todayVolume, trailingVolume, nullRun)
+				i += int32(_n15)
+				outIdx += int32(_n15)
+				trailingIdx += int32(_n15)
+			}
+			if i <= endIdx {
+				t0 = trailingVolume
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = i - 1 - (optInTimePeriod - 1)
+				for j+3 < i-1 {
+					t1 += inVolume[j]
+					t2 += inVolume[j+1]
+					t3 += inVolume[j+2]
+					t0 += inVolume[j+3]
+					j += 4
+				}
+				if j < i-1 {
+					t1 += inVolume[j]
+				}
+				if j+1 < i-1 {
+					t2 += inVolume[j+1]
+				}
+				if j+2 < i-1 {
+					t3 += inVolume[j+2]
+				}
+				for j = optInTimePeriod & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				periodTotal = t0 + t1 + (t2 + t3)
+				runEndIdx = i + resumInterval - 1
 			}
 		}
-		outIdx += int32(_n3)
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func rvolImplRun1(_r17 []float64, optInTimePeriod int32, _r18, _r19 []float64, periodTotal, todayVolume, trailingVolume float64, nullRun int32) (float64, float64, float64, int32) {
+	var liveIn int32
+	var baseline float64
+	_cvt1 := float64(optInTimePeriod)
+	_r18 = _r18[:len(_r17)]
+	_r19 = _r19[:len(_r17)]
+	for _k16 := range _r17 {
+		periodTotal += todayVolume - trailingVolume
+		liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
+		nullRun = (nullRun + 1) & (liveIn - 1)
+		if nullRun >= optInTimePeriod {
+			periodTotal = 0.0
+		}
+		trailingVolume = _r17[_k16]
+		baseline = periodTotal / _cvt1
+		todayVolume = _r18[_k16]
+		_r19[_k16] = todayVolume / baseline
+	}
+	return periodTotal, todayVolume, trailingVolume, nullRun
 }
 
 // RVOLLookback returns how many leading bars [Core.RVOL] consumes before its
@@ -187,6 +297,8 @@ func (c *Core) RVOL(startIdx, endIdx int, inVolume []float64, optInTimePeriod in
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // RVOLStream is a live RVOL over a growing series: [RVOLStream.Update] takes
 // each new closed bar and returns the value [Core.RVOL] computes at that bar
 // over the same series. Open one with [Core.RVOLOpen] or
@@ -195,15 +307,21 @@ func (c *Core) RVOL(startIdx, endIdx int, inVolume []float64, optInTimePeriod in
 // A stream belongs to one goroutine; [RVOLStream.Clone] forks it.
 type RVOLStream struct {
 	core                      *Core
+	lag1_inVolume             float64
+	outRangeBegIdx            int
+	outRangeCount             int
 	optInTimePeriod           int32
 	periodTotal               float64
+	trailingVolume            float64
+	periodReal                float64
 	nullRun                   int32
+	resumIntervalMask         int
+	advancedCount             int
 	ringPos_trailingIdx       int32
 	ringCap_trailingIdx       int32
 	ring_trailingIdx_inVolume []float64
 	cur_outReal               float64
-	outRangeBegIdx            int
-	outRangeCount             int
+	nextEvent                 int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RVOL] reports
@@ -220,6 +338,10 @@ func (sp *RVOLStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -227,8 +349,8 @@ func (sp *RVOLStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *RVOLStream) Update(inVolume float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inVolume)
 	}
 	if inVolume-inVolume != 0 {
 		return 0, BadParam
@@ -236,21 +358,27 @@ func (sp *RVOLStream) Update(inVolume float64) (float64, error) {
 	sp.outRangeCount++
 	var baseline float64
 	var todayVolume float64
-	var trailingVolume float64
 	var liveIn int32
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
-	baseline = sp.periodTotal / float64(sp.optInTimePeriod)
-	trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	baseline = sp.periodTotal / sp.periodReal
+	sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	var _T1 float64
+	if sp.optInTimePeriod == 1 {
+		_T1 = sp.trailingVolume
+	} else {
+		_T1 = baseline
+	}
+	baseline = _T1
 	todayVolume = inVolume
 	sp.cur_outReal = todayVolume / baseline
-	sp.periodTotal -= trailingVolume
-	sp.periodTotal += todayVolume
+	sp.periodTotal += todayVolume - sp.trailingVolume
 	liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (liveIn - 1)
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.periodTotal = 0.0
 	}
+	sp.lag1_inVolume = inVolume
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume
@@ -271,7 +399,16 @@ func (sp *RVOLStream) Peek(inVolume float64) (float64, error) {
 	var baseline float64
 	var todayVolume float64
 	var cur_outReal float64
-	baseline = sp.periodTotal / float64(sp.optInTimePeriod)
+	var trailingVolume float64
+	baseline = sp.periodTotal / sp.periodReal
+	trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	var _T0 float64
+	if sp.optInTimePeriod == 1 {
+		_T0 = trailingVolume
+	} else {
+		_T0 = baseline
+	}
+	baseline = _T0
 	todayVolume = inVolume
 	cur_outReal = todayVolume / baseline
 	return cur_outReal, nil
@@ -290,6 +427,103 @@ func (sp *RVOLStream) Clone() *RVOLStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *RVOLStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.periodTotal = rvolRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *RVOLStream) updateEvent(inVolume float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if inVolume-inVolume != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var baseline float64
+	var todayVolume float64
+	var liveIn int32
+	var ringPosL_trailingIdx int32
+	var ringCapL_trailingIdx int32
+	baseline = sp.periodTotal / sp.periodReal
+	sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	var _T1 float64
+	if sp.optInTimePeriod == 1 {
+		_T1 = sp.trailingVolume
+	} else {
+		_T1 = baseline
+	}
+	baseline = _T1
+	todayVolume = inVolume
+	sp.cur_outReal = todayVolume / baseline
+	sp.periodTotal += todayVolume - sp.trailingVolume
+	liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
+	sp.nullRun = (sp.nullRun + 1) & (liveIn - 1)
+	if sp.nullRun >= sp.optInTimePeriod {
+		sp.periodTotal = 0.0
+	}
+	sp.lag1_inVolume = inVolume
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
+	ringPosL_trailingIdx = sp.ringPos_trailingIdx
+	sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume
+	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+		ringPosL_trailingIdx = 0
+	}
+	sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func rvolRefresh(sp *RVOLStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var optInTimePeriod int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inVolume []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = sp.trailingVolume
+	optInTimePeriod = sp.optInTimePeriod
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume
+	for j = optInTimePeriod; j >= 2; j -= 1 {
+		var _T2 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = t0 + ring_trailingIdx_inVolume[_T2]
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	tempReal = t0 + t1 + (t2 + t3)
+	tempReal += sp.lag1_inVolume - sp.trailingVolume
+	if sp.nullRun >= sp.optInTimePeriod {
+		tempReal = 0.0
+	}
+	return tempReal
+}
+
 func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var periodTotal float64
 	var baseline float64
@@ -299,6 +533,15 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var tempReal float64
+	var periodReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var resumInterval int32
+	var barsUntilResum int32
 	var nullRun int32
 	var liveIn int32
 	if len(inVolume) > IndexMax+1 {
@@ -325,8 +568,8 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	periodTotal = 0.0
 	trailingIdx = startIdx - lookbackTotal
+	periodTotal = 0.0
 	nullRun = 0
 	i = trailingIdx
 	for i < startIdx {
@@ -335,17 +578,70 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 		nullRun = (nullRun + 1) & (liveIn - 1)
 		i = i + 1
 	}
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
 	outIdx = 0
+	periodReal = float64(optInTimePeriod)
+	baseline = periodTotal / periodReal
+	trailingVolume = inVolume[trailingIdx]
+	trailingIdx = trailingIdx + 1
+	var _T3 float64
+	if optInTimePeriod == 1 {
+		_T3 = trailingVolume
+	} else {
+		_T3 = baseline
+	}
+	baseline = _T3
+	todayVolume = inVolume[i]
+	i = i + 1
+	outReal[outIdx*outStride] = todayVolume / baseline
+	outIdx += 1
+	periodTotal += todayVolume - trailingVolume
+	liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
+	nullRun = (nullRun + 1) & (liveIn - 1)
+	if nullRun >= optInTimePeriod {
+		periodTotal = 0.0
+	}
+	barsUntilResum = resumInterval
 	for i <= endIdx {
-		baseline = periodTotal / float64(optInTimePeriod)
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = trailingVolume
+			for j = optInTimePeriod; j >= 2; j -= 1 {
+				tempReal = t0 + inVolume[i-j]
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			tempReal = t0 + t1 + (t2 + t3)
+			tempReal += inVolume[i-1] - trailingVolume
+			if nullRun >= optInTimePeriod {
+				tempReal = 0.0
+			}
+			periodTotal = tempReal
+		}
+		baseline = periodTotal / periodReal
 		trailingVolume = inVolume[trailingIdx]
 		trailingIdx = trailingIdx + 1
+		var _T4 float64
+		if optInTimePeriod == 1 {
+			_T4 = trailingVolume
+		} else {
+			_T4 = baseline
+		}
+		baseline = _T4
 		todayVolume = inVolume[i]
 		i = i + 1
 		outReal[outIdx*outStride] = todayVolume / baseline
-		outIdx = outIdx + 1
-		periodTotal -= trailingVolume
-		periodTotal += todayVolume
+		outIdx += 1
+		periodTotal += todayVolume - trailingVolume
 		liveIn = b2i(!(math.Abs(todayVolume) <= 0.0))
 		nullRun = (nullRun + 1) & (liveIn - 1)
 		if nullRun >= optInTimePeriod {
@@ -355,14 +651,19 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod {
 		return InternalError
 	}
 	capRing_trailingIdx_inVolume := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inVolume, inVolume[historyLen-cap_trailingIdx:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.periodTotal = periodTotal
+	sp.trailingVolume = trailingVolume
+	sp.periodReal = periodReal
 	sp.nullRun = nullRun
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
+	sp.lag1_inVolume = inVolume[historyLen-1]
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume
@@ -377,6 +678,7 @@ func (c *Core) rvolOpenAndFillInternal(inVolume []float64, startIdx, optInTimePe
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -389,6 +691,7 @@ func (c *Core) rvolOpenInternal(inVolume []float64, startIdx, optInTimePeriod in
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

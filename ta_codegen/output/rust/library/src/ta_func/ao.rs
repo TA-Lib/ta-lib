@@ -23,6 +23,9 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  081626 MF,CC  Initial version (#227).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
 // Import types from parent module
@@ -127,12 +130,24 @@ impl Core {
         let mut sumFast: f64 = 0.0_f64;
         let mut sumSlow: f64 = 0.0_f64;
         let mut medianPrice: f64 = 0.0_f64;
+        let mut trailingFast: f64 = 0.0_f64;
+        let mut trailingSlow: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingFastIdx: usize = 0_usize;
         let mut trailingSlowIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut fastInterval: usize = 0_usize;
+        let mut slowInterval: usize = 0_usize;
+        let mut fastNext: usize = 0_usize;
+        let mut slowNext: usize = 0_usize;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         // Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): the
         // spread between a short and a long simple moving average of the median
         // price, drawn as a zero-centred histogram.
@@ -144,12 +159,13 @@ impl Core {
         // and no cross-library divergence of the kind an EMA brings.
         //
         // This is two copies of ta_codegen/input/sma/sma.c walking one derived
-        // series, sharing a single pass: the same running-sum order, the same
-        // snapshot of each total before the trailing bar leaves it, and the same
-        // divide by the period. Keeping the arithmetic identical is what makes the
-        // composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
-        // and a TA_SUB -- bit-exact rather than merely close, so any future drift
-        // in either path is a hard failure instead of a tolerance argument.
+        // series, sharing a single pass: the same running-sum order and the same
+        // divide by the period. Each leaving value starts at 0.0, so the first
+        // step is the exact add that ends sma.c's seed. Keeping the arithmetic
+        // identical is what makes the composed reference in test_composite.c --
+        // TA_MEDPRICE, two TA_SMA calls and a TA_SUB -- bit-exact rather than
+        // merely close, so any future drift in either path is a hard failure
+        // instead of a tolerance argument.
         //
         // In particular each total is DIVIDED by its period; it is not multiplied
         // by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
@@ -200,32 +216,124 @@ impl Core {
         // Proceed with the calculation for the requested range.
         // Note that this algorithm allows outReal to be the same
         // buffer as either input.
+        trailingFast = 0.0;
+        trailingSlow = 0.0;
         outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            let _w0 = &inHigh[i..][.._wn];
-            let _w1 = &inHigh[trailingFastIdx..][.._wn];
-            let _w2 = &inHigh[trailingSlowIdx..][.._wn];
-            let _w3 = &inLow[i..][.._wn];
-            let _w4 = &inLow[trailingFastIdx..][.._wn];
-            let _w5 = &inLow[trailingSlowIdx..][.._wn];
-            let _w6 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                medianPrice = (_w0[_wk] + _w3[_wk]) / 2.0;
-                sumFast += medianPrice;
-                sumSlow += medianPrice;
-                // Snapshot the oscillator before either total drops its trailing bar,
-                // mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-                tempReal = sumFast / (optInFastPeriod as f64) - sumSlow / (optInSlowPeriod as f64);
-                // Read both trailing bars before writing the output. When startIdx is
-                // clamped to the lookback the longer window's trailing index equals
-                // outIdx exactly, so a store hoisted above this would read back the
-                // value it had just overwritten whenever the caller aliases outReal
-                // over inHigh or inLow.
-                sumFast -= (_w1[_wk] + _w4[_wk]) / 2.0;
-                sumSlow -= (_w2[_wk] + _w5[_wk]) / 2.0;
-                _w6[_wk] = tempReal;
-                outIdx = outIdx + 1;
+        fastInterval = 4096;
+        while fastInterval < 32 * (optInFastPeriod as usize) {
+            fastInterval <<= 1;
+        }
+        slowInterval = 4096;
+        while slowInterval < 32 * (optInSlowPeriod as usize) {
+            slowInterval <<= 1;
+        }
+        fastNext = startIdx + fastInterval;
+        slowNext = startIdx + slowInterval;
+        while i <= endIdx {
+            runEndIdx = endIdx;
+            if fastNext <= runEndIdx {
+                runEndIdx = fastNext - 1;
+            }
+            if slowNext <= runEndIdx {
+                runEndIdx = slowNext - 1;
+            }
+            if i <= runEndIdx {
+                let _wn: usize = runEndIdx - i + 1;
+                let _w0 = &inHigh[i..][.._wn];
+                let _w1 = &inHigh[i + 1 - (optInFastPeriod as usize)..][.._wn];
+                let _w2 = &inHigh[i + 1 - (optInSlowPeriod as usize)..][.._wn];
+                let _w3 = &inLow[i..][.._wn];
+                let _w4 = &inLow[i + 1 - (optInFastPeriod as usize)..][.._wn];
+                let _w5 = &inLow[i + 1 - (optInSlowPeriod as usize)..][.._wn];
+                let _w6 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    medianPrice = (_w0[_wk] + _w3[_wk]) / 2.0;
+                    sumFast += medianPrice - trailingFast;
+                    sumSlow += medianPrice - trailingSlow;
+                    i = i + 1;
+                    tempReal = sumFast / (optInFastPeriod as f64) - sumSlow / (optInSlowPeriod as f64);
+                    // Read both trailing bars before writing the output. When startIdx is
+                    // clamped to the lookback the longer window's trailing index equals
+                    // outIdx exactly, so a store hoisted above this would read back the
+                    // value it had just overwritten whenever the caller aliases outReal
+                    // over inHigh or inLow.
+                    trailingFast = (_w1[_wk] + _w4[_wk]) / 2.0;
+                    trailingSlow = (_w2[_wk] + _w5[_wk]) / 2.0;
+                    _w6[_wk] = tempReal;
+                    outIdx = outIdx + 1;
+                }
+            }
+            // sma.c's re-sum of the previous window, in its order, on each
+            // total's own bars.
+            if i <= endIdx && i == fastNext {
+                t0 = trailingFast;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = i - ((optInFastPeriod - 1) as usize);
+                while j + 3 < i {
+                    t1 += (inHigh[j] + inLow[j]) / 2.0;
+                    t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+                    t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+                    t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+                    j += 4;
+                }
+                if j < i {
+                    t1 += (inHigh[j] + inLow[j]) / 2.0;
+                }
+                if j + 1 < i {
+                    t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+                }
+                if j + 2 < i {
+                    t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+                }
+                // for( j = (optInFastPeriod as usize) & 3; j > 0; j -= 1 )
+                j = (optInFastPeriod as usize) & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                sumFast = t0 + t1 + (t2 + t3);
+                fastNext += fastInterval;
+            }
+            if i <= endIdx && i == slowNext {
+                t0 = trailingSlow;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = i - ((optInSlowPeriod - 1) as usize);
+                while j + 3 < i {
+                    t1 += (inHigh[j] + inLow[j]) / 2.0;
+                    t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+                    t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+                    t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+                    j += 4;
+                }
+                if j < i {
+                    t1 += (inHigh[j] + inLow[j]) / 2.0;
+                }
+                if j + 1 < i {
+                    t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+                }
+                if j + 2 < i {
+                    t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+                }
+                // for( j = (optInSlowPeriod as usize) & 3; j > 0; j -= 1 )
+                j = (optInSlowPeriod as usize) & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                sumSlow = t0 + t1 + (t2 + t3);
+                slowNext += slowInterval;
             }
         }
         // All done. Indicate the output limits and return.
@@ -371,6 +479,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using ao_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live AO stream: one value per closed bar, bit-identical to [`Core::ao`]
 /// over the same series. Open with [`Core::ao_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -383,6 +493,9 @@ pub struct AoStream {
     state: AoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -390,10 +503,13 @@ pub struct AoStream {
 #[derive(Debug, Clone)]
 struct AoStreamState {
     sumFast: f64,
-    ringPos_trailingFastIdx: usize,
+    fastIntervalMask: usize,
     sumSlow: f64,
-    ringCap_trailingFastIdx: usize,
+    slowIntervalMask: usize,
     cur_outReal: f64,
+    advancedCount: usize,
+    ringPos_trailingFastIdx: usize,
+    ringCap_trailingFastIdx: usize,
     ring_trailingFastIdx_derived: Vec<f64>,
     ringPos_trailingSlowIdx: usize,
     ringCap_trailingSlowIdx: usize,
@@ -409,6 +525,9 @@ struct AoStreamState {
     optInSlowPeriod: i32,
     sumFast: f64,
     sumSlow: f64,
+    fastIntervalMask: usize,
+    slowIntervalMask: usize,
+    advancedCount: usize,
     ringPos_trailingFastIdx: usize,
     ringCap_trailingFastIdx: usize,
     ring_trailingFastIdx_derived: Vec<f64>,
@@ -419,29 +538,76 @@ struct AoStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn ao_refresh(sp: &AoStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+        // for( j = sp.optInFastPeriod - 1; j >= 1; j -= 1 )
+        j = (sp.optInFastPeriod - 1) as usize;
+        loop {
+            tempReal = t0 + sp.ring_trailingFastIdx_derived[(if sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx { sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx } else { sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j }) as usize];
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            if j == 1 { break; }
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn ao_refresh2(sp: &AoStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut k: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+        // for( k = sp.optInSlowPeriod - 1; k >= 1; k -= 1 )
+        k = (sp.optInSlowPeriod - 1) as usize;
+        loop {
+            tempReal = t0 + sp.ring_trailingSlowIdx_derived[(if sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx { sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx } else { sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k }) as usize];
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            if k == 1 { break; }
+            k -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn ao_step_impl(sp: &mut AoStreamState, inHigh: f64, inLow: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
+        let mut fast: f64 = 0.0_f64;
+        let mut slow: f64 = 0.0_f64;
         let mut medianPrice: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingFastIdx: usize = 0_usize;
         let mut ringPosL_trailingSlowIdx: usize = 0_usize;
         let mut ringCapL_trailingFastIdx: usize = 0_usize;
         let mut ringCapL_trailingSlowIdx: usize = 0_usize;
         medianPrice = (inHigh + inLow) / 2.0;
-        sp.sumFast += medianPrice;
-        sp.sumSlow += medianPrice;
-        // Snapshot the oscillator before either total drops its trailing bar,
-        // mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-        tempReal = sp.sumFast / (sp.optInFastPeriod as f64) - sp.sumSlow / (sp.optInSlowPeriod as f64);
-        // Read both trailing bars before writing the output. When startIdx is
-        // clamped to the lookback the longer window's trailing index equals
-        // outIdx exactly, so a store hoisted above this would read back the
-        // value it had just overwritten whenever the caller aliases outReal
-        // over inHigh or inLow.
-        sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-        sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-        *outReal = tempReal;
+        fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+        slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+        sp.sumFast = fast;
+        sp.sumSlow = slow;
+        *outReal = fast / (sp.optInFastPeriod as f64) - slow / (sp.optInSlowPeriod as f64);
         sp.cur_outReal = *outReal;
         ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
         ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
@@ -492,67 +658,49 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut sumFast: f64 = 0.0_f64;
+        let mut fast: f64 = 0.0_f64;
         let mut sumSlow: f64 = 0.0_f64;
+        let mut slow: f64 = 0.0_f64;
         let mut medianPrice: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut k: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingFastIdx: usize = 0_usize;
         let mut trailingSlowIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // Bill Williams' Awesome Oscillator (New Trading Dimensions, 1998): the
-        // spread between a short and a long simple moving average of the median
-        // price, drawn as a zero-centred histogram.
-        //
-        //    median_t = (high_t + low_t) / 2
-        //    AO_t     = SMA(median, fast)_t - SMA(median, slow)_t
-        //
-        // Both legs are plain SMAs, so there is no seeding convention to get wrong
-        // and no cross-library divergence of the kind an EMA brings.
-        //
-        // This is two copies of ta_codegen/input/sma/sma.c walking one derived
-        // series, sharing a single pass: the same running-sum order, the same
-        // snapshot of each total before the trailing bar leaves it, and the same
-        // divide by the period. Keeping the arithmetic identical is what makes the
-        // composed reference in test_composite.c -- TA_MEDPRICE, two TA_SMA calls
-        // and a TA_SUB -- bit-exact rather than merely close, so any future drift
-        // in either path is a hard failure instead of a tolerance argument.
-        //
-        // In particular each total is DIVIDED by its period; it is not multiplied
-        // by a precomputed 1/period. Tulip's ao.c multiplies by per5/per34, which
-        // costs it up to one ULP against TA_SMA. Dividing buys the memcmp
-        // differential, which is the stronger of the two gates (#117, #118).
-        //
-        // An inverted pair (fast > slow) is NOT swapped, unlike MACD and APO. The
-        // lookback is well defined either way and the result is simply -AO, so the
-        // swap would buy nothing and would have to be duplicated in ao_lookback.
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
-        lookbackTotal = self.ao_lookback(optInFastPeriod, optInSlowPeriod)? as usize;
-        // Move up the start index if there is not
-        // enough initial data.
+        let mut fastInterval: usize = 0_usize;
+        let mut slowInterval: usize = 0_usize;
+        let mut barsUntilFast: usize = 0_usize;
+        let mut barsUntilSlow: usize = 0_usize;
+        lookbackTotal = self.ao_lookback(optInFastPeriod, optInSlowPeriod)?;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        fastInterval = 4096;
+        while fastInterval < ((32 * optInFastPeriod) as usize) {
+            fastInterval <<= 1;
+        }
+        slowInterval = 4096;
+        while slowInterval < ((32 * optInSlowPeriod) as usize) {
+            slowInterval <<= 1;
+        }
         sumFast = 0.0;
         sumSlow = 0.0;
         trailingFastIdx = startIdx - ((optInFastPeriod - 1) as usize);
         trailingSlowIdx = startIdx - ((optInSlowPeriod - 1) as usize);
-        // Add-up both initial periods, except for the last value.
-        //
-        // One pass over the longer warm-up window replaces two overlapping passes.
-        // A bar inside the shorter window is added to that total as it is reached,
-        // so each total still accumulates exactly the same bars in exactly the same
-        // ascending order two separate loops would have given it -- which is what
-        // keeps each leg bit-identical to the TA_SMA called with this same startIdx.
         i = startIdx - lookbackTotal;
-        while i < startIdx {
+        while i <= startIdx {
             medianPrice = (inHigh[i] + inLow[i]) / 2.0;
             if i >= trailingFastIdx {
                 sumFast += medianPrice;
@@ -562,37 +710,74 @@ impl Core {
             }
             i = i + 1;
         }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows outReal to be the same
-        // buffer as either input.
         outIdx = 0;
+        outReal[outIdx * outStride] = sumFast / (optInFastPeriod as f64) - sumSlow / (optInSlowPeriod as f64);
+        outIdx += 1;
+        barsUntilFast = fastInterval;
+        barsUntilSlow = slowInterval;
+        // A stream never runs in place: read each leaving value at its step, and
+        // re-sum each total from the bars before i on its own bars.
         while i <= endIdx {
+            barsUntilFast -= 1;
+            if barsUntilFast <= 0 {
+                unlikely_arm();
+                barsUntilFast = fastInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+                // for( j = i - (((optInFastPeriod - 1)) as usize); j < i; j += 1 )
+                j = i - ((optInFastPeriod - 1) as usize);
+                while j < i {
+                    tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j += 1;
+                }
+                sumFast = t0 + t1 + (t2 + t3);
+            }
+            barsUntilSlow -= 1;
+            if barsUntilSlow <= 0 {
+                unlikely_arm();
+                barsUntilSlow = slowInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+                // for( k = i - (((optInSlowPeriod - 1)) as usize); k < i; k += 1 )
+                k = i - ((optInSlowPeriod - 1) as usize);
+                while k < i {
+                    tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    k += 1;
+                }
+                sumSlow = t0 + t1 + (t2 + t3);
+            }
             medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-            sumFast += medianPrice;
-            sumSlow += medianPrice;
+            fast = sumFast + (medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0);
+            slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
+            sumFast = fast;
+            sumSlow = slow;
             i = i + 1;
-            // Snapshot the oscillator before either total drops its trailing bar,
-            // mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-            tempReal = sumFast / (optInFastPeriod as f64) - sumSlow / (optInSlowPeriod as f64);
-            // Read both trailing bars before writing the output. When startIdx is
-            // clamped to the lookback the longer window's trailing index equals
-            // outIdx exactly, so a store hoisted above this would read back the
-            // value it had just overwritten whenever the caller aliases outReal
-            // over inHigh or inLow.
-            sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-            sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
             trailingFastIdx = trailingFastIdx + 1;
             trailingSlowIdx = trailingSlowIdx + 1;
-            outReal[outIdx * outStride] = tempReal;
-            outIdx = outIdx + 1;
+            outReal[outIdx * outStride] = fast / (optInFastPeriod as f64) - slow / (optInSlowPeriod as f64);
+            outIdx += 1;
         }
-        // All done. Indicate the output limits and return.
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
         let cap_trailingFastIdx: i64 = (i as i64) - (trailingFastIdx as i64);
         if cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        if cap_trailingFastIdx < (optInFastPeriod - 1) as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingFastIdx: usize = if cap_trailingFastIdx > 0 { cap_trailingFastIdx as usize } else { 1 };
@@ -606,6 +791,9 @@ impl Core {
         }
         let cap_trailingSlowIdx: i64 = (i as i64) - (trailingSlowIdx as i64);
         if cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        if cap_trailingSlowIdx < (optInSlowPeriod - 1) as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingSlowIdx: usize = if cap_trailingSlowIdx > 0 { cap_trailingSlowIdx as usize } else { 1 };
@@ -622,6 +810,9 @@ impl Core {
             optInSlowPeriod,
             sumFast,
             sumSlow,
+            fastIntervalMask: fastInterval - 1,
+            slowIntervalMask: slowInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingFastIdx: 0_usize,
             ringCap_trailingFastIdx: cap_trailingFastIdx as usize,
@@ -630,7 +821,7 @@ impl Core {
             ringCap_trailingSlowIdx: cap_trailingSlowIdx as usize,
             ring_trailingSlowIdx_derived,
         };
-        Ok(AoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AoStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::ao_open`] (composition seam).
@@ -765,8 +956,12 @@ impl AoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_AO_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inHigh, inLow);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
@@ -797,22 +992,15 @@ impl AoStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
+            let mut fast: f64 = 0.0_f64;
+            let mut slow: f64 = 0.0_f64;
             let mut medianPrice: f64 = 0.0_f64;
-            let mut tempReal: f64 = 0.0_f64;
-            let mut sumFast = sp.sumFast;
-            let mut sumSlow = sp.sumSlow;
+            let sumFast = sp.sumFast;
+            let sumSlow = sp.sumSlow;
             medianPrice = (inHigh + inLow) / 2.0;
-            sumFast += medianPrice;
-            sumSlow += medianPrice;
-            // Snapshot the oscillator before either total drops its trailing bar,
-            // mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-            tempReal = sumFast / (sp.optInFastPeriod as f64) - sumSlow / (sp.optInSlowPeriod as f64);
-            // Read both trailing bars before writing the output. When startIdx is
-            // clamped to the lookback the longer window's trailing index equals
-            // outIdx exactly, so a store hoisted above this would read back the
-            // value it had just overwritten whenever the caller aliases outReal
-            // over inHigh or inLow.
-            *outReal = tempReal;
+            fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+            slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+            *outReal = fast / (sp.optInFastPeriod as f64) - slow / (sp.optInSlowPeriod as f64);
         }
         Ok(outReal)
     }
@@ -866,7 +1054,53 @@ impl AoStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: AoStreamState, out: OutRange) -> AoStream {
+        let mut s = AoStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.fastIntervalMask == 0 {
+            self.state.sumFast = Core::ao_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.fastIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        if self.out.count - self.state.advancedCount & self.state.slowIntervalMask == 0 {
+            self.state.sumSlow = Core::ao_refresh2(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.slowIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inHigh: f64, inLow: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inHigh.is_finite() || !inLow.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::ao_step_impl(&mut self.state, inHigh, inLow);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 

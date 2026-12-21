@@ -12,6 +12,8 @@ import type { dpo } from '../batch/dpo.ts';
 
 /**** Streaming API *****/
 
+/* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live DPO stream: one value per closed bar, bit-identical to {@link dpo} over
  * the same series. Open it with {@link dpoOpen} or {@link dpoOpenAndFill}; there
@@ -28,6 +30,12 @@ export class DpoStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  smaLookback: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_dispIdx: number = 0;
   /** @internal */
   ringCap_dispIdx: number = 0;
@@ -41,6 +49,10 @@ export class DpoStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -76,6 +88,10 @@ export class DpoStream {
       throw streamFailure('DPO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -89,8 +105,8 @@ export class DpoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DPO update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +dpoUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('DPO update', 'real');
@@ -115,21 +131,11 @@ export class DpoStream {
     }
     const sp = this;
     const inReal = real;
-    let tempReal = 0;
-    let dispVal = 0;
+    let sum = 0;
     let cur_outReal = 0;
     let periodTotal = sp.periodTotal;
-    periodTotal += inReal;
-    tempReal = periodTotal;
-    periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-    /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-     * displaced one whenever startIdx equals the displacement, the trailing
-     * one whenever startIdx sits at the lookback -- so a store hoisted above
-     * them would read back what it had just overwritten when the caller
-     * aliases outReal over inReal.
-     */
-    dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-    cur_outReal = dispVal - tempReal / sp.optInTimePeriod;
+    sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+    cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriod;
     return cur_outReal;
   }
 
@@ -148,6 +154,9 @@ export class DpoStream {
     const c = new DpoStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
+    c.smaLookback = this.smaLookback;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_dispIdx = this.ringPos_dispIdx;
     c.ringCap_dispIdx = this.ringCap_dispIdx;
     c.ring_dispIdx_inReal = this.ring_dispIdx_inReal.slice();
@@ -155,30 +164,68 @@ export class DpoStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function dpoStepImpl(sp: DpoStream, inReal: number): void {
+function dpoRunEvents(sp: DpoStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.periodTotal = dpoRefresh(sp);
+  }
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function dpoUpdateEvent(sp: DpoStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('DPO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('DPO update', 'real');
+  }
+  dpoStepImpl(sp, real);
+  sp.outRangeCount++;
+  dpoRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function dpoRefresh(sp: DpoStream): number {
   let tempReal = 0;
-  let dispVal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  for (j = sp.smaLookback; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function dpoStepImpl(sp: DpoStream, inReal: number): void {
+  let sum = 0;
   let ringPosL_dispIdx = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_dispIdx = 0;
   let ringCapL_trailingIdx = 0;
-  sp.periodTotal += inReal;
-  tempReal = sp.periodTotal;
-  sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-   * displaced one whenever startIdx equals the displacement, the trailing
-   * one whenever startIdx sits at the lookback -- so a store hoisted above
-   * them would read back what it had just overwritten when the caller
-   * aliases outReal over inReal.
-   */
-  dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-  sp.cur_outReal = dispVal - tempReal / sp.optInTimePeriod;
+  sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+  sp.periodTotal = sum;
+  sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriod;
   ringCapL_dispIdx = sp.ringCap_dispIdx;
   ringPosL_dispIdx = sp.ringPos_dispIdx;
   sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
@@ -205,13 +252,21 @@ function dpoOpenImpl(
 ): RetCode {
   const core = sp.core;
   let periodTotal = 0;
+  let sum = 0;
   let tempReal = 0;
-  let dispVal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let dispIdx = 0;
   let lookbackTotal = 0;
+  let smaLookback = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -227,48 +282,60 @@ function dpoOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* The running sum is accumulated, snapshot and divided in exactly the order
-   * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-   * to a TA_SMA anchored at the same startIdx. That equality is what makes
-   * the composite differential in test_dpo.c a memcmp instead of a tolerance
-   * argument, and it is lost by dividing once into a reciprocal or by
-   * reordering the add/snapshot/subtract.
-   */
   lookbackTotal = dpoLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
+  smaLookback = optInTimePeriod - 1;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
-  trailingIdx = startIdx - (optInTimePeriod - 1);
+  trailingIdx = startIdx - smaLookback;
   dispIdx = startIdx - (((optInTimePeriod / 2) | 0) + 1);
   i = trailingIdx;
-  while (i < startIdx) {
+  while (i <= startIdx) {
     periodTotal += inReal[i];
     i = i + 1;
   }
   outIdx = 0;
+  outReal[((outIdx * outStride) | 0)] = inReal[dispIdx] - periodTotal / optInTimePeriod;
+  dispIdx += 1;
+  outIdx += 1;
+  barsUntilResum = resumInterval;
+  /* sma.c's stream: the leaving value read at its step, the re-sum from the
+   * bars before i.
+   */
   while (i <= endIdx) {
-    periodTotal += inReal[i];
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = inReal[trailingIdx];
+      for (j = i - smaLookback; j < i; j += 1) {
+        tempReal = t0 + inReal[j];
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+    }
+    sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+    periodTotal = sum;
     i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= inReal[trailingIdx];
     trailingIdx = trailingIdx + 1;
-    /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-     * displaced one whenever startIdx equals the displacement, the trailing
-     * one whenever startIdx sits at the lookback -- so a store hoisted above
-     * them would read back what it had just overwritten when the caller
-     * aliases outReal over inReal.
-     */
-    dispVal = inReal[dispIdx];
-    dispIdx = dispIdx + 1;
-    outReal[((outIdx * outStride) | 0)] = dispVal - tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    outReal[((outIdx * outStride) | 0)] = inReal[dispIdx] - sum / optInTimePeriod;
+    dispIdx += 1;
+    outIdx += 1;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
@@ -280,7 +347,7 @@ function dpoOpenImpl(
   const capRing_dispIdx_inReal = new Float64Array(allocN_dispIdx);
   capRing_dispIdx_inReal.set(inReal.subarray(historyLen - cap_dispIdx, historyLen), 0);
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < smaLookback) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -288,6 +355,9 @@ function dpoOpenImpl(
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
+  sp.smaLookback = smaLookback;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_dispIdx = 0;
   sp.ringCap_dispIdx = cap_dispIdx;
   sp.ring_dispIdx_inReal = capRing_dispIdx_inReal;
@@ -313,6 +383,7 @@ export function dpoOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    dpoRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -339,6 +410,7 @@ export function dpoOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    dpoRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

@@ -100,11 +100,16 @@ pub struct RustRenderCtx {
     /// branches there. A pair of plain comparisons stays one branch, and the
     /// weight would cost it a compare.
     pub open_frame: bool,
+    /// Inside a [`super::select_rule::run_loop`]: the counter it hands its bar
+    /// loop.
+    pub run_counter: Option<String>,
     /// Inputs resliced to `..=endIdx`, so all of one length.
     pub same_len_inputs: std::collections::HashSet<String>,
     /// The integer optional inputs: the only `i32`s a window bound may take
     /// through a cast. Set for batch bodies only.
     pub int_params: std::collections::HashSet<String>,
+    /// Each integer optional input's smallest accepted value.
+    pub int_param_min: std::collections::HashMap<String, i64>,
     /// If true, emit a pre-loop bounds-assert preamble at the top of the body. The
     /// asserts give LLVM the proof it needs to elide the per-access bounds checks on
     /// the safe `[]` indexing that follows — the generated code never uses `unsafe`.
@@ -282,8 +287,10 @@ impl RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
             open_frame: false,
+            run_counter: None,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
+            int_param_min: std::collections::HashMap::new(),
             bounds_asserts: false,
             index_vars: std::collections::HashSet::new(),
             real_vars: std::collections::HashSet::new(),
@@ -766,8 +773,10 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
             for_range_lowering: true,
         window_loops: true,
         open_frame: false,
+        run_counter: None,
         same_len_inputs: std::collections::HashSet::new(),
         int_params: int_param_names(func),
+        int_param_min: int_param_mins(func),
         bounds_asserts: true,
         index_vars,
         real_vars,
@@ -1205,8 +1214,10 @@ fn gen_guarded_func(
             for_range_lowering: true,
             window_loops: true,
             open_frame: false,
+            run_counter: None,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: int_param_names(func),
+            int_param_min: int_param_mins(func),
             // The guarded preamble is emitted once by gen_guarded_func above, not
             // from the statement renderer — keep this false so it cannot double.
             bounds_asserts: false,
@@ -1318,8 +1329,10 @@ fn gen_guarded_func(
             for_range_lowering: true,
             window_loops: true,
             open_frame: false,
+            run_counter: None,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: int_param_names(func),
+            int_param_min: int_param_mins(func),
             // The guarded preamble is emitted once by gen_guarded_func above, not
             // from the statement renderer — keep this false so it cannot double.
             bounds_asserts: false,
@@ -2764,6 +2777,28 @@ fn extract_init_value<'a>(stmt: &'a Statement, var_name: &str) -> Option<&'a Exp
     None
 }
 
+/// Whether `for( v = start; v >= bound; v-- )` makes its first pass for every
+/// accepted parameter: an unsigned counter always reaches a bound of 0, and a
+/// start built from parameters and literals has a least value.
+fn countdown_enters(start: &Expr, bound: &Expr, signed: bool, mins: &HashMap<String, i64>) -> bool {
+    let Expr::IntLiteral(b) = bound else { return false };
+    (*b == 0 && !signed) || least_value(start, mins).is_some_and(|s| s >= *b)
+}
+
+fn least_value(e: &Expr, mins: &HashMap<String, i64>) -> Option<i64> {
+    match e {
+        Expr::IntLiteral(v) => Some(*v),
+        Expr::Var(n) => mins.get(n.strip_prefix("sp.").unwrap_or(n)).copied(),
+        Expr::Cast(_, x) => least_value(x, mins),
+        Expr::BinOp(l, BinOp::Add, r) => Some(least_value(l, mins)? + least_value(r, mins)?),
+        Expr::BinOp(l, BinOp::Sub, r) => match r.as_ref() {
+            Expr::IntLiteral(c) => Some(least_value(l, mins)? - c),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn reads_var(e: &Expr, v: &str) -> bool {
     let mut reads = false;
     crate::streaming::walk_expr(e, &mut |x| reads |= matches!(x, Expr::Var(n) if n == v));
@@ -3146,18 +3181,38 @@ impl RustStmt<'_, '_> {
                                     start_str
                                 };
                                 out.push_str(&format!("{pad}{iter_name} = {start_str};\n"));
-                                out.push_str(&format!("{pad}loop {{\n"));
+                                // The loop below runs its body once before it
+                                // tests: C runs it zero times when the start is
+                                // under the bound.
+                                let guarded = !countdown_enters(
+                                    start_expr,
+                                    cond_right,
+                                    self.ctx.sentinel_vars.contains(&iter_name),
+                                    &self.ctx.int_param_min,
+                                );
+                                let (loop_pad, body_indent) = if guarded {
+                                    out.push_str(&format!(
+                                        "{pad}if {iter_name} >= {bound_str} {{\n"
+                                    ));
+                                    (" ".repeat(indent + 4), indent + 4)
+                                } else {
+                                    (pad.clone(), indent)
+                                };
+                                out.push_str(&format!("{loop_pad}loop {{\n"));
                                 for s in for_body {
-                                    out.push_str(&self.walk_stmt(s, indent + 4));
+                                    out.push_str(&self.walk_stmt(s, body_indent + 4));
                                 }
-                                let inner_pad = " ".repeat(indent + 4);
+                                let inner_pad = " ".repeat(body_indent + 4);
                                 out.push_str(&format!(
                                     "{inner_pad}if {iter_name} == {bound_str} {{ break; }}\n"
                                 ));
                                 out.push_str(&format!(
                                     "{inner_pad}{iter_name} -= 1;\n"
                                 ));
-                                out.push_str(&format!("{pad}}}\n"));
+                                out.push_str(&format!("{loop_pad}}}\n"));
+                                if guarded {
+                                    out.push_str(&format!("{pad}}}\n"));
+                                }
                                 return out;
                             }
                         }
@@ -3625,6 +3680,89 @@ impl RustStmt<'_, '_> {
         Some(format!("{pad}if {cond} {{\n{pad}    {copy}\n{pad}    {v} = {end};\n{pad}}}\n"))
     }
 
+    /// `while( j + (k-1) < b ) { ..a[j + m].. ; j += k; }`, every mention of
+    /// `j` an index into one array `a` at an offset below `k`, as a loop over
+    /// `chunks_exact(k)` of exactly the elements it reads: one slice check in
+    /// place of one per access. `j` ends where the loop leaves it.
+    fn chunked(&self, condition: &Expr, body: &[Statement], indent: usize) -> Option<String> {
+        use std::cell::RefCell;
+        let Expr::BinOp(head, BinOp::Less, bound) = condition else { return None };
+        let Expr::BinOp(idx, BinOp::Add, reach) = head.as_ref() else { return None };
+        let (Expr::Var(cursor), Expr::IntLiteral(reach)) = (idx.as_ref(), reach.as_ref()) else { return None };
+        let width = reach + 1;
+        if *reach < 1 || !expr_is_usize(&Expr::Var(cursor.clone()), self.ctx) || !expr_is_usize(bound, self.ctx) {
+            return None;
+        }
+        let (step, pass) = body.split_last()?;
+        let stepped = matches!(step, Statement::Assign { target: Expr::Var(t), value: Expr::BinOp(lhs, BinOp::Add, rhs), .. }
+            if t == cursor && matches!(lhs.as_ref(), Expr::Var(x) if x == cursor) && matches!(rhs.as_ref(), Expr::IntLiteral(n) if *n == width));
+        if !stepped {
+            return None;
+        }
+        let mut bound_names = Vec::new();
+        crate::streaming::walk_expr(bound, &mut |e| {
+            if let Expr::Var(n) = e {
+                bound_names.push(n.clone());
+            }
+        });
+        let array: RefCell<Option<String>> = RefCell::new(None);
+        let offset = |idx: &Expr| -> Option<i64> {
+            match idx {
+                Expr::Var(n) if n == cursor => Some(0),
+                Expr::BinOp(lhs, BinOp::Add, rhs) => match (lhs.as_ref(), rhs.as_ref()) {
+                    (Expr::Var(n), Expr::IntLiteral(at)) if n == cursor && (0..width).contains(at) => Some(*at),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        let to_chunk = |e: Expr| match e {
+            Expr::ArrayAccess(a, idx) => match offset(&idx) {
+                Some(m) if array.borrow().as_ref().is_none_or(|x| *x == a) => {
+                    *array.borrow_mut() = Some(a.clone());
+                    Expr::ArrayAccess(a, Box::new(super::window::chunk_marker(m)))
+                }
+                _ => Expr::ArrayAccess(a, idx),
+            },
+            other => other,
+        };
+        let mut rewritten = Vec::new();
+        for s in pass {
+            match s {
+                Statement::Comment(_) => rewritten.push(s.clone()),
+                Statement::Assign { target: Expr::Var(t), value, compound } if t != cursor && !bound_names.contains(t) => {
+                    let value = crate::streaming::rewrite_expr(value, &to_chunk);
+                    let mut ok = true;
+                    crate::streaming::walk_expr(&value, &mut |x| match x {
+                        Expr::Var(n) => ok &= n != cursor,
+                        Expr::ArrayAccess(_, idx) => ok &= super::window::render_marker(idx).is_some(),
+                        Expr::FuncCall(f, _) => ok &= MathFn::from_name(f).is_some(),
+                        _ => {}
+                    });
+                    if !ok {
+                        return None;
+                    }
+                    rewritten.push(Statement::Assign { target: Expr::Var(t.clone()), value, compound: *compound });
+                }
+                _ => return None,
+            }
+        }
+        let array = array.into_inner()?;
+        let pad = " ".repeat(indent);
+        let jb = render_expr(&Expr::Var(cursor.clone()), self.ctx, self.opt_real_params, self.registry, self.helpers);
+        let b = render_expr(bound, self.ctx, self.opt_real_params, self.registry, self.helpers);
+        let cond = render_condition(condition, self.ctx, self.opt_real_params, self.registry, self.helpers);
+        let chunk = super::window::CHUNK;
+        let mut out = format!("{pad}if {cond} {{\n");
+        out.push_str(&format!("{pad}    let _rn = ({b} - {jb}) / {width} * {width};\n"));
+        out.push_str(&format!("{pad}    for {chunk} in {array}[{jb}..{jb} + _rn].chunks_exact({width}) {{\n"));
+        for s in &rewritten {
+            out.push_str(&self.walk_stmt(s, indent + 8));
+        }
+        out.push_str(&format!("{pad}    }}\n{pad}    {jb} += _rn;\n{pad}}}\n"));
+        Some(out)
+    }
+
     /// The loop as [`super::window`] lowers it, or `None` to render it as
     /// written. `as_written` is the loop after any `for` init, for a failed
     /// guard the loop may still pass. A `do_while` runs the pass the guard
@@ -3673,7 +3811,12 @@ impl RustStmt<'_, '_> {
             same_len: &same_len,
             ring_storage: &ring_storage,
         };
-        let plan = super::window::plan(condition, body, update, &names, &super::window::RUST)?;
+        // A run's bar loop ends at a bound LLVM cannot relate to the slices'
+        // lengths, so it keeps every check a window drops, around a branch on
+        // scalars too.
+        let run_bars = super::window::Policy { scalar_branches: true, ..super::window::RUST };
+        let policy = if ctx.run_counter.is_some() && ctx.run_counter.as_deref() == super::select_rule::counter_of(condition) { &run_bars } else { &super::window::RUST };
+        let plan = super::window::plan(condition, body, update, &names, policy)?;
         // A tested counter steps before the do-while's first test, not its
         // first pass.
         if do_while && plan.cond_step.is_some() {
@@ -4267,6 +4410,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
                 }
             }
         }
+        if let Some(out) = self.chunked(condition, while_body, indent) {
+            return out;
+        }
         let as_written = Statement::While { condition: condition.clone(), body: while_body.to_vec() };
         if let Some(out) = self.windowed(condition, while_body, None, &as_written, false, indent) {
             return out;
@@ -4276,8 +4422,10 @@ impl StatementEmitter for RustStmt<'_, '_> {
             pad,
             render_condition(condition, self.ctx, self.opt_real_params, self.registry, self.helpers)
         );
+        let run = RustRenderCtx { run_counter: super::select_rule::run_loop(&as_written).then(|| super::select_rule::counter_of(condition).map(str::to_string)).flatten(), ..self.ctx.clone() };
+        let walker = RustStmt { ctx: &run, ..*self };
         for s in while_body {
-            out.push_str(&self.walk_stmt(s, indent + 4));
+            out.push_str(&walker.walk_stmt(s, indent + 4));
         }
         out.push_str(&format!("{pad}}}\n"));
         out
@@ -7590,6 +7738,15 @@ fn gen_footer() -> String {
      /* End of File */\n\
      /***************/\n"
         .to_string()
+}
+
+#[allow(clippy::cast_possible_truncation)]
+pub(crate) fn int_param_mins(func: &FuncDef) -> std::collections::HashMap<String, i64> {
+    func.optional_inputs
+        .iter()
+        .filter(|o| o.param_type == ParamType::Integer)
+        .filter_map(|o| o.range.map(|(lo, _)| (o.name.clone(), lo as i64)))
+        .collect()
 }
 
 pub(crate) fn int_param_names(func: &FuncDef) -> std::collections::HashSet<String> {

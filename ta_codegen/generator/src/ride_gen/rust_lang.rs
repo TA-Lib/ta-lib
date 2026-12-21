@@ -16,7 +16,7 @@ pub(crate) fn generate_rust_ridealong() -> String {
 }
 
 const RIDE_RUST_SUPPORT: &str = r#"// ---- ride-along: batch-vs-stream on caller-supplied data ----
-const RIDE_MAX_BARS: usize = 4096;
+const RIDE_MAX_BARS: usize = 32768;
 const RIDE_SEEN_N: usize = 2048;
 
 thread_local! {
@@ -72,6 +72,8 @@ struct RideResult {
     benign: i64,
     m: i32,
     lb: i32,
+    at: i32,
+    adv: i32,
     leg: i32,
     bar: i32,
     out: i32,
@@ -81,19 +83,21 @@ struct RideResult {
     rc_batch: i32,
     rc_open: i32,
     rc_fill: i32,
+    peek_bars: i32,
 }
 
 impl RideResult {
     fn new() -> Self {
         RideResult { ok: true, skip: 0, dedup: 0, open_bars: 0, fill_bars: 0, benign: 0,
-                     m: 0, lb: -1, leg: 0, bar: -1, out: -1, batch: 0, stream: 0,
-                     rej: 0, rc_batch: 0, rc_open: 0, rc_fill: 0 }
+                     m: 0, lb: -1, at: 0, adv: 0, leg: 0, bar: -1, out: -1, batch: 0, stream: 0,
+                     rej: 0, rc_batch: 0, rc_open: 0, rc_fill: 0, peek_bars: 0 }
     }
     fn emit(&self, resp: &mut String) {
         resp.push_str(&format!(
-            ",\"ride_ok\":{},\"ride_skip\":{},\"ride_dedup\":{},\"ride_open_bars\":{},\"ride_fill_bars\":{},\"ride_benign\":{},\"ride_m\":{},\"ride_lb\":{},\"ride_rej\":{},\"ride_rc_batch\":{},\"ride_rc_open\":{},\"ride_rc_fill\":{}",
+            ",\"ride_ok\":{},\"ride_skip\":{},\"ride_dedup\":{},\"ride_open_bars\":{},\"ride_fill_bars\":{},\"ride_benign\":{},\"ride_m\":{},\"ride_lb\":{},\"ride_at\":{},\"ride_adv\":{},\"ride_rej\":{},\"ride_rc_batch\":{},\"ride_rc_open\":{},\"ride_rc_fill\":{},\"ride_peek\":{}",
             i32::from(self.ok), self.skip, self.dedup, self.open_bars, self.fill_bars,
-            self.benign, self.m, self.lb, self.rej, self.rc_batch, self.rc_open, self.rc_fill));
+            self.benign, self.m, self.lb, self.at, self.adv, self.rej, self.rc_batch, self.rc_open, self.rc_fill,
+            self.peek_bars));
         if !self.ok {
             resp.push_str(&format!(
                 ",\"ride_leg\":{},\"ride_bar\":{},\"ride_out\":{},\"ride_batch\":\"{:016x}\",\"ride_stream\":\"{:016x}\"",
@@ -116,6 +120,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     let mut sig_ins = String::new();
     let mut slice_m = String::new();
     let mut slice_open = String::new();
+    let mut slice_fill = String::new();
     let mut upd_args = String::new();
     // The reject leg hands every entry point the SAME range: nothing reads a
     // bar before it says no, so there is nothing to shorten.
@@ -123,7 +128,8 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(sig_ins, "{name}: &[f64], ");
         let _ = write!(slice_m, "&{name}[..m], ");
-        let _ = write!(slice_open, "&{name}[..=lb], ");
+        let _ = write!(slice_open, "&{name}[..oh], ");
+        let _ = write!(slice_fill, "&{name}[..fh], ");
         let _ = write!(slice_rej, "&{name}[..m], ");
         let _ = write!(upd_args, "{name}[t], ");
     }
@@ -172,7 +178,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
         if nouts == 1 { "u".to_string() } else { format!("u.{k}") }
     };
 
-    let cmp_bar = |idx: &str, indent: &str, leg: i32, barexpr: &str, ne: &str| -> String {
+    let cmp_bar = |idx: &str, indent: &str, leg: i32, barexpr: &str, ne: &str, counter: &str| -> String {
         let mut c = String::new();
         let _ = writeln!(c, "{indent}let mut cmp = true;");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
@@ -189,7 +195,7 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
                 );
             }
         }
-        let _ = writeln!(c, "{indent}if cmp {{ r.open_bars += 1; }}");
+        let _ = writeln!(c, "{indent}if cmp {{ r.{counter} += 1; }}");
         let _ = writeln!(
             c,
             "{indent}if !cmp {{ r.ok = false; r.leg = {leg}; r.bar = {barexpr}; }}"
@@ -216,9 +222,10 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = writeln!(s, "    if {name}.len() < navail {{ navail = {name}.len(); }}");
     }
-    // The success path shortens the replay to keep the ride cheap; the reject
-    // path has nothing to shorten and takes the caller's own range.
-    s.push_str("    let mut m = match lb_opt { Some(lb) => 2 * lb + 10, None => navail };\n");
+    // The success path shortens the replay to keep the ride cheap unless the
+    // request sends ride_whole; the reject path has nothing to shorten and
+    // takes the caller's own range.
+    s.push_str("    let mut m = match lb_opt { Some(lb) if params[\"ride_whole\"].as_i64().unwrap_or(0) == 0 => 2 * lb + 10, _ => navail };\n");
     s.push_str("    if m > navail { m = navail; }\n");
     s.push_str("    r.m = m as i32;\n");
     s.push_str("    if m > RIDE_MAX_BARS { r.skip = 1; r.emit(resp); return; }\n");
@@ -228,11 +235,26 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(s, "!ride_finite(&{name}[..m]) || ");
     }
-    s.push_str("false { r.skip = 4; r.emit(resp); return; }\n\n");
+    s.push_str("false { r.skip = 4; r.emit(resp); return; }\n");
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    s.push_str("    let mut at = usize::try_from(params[\"ride_open_at\"].as_i64().unwrap_or(0)).unwrap_or(0);\n");
+    s.push_str("    if !matches!(lb_opt, Some(lb) if at > lb && at <= m) { at = 0; }\n");
+    s.push_str("    r.at = match lb_opt { Some(lb) if at == 0 => (lb + 1) as i32, Some(_) => at as i32, None => 0 };\n");
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    s.push_str("    let mut adv = usize::try_from(params[\"ride_advance_at\"].as_i64().unwrap_or(0)).unwrap_or(0);\n");
+    s.push_str("    if r.at <= 0 || adv < r.at as usize || adv >= m { adv = 0; }\n");
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    s.push_str("    let peek = params[\"ride_peek\"].as_i64().unwrap_or(0) != 0;\n\n");
 
     s.push_str("    let mut key = fuzz_hash_init();\n");
     let _ = writeln!(s, "    key = ride_mix_str(key, \"TA_{}\");", func.name.to_uppercase());
     s.push_str("    key = ride_mix_u64(key, m as u64);\n");
+    s.push_str("    key = ride_mix_u64(key, at as u64);\n");
+    s.push_str("    key = ride_mix_u64(key, adv as u64);\n");
     s.push_str("    key = ride_mix_u64(key, RIDE_GEN.with(std::cell::Cell::get));\n");
     s.push_str("    key = ride_mix_u64(key, params[\"unstablePeriod\"].as_i64().unwrap_or(0) as u64);\n");
     for opt in &func.optional_inputs {
@@ -253,8 +275,8 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     }
     s.push_str("    key = fuzz_hash_fin(key);\n");
     s.push_str("    let slot = (key as usize) % RIDE_SEEN_N;\n");
-    s.push_str("    if let Some((ob, fb)) = RIDE_SEEN.with(|t| { let t = t.borrow(); let e = t[slot]; if e.0 == key { Some((e.1, e.2)) } else { None } }) {\n");
-    s.push_str("        r.dedup = 1; r.open_bars = ob; r.fill_bars = fb; r.emit(resp); return;\n    }\n\n");
+    s.push_str("    if let Some((ob, fb)) = RIDE_SEEN.with(|t| { let t = t.borrow(); let e = t[slot]; if !peek && e.0 == key { Some((e.1, e.2)) } else { None } }) {\n");
+    s.push_str("        r.dedup = 1; r.open_bars = ob; r.fill_bars = fb; r.adv = adv as i32; r.emit(resp); return;\n    }\n\n");
 
     s.push_str(&ref_decl);
     // The reject leg. A rejection is a property of the CALL, so the three entry
@@ -293,17 +315,51 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     // parameters, so the replay below has no anchor to stand on.
     s.push_str("    let lb = match lb_opt { Some(v) => v, None => { r.skip = 7; r.emit(resp); return; } };\n");
     s.push_str("    if nb == 0 { r.skip = 5; r.emit(resp); return; }\n");
-    s.push_str("    if beg != lb { r.skip = 6; r.emit(resp); return; }\n\n");
+    s.push_str("    if beg != lb { r.skip = 6; r.emit(resp); return; }\n");
+    s.push_str("    let oh = if at > 0 { at } else { lb + 1 };\n");
+    s.push_str("    let fh = if at > 0 { at } else { m };\n\n");
+
+    let upd_bare = upd_args.trim_end().trim_end_matches(',').to_string();
+    let peek_call = |indent: &str, stv: &str, leg: i32| -> String {
+        format!(
+            "{indent}let pk = if peek {{ match {stv}.peek({upd_bare}) {{ Ok(p) => Some(p), Err(_) => {{ r.ok = false; r.leg = {leg}; r.bar = t as i32; break; }} }} }} else {{ None }};\n"
+        )
+    };
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |indent: &str, leg: i32| -> String {
+        let mut c = String::new();
+        let _ = writeln!(c, "{indent}if let (true, Some(p)) = (r.ok, pk) {{");
+        let _ = writeln!(c, "{indent}    let mut cmp = true;");
+        for (k, (is_int, _)) in slot_of.iter().enumerate() {
+            let (pv, uv) = if nouts == 1 { ("p".to_string(), "u".to_string()) } else { (format!("p.{k}"), format!("u.{k}")) };
+            let (pb, ub) = if *is_int {
+                (format!("f64::from({pv}).to_bits()"), format!("f64::from({uv}).to_bits()"))
+            } else {
+                (format!("{pv}.to_bits()"), format!("{uv}.to_bits()"))
+            };
+            let _ = writeln!(
+                c,
+                "{indent}    if cmp && {pb} != {ub} {{ cmp = false; r.out = {k}; r.batch = {ub}; r.stream = {pb}; }}"
+            );
+        }
+        let _ = writeln!(c, "{indent}    if cmp {{ r.peek_bars += 1; }}");
+        let _ = writeln!(c, "{indent}    if !cmp {{ r.ok = false; r.leg = {leg}; r.bar = t as i32; }}");
+        let _ = writeln!(c, "{indent}}}");
+        c
+    };
 
     let _ = writeln!(
         s,
         "    match core.{base}_open({slice_open}{}) {{",
         opt_args.trim_end().trim_end_matches(',')
     );
-    s.push_str("        Err(_) => { r.ok = false; r.leg = 1; r.bar = lb as i32; }\n");
+    s.push_str("        Err(_) => { r.ok = false; r.leg = 1; r.bar = (oh - 1) as i32; }\n");
     s.push_str("        Ok((mut st, u)) => {\n");
-    s.push_str(&cmp_bar("lb - beg", "            ", 1, "lb as i32", "sv_xtier_ne"));
-    s.push_str("            for t in (lb + 1)..m {\n");
+    s.push_str(&cmp_bar("oh - 1 - beg", "            ", 1, "(oh - 1) as i32", "sv_xtier_ne", "open_bars"));
+    s.push_str("            for t in oh..m {\n");
+    s.push_str("                if t == adv && (st.advance().is_err() || st.advance().is_err()) { r.ok = false; r.leg = 1; r.bar = t as i32; break; }\n");
+    s.push_str("                if t == adv { r.adv = t as i32; }\n");
+    s.push_str(&peek_call("                ", "st", 5));
     let _ = writeln!(
         s,
         "                match st.update({}) {{",
@@ -311,7 +367,8 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     );
     s.push_str("                    Err(_) => { r.ok = false; r.leg = 1; r.bar = t as i32; break; }\n");
     s.push_str("                    Ok(u) => {\n");
-    s.push_str(&cmp_bar("t - beg", "                        ", 1, "t as i32", step_ne));
+    s.push_str(&cmp_bar("t - beg", "                        ", 1, "t as i32", step_ne, "open_bars"));
+    s.push_str(&peek_cmp("                        ", 5));
     s.push_str("                    }\n                }\n");
     s.push_str("                if !r.ok { break; }\n");
     s.push_str("            }\n        }\n    }\n\n");
@@ -320,14 +377,14 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     s.push_str(&fill_decl);
     let _ = writeln!(
         s,
-        "        match core.{base}_open_and_fill({slice_m}{opt_args}{}) {{",
+        "        match core.{base}_open_and_fill({slice_fill}{opt_args}{}) {{",
         fill_args.trim_start_matches(", ")
     );
     s.push_str("            Err(_) => { r.ok = false; r.leg = 2; }\n");
-    s.push_str("            Ok((_st, rng)) => {\n");
-    s.push_str("                if rng.beg_idx != beg || rng.count != nb { r.ok = false; r.leg = 2; }\n");
+    s.push_str("            Ok((mut st2, rng)) => {\n");
+    s.push_str("                if rng.beg_idx != beg || rng.count != fh - lb { r.ok = false; r.leg = 2; }\n");
     s.push_str("                if r.ok {\n");
-    s.push_str("                    for k in 0..nb {\n");
+    s.push_str("                    for k in 0..rng.count {\n");
     s.push_str("                        let mut cmp = true;\n");
     for (k, (is_int, slot)) in slot_of.iter().enumerate() {
         if *is_int {
@@ -344,9 +401,23 @@ pub(crate) fn emit_rust_ridealong_fn(func: &FuncDef) -> String {
     }
     s.push_str("                        if cmp { r.fill_bars += 1; }\n");
     s.push_str("                        if !cmp { r.ok = false; r.leg = 2; r.bar = (beg + k) as i32; break; }\n");
-    s.push_str("                    }\n                }\n            }\n        }\n    }\n\n");
+    s.push_str("                    }\n                }\n");
+    s.push_str("                for t in fh..m {\n");
+    s.push_str("                    if !r.ok { break; }\n");
+    s.push_str(&peek_call("                    ", "st2", 6));
+    let _ = writeln!(
+        s,
+        "                    match st2.update({}) {{",
+        upd_args.trim_end().trim_end_matches(',')
+    );
+    s.push_str("                        Err(_) => { r.ok = false; r.leg = 2; r.bar = t as i32; }\n");
+    s.push_str("                        Ok(u) => {\n");
+    s.push_str(&cmp_bar("t - beg", "                            ", 2, "t as i32", step_ne, "fill_bars"));
+    s.push_str(&peek_cmp("                            ", 6));
+    s.push_str("                        }\n                    }\n");
+    s.push_str("                }\n            }\n        }\n    }\n\n");
 
-    s.push_str("    if r.ok {\n");
+    s.push_str("    if r.ok && !peek {\n");
     s.push_str("        RIDE_SEEN.with(|t| { t.borrow_mut()[slot] = (key, r.open_bars, r.fill_bars); });\n");
     s.push_str("    }\n");
     s.push_str("    r.emit(resp);\n");

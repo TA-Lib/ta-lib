@@ -10,6 +10,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#367).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
    /**
@@ -73,11 +77,19 @@
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -89,12 +101,13 @@
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-       * -- bit-exact rather than merely close.
+      /* This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+       * replaced by (inHigh[x] - inLow[x]): the same running-sum order, the same
+       * read-before-write of the trailing term, the same copy at period 1, and
+       * the same divide by the period. The leaving value starts at 0.0, so the
+       * first step is the exact add that ends sma.c's seed. Keeping the
+       * arithmetic identical is what makes the composed reference in test_adr.c
+       * -- TA_SUB followed by TA_SMA -- bit-exact rather than merely close.
        *
        * In particular the last statement divides; it does NOT multiply by a
        * precomputed 1/period, which would cost up to one ULP against TA_SMA and
@@ -121,30 +134,81 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      /* The running total below is not a bit copy of the range at period 1. */
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = inHigh[i] - inLow[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         /* Add-up the initial period, except for the last value. */
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)(inHigh[i] - inLow[i]);
             i = i + 1;
          }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)(inHigh[i] - inLow[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         /* Proceed with the calculation for the requested range.
+          * Note that this algorithm allows outReal to be the same
+          * buffer as either input.
+          */
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)(inHigh[i] - inLow[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)(inHigh[j] - inLow[j]);
+                  t2 += (double)(inHigh[j + 1] - inLow[j + 1]);
+                  t3 += (double)(inHigh[j + 2] - inLow[j + 2]);
+                  t0 += (double)(inHigh[j + 3] - inLow[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)(inHigh[j] - inLow[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)(inHigh[j + 1] - inLow[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)(inHigh[j + 2] - inLow[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       /* All done. Indicate the output limits and return. */
       outNBElement.value = outIdx;
@@ -161,11 +225,19 @@
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int j;
+      int runEndIdx;
+      int resumInterval;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -186,24 +258,74 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
-      trailingIdx = startIdx - lookbackTotal;
-      i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            outReal[outIdx] = (double)inHigh[i] - (double)inLow[i];
+            i += 1;
+            outIdx += 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         trailingIdx = startIdx - lookbackTotal;
+         i = trailingIdx;
          while( i < startIdx ) {
             periodTotal += (double)((double)inHigh[i] - (double)inLow[i]);
             i = i + 1;
          }
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         periodTotal += (double)((double)inHigh[i] - (double)inLow[i]);
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         trailingValue = 0.0;
+         outIdx = 0;
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += (double)((double)inHigh[i] - (double)inLow[i]) - trailingValue;
+               i = i + 1;
+               trailingValue = (double)((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]);
+               trailingIdx = trailingIdx + 1;
+               outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingValue;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - lookbackTotal;
+               while( j + 3 < i ) {
+                  t1 += (double)((double)inHigh[j] - (double)inLow[j]);
+                  t2 += (double)((double)inHigh[j + 1] - (double)inLow[j + 1]);
+                  t3 += (double)((double)inHigh[j + 2] - (double)inLow[j + 2]);
+                  t0 += (double)((double)inHigh[j + 3] - (double)inLow[j + 3]);
+                  j += 4;
+               }
+               if( j < i ) {
+                  t1 += (double)((double)inHigh[j] - (double)inLow[j]);
+               }
+               if( j + 1 < i ) {
+                  t2 += (double)((double)inHigh[j + 1] - (double)inLow[j + 1]);
+               }
+               if( j + 2 < i ) {
+                  t3 += (double)((double)inHigh[j + 2] - (double)inLow[j + 2]);
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -374,6 +496,8 @@
    }
 /**** Streaming API *****/
 
+/* Using adr_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live ADR stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#adr} over the same series.
@@ -392,12 +516,19 @@
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private double periodReal;
+      private int lookbackTotal;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_derived;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private AdrStream( Core core ) { this.core = core; }
 
@@ -433,16 +564,24 @@
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ADR advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private AdrStream( AdrStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.periodReal = other.periodReal;
+         this.lookbackTotal = other.lookbackTotal;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_derived = other.ring_trailingIdx_derived.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -466,13 +605,33 @@
        * start a new one.
        */
       public double update( double inHigh, double inLow ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
+            core.adrStepImpl(this, inHigh, inLow);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inHigh, inLow);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = adrRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inHigh, double inLow ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("ADR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          core.adrStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -487,19 +646,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AdrStream sp = this;
-         double tempReal;
+         double sum;
+         double range;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         if( sp.ringCap_trailingIdx == 0 ) {
-            pkSlot0 = 0;
-            pkVal0 = (double)(inHigh - inLow);
-         }
-         periodTotal += (double)(inHigh - inLow);
-         tempReal = periodTotal;
-         periodTotal -= (sp.ringPos_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx] : pkVal0;
-         cur_outReal = tempReal / (double)sp.optInTimePeriod;
+         range = (double)(inHigh - inLow);
+         sum = periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+         cur_outReal = (sp.optInTimePeriod == 1) ? range : sum / sp.periodReal;
          return cur_outReal;
       }
 
@@ -529,31 +682,63 @@
          return new AdrStream(this);
       }
    }
-   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   private static double adrRefresh( AdrStream sp )
    {
       double tempReal;
-      int ringPosL_trailingIdx;
-      if( sp.ringCap_trailingIdx == 0 ) {
-         sp.ring_trailingIdx_derived[0] = (double)(inHigh - inLow);
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingIdx_derived[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
       }
-      sp.periodTotal += (double)(inHigh - inLow);
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-      sp.cur_outReal = tempReal / (double)sp.optInTimePeriod;
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   {
+      double sum;
+      double range;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      range = (double)(inHigh - inLow);
+      sum = sp.periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = (sp.optInTimePeriod == 1) ? range : sum / sp.periodReal;
+      ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (double)(inHigh - inLow);
+      sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = range;
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
    }
    private RetCode adrOpenImpl( AdrStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
+      double range;
       double tempReal = 0;
+      double periodReal;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -572,69 +757,68 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-       * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-       * running-sum order, the same read-before-write of the trailing term, and
-       * the same divide by the period. Keeping the arithmetic identical is what
-       * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-       * -- bit-exact rather than merely close.
-       *
-       * In particular the last statement divides; it does NOT multiply by a
-       * precomputed 1/period, which would cost up to one ULP against TA_SMA and
-       * silently downgrade that memcmp into a tolerance argument.
-       *
-       * Averaging the ranges is not the same computation as differencing two
-       * averages: SMA(high) - SMA(low) is algebraically equal but subtracts two
-       * price-magnitude means to reach a range-magnitude answer, so it inherits
-       * the larger scale's rounding.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      periodReal = (double)optInTimePeriod;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 ) {
-         while( i < startIdx ) {
-            periodTotal += (double)(inHigh[i] - inLow[i]);
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows outReal to be the same
-       * buffer as either input.
-       */
-      outIdx = 0;
-      while( i <= endIdx ) {
+      while( i <= startIdx ) {
          periodTotal += (double)(inHigh[i] - inLow[i]);
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      range = (double)(inHigh[startIdx] - inLow[startIdx]);
+      outReal[outIdx * outStride] = (optInTimePeriod == 1) ? range : periodTotal / periodReal;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* A stream never runs in place: read the leaving value at its step, and
+       * re-sum from the bars before i.
+       */
+      while( i <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (double)(inHigh[trailingIdx] - inLow[trailingIdx]);
+            for( j = i - lookbackTotal; j < i; j += 1 ) {
+               tempReal = t0 + (double)(inHigh[j] - inLow[j]);
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         range = (double)(inHigh[i] - inLow[i]);
+         sum = periodTotal + (range - (double)(inHigh[trailingIdx] - inLow[trailingIdx]));
+         periodTotal = sum;
+         i = i + 1;
+         trailingIdx = trailingIdx + 1;
+         outReal[outIdx * outStride] = (optInTimePeriod == 1) ? range : sum / periodReal;
+         outIdx += 1;
+      }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
       int cap_trailingIdx = i - trailingIdx;
-      if( cap_trailingIdx < 0 || cap_trailingIdx > historyLen ) {
+      if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( cap_trailingIdx < (int)(lookbackTotal) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -644,6 +828,10 @@
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.periodReal = periodReal;
+      sp.lookbackTotal = lookbackTotal;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_derived = capRing_trailingIdx_derived;
@@ -658,6 +846,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -676,6 +865,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

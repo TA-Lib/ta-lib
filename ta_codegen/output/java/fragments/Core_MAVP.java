@@ -703,6 +703,8 @@
       private double[] tape;
       // Empty in window mode; otherwise one sub-MA stream per period in [optInMinPeriod, optInMaxPeriod], advanced in lockstep.
       private MaStream[] bank;
+      // Bank steps left before one lands on a maTapeEvent; 0 is always safe.
+      private int bankEventCountdown;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -755,6 +757,7 @@
          for( int bankIdx = 0; bankIdx < other.bank.length; bankIdx++ ) {
             this.bank[bankIdx] = new MaStream(other.bank[bankIdx]);
          }
+         this.bankEventCountdown = other.bankEventCountdown;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -867,6 +870,22 @@
             sp.cur_outReal = subValue;
          }
       }
+      if( sp.bankEventCountdown == 0 ) {
+         mavpBankEvent(sp, tapeBase + 1);
+      } else {
+         sp.bankEventCountdown--;
+      }
+   }
+   private void mavpBankEvent( MavpStream sp, int tapeBase )
+   {
+      int next = Integer.MAX_VALUE;
+      for( int bankIdx = 0; bankIdx < sp.bank.length; bankIdx++ ) {
+         int n = maTapeEvent(sp.bank[bankIdx], sp.tape, tapeBase, sp.tapeMask);
+         if( n < next ) {
+            next = n;
+         }
+      }
+      sp.bankEventCountdown = next;
    }
    private void mavpTapeOpen( MavpStream sp, double inReal[], int historyLen, int reach )
    {

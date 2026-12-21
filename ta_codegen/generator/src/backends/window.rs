@@ -45,9 +45,25 @@ pub(crate) fn marker_of(idx: &Expr) -> Option<(usize, i64)> {
     Some((j.parse().ok()?, d.parse().ok()?))
 }
 
+const CHUNK_MARK: &str = "\u{1}c";
+
+/// Element `m` of the chunk a chunked loop's pass reads (Rust's
+/// `chunks_exact`), named [`CHUNK`].
+pub(crate) fn chunk_marker(m: i64) -> Expr {
+    Expr::Var(format!("{CHUNK_MARK}{m}"))
+}
+
+/// The chunk a chunked loop's pass reads.
+pub(crate) const CHUNK: &str = "_rq";
+
 /// A re-indexed access's rendering, window name included; `None` for any
 /// other index.
 pub(crate) fn render_marker(idx: &Expr) -> Option<String> {
+    if let Expr::Var(n) = idx {
+        if let Some(m) = n.strip_prefix(CHUNK_MARK) {
+            return Some(format!("{CHUNK}[{m}]"));
+        }
+    }
     let (j, d) = marker_of(idx)?;
     let at = if d == 0 { PASS.to_string() } else { format!("{PASS} + {d}") };
     Some(format!("{}[{at}]", window_name(j)))

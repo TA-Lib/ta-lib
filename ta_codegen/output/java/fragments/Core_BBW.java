@@ -10,6 +10,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #447).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 /* Using bbw_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -139,6 +141,7 @@
          double[] _mid = new double[256];
          double[] _var = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -158,6 +161,12 @@
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -171,6 +180,7 @@
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -184,16 +194,24 @@
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             _zero = 0;
             do {
-               maTotal += inReal[_i];
+               maTotal += inReal[_i] - maTrailing;
                _tempReal = inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -205,7 +223,7 @@
                if( _mid[_t] == 0.0 ) {
                   _zero = 1;
                }
-               maTotal -= inReal[_trailingIdx];
+               maTrailing = inReal[_trailingIdx];
                _tempReal = inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -283,6 +301,39 @@
             /* outReal may be inReal: a tile is written only after its last read. */
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
@@ -380,6 +431,7 @@
          double[] _mid = new double[256];
          double[] _var = new double[256];
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -399,6 +451,12 @@
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _resumInterval;
+         int _resumNext;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -412,6 +470,7 @@
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -425,16 +484,24 @@
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _resumNext = startIdx + _resumInterval;
          do {
             if( endIdx - _i > 255 ) {
                _tileEnd = _i + 255;
             } else {
                _tileEnd = endIdx;
             }
+            if( _tileEnd >= _resumNext ) {
+               _tileEnd = _resumNext - 1;
+            }
             _t = 0;
             _zero = 0;
             do {
-               maTotal += (double)inReal[_i];
+               maTotal += (double)inReal[_i] - maTrailing;
                _tempReal = (double)inReal[_i] - shift;
                varTotal1 += _tempReal;
                _tempReal *= _tempReal;
@@ -446,7 +513,7 @@
                if( _mid[_t] == 0.0 ) {
                   _zero = 1;
                }
-               maTotal -= (double)inReal[_trailingIdx];
+               maTrailing = (double)inReal[_trailingIdx];
                _tempReal = (double)inReal[_trailingIdx] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
@@ -523,6 +590,38 @@
             }
             System.arraycopy(_var, 0, outReal, _outIdx, _t * 1);
             _outIdx += _t;
+            if( _i <= endIdx && _i == _resumNext ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _trailingIdx;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _resumNext += _resumInterval;
+            }
          } while( _i <= endIdx );
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;

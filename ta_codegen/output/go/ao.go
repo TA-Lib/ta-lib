@@ -24,12 +24,24 @@ func (c *Core) aoImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInFast
 	var sumFast float64
 	var sumSlow float64
 	var medianPrice float64
+	var trailingFast float64
+	var trailingSlow float64
 	var tempReal float64
 	var i int32
 	var outIdx int32
 	var trailingFastIdx int32
 	var trailingSlowIdx int32
 	var lookbackTotal int32
+	var j int32
+	var runEndIdx int32
+	var fastInterval int32
+	var slowInterval int32
+	var fastNext int32
+	var slowNext int32
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -74,29 +86,131 @@ func (c *Core) aoImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInFast
 		}
 		i += int32(_n0)
 	}
+	trailingFast = 0.0
+	trailingSlow = 0.0
 	outIdx = 0
-	if _n4 := int(endIdx) - int(i) + 1; _n4 > 0 {
-		_r6 := inHigh[i:][:_n4]
-		_r7 := inLow[i:][:_n4]
-		_r8 := inHigh[trailingFastIdx:][:_n4]
-		_r9 := inLow[trailingFastIdx:][:_n4]
-		_r10 := inHigh[trailingSlowIdx:][:_n4]
-		_r11 := inLow[trailingSlowIdx:][:_n4]
-		_r12 := outReal[outIdx:][:_n4]
-		for _k5 := range _r6 {
-			medianPrice = (_r6[_k5] + _r7[_k5]) / 2.0
-			sumFast += medianPrice
-			sumSlow += medianPrice
-			tempReal = sumFast/float64(optInFastPeriod) - sumSlow/float64(optInSlowPeriod)
-			sumFast -= (_r8[_k5] + _r9[_k5]) / 2.0
-			sumSlow -= (_r10[_k5] + _r11[_k5]) / 2.0
-			_r12[_k5] = tempReal
+	fastInterval = 4096
+	for fastInterval < 32*optInFastPeriod {
+		fastInterval <<= 1
+	}
+	slowInterval = 4096
+	for slowInterval < 32*optInSlowPeriod {
+		slowInterval <<= 1
+	}
+	fastNext = startIdx + fastInterval
+	slowNext = startIdx + slowInterval
+	for i <= endIdx {
+		runEndIdx = endIdx
+		if fastNext <= runEndIdx {
+			runEndIdx = fastNext - 1
 		}
-		outIdx += int32(_n4)
+		if slowNext <= runEndIdx {
+			runEndIdx = slowNext - 1
+		}
+		if _n4 := int(runEndIdx) - int(i) + 1; _n4 > 0 {
+			_r6 := inHigh[i:][:_n4]
+			_r7 := inLow[i:][:_n4]
+			_r8 := inHigh[i+1-optInFastPeriod:][:_n4]
+			_r9 := inLow[i+1-optInFastPeriod:][:_n4]
+			_r10 := inHigh[i+1-optInSlowPeriod:][:_n4]
+			_r11 := inLow[i+1-optInSlowPeriod:][:_n4]
+			_r12 := outReal[outIdx:][:_n4]
+			sumFast, trailingFast, sumSlow, trailingSlow = aoImplRun1(_r6, _r7, optInFastPeriod, optInSlowPeriod, _r8, _r9, _r10, _r11, _r12, sumFast, trailingFast, sumSlow, trailingSlow)
+			i += int32(_n4)
+			outIdx += int32(_n4)
+		}
+		if i <= endIdx && i == fastNext {
+			t0 = trailingFast
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = i - (optInFastPeriod - 1)
+			for j+3 < i {
+				t1 += (inHigh[j] + inLow[j]) / 2.0
+				t2 += (inHigh[j+1] + inLow[j+1]) / 2.0
+				t3 += (inHigh[j+2] + inLow[j+2]) / 2.0
+				t0 += (inHigh[j+3] + inLow[j+3]) / 2.0
+				j += 4
+			}
+			if j < i {
+				t1 += (inHigh[j] + inLow[j]) / 2.0
+			}
+			if j+1 < i {
+				t2 += (inHigh[j+1] + inLow[j+1]) / 2.0
+			}
+			if j+2 < i {
+				t3 += (inHigh[j+2] + inLow[j+2]) / 2.0
+			}
+			for j = optInFastPeriod & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumFast = t0 + t1 + (t2 + t3)
+			fastNext += fastInterval
+		}
+		if i <= endIdx && i == slowNext {
+			t0 = trailingSlow
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = i - (optInSlowPeriod - 1)
+			for j+3 < i {
+				t1 += (inHigh[j] + inLow[j]) / 2.0
+				t2 += (inHigh[j+1] + inLow[j+1]) / 2.0
+				t3 += (inHigh[j+2] + inLow[j+2]) / 2.0
+				t0 += (inHigh[j+3] + inLow[j+3]) / 2.0
+				j += 4
+			}
+			if j < i {
+				t1 += (inHigh[j] + inLow[j]) / 2.0
+			}
+			if j+1 < i {
+				t2 += (inHigh[j+1] + inLow[j+1]) / 2.0
+			}
+			if j+2 < i {
+				t3 += (inHigh[j+2] + inLow[j+2]) / 2.0
+			}
+			for j = optInSlowPeriod & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumSlow = t0 + t1 + (t2 + t3)
+			slowNext += slowInterval
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func aoImplRun1(_r6, _r7 []float64, optInFastPeriod, optInSlowPeriod int32, _r8, _r9, _r10, _r11, _r12 []float64, sumFast, trailingFast, sumSlow, trailingSlow float64) (float64, float64, float64, float64) {
+	var medianPrice float64
+	var tempReal float64
+	_cvt1 := float64(optInFastPeriod)
+	_cvt2 := float64(optInSlowPeriod)
+	_r7 = _r7[:len(_r6)]
+	_r8 = _r8[:len(_r6)]
+	_r9 = _r9[:len(_r6)]
+	_r10 = _r10[:len(_r6)]
+	_r11 = _r11[:len(_r6)]
+	_r12 = _r12[:len(_r6)]
+	for _k5 := range _r6 {
+		medianPrice = (_r6[_k5] + _r7[_k5]) / 2.0
+		sumFast += medianPrice - trailingFast
+		sumSlow += medianPrice - trailingSlow
+		tempReal = sumFast/_cvt1 - sumSlow/_cvt2
+		trailingFast = (_r8[_k5] + _r9[_k5]) / 2.0
+		trailingSlow = (_r10[_k5] + _r11[_k5]) / 2.0
+		_r12[_k5] = tempReal
+	}
+	return sumFast, trailingFast, sumSlow, trailingSlow
 }
 
 // AOLookback returns how many leading bars [Core.AO] consumes before its first
@@ -211,6 +325,8 @@ func (c *Core) AO(startIdx, endIdx int, inHigh, inLow []float64, optInFastPeriod
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using ao_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // AOStream is a live AO over a growing series: [AOStream.Update] takes each new
 // closed bar and returns the value [Core.AO] computes at that bar over the same
 // series. Open one with [Core.AOOpen] or [Core.AOOpenAndFill].
@@ -222,6 +338,9 @@ type AOStream struct {
 	optInSlowPeriod              int32
 	sumFast                      float64
 	sumSlow                      float64
+	fastIntervalMask             int
+	slowIntervalMask             int
+	advancedCount                int
 	ringPos_trailingFastIdx      int32
 	ringCap_trailingFastIdx      int32
 	ring_trailingFastIdx_derived []float64
@@ -229,6 +348,7 @@ type AOStream struct {
 	ringCap_trailingSlowIdx      int32
 	ring_trailingSlowIdx_derived []float64
 	cur_outReal                  float64
+	nextEvent                    int
 	outRangeBegIdx               int
 	outRangeCount                int
 }
@@ -247,6 +367,10 @@ func (sp *AOStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -255,26 +379,26 @@ func (sp *AOStream) Advance() error {
 // [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both before
 // anything changes.
 func (sp *AOStream) Update(inHigh, inLow float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inHigh, inLow)
 	}
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
+	var fast float64
+	var slow float64
 	var medianPrice float64
-	var tempReal float64
 	var ringPosL_trailingFastIdx int32
 	var ringPosL_trailingSlowIdx int32
 	var ringCapL_trailingFastIdx int32
 	var ringCapL_trailingSlowIdx int32
 	medianPrice = (inHigh + inLow) / 2.0
-	sp.sumFast += medianPrice
-	sp.sumSlow += medianPrice
-	tempReal = sp.sumFast/float64(sp.optInFastPeriod) - sp.sumSlow/float64(sp.optInSlowPeriod)
-	sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]
-	sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]
-	sp.cur_outReal = tempReal
+	fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx])
+	slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx])
+	sp.sumFast = fast
+	sp.sumSlow = slow
+	sp.cur_outReal = fast/float64(sp.optInFastPeriod) - slow/float64(sp.optInSlowPeriod)
 	ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx
 	ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx
 	sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice
@@ -300,18 +424,16 @@ func (sp *AOStream) Peek(inHigh, inLow float64) (float64, error) {
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, BadParam
 	}
+	var fast float64
+	var slow float64
 	var medianPrice float64
-	var tempReal float64
 	var cur_outReal float64
 	sumFast := sp.sumFast
 	sumSlow := sp.sumSlow
 	medianPrice = (inHigh + inLow) / 2.0
-	sumFast += medianPrice
-	sumSlow += medianPrice
-	tempReal = sumFast/float64(sp.optInFastPeriod) - sumSlow/float64(sp.optInSlowPeriod)
-	sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]
-	sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]
-	cur_outReal = tempReal
+	fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx])
+	slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx])
+	cur_outReal = fast/float64(sp.optInFastPeriod) - slow/float64(sp.optInSlowPeriod)
 	return cur_outReal, nil
 }
 
@@ -329,16 +451,160 @@ func (sp *AOStream) Clone() *AOStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *AOStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.fastIntervalMask == 0 {
+		sp.sumFast = aoRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.fastIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	if (sp.outRangeCount-sp.advancedCount)&sp.slowIntervalMask == 0 {
+		sp.sumSlow = aoRefresh2(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.slowIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *AOStream) updateEvent(inHigh, inLow float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if (inHigh-inHigh)+(inLow-inLow) != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var fast float64
+	var slow float64
+	var medianPrice float64
+	var ringPosL_trailingFastIdx int32
+	var ringPosL_trailingSlowIdx int32
+	var ringCapL_trailingFastIdx int32
+	var ringCapL_trailingSlowIdx int32
+	medianPrice = (inHigh + inLow) / 2.0
+	fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx])
+	slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx])
+	sp.sumFast = fast
+	sp.sumSlow = slow
+	sp.cur_outReal = fast/float64(sp.optInFastPeriod) - slow/float64(sp.optInSlowPeriod)
+	ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx
+	ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx
+	sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice
+	ringPosL_trailingFastIdx = ringPosL_trailingFastIdx + 1
+	if ringPosL_trailingFastIdx >= ringCapL_trailingFastIdx {
+		ringPosL_trailingFastIdx = 0
+	}
+	sp.ringPos_trailingFastIdx = ringPosL_trailingFastIdx
+	ringCapL_trailingSlowIdx = sp.ringCap_trailingSlowIdx
+	ringPosL_trailingSlowIdx = sp.ringPos_trailingSlowIdx
+	sp.ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice
+	ringPosL_trailingSlowIdx = ringPosL_trailingSlowIdx + 1
+	if ringPosL_trailingSlowIdx >= ringCapL_trailingSlowIdx {
+		ringPosL_trailingSlowIdx = 0
+	}
+	sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func aoRefresh(sp *AOStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var optInFastPeriod int32
+	var ringCap_trailingFastIdx int32
+	var ringPos_trailingFastIdx int32
+	var ring_trailingFastIdx_derived []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]
+	optInFastPeriod = sp.optInFastPeriod
+	ringCap_trailingFastIdx = sp.ringCap_trailingFastIdx
+	ringPos_trailingFastIdx = sp.ringPos_trailingFastIdx
+	ring_trailingFastIdx_derived = sp.ring_trailingFastIdx_derived
+	for j = optInFastPeriod - 1; j >= 1; j -= 1 {
+		var _T0 int32
+		if ringPos_trailingFastIdx+ringCap_trailingFastIdx-j >= ringCap_trailingFastIdx {
+			_T0 = ringPos_trailingFastIdx + ringCap_trailingFastIdx - j - ringCap_trailingFastIdx
+		} else {
+			_T0 = ringPos_trailingFastIdx + ringCap_trailingFastIdx - j
+		}
+		tempReal = t0 + ring_trailingFastIdx_derived[_T0]
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func aoRefresh2(sp *AOStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var k int32
+	var optInSlowPeriod int32
+	var ringCap_trailingSlowIdx int32
+	var ringPos_trailingSlowIdx int32
+	var ring_trailingSlowIdx_derived []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]
+	optInSlowPeriod = sp.optInSlowPeriod
+	ringCap_trailingSlowIdx = sp.ringCap_trailingSlowIdx
+	ringPos_trailingSlowIdx = sp.ringPos_trailingSlowIdx
+	ring_trailingSlowIdx_derived = sp.ring_trailingSlowIdx_derived
+	for k = optInSlowPeriod - 1; k >= 1; k -= 1 {
+		var _T1 int32
+		if ringPos_trailingSlowIdx+ringCap_trailingSlowIdx-k >= ringCap_trailingSlowIdx {
+			_T1 = ringPos_trailingSlowIdx + ringCap_trailingSlowIdx - k - ringCap_trailingSlowIdx
+		} else {
+			_T1 = ringPos_trailingSlowIdx + ringCap_trailingSlowIdx - k
+		}
+		tempReal = t0 + ring_trailingSlowIdx_derived[_T1]
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
 func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var sumFast float64
+	var fast float64
 	var sumSlow float64
+	var slow float64
 	var medianPrice float64
 	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var i int32
+	var j int32
+	var k int32
 	var outIdx int32
 	var trailingFastIdx int32
 	var trailingSlowIdx int32
 	var lookbackTotal int32
+	var fastInterval int32
+	var slowInterval int32
+	var barsUntilFast int32
+	var barsUntilSlow int32
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -371,12 +637,20 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	fastInterval = 4096
+	for fastInterval < 32*optInFastPeriod {
+		fastInterval <<= 1
+	}
+	slowInterval = 4096
+	for slowInterval < 32*optInSlowPeriod {
+		slowInterval <<= 1
+	}
 	sumFast = 0.0
 	sumSlow = 0.0
 	trailingFastIdx = startIdx - (optInFastPeriod - 1)
 	trailingSlowIdx = startIdx - (optInSlowPeriod - 1)
 	i = startIdx - lookbackTotal
-	for i < startIdx {
+	for i <= startIdx {
 		medianPrice = (inHigh[i] + inLow[i]) / 2.0
 		if i >= trailingFastIdx {
 			sumFast += medianPrice
@@ -387,23 +661,58 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 		i = i + 1
 	}
 	outIdx = 0
+	outReal[outIdx*outStride] = sumFast/float64(optInFastPeriod) - sumSlow/float64(optInSlowPeriod)
+	outIdx += 1
+	barsUntilFast = fastInterval
+	barsUntilSlow = slowInterval
 	for i <= endIdx {
+		barsUntilFast -= 1
+		if barsUntilFast <= 0 {
+			barsUntilFast = fastInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0
+			for j = i - (optInFastPeriod - 1); j < i; j += 1 {
+				tempReal = t0 + (inHigh[j]+inLow[j])/2.0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumFast = t0 + t1 + (t2 + t3)
+		}
+		barsUntilSlow -= 1
+		if barsUntilSlow <= 0 {
+			barsUntilSlow = slowInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0
+			for k = i - (optInSlowPeriod - 1); k < i; k += 1 {
+				tempReal = t0 + (inHigh[k]+inLow[k])/2.0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumSlow = t0 + t1 + (t2 + t3)
+		}
 		medianPrice = (inHigh[i] + inLow[i]) / 2.0
-		sumFast += medianPrice
-		sumSlow += medianPrice
+		fast = sumFast + (medianPrice - (inHigh[trailingFastIdx]+inLow[trailingFastIdx])/2.0)
+		slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx]+inLow[trailingSlowIdx])/2.0)
+		sumFast = fast
+		sumSlow = slow
 		i = i + 1
-		tempReal = sumFast/float64(optInFastPeriod) - sumSlow/float64(optInSlowPeriod)
-		sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0
-		sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0
 		trailingFastIdx = trailingFastIdx + 1
 		trailingSlowIdx = trailingSlowIdx + 1
-		outReal[outIdx*outStride] = tempReal
-		outIdx = outIdx + 1
+		outReal[outIdx*outStride] = fast/float64(optInFastPeriod) - slow/float64(optInSlowPeriod)
+		outIdx += 1
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingFastIdx := i - trailingFastIdx
-	if cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen {
+	if cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen || cap_trailingFastIdx < optInFastPeriod-1 {
 		return InternalError
 	}
 	capRing_trailingFastIdx_derived := make([]float64, max(cap_trailingFastIdx, 1))
@@ -411,7 +720,7 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 		capRing_trailingFastIdx_derived[fillJ-(historyLen-cap_trailingFastIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0
 	}
 	cap_trailingSlowIdx := i - trailingSlowIdx
-	if cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen {
+	if cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen || cap_trailingSlowIdx < optInSlowPeriod-1 {
 		return InternalError
 	}
 	capRing_trailingSlowIdx_derived := make([]float64, max(cap_trailingSlowIdx, 1))
@@ -422,6 +731,9 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 	sp.optInSlowPeriod = optInSlowPeriod
 	sp.sumFast = sumFast
 	sp.sumSlow = sumSlow
+	sp.fastIntervalMask = int(fastInterval - 1)
+	sp.slowIntervalMask = int(slowInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_trailingFastIdx = 0
 	sp.ringCap_trailingFastIdx = cap_trailingFastIdx
 	sp.ring_trailingFastIdx_derived = capRing_trailingFastIdx_derived
@@ -439,6 +751,7 @@ func (c *Core) aoOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFas
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -451,6 +764,7 @@ func (c *Core) aoOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

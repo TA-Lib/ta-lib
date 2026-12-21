@@ -26,13 +26,30 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 	var periodTotalMiddle float64
 	var periodTotalLower float64
 	var tempUpper float64
-	var tempMiddle float64
 	var tempLower float64
+	var trailingUpper float64
+	var trailingMiddle float64
+	var trailingLower float64
 	var tempReal float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
+	var l0 float64
+	var l1 float64
+	var l2 float64
+	var l3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var runEndIdx int32
+	var resumInterval int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -79,50 +96,130 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 		}
 		i += int32(_n0)
 	}
+	trailingUpper = 0.0
+	trailingMiddle = 0.0
+	trailingLower = 0.0
 	outIdx = 0
-	if _n5 := int(endIdx) - int(i) + 1; _n5 > 0 {
-		_r7 := inHigh[i:][:_n5]
-		_r8 := inLow[i:][:_n5]
-		_r9 := inClose[i:][:_n5]
-		_r10 := inHigh[trailingIdx:][:_n5]
-		_r11 := inLow[trailingIdx:][:_n5]
-		_r12 := inClose[trailingIdx:][:_n5]
-		_r13 := outRealUpperBand[outIdx:][:_n5]
-		_r14 := outRealMiddleBand[outIdx:][:_n5]
-		_r15 := outRealLowerBand[outIdx:][:_n5]
-		for _k6 := range _r7 {
-			tempReal = _r7[_k6] + _r8[_k6]
-			if !isZeroScaled(tempReal, math.Abs(_r7[_k6])+math.Abs(_r8[_k6])) {
-				tempReal = float64(4.0*(_r7[_k6]-_r8[_k6])) / tempReal
-				periodTotalUpper += float64(_r7[_k6] * (1.0 + tempReal))
-				periodTotalLower += float64(_r8[_k6] * (1.0 - tempReal))
-			} else {
-				periodTotalUpper += _r7[_k6]
-				periodTotalLower += _r8[_k6]
-			}
-			periodTotalMiddle += _r9[_k6]
-			tempUpper = periodTotalUpper
-			tempMiddle = periodTotalMiddle
-			tempLower = periodTotalLower
-			tempReal = _r10[_k6] + _r11[_k6]
-			if !isZeroScaled(tempReal, math.Abs(_r10[_k6])+math.Abs(_r11[_k6])) {
-				tempReal = float64(4.0*(_r10[_k6]-_r11[_k6])) / tempReal
-				periodTotalUpper -= float64(_r10[_k6] * (1.0 + tempReal))
-				periodTotalLower -= float64(_r11[_k6] * (1.0 - tempReal))
-			} else {
-				periodTotalUpper -= _r10[_k6]
-				periodTotalLower -= _r11[_k6]
-			}
-			periodTotalMiddle -= _r12[_k6]
-			_r13[_k6] = tempUpper / float64(optInTimePeriod)
-			_r14[_k6] = tempMiddle / float64(optInTimePeriod)
-			_r15[_k6] = tempLower / float64(optInTimePeriod)
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
+	runEndIdx = startIdx + resumInterval - 1
+	for i <= endIdx {
+		if runEndIdx > endIdx {
+			runEndIdx = endIdx
 		}
-		outIdx += int32(_n5)
+		if _n5 := int(runEndIdx) - int(i) + 1; _n5 > 0 {
+			_r7 := inHigh[i:][:_n5]
+			_r8 := inLow[i:][:_n5]
+			_r9 := inClose[i:][:_n5]
+			_r10 := inHigh[trailingIdx:][:_n5]
+			_r11 := inLow[trailingIdx:][:_n5]
+			_r12 := inClose[trailingIdx:][:_n5]
+			_r13 := outRealUpperBand[outIdx:][:_n5]
+			_r14 := outRealMiddleBand[outIdx:][:_n5]
+			_r15 := outRealLowerBand[outIdx:][:_n5]
+			periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower = accbandsImplRun1(_r7, _r8, tempUpper, tempLower, _r9, _r10, _r11, _r12, _r13, optInTimePeriod, _r14, _r15, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower)
+			i += int32(_n5)
+			outIdx += int32(_n5)
+			trailingIdx += int32(_n5)
+		}
+		if i <= endIdx {
+			u0 = 0.0
+			u1 = 0.0
+			u2 = 0.0
+			u3 = trailingUpper
+			m0 = 0.0
+			m1 = 0.0
+			m2 = 0.0
+			m3 = trailingMiddle
+			l0 = 0.0
+			l1 = 0.0
+			l2 = 0.0
+			l3 = trailingLower
+			j = i - lookbackTotal
+			if _n16 := int(i) - int(j); _n16 > 0 {
+				_r18 := inHigh[j:][:_n16]
+				_r19 := inLow[j:][:_n16]
+				_r20 := inClose[j:][:_n16]
+				for _k17 := range _r18 {
+					tempReal = _r18[_k17] + _r19[_k17]
+					if !isZeroScaled(tempReal, math.Abs(_r18[_k17])+math.Abs(_r19[_k17])) {
+						tempReal = float64(4.0*(_r18[_k17]-_r19[_k17])) / tempReal
+						tempUpper = float64(_r18[_k17] * (1.0 + tempReal))
+						tempLower = float64(_r19[_k17] * (1.0 - tempReal))
+					} else {
+						tempUpper = _r18[_k17]
+						tempLower = _r19[_k17]
+					}
+					tempReal = u0 + tempUpper
+					u0 = u1
+					u1 = u2
+					u2 = u3
+					u3 = tempReal
+					tempReal = m0 + _r20[_k17]
+					m0 = m1
+					m1 = m2
+					m2 = m3
+					m3 = tempReal
+					tempReal = l0 + tempLower
+					l0 = l1
+					l1 = l2
+					l2 = l3
+					l3 = tempReal
+				}
+			}
+			periodTotalUpper = u0 + u1 + (u2 + u3)
+			periodTotalMiddle = m0 + m1 + (m2 + m3)
+			periodTotalLower = l0 + l1 + (l2 + l3)
+			runEndIdx = i + resumInterval - 1
+		}
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
 	return Success
+}
+
+//go:noinline
+func accbandsImplRun1(_r7, _r8 []float64, tempUpper, tempLower float64, _r9, _r10, _r11, _r12, _r13 []float64, optInTimePeriod int32, _r14, _r15 []float64, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower float64) (float64, float64, float64, float64, float64, float64) {
+	var tempReal float64
+	_cvt1 := float64(optInTimePeriod)
+	_r8 = _r8[:len(_r7)]
+	_r9 = _r9[:len(_r7)]
+	_r10 = _r10[:len(_r7)]
+	_r11 = _r11[:len(_r7)]
+	_r12 = _r12[:len(_r7)]
+	_r13 = _r13[:len(_r7)]
+	_r14 = _r14[:len(_r7)]
+	_r15 = _r15[:len(_r7)]
+	for _k6 := range _r7 {
+		tempReal = _r7[_k6] + _r8[_k6]
+		if !isZeroScaled(tempReal, math.Abs(_r7[_k6])+math.Abs(_r8[_k6])) {
+			tempReal = float64(4.0*(_r7[_k6]-_r8[_k6])) / tempReal
+			tempUpper = float64(_r7[_k6] * (1.0 + tempReal))
+			tempLower = float64(_r8[_k6] * (1.0 - tempReal))
+		} else {
+			tempUpper = _r7[_k6]
+			tempLower = _r8[_k6]
+		}
+		periodTotalUpper += tempUpper - trailingUpper
+		periodTotalMiddle += _r9[_k6] - trailingMiddle
+		periodTotalLower += tempLower - trailingLower
+		tempReal = _r10[_k6] + _r11[_k6]
+		if !isZeroScaled(tempReal, math.Abs(_r10[_k6])+math.Abs(_r11[_k6])) {
+			tempReal = float64(4.0*(_r10[_k6]-_r11[_k6])) / tempReal
+			trailingUpper = float64(_r10[_k6] * (1.0 + tempReal))
+			trailingLower = float64(_r11[_k6] * (1.0 - tempReal))
+		} else {
+			trailingUpper = _r10[_k6]
+			trailingLower = _r11[_k6]
+		}
+		trailingMiddle = _r12[_k6]
+		_r13[_k6] = periodTotalUpper / _cvt1
+		_r14[_k6] = periodTotalMiddle / _cvt1
+		_r15[_k6] = periodTotalLower / _cvt1
+	}
+	return periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower
 }
 
 // ACCBANDSLookback returns how many leading bars [Core.ACCBANDS] consumes
@@ -239,6 +336,8 @@ func (c *Core) ACCBANDS(startIdx, endIdx int, inHigh, inLow, inClose []float64, 
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using accbands_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // ACCBANDSStream is a live ACCBANDS over a growing series:
 // [ACCBANDSStream.Update] takes each new closed bar and returns the values
 // [Core.ACCBANDS] computes at that bar over the same series. Open one with
@@ -251,6 +350,12 @@ type ACCBANDSStream struct {
 	periodTotalUpper         float64
 	periodTotalMiddle        float64
 	periodTotalLower         float64
+	trailingUpper            float64
+	trailingMiddle           float64
+	trailingLower            float64
+	lookbackTotal            int32
+	resumIntervalMask        int
+	advancedCount            int
 	ringPos_trailingIdx      int32
 	ringCap_trailingIdx      int32
 	ring_trailingIdx_inHigh  []float64
@@ -259,6 +364,7 @@ type ACCBANDSStream struct {
 	cur_outRealUpperBand     float64
 	cur_outRealMiddleBand    float64
 	cur_outRealLowerBand     float64
+	nextEvent                int
 	outRangeBegIdx           int
 	outRangeCount            int
 }
@@ -278,6 +384,10 @@ func (sp *ACCBANDSStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -286,45 +396,49 @@ func (sp *ACCBANDSStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *ACCBANDSStream) Update(inHigh, inLow, inClose float64) (float64, float64, float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, 0, 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inHigh, inLow, inClose)
 	}
 	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
 		return 0, 0, 0, BadParam
 	}
 	sp.outRangeCount++
 	var tempUpper float64
-	var tempMiddle float64
 	var tempLower float64
 	var tempReal float64
+	var sumUpper float64
+	var sumMiddle float64
+	var sumLower float64
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
 	tempReal = inHigh + inLow
 	if !isZeroScaled(tempReal, math.Abs(inHigh)+math.Abs(inLow)) {
 		tempReal = float64(4.0*(inHigh-inLow)) / tempReal
-		sp.periodTotalUpper += float64(inHigh * (1.0 + tempReal))
-		sp.periodTotalLower += float64(inLow * (1.0 - tempReal))
+		tempUpper = float64(inHigh * (1.0 + tempReal))
+		tempLower = float64(inLow * (1.0 - tempReal))
 	} else {
-		sp.periodTotalUpper += inHigh
-		sp.periodTotalLower += inLow
+		tempUpper = inHigh
+		tempLower = inLow
 	}
-	sp.periodTotalMiddle += inClose
-	tempUpper = sp.periodTotalUpper
-	tempMiddle = sp.periodTotalMiddle
-	tempLower = sp.periodTotalLower
+	sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper)
+	sumMiddle = sp.periodTotalMiddle + (inClose - sp.trailingMiddle)
+	sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower)
+	sp.periodTotalUpper = sumUpper
+	sp.periodTotalMiddle = sumMiddle
+	sp.periodTotalLower = sumLower
 	tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
 	if !isZeroScaled(tempReal, math.Abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx])+math.Abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) {
 		tempReal = float64(4.0*(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]-sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) / tempReal
-		sp.periodTotalUpper -= float64(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1.0 + tempReal))
-		sp.periodTotalLower -= float64(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1.0 - tempReal))
+		sp.trailingUpper = float64(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1.0 + tempReal))
+		sp.trailingLower = float64(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1.0 - tempReal))
 	} else {
-		sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]
-		sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
+		sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]
+		sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
 	}
-	sp.periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]
-	sp.cur_outRealUpperBand = tempUpper / float64(sp.optInTimePeriod)
-	sp.cur_outRealMiddleBand = tempMiddle / float64(sp.optInTimePeriod)
-	sp.cur_outRealLowerBand = tempLower / float64(sp.optInTimePeriod)
+	sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]
+	sp.cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
+	sp.cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
+	sp.cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh
@@ -346,41 +460,39 @@ func (sp *ACCBANDSStream) Peek(inHigh, inLow, inClose float64) (float64, float64
 		return 0, 0, 0, BadParam
 	}
 	var tempUpper float64
-	var tempMiddle float64
 	var tempLower float64
 	var tempReal float64
+	var sumUpper float64
+	var sumMiddle float64
+	var sumLower float64
 	var cur_outRealLowerBand float64
 	var cur_outRealMiddleBand float64
 	var cur_outRealUpperBand float64
 	periodTotalLower := sp.periodTotalLower
 	periodTotalMiddle := sp.periodTotalMiddle
 	periodTotalUpper := sp.periodTotalUpper
+	trailingLower := sp.trailingLower
+	trailingMiddle := sp.trailingMiddle
+	trailingUpper := sp.trailingUpper
 	tempReal = inHigh + inLow
 	if !isZeroScaled(tempReal, math.Abs(inHigh)+math.Abs(inLow)) {
 		tempReal = float64(4.0*(inHigh-inLow)) / tempReal
-		periodTotalUpper += float64(inHigh * (1.0 + tempReal))
-		periodTotalLower += float64(inLow * (1.0 - tempReal))
+		tempUpper = float64(inHigh * (1.0 + tempReal))
+		tempLower = float64(inLow * (1.0 - tempReal))
 	} else {
-		periodTotalUpper += inHigh
-		periodTotalLower += inLow
+		tempUpper = inHigh
+		tempLower = inLow
 	}
-	periodTotalMiddle += inClose
-	tempUpper = periodTotalUpper
-	tempMiddle = periodTotalMiddle
-	tempLower = periodTotalLower
+	sumUpper = periodTotalUpper + (tempUpper - trailingUpper)
+	sumMiddle = periodTotalMiddle + (inClose - trailingMiddle)
+	sumLower = periodTotalLower + (tempLower - trailingLower)
 	tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
 	if !isZeroScaled(tempReal, math.Abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx])+math.Abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) {
-		tempReal = float64(4.0*(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]-sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) / tempReal
-		periodTotalUpper -= float64(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1.0 + tempReal))
-		periodTotalLower -= float64(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1.0 - tempReal))
 	} else {
-		periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]
-		periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
 	}
-	periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]
-	cur_outRealUpperBand = tempUpper / float64(sp.optInTimePeriod)
-	cur_outRealMiddleBand = tempMiddle / float64(sp.optInTimePeriod)
-	cur_outRealLowerBand = tempLower / float64(sp.optInTimePeriod)
+	cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
+	cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
+	cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
 	return cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand, nil
 }
 
@@ -400,18 +512,522 @@ func (sp *ACCBANDSStream) Clone() *ACCBANDSStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *ACCBANDSStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.periodTotalUpper = accbandsRefresh(sp)
+		sp.periodTotalMiddle = accbandsRefresh2(sp)
+		sp.periodTotalLower = accbandsRefresh3(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *ACCBANDSStream) updateEvent(inHigh, inLow, inClose float64) (float64, float64, float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, 0, 0, OutOfRangeEndIndex
+	}
+	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
+		return 0, 0, 0, BadParam
+	}
+	sp.outRangeCount++
+	var tempUpper float64
+	var tempLower float64
+	var tempReal float64
+	var sumUpper float64
+	var sumMiddle float64
+	var sumLower float64
+	var ringPosL_trailingIdx int32
+	var ringCapL_trailingIdx int32
+	tempReal = inHigh + inLow
+	if !isZeroScaled(tempReal, math.Abs(inHigh)+math.Abs(inLow)) {
+		tempReal = float64(4.0*(inHigh-inLow)) / tempReal
+		tempUpper = float64(inHigh * (1.0 + tempReal))
+		tempLower = float64(inLow * (1.0 - tempReal))
+	} else {
+		tempUpper = inHigh
+		tempLower = inLow
+	}
+	sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper)
+	sumMiddle = sp.periodTotalMiddle + (inClose - sp.trailingMiddle)
+	sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower)
+	sp.periodTotalUpper = sumUpper
+	sp.periodTotalMiddle = sumMiddle
+	sp.periodTotalLower = sumLower
+	tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
+	if !isZeroScaled(tempReal, math.Abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx])+math.Abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) {
+		tempReal = float64(4.0*(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]-sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) / tempReal
+		sp.trailingUpper = float64(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1.0 + tempReal))
+		sp.trailingLower = float64(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1.0 - tempReal))
+	} else {
+		sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]
+		sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
+	}
+	sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]
+	sp.cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
+	sp.cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
+	sp.cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
+	ringPosL_trailingIdx = sp.ringPos_trailingIdx
+	sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh
+	sp.ring_trailingIdx_inLow[ringPosL_trailingIdx] = inLow
+	sp.ring_trailingIdx_inClose[ringPosL_trailingIdx] = inClose
+	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+		ringPosL_trailingIdx = 0
+	}
+	sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	sp.runEvents()
+	return sp.cur_outRealUpperBand, sp.cur_outRealMiddleBand, sp.cur_outRealLowerBand, nil
+}
+
+//go:noinline
+func accbandsRefresh(sp *ACCBANDSStream) float64 {
+	var tempUpper float64
+	var tempLower float64
+	var tempReal float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
+	var l0 float64
+	var l1 float64
+	var l2 float64
+	var l3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inClose []float64
+	var ring_trailingIdx_inHigh []float64
+	var ring_trailingIdx_inLow []float64
+	u0 = 0.0
+	u1 = 0.0
+	u2 = 0.0
+	u3 = sp.trailingUpper
+	m0 = 0.0
+	m1 = 0.0
+	m2 = 0.0
+	m3 = sp.trailingMiddle
+	l0 = 0.0
+	l1 = 0.0
+	l2 = 0.0
+	l3 = sp.trailingLower
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inClose = sp.ring_trailingIdx_inClose
+	ring_trailingIdx_inHigh = sp.ring_trailingIdx_inHigh
+	ring_trailingIdx_inLow = sp.ring_trailingIdx_inLow
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T0 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T1 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T1 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T1 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = ring_trailingIdx_inHigh[_T0] + ring_trailingIdx_inLow[_T1]
+		var _T2 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T3 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T3 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T3 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		if !isZeroScaled(tempReal, math.Abs(ring_trailingIdx_inHigh[_T2])+math.Abs(ring_trailingIdx_inLow[_T3])) {
+			var _T4 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T4 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T4 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			var _T5 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T5 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T5 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempReal = float64(4.0*(ring_trailingIdx_inHigh[_T4]-ring_trailingIdx_inLow[_T5])) / tempReal
+			var _T6 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T6 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T6 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = float64(ring_trailingIdx_inHigh[_T6] * (1.0 + tempReal))
+			var _T7 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T7 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T7 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = float64(ring_trailingIdx_inLow[_T7] * (1.0 - tempReal))
+		} else {
+			var _T8 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T8 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T8 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = ring_trailingIdx_inHigh[_T8]
+			var _T9 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T9 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T9 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = ring_trailingIdx_inLow[_T9]
+		}
+		tempReal = u0 + tempUpper
+		u0 = u1
+		u1 = u2
+		u2 = u3
+		u3 = tempReal
+		var _T10 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T10 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T10 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = m0 + ring_trailingIdx_inClose[_T10]
+		m0 = m1
+		m1 = m2
+		m2 = m3
+		m3 = tempReal
+		tempReal = l0 + tempLower
+		l0 = l1
+		l1 = l2
+		l2 = l3
+		l3 = tempReal
+	}
+	return u0 + u1 + (u2 + u3)
+}
+
+//go:noinline
+func accbandsRefresh2(sp *ACCBANDSStream) float64 {
+	var tempUpper float64
+	var tempLower float64
+	var tempReal float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
+	var l0 float64
+	var l1 float64
+	var l2 float64
+	var l3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inClose []float64
+	var ring_trailingIdx_inHigh []float64
+	var ring_trailingIdx_inLow []float64
+	u0 = 0.0
+	u1 = 0.0
+	u2 = 0.0
+	u3 = sp.trailingUpper
+	m0 = 0.0
+	m1 = 0.0
+	m2 = 0.0
+	m3 = sp.trailingMiddle
+	l0 = 0.0
+	l1 = 0.0
+	l2 = 0.0
+	l3 = sp.trailingLower
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inClose = sp.ring_trailingIdx_inClose
+	ring_trailingIdx_inHigh = sp.ring_trailingIdx_inHigh
+	ring_trailingIdx_inLow = sp.ring_trailingIdx_inLow
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T11 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T11 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T11 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T12 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T12 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T12 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = ring_trailingIdx_inHigh[_T11] + ring_trailingIdx_inLow[_T12]
+		var _T13 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T13 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T13 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T14 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T14 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T14 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		if !isZeroScaled(tempReal, math.Abs(ring_trailingIdx_inHigh[_T13])+math.Abs(ring_trailingIdx_inLow[_T14])) {
+			var _T15 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T15 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T15 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			var _T16 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T16 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T16 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempReal = float64(4.0*(ring_trailingIdx_inHigh[_T15]-ring_trailingIdx_inLow[_T16])) / tempReal
+			var _T17 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T17 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T17 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = float64(ring_trailingIdx_inHigh[_T17] * (1.0 + tempReal))
+			var _T18 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T18 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T18 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = float64(ring_trailingIdx_inLow[_T18] * (1.0 - tempReal))
+		} else {
+			var _T19 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T19 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T19 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = ring_trailingIdx_inHigh[_T19]
+			var _T20 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T20 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T20 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = ring_trailingIdx_inLow[_T20]
+		}
+		tempReal = u0 + tempUpper
+		u0 = u1
+		u1 = u2
+		u2 = u3
+		u3 = tempReal
+		var _T21 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T21 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T21 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = m0 + ring_trailingIdx_inClose[_T21]
+		m0 = m1
+		m1 = m2
+		m2 = m3
+		m3 = tempReal
+		tempReal = l0 + tempLower
+		l0 = l1
+		l1 = l2
+		l2 = l3
+		l3 = tempReal
+	}
+	return m0 + m1 + (m2 + m3)
+}
+
+//go:noinline
+func accbandsRefresh3(sp *ACCBANDSStream) float64 {
+	var tempUpper float64
+	var tempLower float64
+	var tempReal float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
+	var l0 float64
+	var l1 float64
+	var l2 float64
+	var l3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inClose []float64
+	var ring_trailingIdx_inHigh []float64
+	var ring_trailingIdx_inLow []float64
+	u0 = 0.0
+	u1 = 0.0
+	u2 = 0.0
+	u3 = sp.trailingUpper
+	m0 = 0.0
+	m1 = 0.0
+	m2 = 0.0
+	m3 = sp.trailingMiddle
+	l0 = 0.0
+	l1 = 0.0
+	l2 = 0.0
+	l3 = sp.trailingLower
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inClose = sp.ring_trailingIdx_inClose
+	ring_trailingIdx_inHigh = sp.ring_trailingIdx_inHigh
+	ring_trailingIdx_inLow = sp.ring_trailingIdx_inLow
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T22 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T22 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T22 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T23 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T23 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T23 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = ring_trailingIdx_inHigh[_T22] + ring_trailingIdx_inLow[_T23]
+		var _T24 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T24 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T24 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T25 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T25 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T25 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		if !isZeroScaled(tempReal, math.Abs(ring_trailingIdx_inHigh[_T24])+math.Abs(ring_trailingIdx_inLow[_T25])) {
+			var _T26 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T26 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T26 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			var _T27 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T27 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T27 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempReal = float64(4.0*(ring_trailingIdx_inHigh[_T26]-ring_trailingIdx_inLow[_T27])) / tempReal
+			var _T28 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T28 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T28 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = float64(ring_trailingIdx_inHigh[_T28] * (1.0 + tempReal))
+			var _T29 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T29 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T29 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = float64(ring_trailingIdx_inLow[_T29] * (1.0 - tempReal))
+		} else {
+			var _T30 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T30 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T30 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempUpper = ring_trailingIdx_inHigh[_T30]
+			var _T31 int32
+			if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+				_T31 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+			} else {
+				_T31 = ringPos_trailingIdx + ringCap_trailingIdx - j
+			}
+			tempLower = ring_trailingIdx_inLow[_T31]
+		}
+		tempReal = u0 + tempUpper
+		u0 = u1
+		u1 = u2
+		u2 = u3
+		u3 = tempReal
+		var _T32 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T32 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T32 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = m0 + ring_trailingIdx_inClose[_T32]
+		m0 = m1
+		m1 = m2
+		m2 = m3
+		m3 = tempReal
+		tempReal = l0 + tempLower
+		l0 = l1
+		l1 = l2
+		l2 = l3
+		l3 = tempReal
+	}
+	return l0 + l1 + (l2 + l3)
+}
+
 func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64, outStride int32) RetCode {
 	var periodTotalUpper float64
 	var periodTotalMiddle float64
 	var periodTotalLower float64
 	var tempUpper float64
-	var tempMiddle float64
 	var tempLower float64
+	var trailingUpper float64
+	var trailingMiddle float64
+	var trailingLower float64
 	var tempReal float64
+	var sumUpper float64
+	var sumMiddle float64
+	var sumLower float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
+	var l0 float64
+	var l1 float64
+	var l2 float64
+	var l3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var resumInterval int32
+	var barsUntilResum int32
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -444,7 +1060,7 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 	periodTotalLower = 0.0
 	trailingIdx = startIdx - lookbackTotal
 	i = trailingIdx
-	for i < startIdx {
+	for i <= startIdx {
 		tempReal = inHigh[i] + inLow[i]
 		if !isZeroScaled(tempReal, math.Abs(inHigh[i])+math.Abs(inLow[i])) {
 			tempReal = float64(4.0*(inHigh[i]-inLow[i])) / tempReal
@@ -458,41 +1074,108 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 		i = i + 1
 	}
 	outIdx = 0
+	outRealUpperBand[outIdx*outStride] = periodTotalUpper / float64(optInTimePeriod)
+	outRealMiddleBand[outIdx*outStride] = periodTotalMiddle / float64(optInTimePeriod)
+	outRealLowerBand[outIdx*outStride] = periodTotalLower / float64(optInTimePeriod)
+	outIdx += 1
+	tempReal = inHigh[trailingIdx] + inLow[trailingIdx]
+	if !isZeroScaled(tempReal, math.Abs(inHigh[trailingIdx])+math.Abs(inLow[trailingIdx])) {
+		tempReal = float64(4.0*(inHigh[trailingIdx]-inLow[trailingIdx])) / tempReal
+		trailingUpper = float64(inHigh[trailingIdx] * (1.0 + tempReal))
+		trailingLower = float64(inLow[trailingIdx] * (1.0 - tempReal))
+	} else {
+		trailingUpper = inHigh[trailingIdx]
+		trailingLower = inLow[trailingIdx]
+	}
+	trailingMiddle = inClose[trailingIdx]
+	trailingIdx = trailingIdx + 1
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
+	barsUntilResum = resumInterval
 	for i <= endIdx {
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			u0 = 0.0
+			u1 = 0.0
+			u2 = 0.0
+			u3 = trailingUpper
+			m0 = 0.0
+			m1 = 0.0
+			m2 = 0.0
+			m3 = trailingMiddle
+			l0 = 0.0
+			l1 = 0.0
+			l2 = 0.0
+			l3 = trailingLower
+			for j = i - lookbackTotal; j < i; j += 1 {
+				tempReal = inHigh[j] + inLow[j]
+				if !isZeroScaled(tempReal, math.Abs(inHigh[j])+math.Abs(inLow[j])) {
+					tempReal = float64(4.0*(inHigh[j]-inLow[j])) / tempReal
+					tempUpper = float64(inHigh[j] * (1.0 + tempReal))
+					tempLower = float64(inLow[j] * (1.0 - tempReal))
+				} else {
+					tempUpper = inHigh[j]
+					tempLower = inLow[j]
+				}
+				tempReal = u0 + tempUpper
+				u0 = u1
+				u1 = u2
+				u2 = u3
+				u3 = tempReal
+				tempReal = m0 + inClose[j]
+				m0 = m1
+				m1 = m2
+				m2 = m3
+				m3 = tempReal
+				tempReal = l0 + tempLower
+				l0 = l1
+				l1 = l2
+				l2 = l3
+				l3 = tempReal
+			}
+			periodTotalUpper = u0 + u1 + (u2 + u3)
+			periodTotalMiddle = m0 + m1 + (m2 + m3)
+			periodTotalLower = l0 + l1 + (l2 + l3)
+		}
 		tempReal = inHigh[i] + inLow[i]
 		if !isZeroScaled(tempReal, math.Abs(inHigh[i])+math.Abs(inLow[i])) {
 			tempReal = float64(4.0*(inHigh[i]-inLow[i])) / tempReal
-			periodTotalUpper += float64(inHigh[i] * (1.0 + tempReal))
-			periodTotalLower += float64(inLow[i] * (1.0 - tempReal))
+			tempUpper = float64(inHigh[i] * (1.0 + tempReal))
+			tempLower = float64(inLow[i] * (1.0 - tempReal))
 		} else {
-			periodTotalUpper += inHigh[i]
-			periodTotalLower += inLow[i]
+			tempUpper = inHigh[i]
+			tempLower = inLow[i]
 		}
-		periodTotalMiddle += inClose[i]
+		sumUpper = periodTotalUpper + (tempUpper - trailingUpper)
+		sumMiddle = periodTotalMiddle + (inClose[i] - trailingMiddle)
+		sumLower = periodTotalLower + (tempLower - trailingLower)
+		periodTotalUpper = sumUpper
+		periodTotalMiddle = sumMiddle
+		periodTotalLower = sumLower
 		i = i + 1
-		tempUpper = periodTotalUpper
-		tempMiddle = periodTotalMiddle
-		tempLower = periodTotalLower
 		tempReal = inHigh[trailingIdx] + inLow[trailingIdx]
 		if !isZeroScaled(tempReal, math.Abs(inHigh[trailingIdx])+math.Abs(inLow[trailingIdx])) {
 			tempReal = float64(4.0*(inHigh[trailingIdx]-inLow[trailingIdx])) / tempReal
-			periodTotalUpper -= float64(inHigh[trailingIdx] * (1.0 + tempReal))
-			periodTotalLower -= float64(inLow[trailingIdx] * (1.0 - tempReal))
+			trailingUpper = float64(inHigh[trailingIdx] * (1.0 + tempReal))
+			trailingLower = float64(inLow[trailingIdx] * (1.0 - tempReal))
 		} else {
-			periodTotalUpper -= inHigh[trailingIdx]
-			periodTotalLower -= inLow[trailingIdx]
+			trailingUpper = inHigh[trailingIdx]
+			trailingLower = inLow[trailingIdx]
 		}
-		periodTotalMiddle -= inClose[trailingIdx]
+		trailingMiddle = inClose[trailingIdx]
 		trailingIdx = trailingIdx + 1
-		outRealUpperBand[outIdx*outStride] = tempUpper / float64(optInTimePeriod)
-		outRealMiddleBand[outIdx*outStride] = tempMiddle / float64(optInTimePeriod)
-		outRealLowerBand[outIdx*outStride] = tempLower / float64(optInTimePeriod)
+		outRealUpperBand[outIdx*outStride] = sumUpper / float64(optInTimePeriod)
+		outRealMiddleBand[outIdx*outStride] = sumMiddle / float64(optInTimePeriod)
+		outRealLowerBand[outIdx*outStride] = sumLower / float64(optInTimePeriod)
 		outIdx = outIdx + 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal {
 		return InternalError
 	}
 	capRing_trailingIdx_inHigh := make([]float64, max(cap_trailingIdx, 1))
@@ -505,6 +1188,12 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 	sp.periodTotalUpper = periodTotalUpper
 	sp.periodTotalMiddle = periodTotalMiddle
 	sp.periodTotalLower = periodTotalLower
+	sp.trailingUpper = trailingUpper
+	sp.trailingMiddle = trailingMiddle
+	sp.trailingLower = trailingLower
+	sp.lookbackTotal = lookbackTotal
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inHigh = capRing_trailingIdx_inHigh
@@ -523,6 +1212,7 @@ func (c *Core) accbandsOpenAndFillInternal(inHigh, inLow, inClose []float64, sta
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -537,6 +1227,7 @@ func (c *Core) accbandsOpenInternal(inHigh, inLow, inClose []float64, startIdx, 
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

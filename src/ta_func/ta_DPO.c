@@ -26,6 +26,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#363).
  *  100126 MF,CC  Display shift (#489).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 TA_LIB_API int TA_DPO_Lookback( int optInTimePeriod )
@@ -67,13 +69,22 @@ TA_LIB_API TA_RetCode TA_DPO( int    startIdx,
                               double        outReal[] )
 {
    double periodTotal;
-   double tempReal;
+   double trailingValue;
    double dispVal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int i;
+   int j;
    int outIdx;
    int trailingIdx;
    int dispIdx;
    int lookbackTotal;
+   int smaLookback;
+   int runEndIdx;
+   int resumInterval;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -91,12 +102,11 @@ TA_LIB_API TA_RetCode TA_DPO( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* The running sum is accumulated, snapshot and divided in exactly the order
-    * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-    * to a TA_SMA anchored at the same startIdx. That equality is what makes
-    * the composite differential in test_dpo.c a memcmp instead of a tolerance
-    * argument, and it is lost by dividing once into a reciprocal or by
-    * reordering the add/snapshot/subtract.
+   /* The running sum, its re-sum and the divide follow
+    * ta_codegen/input/sma/sma.c, so every output is bit-for-bit a TA_SMA
+    * anchored at the same startIdx: the composite differential in test_dpo.c
+    * is a memcmp. The leaving value starts at 0.0, so the first step is the
+    * exact add that ends sma.c's seed.
     */
    lookbackTotal = TA_DPO_Lookback(optInTimePeriod);
    if( startIdx < lookbackTotal )
@@ -110,8 +120,14 @@ TA_LIB_API TA_RetCode TA_DPO( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   smaLookback = optInTimePeriod - 1;
+   resumInterval = 4096;
+   while( resumInterval < 32 * optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
    periodTotal = 0.0;
-   trailingIdx = startIdx - (optInTimePeriod - 1);
+   trailingIdx = startIdx - smaLookback;
    dispIdx = startIdx - (optInTimePeriod / 2 + 1);
    i = trailingIdx;
    while( i < startIdx )
@@ -119,24 +135,72 @@ TA_LIB_API TA_RetCode TA_DPO( int    startIdx,
       periodTotal += inReal[i];
       i = i + 1;
    }
+   trailingValue = 0.0;
    outIdx = 0;
+   runEndIdx = startIdx + resumInterval - 1;
    while( i <= endIdx )
    {
-      periodTotal += inReal[i];
-      i = i + 1;
-      tempReal = periodTotal;
-      periodTotal -= inReal[trailingIdx];
-      trailingIdx = trailingIdx + 1;
-      /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-       * displaced one whenever startIdx equals the displacement, the trailing
-       * one whenever startIdx sits at the lookback -- so a store hoisted above
-       * them would read back what it had just overwritten when the caller
-       * aliases outReal over inReal.
-       */
-      dispVal = inReal[dispIdx];
-      dispIdx = dispIdx + 1;
-      outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-      outIdx = outIdx + 1;
+      if( runEndIdx > endIdx )
+      {
+         runEndIdx = endIdx;
+      }
+      trailingIdx = i - smaLookback;
+      while( i <= runEndIdx )
+      {
+         periodTotal += inReal[i] - trailingValue;
+         i = i + 1;
+         trailingValue = inReal[trailingIdx];
+         trailingIdx = trailingIdx + 1;
+         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+          * displaced one whenever startIdx equals the displacement, the trailing
+          * one whenever startIdx sits at the lookback -- so a store hoisted above
+          * them would read back what it had just overwritten when the caller
+          * aliases outReal over inReal.
+          */
+         dispVal = inReal[dispIdx];
+         dispIdx = dispIdx + 1;
+         outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+         outIdx = outIdx + 1;
+      }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if( i <= endIdx )
+      {
+         t0 = trailingValue;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - smaLookback;
+         while( j + 3 < i )
+         {
+            t1 += inReal[j];
+            t2 += inReal[j + 1];
+            t3 += inReal[j + 2];
+            t0 += inReal[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            t1 += inReal[j];
+         }
+         if( j + 1 < i )
+         {
+            t2 += inReal[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            t3 += inReal[j + 2];
+         }
+         for( j = optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         periodTotal = t0 + t1 + (t2 + t3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -152,13 +216,22 @@ TA_RetCode TA_S_DPO( int    startIdx,
                      double        outReal[] )
 {
    double periodTotal;
-   double tempReal;
+   double trailingValue;
    double dispVal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int i;
+   int j;
    int outIdx;
    int trailingIdx;
    int dispIdx;
    int lookbackTotal;
+   int smaLookback;
+   int runEndIdx;
+   int resumInterval;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -187,8 +260,14 @@ TA_RetCode TA_S_DPO( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   smaLookback = optInTimePeriod - 1;
+   resumInterval = 4096;
+   while( resumInterval < 32 * optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
    periodTotal = 0.0;
-   trailingIdx = startIdx - (optInTimePeriod - 1);
+   trailingIdx = startIdx - smaLookback;
    dispIdx = startIdx - (optInTimePeriod / 2 + 1);
    i = trailingIdx;
    while( i < startIdx )
@@ -196,18 +275,65 @@ TA_RetCode TA_S_DPO( int    startIdx,
       periodTotal += (double)inReal[i];
       i = i + 1;
    }
+   trailingValue = 0.0;
    outIdx = 0;
+   runEndIdx = startIdx + resumInterval - 1;
    while( i <= endIdx )
    {
-      periodTotal += (double)inReal[i];
-      i = i + 1;
-      tempReal = periodTotal;
-      periodTotal -= (double)inReal[trailingIdx];
-      trailingIdx = trailingIdx + 1;
-      dispVal = (double)inReal[dispIdx];
-      dispIdx = dispIdx + 1;
-      outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-      outIdx = outIdx + 1;
+      if( runEndIdx > endIdx )
+      {
+         runEndIdx = endIdx;
+      }
+      trailingIdx = i - smaLookback;
+      while( i <= runEndIdx )
+      {
+         periodTotal += (double)inReal[i] - trailingValue;
+         i = i + 1;
+         trailingValue = (double)inReal[trailingIdx];
+         trailingIdx = trailingIdx + 1;
+         dispVal = (double)inReal[dispIdx];
+         dispIdx = dispIdx + 1;
+         outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+         outIdx = outIdx + 1;
+      }
+      if( i <= endIdx )
+      {
+         t0 = trailingValue;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - smaLookback;
+         while( j + 3 < i )
+         {
+            t1 += (double)inReal[j];
+            t2 += (double)inReal[j + 1];
+            t3 += (double)inReal[j + 2];
+            t0 += (double)inReal[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            t1 += (double)inReal[j];
+         }
+         if( j + 1 < i )
+         {
+            t2 += (double)inReal[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            t3 += (double)inReal[j + 2];
+         }
+         for( j = optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         periodTotal = t0 + t1 + (t2 + t3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -215,6 +341,8 @@ TA_RetCode TA_S_DPO( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_DPO_Stream {
    /* The bars this handle has an output for (see TA_DPO_OutRange). */
@@ -224,12 +352,18 @@ struct TA_DPO_Stream {
    double cur_outReal;
    int optInTimePeriod;
    double periodTotal;
+   int smaLookback;
+   int resumIntervalMask;
+   int advancedCount;
    int ringPos_dispIdx;
    int ringCap_dispIdx;
    double *ring_dispIdx_inReal;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;
+   /* The first outRangeCount Update cannot take its fast path at: the step
+      to it lands on a re-sum, or it is the ceiling. */
+   int nextEvent;
 };
 
 /* Private function, not in public API. */
@@ -242,26 +376,56 @@ static void TA_DPO_ReleaseImpl( struct TA_DPO_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_DPO_StepImpl( struct TA_DPO_Stream *sp, double inReal, double *outReal )
+static TA_COLD double TA_DPO_Refresh( const struct TA_DPO_Stream *sp )
 {
    double tempReal;
-   double dispVal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+
+   t0 = 0.0;
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
+   for( j = sp->smaLookback; j >= 1; j -= 1 )
+   {
+      tempReal = t0 + sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+   }
+   return t0 + t1 + (t2 + t3);
+}
+
+/* Private function, not in public API. */
+static TA_COLD void TA_DPO_RunEvents( struct TA_DPO_Stream *sp )
+{
+   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;
+   int next;
+
+   if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+      sp->periodTotal = TA_DPO_Refresh( sp );
+   next = sp->outRangeCount + ((sp->advancedCount - sp->outRangeCount - 1) & sp->resumIntervalMask);
+   if( next < nextEvent )
+      nextEvent = next;
+   sp->nextEvent = nextEvent;
+}
+
+/* Private function, not in public API. */
+static void TA_DPO_StepImpl( struct TA_DPO_Stream *sp, double inReal, double *outReal )
+{
+   double sum;
    int ringPosL_dispIdx;
    int ringPosL_trailingIdx;
    int ringCapL_dispIdx;
    int ringCapL_trailingIdx;
 
-   sp->periodTotal += inReal;
-   tempReal = sp->periodTotal;
-   sp->periodTotal -= sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-    * displaced one whenever startIdx equals the displacement, the trailing
-    * one whenever startIdx sits at the lookback -- so a store hoisted above
-    * them would read back what it had just overwritten when the caller
-    * aliases outReal over inReal.
-    */
-   dispVal = sp->ring_dispIdx_inReal[sp->ringPos_dispIdx];
-   *outReal= dispVal - tempReal / (double)sp->optInTimePeriod;
+   sum = sp->periodTotal + (inReal - sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx]);
+   sp->periodTotal = sum;
+   *outReal= sp->ring_dispIdx_inReal[sp->ringPos_dispIdx] - sum / (double)sp->optInTimePeriod;
    sp->cur_outReal = *outReal;
    ringCapL_dispIdx = sp->ringCap_dispIdx;
    ringPosL_dispIdx = sp->ringPos_dispIdx;
@@ -292,59 +456,82 @@ static TA_OPEN_INLINE TA_RetCode TA_DPO_OpenBody( struct TA_DPO_Stream **stream,
 
    {
       double periodTotal = 0.0;
+      double sum;
       double tempReal;
-      double dispVal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
-      /* The running sum is accumulated, snapshot and divided in exactly the order
-       * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-       * to a TA_SMA anchored at the same startIdx. That equality is what makes
-       * the composite differential in test_dpo.c a memcmp instead of a tolerance
-       * argument, and it is lost by dividing once into a reciprocal or by
-       * reordering the add/snapshot/subtract.
-       */
+      int smaLookback = 0;
+      int resumInterval;
+      int barsUntilResum;
       lookbackTotal = TA_DPO_Lookback(optInTimePeriod);
       if( startIdx < lookbackTotal )
       {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
-      while( i < startIdx )
+      while( i <= startIdx )
       {
          periodTotal += inReal[i];
          i = i + 1;
       }
       outIdx = 0;
+      outReal[outIdx * outStride] = inReal[dispIdx] - periodTotal / (double)optInTimePeriod;
+      dispIdx += 1;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* sma.c's stream: the leaving value read at its step, the re-sum from the
+       * bars before i.
+       */
       while( i <= endIdx )
       {
-         periodTotal += inReal[i];
+         barsUntilResum -= 1;
+         if( TA_UNLIKELY(barsUntilResum <= 0) )
+         {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = inReal[trailingIdx];
+            for( j = i - smaLookback; j < i; j += 1 )
+            {
+               tempReal = t0 + inReal[j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+         periodTotal = sum;
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= inReal[trailingIdx];
          trailingIdx = trailingIdx + 1;
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx * outStride] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         outReal[outIdx * outStride] = inReal[dispIdx] - sum / (double)optInTimePeriod;
+         dispIdx += 1;
+         outIdx += 1;
       }
       *outNBElement= outIdx;
       *outBegIdx= startIdx;
@@ -355,6 +542,9 @@ static TA_OPEN_INLINE TA_RetCode TA_DPO_OpenBody( struct TA_DPO_Stream **stream,
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->periodTotal = periodTotal;
+      sp->smaLookback = smaLookback;
+      sp->resumIntervalMask = resumInterval - 1;
+      sp->advancedCount = 0;
       sp->ringCap_dispIdx = (int)(i - dispIdx);
       if( sp->ringCap_dispIdx < 1 || sp->ringCap_dispIdx > historyLen ) { TA_DPO_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(409); }
       { size_t allocN = (size_t)(sp->ringCap_dispIdx > 0 ? sp->ringCap_dispIdx : 1);
@@ -365,6 +555,7 @@ static TA_OPEN_INLINE TA_RetCode TA_DPO_OpenBody( struct TA_DPO_Stream **stream,
       sp->ringPos_dispIdx = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
       if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_DPO_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(410); }
+      if( sp->ringCap_trailingIdx < (int)(smaLookback) ) { TA_DPO_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(579); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_DPO_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -373,6 +564,7 @@ static TA_OPEN_INLINE TA_RetCode TA_DPO_OpenBody( struct TA_DPO_Stream **stream,
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_DPO_RunEvents( sp );
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -455,11 +647,24 @@ TA_RetCode TA_DPO_OpenAndFillInternal( struct TA_DPO_Stream **stream, const doub
    return TA_DPO_OpenImpl( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_DPO_UpdateEvent( struct TA_DPO_Stream *sp, double inReal, double *outReal )
+{
+   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   TA_DPO_StepImpl( sp, inReal, outReal );
+   sp->outRangeCount++;
+   TA_DPO_RunEvents( sp );
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_DPO_Update( TA_DPO_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )
+      return TA_DPO_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_DPO_StepImpl( stream, inReal, outReal );
@@ -470,8 +675,7 @@ TA_LIB_API TA_RetCode TA_DPO_Update( TA_DPO_Stream *stream, double inReal, doubl
 TA_LIB_API TA_RetCode TA_DPO_Peek( const TA_DPO_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_DPO_Stream *sp = stream;
-   double tempReal;
-   double dispVal;
+   double sum;
    double periodTotal;
    double *ring_dispIdx_inReal;
    double *ring_trailingIdx_inReal;
@@ -481,17 +685,9 @@ TA_LIB_API TA_RetCode TA_DPO_Peek( const TA_DPO_Stream *stream, double inReal, d
    periodTotal = sp->periodTotal;
    ring_dispIdx_inReal = sp->ring_dispIdx_inReal;
    ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
-   periodTotal += inReal;
-   tempReal = periodTotal;
-   periodTotal -= ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-    * displaced one whenever startIdx equals the displacement, the trailing
-    * one whenever startIdx sits at the lookback -- so a store hoisted above
-    * them would read back what it had just overwritten when the caller
-    * aliases outReal over inReal.
-    */
-   dispVal = ring_dispIdx_inReal[sp->ringPos_dispIdx];
-   *outReal= dispVal - tempReal / (double)sp->optInTimePeriod;
+   sum = periodTotal + (inReal - ring_trailingIdx_inReal[sp->ringPos_trailingIdx]);
+   periodTotal = sum;
+   *outReal= ring_dispIdx_inReal[sp->ringPos_dispIdx] - sum / (double)sp->optInTimePeriod;
    return TA_SUCCESS;
 }
 
@@ -522,6 +718,9 @@ TA_LIB_API TA_RetCode TA_DPO_Advance( TA_DPO_Stream *stream )
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    stream->outRangeCount++;
+   stream->advancedCount++;
+   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )
+      stream->nextEvent++;
    return TA_SUCCESS;
 }
 

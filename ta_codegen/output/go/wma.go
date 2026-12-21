@@ -115,13 +115,7 @@ func (c *Core) wmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 			_r14 := inReal[inIdx:][:_n12]
 			_r15 := inReal[trailingIdx:][:_n12]
 			_r16 := outReal[outIdx:][:_n12]
-			for _k13 := range _r14 {
-				tempReal = _r14[_k13]
-				periodSum -= periodSub - float64(tempReal*newestWeight)
-				periodSub += tempReal - trailingValue
-				trailingValue = _r15[_k13]
-				_r16[_k13] = periodSum / divider
-			}
+			wmaImplRun1(_r14, periodSum, periodSub, newestWeight, trailingValue, _r15, _r16, divider)
 			inIdx += int32(_n12)
 			outIdx += int32(_n12)
 			trailingIdx += int32(_n12)
@@ -130,6 +124,20 @@ func (c *Core) wmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func wmaImplRun1(_r14 []float64, periodSum, periodSub, newestWeight, trailingValue float64, _r15, _r16 []float64, divider float64) {
+	var tempReal float64
+	_r15 = _r15[:len(_r14)]
+	_r16 = _r16[:len(_r14)]
+	for _k13 := range _r14 {
+		tempReal = _r14[_k13]
+		periodSum -= periodSub - float64(tempReal*newestWeight)
+		periodSub += tempReal - trailingValue
+		trailingValue = _r15[_k13]
+		_r16[_k13] = periodSum / divider
+	}
 }
 
 // WMALookback returns how many leading bars [Core.WMA] consumes before its

@@ -703,7 +703,8 @@ fn ts_resolve_call_agrees_with_the_emitted_function_names() {
 /// TS fuses through the runtime `fma`, called or with its body copied in (whose
 /// one call is `fmaSlow`), at the sites `fma.rs` picks for every backend but an
 /// exact product: the modules that do either are exactly the inventory but
-/// WCLPRICE and SWMA, whose only sites are exact.
+/// WCLPRICE and SWMA, whose only sites are exact, and SMA, whose sites sit
+/// in a batch alternate TS does not claim, its fma being software.
 #[test]
 fn ts_fma_calls_fire_for_exactly_the_fusing_functions() {
     let registry = make_registry();
@@ -723,7 +724,7 @@ fn ts_fma_calls_fire_for_exactly_the_fusing_functions() {
     fused.sort();
     let mut want: Vec<String> = backends::fma::FUSING_INVENTORY
         .iter()
-        .filter(|s| common::swept(s) && **s != "wclprice" && **s != "swma")
+        .filter(|s| common::swept(s) && !matches!(**s, "wclprice" | "swma" | "sma"))
         .map(|s| (*s).to_string())
         .collect();
     want.sort();

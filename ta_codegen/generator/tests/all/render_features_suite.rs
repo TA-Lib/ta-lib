@@ -1649,9 +1649,22 @@ fn cs_windowed_loops(batch: &str) -> Vec<CsWindowed> {
     let tail = regex::Regex::new(r"^(\s*)for\( ; _wk < (_w\w+)\.Length; _wk\+\+ \) \{$").unwrap();
     let cut = regex::Regex::new(r"^\s*var (_w\w+) = (\w+)\.Slice\((.+), (\S+)\);$").unwrap();
     let lines: Vec<&str> = batch.lines().collect();
+    // A run helper's spans arrive as parameters, the first cut `_wn` long at
+    // its one call site, and the others re-cut to the first's length.
+    let recut = regex::Regex::new(r"^\s*(_w\w+) = (_w\w+)\.Slice\(0, (_w\w+)\.Length\);$").unwrap();
     let cuts_above = |h: usize| {
         let mut cuts: Vec<(String, String, String, String)> =
             lines[..h].iter().rev().map_while(|l| cut.captures(l)).map(|r| (r[1].to_string(), r[2].to_string(), r[3].to_string(), r[4].to_string())).collect();
+        if cuts.is_empty() {
+            let recuts: Vec<_> = lines[..h].iter().rev().map_while(|l| recut.captures(l)).collect();
+            if let Some(r) = recuts.first() {
+                cuts = recuts.iter().map(|r| {
+                    assert_eq!(r[1], r[2], "a span re-cut from another:\n{batch}");
+                    (r[1].to_string(), "param".to_string(), "0".to_string(), format!("{}.Length", &r[3]))
+                }).collect();
+                cuts.push((r[3].to_string(), "param".to_string(), "0".to_string(), "_wn".to_string()));
+            }
+        }
         cuts.reverse();
         cuts
     };

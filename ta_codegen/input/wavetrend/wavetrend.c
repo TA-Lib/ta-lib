@@ -15,6 +15,9 @@
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *
  */
 
@@ -43,9 +46,10 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
    double k1, beta1, k2, beta2;
    double ap, esa, dev, d, ci, wt1;
    double prevAp, prevEsa, num, scaledDev;
-   double sumEsa, sumD, sumCi, sumSignal;
+   double sumEsa, sumD, sumCi, sumSignal, tempReal;
+   double t0, t1, t2, t3;
    int lookbackTotal, lookbackChannel, lookbackAverage;
-   int today, outIdx;
+   int today, outIdx, j, runEndIdx, resumInterval;
    int nAp, nDev, nCi;
 
    /* LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
@@ -284,7 +288,345 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
    outWT1[0] = wt1;
    outWT2[0] = sumSignal / (double)optInSignalPeriod;
    outIdx = 1;
-   sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
+
+   if( optInSignalPeriod == 1 )
+   {
+      /* sma.c's copy at period 1. */
+      while( today <= endIdx )
+      {
+         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+         esa = k1 * ap + beta1 * esa;
+
+         num = ap - esa;
+         if( ap == prevAp && esa == prevEsa )
+            num = 0.0;
+
+         dev = fabs( num );
+
+         d = k1 * dev + beta1 * d;
+
+         scaledDev = 0.015 * d;
+         if( scaledDev > 0.0 )
+            ci = num / scaledDev;
+         else
+            ci = 0.0;
+
+         wt1 = k2 * ci + beta2 * wt1;
+
+         outWT1[outIdx] = wt1;
+         outWT2[outIdx] = wt1;
+         outIdx = outIdx + 1;
+
+         prevAp = ap;
+         prevEsa = esa;
+         today = today + 1;
+      }
+   }
+   else
+   {
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod )
+         resumInterval <<= 1;
+      runEndIdx = startIdx + resumInterval - 1;
+      while( today <= endIdx )
+      {
+         if( runEndIdx > endIdx )
+            runEndIdx = endIdx;
+         while( today <= runEndIdx )
+         {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            esa = k1 * ap + beta1 * esa;
+
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa )
+               num = 0.0;
+
+            dev = fabs( num );
+
+            d = k1 * dev + beta1 * d;
+
+            scaledDev = 0.015 * d;
+            if( scaledDev > 0.0 )
+               ci = num / scaledDev;
+            else
+               ci = 0.0;
+
+            wt1 = k2 * ci + beta2 * wt1;
+
+            /* sma.c's step. */
+            sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+            wtBuffer[wtBuffer_Idx] = wt1;
+            outWT1[outIdx] = wt1;
+            outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            CIRCBUF_NEXT(wtBuffer);
+
+            prevAp = ap;
+            prevEsa = esa;
+            today = today + 1;
+         }
+
+         /* sma.c's re-sum of the previous window, in its order: the ring's
+          * current slot holds the oldest value.
+          */
+         if( today <= endIdx )
+         {
+            t0 = wtBuffer[wtBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = wtBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+               t2 += wtBuffer[j + 1];
+               t3 += wtBuffer[j + 2];
+               t0 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod )
+               t1 += wtBuffer[j];
+            if( j + 1 < optInSignalPeriod )
+               t2 += wtBuffer[j + 1];
+            if( j + 2 < optInSignalPeriod )
+               t3 += wtBuffer[j + 2];
+            for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j-- )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+               t1 += wtBuffer[j + 1];
+               t2 += wtBuffer[j + 2];
+               t3 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < wtBuffer_Idx )
+               t0 += wtBuffer[j];
+            if( j + 1 < wtBuffer_Idx )
+               t1 += wtBuffer[j + 1];
+            if( j + 2 < wtBuffer_Idx )
+               t2 += wtBuffer[j + 2];
+            for( j = wtBuffer_Idx & 3; j > 0; j-- )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = (t0+t1)+(t2+t3);
+            runEndIdx = today + resumInterval - 1;
+         }
+      }
+   }
+
+   CIRCBUF_DESTROY(wtBuffer);
+
+   *outNBElement = outIdx;
+   *outBegIdx    = startIdx;
+
+   return TA_SUCCESS;
+}
+
+/* A stream selects at period 1 rather than splitting the loop: the split
+ * streams as two modes, which is slower per Update.
+ */
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} */
+TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inClose[],
+   int optInChannelPeriod,
+   int optInAveragePeriod,
+   int optInSignalPeriod,
+   int *outBegIdx, int *outNBElement,
+   double outWT1[],
+   double outWT2[])
+{
+   double k1, beta1, k2, beta2;
+   double ap, esa, dev, d, ci, wt1;
+   double prevAp, prevEsa, num, scaledDev;
+   double sumEsa, sumD, sumCi, sumSignal, sum, tempReal;
+   double t0, t1, t2, t3;
+   int lookbackTotal, lookbackChannel, lookbackAverage;
+   int today, outIdx, j;
+   int resumInterval, barsUntilResum;
+   int nAp, nDev, nCi;
+
+   CIRCBUF_PROLOG(wtBuffer,double,32);
+
+   lookbackTotal = wavetrend_lookback( optInChannelPeriod, optInAveragePeriod,
+      optInSignalPeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   CIRCBUF_INIT( wtBuffer, double, optInSignalPeriod );
+
+   lookbackChannel = ema_lookback( optInChannelPeriod );
+   lookbackAverage = ema_lookback( optInAveragePeriod );
+
+   beta1 = ((double)(optInChannelPeriod - 1)) / ((double)(optInChannelPeriod + 1));
+   k1    = 1.0 - beta1;
+   if( beta1 < 0.5 ) beta1 = 1.0 - k1;
+   beta2 = ((double)(optInAveragePeriod - 1)) / ((double)(optInAveragePeriod + 1));
+   k2    = 1.0 - beta2;
+   if( beta2 < 0.5 ) beta2 = 1.0 - k2;
+
+   esa = 0.0;
+   d = 0.0;
+   ci = 0.0;
+   wt1 = 0.0;
+   sumEsa = 0.0;
+   sumD = 0.0;
+   sumCi = 0.0;
+   sumSignal = 0.0;
+   nAp = 0;
+
+   prevAp = 0.0;
+   prevEsa = 0.0;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      today = 0;
+      while( today <= startIdx )
+      {
+         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+
+         if( nAp == 0 )
+            esa = ap;
+         else
+            esa = k1 * ap + beta1 * esa;
+
+         if( nAp >= startIdx - lookbackTotal + lookbackChannel )
+         {
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa )
+               num = 0.0;
+
+            dev = fabs( num );
+
+            if( nAp == startIdx - lookbackTotal + lookbackChannel )
+               d = dev;
+            else
+               d = k1 * dev + beta1 * d;
+
+            if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
+            {
+               scaledDev = 0.015 * d;
+               if( scaledDev > 0.0 )
+                  ci = num / scaledDev;
+               else
+                  ci = 0.0;
+
+               if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
+                  wt1 = ci;
+               else
+                  wt1 = k2 * ci + beta2 * wt1;
+
+               if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
+               {
+                  wtBuffer[wtBuffer_Idx] = wt1;
+                  sumSignal = sumSignal + wt1;
+                  CIRCBUF_NEXT(wtBuffer);
+               }
+            }
+         }
+
+         prevAp = ap;
+         prevEsa = esa;
+         nAp = nAp + 1;
+         today = today + 1;
+      }
+   }
+   else
+   {
+      today = startIdx - lookbackTotal;
+
+      while( today <= startIdx )
+      {
+         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+
+         if( nAp < optInChannelPeriod )
+         {
+            sumEsa = sumEsa + ap;
+            if( nAp == optInChannelPeriod - 1 )
+               esa = sumEsa / optInChannelPeriod;
+         }
+         else
+            esa = k1 * ap + beta1 * esa;
+
+         if( nAp >= lookbackChannel )
+         {
+            nDev = nAp - lookbackChannel;
+
+            num = ap - esa;
+            if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa )
+               num = 0.0;
+
+            dev = fabs( num );
+
+            if( nDev < optInChannelPeriod )
+            {
+               sumD = sumD + dev;
+               if( nDev == optInChannelPeriod - 1 )
+                  d = sumD / optInChannelPeriod;
+            }
+            else
+               d = k1 * dev + beta1 * d;
+
+            if( nDev >= lookbackChannel )
+            {
+               nCi = nDev - lookbackChannel;
+
+               scaledDev = 0.015 * d;
+               if( scaledDev > 0.0 )
+                  ci = num / scaledDev;
+               else
+                  ci = 0.0;
+
+               if( nCi < optInAveragePeriod )
+               {
+                  sumCi = sumCi + ci;
+                  if( nCi == optInAveragePeriod - 1 )
+                     wt1 = sumCi / optInAveragePeriod;
+               }
+               else
+                  wt1 = k2 * ci + beta2 * wt1;
+
+               if( nCi >= lookbackAverage )
+               {
+                  wtBuffer[wtBuffer_Idx] = wt1;
+                  sumSignal = sumSignal + wt1;
+                  CIRCBUF_NEXT(wtBuffer);
+               }
+            }
+         }
+
+         prevAp = ap;
+         prevEsa = esa;
+         nAp = nAp + 1;
+         today = today + 1;
+      }
+   }
+
+   outWT1[0] = wt1;
+   outWT2[0] = sumSignal / (double)optInSignalPeriod;
+   outIdx = 1;
 
    /* Stable zone. One bar past the first output every stage is past its seed,
     * at every reachable parameter triple: the shortest case, 2/1/1, arrives
@@ -293,8 +635,68 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
     * stores always run -- which is what keeps the managed backends' peek
     * frames from carrying a seeded output local.
     */
+   resumInterval = 4096;
+   while( resumInterval < 32 * optInSignalPeriod )
+      resumInterval <<= 1;
+   barsUntilResum = resumInterval;
    while( today <= endIdx )
    {
+      barsUntilResum--;
+      if( TA_UNLIKELY(barsUntilResum <= 0) )
+      {
+         barsUntilResum = resumInterval;
+         t0 = wtBuffer[wtBuffer_Idx];
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = wtBuffer_Idx + 1;
+         while( j + 3 < optInSignalPeriod )
+         {
+            t1 += wtBuffer[j];
+            t2 += wtBuffer[j + 1];
+            t3 += wtBuffer[j + 2];
+            t0 += wtBuffer[j + 3];
+            j += 4;
+         }
+         if( j < optInSignalPeriod )
+            t1 += wtBuffer[j];
+         if( j + 1 < optInSignalPeriod )
+            t2 += wtBuffer[j + 1];
+         if( j + 2 < optInSignalPeriod )
+            t3 += wtBuffer[j + 2];
+         for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j-- )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         j = 0;
+         while( j + 3 < wtBuffer_Idx )
+         {
+            t0 += wtBuffer[j];
+            t1 += wtBuffer[j + 1];
+            t2 += wtBuffer[j + 2];
+            t3 += wtBuffer[j + 3];
+            j += 4;
+         }
+         if( j < wtBuffer_Idx )
+            t0 += wtBuffer[j];
+         if( j + 1 < wtBuffer_Idx )
+            t1 += wtBuffer[j + 1];
+         if( j + 2 < wtBuffer_Idx )
+            t2 += wtBuffer[j + 2];
+         for( j = wtBuffer_Idx & 3; j > 0; j-- )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         sumSignal = (t0+t1)+(t2+t3);
+      }
       ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
       esa = k1 * ap + beta1 * esa;
 
@@ -314,13 +716,13 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
 
       wt1 = k2 * ci + beta2 * wt1;
 
+      sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+      sumSignal = sum;
       wtBuffer[wtBuffer_Idx] = wt1;
-      sumSignal = sumSignal + wt1;
       outWT1[outIdx] = wt1;
-      outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+      outWT2[outIdx] = (optInSignalPeriod == 1) ? wt1 : sum / (double)optInSignalPeriod;
       outIdx = outIdx + 1;
       CIRCBUF_NEXT(wtBuffer);
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
 
       prevAp = ap;
       prevEsa = esa;

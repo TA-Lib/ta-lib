@@ -18,6 +18,12 @@
  *  072726 MF,CC  #145. Iterate the generated MAType list instead of a
  *                hand-kept one, and verify the unstable legs cross-language.
  *  092526 MF,CC  #445. The streaming bank against the batch.
+ *  121726 MF,CC  #690. Every language's bank replayed past two re-sums, and
+ *                opened where a slot's total re-sums.
+ *  121926 MF,CC  #690. The re-sum legs at the 4096-output floor, every
+ *                language replaying the whole series.
+ *  122026 MF,CC  #690. Every server Peeks before each Update; an open past
+ *                the series fails.
  */
 
 /* Description:
@@ -115,6 +121,7 @@ static float   mvPeriodsS[MV_BUF_SIZE];
 static ErrorNumber mvLoadTypes( void );
 static ErrorNumber mvWidestExpressibleBand( void );
 static ErrorNumber mvStreamBank( void );
+static ErrorNumber mvStreamResum( void );
 static ErrorNumber mvOracleCheck( const char *label,
                                   const TA_History *history,
                                   const TA_Real *periods,
@@ -336,6 +343,8 @@ ErrorNumber test_func_mavp( TA_History *history )
    errNb = mvStreamBank();
    if( errNb != TA_TEST_PASS ) return errNb;
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
+   errNb = mvStreamResum();
+   if( errNb != TA_TEST_PASS ) return errNb;
 
    /* Leave globals as found. */
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
@@ -607,6 +616,222 @@ done:
    TA_MAVP_Close( fork );
    TA_MAVP_Close( h2 );
    return err;
+}
+
+/* (#690) The bank's SMA slots re-sum their window every 4096 or 8192 outputs,
+ * by period, on one schedule the whole bank keeps, through Update, OpenAndFill
+ * and a fill continued by Update alike. A price falling from 60000 to about 7
+ * leaves a skipped or late re-sum in the low bits. [2,140] and [100,160] mix
+ * the two intervals, and the open points sit at, just before and just after a
+ * re-sum.
+ */
+#define MV_RS_BARS 17000
+
+/* Each server's stream replays the series against its own batch: every slot
+ * of the bank, 8192-bar interval included, past its second re-sum. */
+static ErrorNumber mvSbRide( int minP, int maxP, int lb )
+{
+   int rides0, rides, peeked, n = lb + MV_RS_BARS;
+   long long bars0, bars;
+   ErrorNumber err;
+
+   if( !server_verify_active() )
+      return TA_TEST_PASS;
+   rides0 = server_verify_ride_cases();
+   bars0 = server_verify_ride_bars();
+   server_verify_set_ride_whole( 1 );
+   server_verify_set_ride_peek( 1 );
+   err = server_verify( "MAVP", 0, n - 1, n, TA_SUCCESS, lb, MV_RS_BARS,
+                        (const TA_Real*[]){ mvSbPrice, mvSbPer, NULL },
+                        (const double[]){ (double)minP, (double)maxP, (double)TA_MAType_SMA }, 3,
+                        (const TA_Real*[]){ mvSbBatch, NULL }, NULL );
+   peeked = server_verify_ride_honored_min();
+   server_verify_set_ride_peek( 0 );
+   server_verify_set_ride_whole( 0 );
+   if( err != TA_TEST_PASS )
+      return err;
+   if( peeked < 1 )
+   {
+      printf( "\nFail: MAVP re-sum band=[%d,%d]: a server did not Peek before each Update\n",
+              minP, maxP );
+      return TA_RIDE_PEEK_VACUOUS;
+   }
+   rides = server_verify_ride_cases() - rides0;
+   bars = server_verify_ride_bars() - bars0;
+   if( rides == 0 || bars < 2LL * rides * ( 2*8192 + 1 ) )
+   {
+      printf( "\nFail: MAVP re-sum band=[%d,%d]: %d stream(s) replayed %lld bars\n",
+              minP, maxP, rides, bars );
+      return TA_MAVP_RESUM_RIDE;
+   }
+   return TA_TEST_PASS;
+}
+
+/* Each server opens both stream legs where a slot's total is due a re-sum: the
+ * band's shortest, middle and longest period. Then it counts two bars by
+ * Advance before every re-sum, which must move none. */
+static ErrorNumber mvSbOpenAt( int minP, int maxP, int lb )
+{
+   const int periods[3] = { minP, (minP + maxP) / 2, maxP };
+   int n = lb + MV_RS_BARS, k, h, honored;
+   ErrorNumber err;
+
+   if( !server_verify_active() )
+      return TA_TEST_PASS;
+   for( k = 0; k < 3; k++ )
+   {
+      h = periods[k] - 1 + sma_resum_every( periods[k] );
+      if( h <= lb || h + 1 >= n )
+      {
+         printf( "\nFail: MAVP re-sum band=[%d,%d]: no open on %d bars of %d\n",
+                 minP, maxP, h, n );
+         return TA_MAVP_RESUM_OPEN_REACH;
+      }
+      server_verify_set_ride_whole( 1 );
+      server_verify_set_ride_open_at( h );
+      server_verify_set_ride_peek( 1 );
+      err = server_verify( "MAVP", 0, n - 1, n, TA_SUCCESS, lb, n - lb,
+                           (const TA_Real*[]){ mvSbPrice, mvSbPer, NULL },
+                           (const double[]){ (double)minP, (double)maxP, (double)TA_MAType_SMA }, 3,
+                           (const TA_Real*[]){ mvSbBatch, NULL }, NULL );
+      honored = server_verify_ride_honored_min();
+      server_verify_set_ride_peek( 0 );
+      server_verify_set_ride_open_at( 0 );
+      server_verify_set_ride_whole( 0 );
+      if( err != TA_TEST_PASS )
+         return err;
+      if( honored < 1 )
+      {
+         printf( "\nFail: MAVP re-sum band=[%d,%d]: a server did not open on %d bars"
+                 " and Peek before each Update\n",
+                 minP, maxP, h );
+         return TA_MAVP_RESUM_OPEN_RIDE;
+      }
+   }
+   h = lb + 4;
+   server_verify_set_ride_whole( 1 );
+   server_verify_set_ride_advance_at( h );
+   server_verify_set_ride_peek( 1 );
+   err = server_verify( "MAVP", 0, n - 1, n, TA_SUCCESS, lb, n - lb,
+                        (const TA_Real*[]){ mvSbPrice, mvSbPer, NULL },
+                        (const double[]){ (double)minP, (double)maxP, (double)TA_MAType_SMA }, 3,
+                        (const TA_Real*[]){ mvSbBatch, NULL }, NULL );
+   honored = server_verify_ride_honored_min();
+   server_verify_set_ride_peek( 0 );
+   server_verify_set_ride_advance_at( 0 );
+   server_verify_set_ride_whole( 0 );
+   if( err != TA_TEST_PASS )
+      return err;
+   if( honored < 1 )
+   {
+      printf( "\nFail: MAVP re-sum band=[%d,%d]: a server did not advance before bar %d"
+              " and Peek before each Update\n",
+              minP, maxP, h );
+      return TA_MAVP_RESUM_ADVANCE_RIDE;
+   }
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber mvStreamResum( void )
+{
+   static const int bands[][2] = { {2,30}, {2,140}, {100,160}, {129,129} };
+   TA_MAVP_Stream *h;
+   TA_Real x, v, pk;
+   TA_Integer beg, nb;
+   unsigned int seed;
+   long compared;
+   int b, f, i, t, n, lb, minP, maxP, nBank, fill;
+   ErrorNumber err;
+
+   compared = mvSbCompared;
+   for( b = 0; b < (int)( sizeof(bands) / sizeof(bands[0]) ); b++ )
+   {
+      minP = bands[b][0];
+      maxP = bands[b][1];
+      nBank = maxP - minP + 1;
+      lb = TA_MAVP_Lookback( minP, maxP, TA_MAType_SMA );
+      n = lb + MV_RS_BARS;
+      seed = 690 + (unsigned int)b;
+      x = 60000.0;
+      for( i = 0; i < n; i++ )
+      {
+         seed = seed * 1103515245u + 12345u;
+         x *= 0.99947 + ( (double)( ( seed >> 8 ) % 2001 ) - 1000.0 ) / 200000.0;
+         x = floor( x * 100.0 + 0.5 ) / 100.0;
+         if( x < 1.0 ) x = 1.0;
+         mvSbPrice[i] = x;
+         mvSbPer[i] = minP - 2 + (int)( ( seed >> 16 ) % (unsigned int)( nBank + 4 ) ) + ( i % 2 ? 0.5 : 0.0 );
+      }
+      if( TA_MAVP( 0, n - 1, mvSbPrice, mvSbPer, minP, maxP, TA_MAType_SMA,
+                   &beg, &nb, mvSbBatch ) != TA_SUCCESS || beg != lb || nb != n - lb )
+      {
+         printf( "\nFail: MAVP re-sum batch: band=[%d,%d]\n", minP, maxP );
+         return TA_MAVP_STREAM_CALL_FAILED;
+      }
+
+      /* A fill over the whole series, then fills that Update continues: the
+       * first Update at a re-sum, and one 3000 outputs past it. */
+      for( f = 0; f < 3; f++ )
+      {
+         fill = f == 0 ? n : f == 1 ? lb + 4096 : lb + 7096;
+         h = NULL;
+         if( TA_MAVP_OpenAndFill( &h, mvSbPrice, mvSbPer, fill, minP, maxP, TA_MAType_SMA,
+                                  &beg, &nb, mvSbOut ) != TA_SUCCESS || beg != lb || nb != fill - lb )
+         {
+            TA_MAVP_Close( h );
+            printf( "\nFail: MAVP re-sum OpenAndFill: band=[%d,%d] fill %d\n", minP, maxP, fill );
+            return TA_MAVP_STREAM_CALL_FAILED;
+         }
+         for( i = 0; i < nb; i++ )
+         {
+            if( !mvSbSame( mvSbOut[i], mvSbBatch[i] ) )
+            {
+               TA_MAVP_Close( h );
+               return mvSbFail( "OpenAndFill", TA_MAType_SMA, minP, maxP, "re-sum",
+                                lb + i, mvSbOut[i], mvSbBatch[i] );
+            }
+            mvSbCompared++;
+         }
+         for( t = fill; t < n; t++ )
+         {
+            if( TA_MAVP_Peek( h, mvSbPrice[t], mvSbPer[t], &pk ) != TA_SUCCESS ||
+                TA_MAVP_Update( h, mvSbPrice[t], mvSbPer[t], &v ) != TA_SUCCESS )
+            {
+               TA_MAVP_Close( h );
+               return TA_MAVP_STREAM_CALL_FAILED;
+            }
+            if( !mvSbSame( v, mvSbBatch[t - lb] ) || !mvSbSame( pk, v ) )
+            {
+               TA_MAVP_Close( h );
+               return mvSbFail( mvSbSame( pk, v ) ? "Update after OpenAndFill" : "Peek after OpenAndFill",
+                                TA_MAType_SMA, minP, maxP, "re-sum", t,
+                                mvSbSame( pk, v ) ? v : pk, mvSbSame( pk, v ) ? mvSbBatch[t - lb] : v );
+            }
+            mvSbCompared++;
+         }
+         TA_MAVP_Close( h );
+      }
+
+      err = mvSbDrive( TA_MAType_SMA, minP, maxP, "re-sum", n, lb, lb + 1, -1, 0 );
+      if( err == TA_TEST_PASS )
+         err = mvSbDrive( TA_MAType_SMA, minP, maxP, "re-sum", n, lb, lb + 4095, lb + 8192, 0 );
+      if( err == TA_TEST_PASS )
+         err = mvSbDrive( TA_MAType_SMA, minP, maxP, "re-sum", n, lb, lb + 8193, -1, 1 );
+      if( err == TA_TEST_PASS )
+         err = mvSbRide( minP, maxP, lb );
+      if( err == TA_TEST_PASS )
+         err = mvSbOpenAt( minP, maxP, lb );
+      if( err != TA_TEST_PASS )
+         return err;
+   }
+
+   /* Per band: six legs, each over at least the bars past lb + 8193. */
+   if( mvSbCompared - compared < 4L * 6 * ( MV_RS_BARS - 8193 ) )
+   {
+      printf( "\nFail: MAVP re-sum compared %ld values\n", mvSbCompared - compared );
+      return TA_MAVP_RESUM_VACUOUS;
+   }
+   return TA_TEST_PASS;
 }
 
 static ErrorNumber mvStreamBank( void )

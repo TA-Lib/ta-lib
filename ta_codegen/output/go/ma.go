@@ -1324,3 +1324,11 @@ func maTapeDetach(sp *MAStream) int32 {
 	}
 	return 0
 }
+
+func maTapeEvent(sp *MAStream, tape []float64, tapeBase, tapeMask int32) int {
+	switch sp.arm {
+	case 0:
+		return smaTapeEvent(sp.sub.(*SMAStream), tape, tapeBase, tapeMask)
+	}
+	return IntegerMax
+}

@@ -1419,6 +1419,47 @@ fn gen_func_inner(
         }
     }
 
+    // The Java type of every name a run kernel may take over: none that
+    // renders as anything but a plain local or parameter.
+    let mut kernel_types: HashMap<String, String> = HashMap::new();
+    kernel_types.insert("startIdx".into(), "int".into());
+    kernel_types.insert("endIdx".into(), "int".into());
+    for input in &func.inputs {
+        let t = match (&input.param_type, single_precision) {
+            (ParamType::Real, true) => "float[]",
+            (ParamType::Real, false) => "double[]",
+            _ => "int[]",
+        };
+        kernel_types.insert(input.name.clone(), t.into());
+    }
+    for opt in &func.optional_inputs {
+        let t = match &opt.param_type {
+            ParamType::Real => "double",
+            ParamType::Integer => "int",
+            _ => continue,
+        };
+        kernel_types.insert(opt.name.clone(), t.into());
+    }
+    for output in &func.outputs {
+        let t = if output.param_type == ParamType::Real { "double[]" } else { "int[]" };
+        kernel_types.insert(output.name.clone(), t.into());
+    }
+    let mut ambiguous = HashSet::new();
+    super::java_kernel::var_decls(body, &mut |var_type, name| {
+        if address_of_vars.contains(name) || double_address_of_vars.contains(name) || matype_vars.contains(name) || is_key(name) {
+            ambiguous.insert(name.to_string());
+        }
+        let t = java_type_str(var_type);
+        if kernel_types.insert(name.to_string(), t.to_string()).is_some_and(|was| was != t) {
+            ambiguous.insert(name.to_string());
+        }
+    });
+    for n in &ambiguous {
+        kernel_types.remove(n);
+    }
+    let kernel_base = if single_precision { format!("{name}S") } else { name.clone() };
+    super::java_kernel::begin(body, &kernel_types, &kernel_base);
+
     // Render body statements (skip VarDecls)
     let mut guard = match key {
         KeyMode::Guarded(plan) => Some(plan),
@@ -1450,6 +1491,7 @@ fn gen_func_inner(
 
     // Closing brace — return statement comes from IR body
     out.push_str("   }\n");
+    out.push_str(&super::java_kernel::end());
 
     out
 }
@@ -1829,6 +1871,9 @@ impl StatementEmitter for JavaStmt<'_> {
     }
 
     fn while_loop(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(call) = super::java_kernel::call(body, indent, &|at| self.while_loop(condition, body, at)) {
+            return call;
+        }
         let _in_loop = LoopBody::enter();
         let pad = " ".repeat(indent);
         // Hoist multi-statement helpers from the condition expression
@@ -1847,6 +1892,7 @@ impl StatementEmitter for JavaStmt<'_> {
         } else {
             format!("({cond_str}) != 0")
         };
+        out.push_str(&super::java_kernel::before_run(body, indent));
         out.push_str(&format!("{pad}while( {cond_java} ) {{\n"));
         for s in body {
             out.push_str(&self.walk_stmt(s, indent + 3));
@@ -1856,6 +1902,9 @@ impl StatementEmitter for JavaStmt<'_> {
     }
 
     fn do_while(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(call) = super::java_kernel::call(body, indent, &|at| self.do_while(condition, body, at)) {
+            return call;
+        }
         let _in_loop = LoopBody::enter();
         let pad = " ".repeat(indent);
         // Hoist multi-statement helpers from the condition expression.
@@ -1867,7 +1916,8 @@ impl StatementEmitter for JavaStmt<'_> {
             condition, self.helpers, &mut hoisted, &mut cnt, JAVA_CANDLE_FNS,
         );
         self.ctx.inline_counter.set(cnt);
-        let mut out = format!("{pad}do {{\n");
+        let mut out = super::java_kernel::before_run(body, indent);
+        out.push_str(&format!("{pad}do {{\n"));
         for s in body {
             out.push_str(&self.walk_stmt(s, indent + 3));
         }
@@ -2037,6 +2087,9 @@ impl StatementEmitter for JavaStmt<'_> {
     }
 
     fn for_c(&self, init: &Statement, condition: &Expr, update: &Statement, body: &[Statement], indent: usize) -> String {
+        if let Some(call) = super::java_kernel::call(body, indent, &|at| self.for_c(init, condition, update, body, at)) {
+            return call;
+        }
         let _in_loop = LoopBody::enter();
         let pad = " ".repeat(indent);
         let init_str = render_forc_part(init, self.ctx, self.enums, self.registry, self.helpers);
@@ -2051,6 +2104,7 @@ impl StatementEmitter for JavaStmt<'_> {
         let mut out = render_hoisted_blocks(
             &hoisted, indent, self.ctx, self.enums, self.registry, self.helpers,
         );
+        out.push_str(&super::java_kernel::before_run(body, indent));
         out.push_str(&format!(
             "{}for( {}; {}; {} ) {{\n",
             pad,
@@ -3002,8 +3056,7 @@ mod tests {
         let c_path = base.join("../../ta_codegen/input/sma/sma.c");
         let mut func_def = parser::yaml::parse_yaml(&yaml_path);
         let parsed = parser::c_source::parse_c_source(&c_path);
-        func_def.body = parsed.functions[0].body.clone();
-        func_def.lookback = Some(LookbackExpr::Code(parsed.lookback_body));
+        parser::c_source::wire_parsed_source(&mut func_def, &parsed);
         func_def
     }
 

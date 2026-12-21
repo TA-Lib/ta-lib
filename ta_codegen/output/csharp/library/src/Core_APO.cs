@@ -35,6 +35,8 @@ public partial class Core
     *                Bit-identical.
     *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+    *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
     */
    /// <summary>
    /// Number of leading input bars <c>Apo</c> consumes before it can produce its
@@ -176,8 +178,8 @@ public partial class Core
           * output bar - which is why the fast sum is walked alone over the bars the
           * slow MA does not reach (its running total is path-dependent, so arriving
           * at the first output bar by a shorter route would change the low bits) -
-          * and each quotient is formed as sma.c forms it: the total AFTER adding the
-          * new bar and BEFORE dropping the trailing one, divided by the period.
+          * and each quotient is the total divided by the period. Each leaving value
+          * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
           *
           * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
           * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
@@ -192,8 +194,8 @@ public partial class Core
           */
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          int _i;
          int _j;
          int _outIdx;
@@ -201,6 +203,16 @@ public partial class Core
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          /* Make sure slow is really slower than the fast period! if not, swap... */
          if( optInSlowPeriod < optInFastPeriod ) {
             tempInteger = optInSlowPeriod;
@@ -217,35 +229,130 @@ public partial class Core
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += inReal[_j];
          }
          _slowTrailing = _slowStart - (optInSlowPeriod - 1);
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += inReal[_j];
          }
-         /* The bars the fast MA has and the slow one does not: advance the fast sum
-          * alone. No output, but the sum must arrive at _slowStart along the same
-          * path TA_SMA would have taken.
-          */
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval = _fastInterval << 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval = _slowInterval << 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= inReal[_slowTrailing];
-            _slowTrailing += 1;
-            outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-            _outIdx += 1;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
+            }
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               /* The bars the fast MA has and the slow one does not: advance the fast sum
+                * alone. No output, but the sum must arrive at _slowStart along the same
+                * path TA_SMA would have taken.
+                */
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += inReal[_i] - _fastLeaving;
+                  _fastLeaving = inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += inReal[_i] - _slowLeaving;
+                  _slowLeaving = inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            /* sma.c's re-sum of the previous window, in its order, on each
+             * sum's own bars.
+             */
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx = _slowStart;
          outNBElement = _outIdx;
@@ -423,8 +530,8 @@ public partial class Core
       if( optInMAType == MAType.SMA ) {
          double _fastTotal;
          double _slowTotal;
-         double _fastValue;
-         double _slowValue;
+         double _fastLeaving;
+         double _slowLeaving;
          int _i;
          int _j;
          int _outIdx;
@@ -432,6 +539,16 @@ public partial class Core
          int _slowStart;
          int _fastTrailing;
          int _slowTrailing;
+         int _fastInterval;
+         int _slowInterval;
+         int _fastNext;
+         int _slowNext;
+         int _runEndIdx;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
+         double _tempReal;
          if( optInSlowPeriod < optInFastPeriod ) {
             tempInteger = optInSlowPeriod;
             optInSlowPeriod = optInFastPeriod;
@@ -447,31 +564,123 @@ public partial class Core
          }
          _fastTrailing = _fastStart - (optInFastPeriod - 1);
          _fastTotal = 0.0;
+         _fastLeaving = 0.0;
          for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
             _fastTotal += (double)inReal[_j];
          }
          _slowTrailing = _slowStart - (optInSlowPeriod - 1);
          _slowTotal = 0.0;
+         _slowLeaving = 0.0;
          for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
             _slowTotal += (double)inReal[_j];
          }
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
+         _fastInterval = 4096;
+         while( _fastInterval < 32 * optInFastPeriod ) {
+            _fastInterval = _fastInterval << 1;
          }
+         _slowInterval = 4096;
+         while( _slowInterval < 32 * optInSlowPeriod ) {
+            _slowInterval = _slowInterval << 1;
+         }
+         _fastNext = _fastStart + _fastInterval;
+         _slowNext = _slowStart + _slowInterval;
          _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += (double)inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= (double)inReal[_slowTrailing];
-            _slowTrailing += 1;
-            outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-            _outIdx += 1;
+         _i = _fastStart;
+         while( _i <= endIdx ) {
+            _runEndIdx = endIdx;
+            if( _fastNext <= _runEndIdx ) {
+               _runEndIdx = _fastNext - 1;
+            }
+            if( _slowNext <= _runEndIdx ) {
+               _runEndIdx = _slowNext - 1;
+            }
+            if( _i < _slowStart ) {
+               if( _slowStart <= _runEndIdx ) {
+                  _runEndIdx = _slowStart - 1;
+               }
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _i += 1;
+               }
+            } else {
+               while( _i <= _runEndIdx ) {
+                  _fastTotal += (double)inReal[_i] - _fastLeaving;
+                  _fastLeaving = (double)inReal[_fastTrailing];
+                  _fastTrailing += 1;
+                  _slowTotal += (double)inReal[_i] - _slowLeaving;
+                  _slowLeaving = (double)inReal[_slowTrailing];
+                  _slowTrailing += 1;
+                  outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+                  _outIdx += 1;
+                  _i += 1;
+               }
+            }
+            if( _i <= endIdx && _i == _fastNext ) {
+               t0 = _fastLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInFastPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInFastPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _fastTotal = t0 + t1 + (t2 + t3);
+               _fastNext += _fastInterval;
+            }
+            if( _i <= endIdx && _i == _slowNext ) {
+               t0 = _slowLeaving;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - (optInSlowPeriod - 1);
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInSlowPeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               _slowTotal = t0 + t1 + (t2 + t3);
+               _slowNext += _slowInterval;
+            }
          }
          outBegIdx = _slowStart;
          outNBElement = _outIdx;

@@ -30,6 +30,9 @@
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 TA_LIB_API int TA_WAVETREND_Lookback( int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod )
@@ -93,11 +96,19 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
    double sumD;
    double sumCi;
    double sumSignal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int lookbackTotal;
    int lookbackChannel;
    int lookbackAverage;
    int today;
    int outIdx;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int nAp;
    int nDev;
    int nCi;
@@ -393,45 +404,153 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
    outWT1[0] = wt1;
    outWT2[0] = sumSignal / (double)optInSignalPeriod;
    outIdx = 1;
-   sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-   /* Stable zone. One bar past the first output every stage is past its seed,
-    * at every reachable parameter triple: the shortest case, 2/1/1, arrives
-    * with the deviation average and the oscillator smoothing both one bar
-    * into their recursions. So nothing here branches on a counter, and the
-    * stores always run -- which is what keeps the managed backends' peek
-    * frames from carrying a seeded output local.
-    */
-   while( today <= endIdx )
+   if( optInSignalPeriod == 1 )
    {
-      ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-      esa = fma(beta1, esa, k1 * ap);
-      num = ap - esa;
-      if( ap == prevAp && esa == prevEsa )
+      /* sma.c's copy at period 1. */
+      while( today <= endIdx )
       {
-         num = 0.0;
+         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+         esa = fma(beta1, esa, k1 * ap);
+         num = ap - esa;
+         if( ap == prevAp && esa == prevEsa )
+         {
+            num = 0.0;
+         }
+         dev = fabs(num);
+         d = fma(beta1, d, k1 * dev);
+         scaledDev = 0.015 * d;
+         if( scaledDev > 0.0 )
+         {
+            ci = num / scaledDev;
+         } else 
+         {
+            ci = 0.0;
+         }
+         wt1 = fma(beta2, wt1, k2 * ci);
+         outWT1[outIdx] = wt1;
+         outWT2[outIdx] = wt1;
+         outIdx = outIdx + 1;
+         prevAp = ap;
+         prevEsa = esa;
+         today = today + 1;
       }
-      dev = fabs(num);
-      d = fma(beta1, d, k1 * dev);
-      scaledDev = 0.015 * d;
-      if( scaledDev > 0.0 )
+   } else 
+   {
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod )
       {
-         ci = num / scaledDev;
-      } else 
-      {
-         ci = 0.0;
+         resumInterval <<= 1;
       }
-      wt1 = fma(beta2, wt1, k2 * ci);
-      wtBuffer[wtBuffer_Idx] = wt1;
-      sumSignal = sumSignal + wt1;
-      outWT1[outIdx] = wt1;
-      outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
-      outIdx = outIdx + 1;
-      wtBuffer_Idx++;
-      if( wtBuffer_Idx > maxIdx_wtBuffer ) wtBuffer_Idx = 0;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-      prevAp = ap;
-      prevEsa = esa;
-      today = today + 1;
+      runEndIdx = startIdx + resumInterval - 1;
+      while( today <= endIdx )
+      {
+         if( runEndIdx > endIdx )
+         {
+            runEndIdx = endIdx;
+         }
+         while( today <= runEndIdx )
+         {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            esa = fma(beta1, esa, k1 * ap);
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa )
+            {
+               num = 0.0;
+            }
+            dev = fabs(num);
+            d = fma(beta1, d, k1 * dev);
+            scaledDev = 0.015 * d;
+            if( scaledDev > 0.0 )
+            {
+               ci = num / scaledDev;
+            } else 
+            {
+               ci = 0.0;
+            }
+            wt1 = fma(beta2, wt1, k2 * ci);
+            /* sma.c's step. */
+            sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+            wtBuffer[wtBuffer_Idx] = wt1;
+            outWT1[outIdx] = wt1;
+            outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            wtBuffer_Idx++;
+            if( wtBuffer_Idx > maxIdx_wtBuffer ) wtBuffer_Idx = 0;
+            prevAp = ap;
+            prevEsa = esa;
+            today = today + 1;
+         }
+         /* sma.c's re-sum of the previous window, in its order: the ring's
+          * current slot holds the oldest value.
+          */
+         if( today <= endIdx )
+         {
+            t0 = wtBuffer[wtBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = wtBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+               t2 += wtBuffer[j + 1];
+               t3 += wtBuffer[j + 2];
+               t0 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod )
+            {
+               t2 += wtBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod )
+            {
+               t3 += wtBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+               t1 += wtBuffer[j + 1];
+               t2 += wtBuffer[j + 2];
+               t3 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+            }
+            if( j + 1 < wtBuffer_Idx )
+            {
+               t1 += wtBuffer[j + 1];
+            }
+            if( j + 2 < wtBuffer_Idx )
+            {
+               t2 += wtBuffer[j + 2];
+            }
+            for( j = wtBuffer_Idx & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
+      }
    }
    if( wtBuffer != &local_wtBuffer[0] ) { TA_Free( wtBuffer ); wtBuffer = &local_wtBuffer[0]; }
    *outNBElement= outIdx;
@@ -471,11 +590,19 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
    double sumD;
    double sumCi;
    double sumSignal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int lookbackTotal;
    int lookbackChannel;
    int lookbackAverage;
    int today;
    int outIdx;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int nAp;
    int nDev;
    int nCi;
@@ -703,38 +830,148 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
    outWT1[0] = wt1;
    outWT2[0] = sumSignal / (double)optInSignalPeriod;
    outIdx = 1;
-   sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-   while( today <= endIdx )
+   if( optInSignalPeriod == 1 )
    {
-      ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
-      esa = fma(beta1, esa, k1 * ap);
-      num = ap - esa;
-      if( ap == prevAp && esa == prevEsa )
+      while( today <= endIdx )
       {
-         num = 0.0;
+         ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+         esa = fma(beta1, esa, k1 * ap);
+         num = ap - esa;
+         if( ap == prevAp && esa == prevEsa )
+         {
+            num = 0.0;
+         }
+         dev = fabs(num);
+         d = fma(beta1, d, k1 * dev);
+         scaledDev = 0.015 * d;
+         if( scaledDev > 0.0 )
+         {
+            ci = num / scaledDev;
+         } else 
+         {
+            ci = 0.0;
+         }
+         wt1 = fma(beta2, wt1, k2 * ci);
+         outWT1[outIdx] = wt1;
+         outWT2[outIdx] = wt1;
+         outIdx = outIdx + 1;
+         prevAp = ap;
+         prevEsa = esa;
+         today = today + 1;
       }
-      dev = fabs(num);
-      d = fma(beta1, d, k1 * dev);
-      scaledDev = 0.015 * d;
-      if( scaledDev > 0.0 )
+   } else 
+   {
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod )
       {
-         ci = num / scaledDev;
-      } else 
-      {
-         ci = 0.0;
+         resumInterval <<= 1;
       }
-      wt1 = fma(beta2, wt1, k2 * ci);
-      wtBuffer[wtBuffer_Idx] = wt1;
-      sumSignal = sumSignal + wt1;
-      outWT1[outIdx] = wt1;
-      outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
-      outIdx = outIdx + 1;
-      wtBuffer_Idx++;
-      if( wtBuffer_Idx > maxIdx_wtBuffer ) wtBuffer_Idx = 0;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-      prevAp = ap;
-      prevEsa = esa;
-      today = today + 1;
+      runEndIdx = startIdx + resumInterval - 1;
+      while( today <= endIdx )
+      {
+         if( runEndIdx > endIdx )
+         {
+            runEndIdx = endIdx;
+         }
+         while( today <= runEndIdx )
+         {
+            ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+            esa = fma(beta1, esa, k1 * ap);
+            num = ap - esa;
+            if( ap == prevAp && esa == prevEsa )
+            {
+               num = 0.0;
+            }
+            dev = fabs(num);
+            d = fma(beta1, d, k1 * dev);
+            scaledDev = 0.015 * d;
+            if( scaledDev > 0.0 )
+            {
+               ci = num / scaledDev;
+            } else 
+            {
+               ci = 0.0;
+            }
+            wt1 = fma(beta2, wt1, k2 * ci);
+            sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+            wtBuffer[wtBuffer_Idx] = wt1;
+            outWT1[outIdx] = wt1;
+            outWT2[outIdx] = sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            wtBuffer_Idx++;
+            if( wtBuffer_Idx > maxIdx_wtBuffer ) wtBuffer_Idx = 0;
+            prevAp = ap;
+            prevEsa = esa;
+            today = today + 1;
+         }
+         if( today <= endIdx )
+         {
+            t0 = wtBuffer[wtBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = wtBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+               t2 += wtBuffer[j + 1];
+               t3 += wtBuffer[j + 2];
+               t0 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod )
+            {
+               t2 += wtBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod )
+            {
+               t3 += wtBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+               t1 += wtBuffer[j + 1];
+               t2 += wtBuffer[j + 2];
+               t3 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+            }
+            if( j + 1 < wtBuffer_Idx )
+            {
+               t1 += wtBuffer[j + 1];
+            }
+            if( j + 2 < wtBuffer_Idx )
+            {
+               t2 += wtBuffer[j + 2];
+            }
+            for( j = wtBuffer_Idx & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
+      }
    }
    if( wtBuffer != &local_wtBuffer[0] ) { TA_Free( wtBuffer ); wtBuffer = &local_wtBuffer[0]; }
    *outNBElement= outIdx;
@@ -743,6 +980,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using wavetrend_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_WAVETREND_Stream {
    double prevAp;
@@ -767,8 +1006,13 @@ struct TA_WAVETREND_Stream {
    double sumSignal;
    int wtBuffer_Idx;
    int maxIdx_wtBuffer;
+   int resumIntervalMask;
+   int advancedCount;
    int cbSize_wtBuffer;
    double *cb_wtBuffer;
+   /* The first outRangeCount Update cannot take its fast path at: the step
+      to it lands on a re-sum, or it is the ceiling. */
+   int nextEvent;
 };
 
 /* Private function, not in public API. */
@@ -780,6 +1024,95 @@ static void TA_WAVETREND_ReleaseImpl( struct TA_WAVETREND_Stream *sp )
 }
 
 /* Private function, not in public API. */
+static TA_COLD double TA_WAVETREND_Refresh( const struct TA_WAVETREND_Stream *sp )
+{
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+
+   t0 = sp->cb_wtBuffer[sp->wtBuffer_Idx];
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = 0.0;
+   j = sp->wtBuffer_Idx + 1;
+   while( j + 3 < sp->optInSignalPeriod )
+   {
+      t1 += sp->cb_wtBuffer[j];
+      t2 += sp->cb_wtBuffer[j + 1];
+      t3 += sp->cb_wtBuffer[j + 2];
+      t0 += sp->cb_wtBuffer[j + 3];
+      j += 4;
+   }
+   if( j < sp->optInSignalPeriod )
+   {
+      t1 += sp->cb_wtBuffer[j];
+   }
+   if( j + 1 < sp->optInSignalPeriod )
+   {
+      t2 += sp->cb_wtBuffer[j + 1];
+   }
+   if( j + 2 < sp->optInSignalPeriod )
+   {
+      t3 += sp->cb_wtBuffer[j + 2];
+   }
+   for( j = (sp->optInSignalPeriod - sp->wtBuffer_Idx) & 3; j > 0; j -= 1 )
+   {
+      tempReal = t0;
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+   }
+   j = 0;
+   while( j + 3 < sp->wtBuffer_Idx )
+   {
+      t0 += sp->cb_wtBuffer[j];
+      t1 += sp->cb_wtBuffer[j + 1];
+      t2 += sp->cb_wtBuffer[j + 2];
+      t3 += sp->cb_wtBuffer[j + 3];
+      j += 4;
+   }
+   if( j < sp->wtBuffer_Idx )
+   {
+      t0 += sp->cb_wtBuffer[j];
+   }
+   if( j + 1 < sp->wtBuffer_Idx )
+   {
+      t1 += sp->cb_wtBuffer[j + 1];
+   }
+   if( j + 2 < sp->wtBuffer_Idx )
+   {
+      t2 += sp->cb_wtBuffer[j + 2];
+   }
+   for( j = sp->wtBuffer_Idx & 3; j > 0; j -= 1 )
+   {
+      tempReal = t0;
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+   }
+   return t0 + t1 + (t2 + t3);
+}
+
+/* Private function, not in public API. */
+static TA_COLD void TA_WAVETREND_RunEvents( struct TA_WAVETREND_Stream *sp )
+{
+   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;
+   int next;
+
+   if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+      sp->sumSignal = TA_WAVETREND_Refresh( sp );
+   next = sp->outRangeCount + ((sp->advancedCount - sp->outRangeCount - 1) & sp->resumIntervalMask);
+   if( next < nextEvent )
+      nextEvent = next;
+   sp->nextEvent = nextEvent;
+}
+
+/* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream *sp, double inHigh, double inLow, double inClose, double *outWT1, double *outWT2 )
 {
    double ap;
@@ -787,13 +1120,12 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
    double ci;
    double num;
    double scaledDev;
+   double sum;
    double esa;
    double wt1;
-   double sumSignal;
 
    esa = sp->esa;
    wt1 = sp->wt1;
-   sumSignal = sp->sumSignal;
    ap = (inHigh + inLow + inClose) / 3.0;
    esa = fma(sp->beta1, esa, sp->k1 * ap);
    num = ap - esa;
@@ -812,23 +1144,22 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
       ci = 0.0;
    }
    wt1 = fma(sp->beta2, wt1, sp->k2 * ci);
+   sum = sp->sumSignal + (wt1 - sp->cb_wtBuffer[sp->wtBuffer_Idx]);
+   sp->sumSignal = sum;
    sp->cb_wtBuffer[sp->wtBuffer_Idx] = wt1;
-   sumSignal = sumSignal + wt1;
    *outWT1= wt1;
-   *outWT2= sumSignal / (double)sp->optInSignalPeriod;
+   *outWT2= (sp->optInSignalPeriod == 1) ? wt1 : sum / (double)sp->optInSignalPeriod;
    sp->wtBuffer_Idx = sp->wtBuffer_Idx + 1;
    if( sp->wtBuffer_Idx > sp->maxIdx_wtBuffer )
    {
       sp->wtBuffer_Idx = 0;
    }
-   sumSignal = sumSignal - sp->cb_wtBuffer[sp->wtBuffer_Idx];
    sp->prevAp = ap;
    sp->prevEsa = esa;
    sp->cur_outWT1 = *outWT1;
    sp->cur_outWT2 = *outWT2;
    sp->esa = esa;
    sp->wt1 = wt1;
-   sp->sumSignal = sumSignal;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outWT1[], double outWT2[], int outStride )
@@ -884,45 +1215,28 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       double sumD;
       double sumCi;
       double sumSignal = 0.0;
+      double sum;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int lookbackTotal;
       int lookbackChannel;
       int lookbackAverage;
       int today;
       int outIdx;
+      int j;
+      int resumInterval;
+      int barsUntilResum;
       int nAp;
       int nDev;
       int nCi;
-      /* LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
-       * typical price's distance from its own exponential average, normalised by
-       * an exponential average of that distance's absolute value and by Lambert's
-       * CCI constant, then smoothed.
-       *
-       *    ap  = (H + L + C)/3
-       *    esa = EMA(ap, n1)
-       *    d   = EMA(|ap - esa|, n1)
-       *    ci  = (ap - esa) / (0.015 * d)
-       *    WT1 = EMA(ci, n2)        WT2 = SMA(WT1, n3)
-       *
-       * The middle stage is an exponential CCI, not TA_CCI: cci.c averages with
-       * an SMA and takes the mean deviation around that window's own SMA, where
-       * this uses two exponential averages.
-       *
-       * Bit-identical to the composed chain on moving data: each stage seeds as
-       * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
-       * never (period-1), or an EMA unstable period breaks it.
-       */
-      /* This ptr will point on a circular buffer of at least
-       * "optInSignalPeriod" element.
-       */
       lookbackTotal = TA_WAVETREND_Lookback(optInChannelPeriod,optInAveragePeriod,optInSignalPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal )
       {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
@@ -946,12 +1260,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       wtBuffer_Idx = 0;
       lookbackChannel = TA_EMA_Lookback(optInChannelPeriod);
       lookbackAverage = TA_EMA_Lookback(optInAveragePeriod);
-      /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-       * level. Each subtraction is exact only from an operand in [0.5,1): at a
-       * period of 2 or less that is k, above it beta. Above it beta stays as the
-       * divide wrote it: a register last written by a subtraction costs each FMA
-       * reading it one more cycle on Intel P-cores.
-       */
       beta1 = (double)(optInChannelPeriod - 1) / (double)(optInChannelPeriod + 1);
       k1 = 1.0 - beta1;
       if( beta1 < 0.5 )
@@ -975,10 +1283,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      /* The first-bar seed does not move with startIdx: esa starts on bar 0,
-       * each later stage on its feeder's value where the default seeds it, and
-       * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
-       */
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
          today = 0;
@@ -1041,13 +1345,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       } else 
       {
          today = startIdx - lookbackTotal;
-         /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
-          * completes the signal window, so it leaves the first output in the state.
-          */
          while( today <= startIdx )
          {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            /* Stage 1: the exponential average of the typical price. */
             if( nAp < optInChannelPeriod )
             {
                sumEsa = sumEsa + ap;
@@ -1059,27 +1359,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
             {
                esa = fma(beta1, esa, k1 * ap);
             }
-            /* Stage 2: the exponential average of the absolute distance, over what
-             * stage 1 publishes. The counter is compared before it is subtracted,
-             * never after: the Rust backend renders these as usize.
-             */
             if( nAp >= lookbackChannel )
             {
                nDev = nAp - lookbackChannel;
-               /* GUARD 1, the fixpoint test. With a constant input the exponential
-                * step stops moving once k*|ap - esa| falls under half an ulp, and
-                * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
-                * frozen residue is a real non-zero distance, so the naive form
-                * divides it by its own exponential average and walks to
-                * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
-                * but rounding. When the pair has not moved, the average has reached
-                * its fixpoint and the distance is exactly that residue, so the
-                * numerator is taken as zero. The test is exact, so it is
-                * independent of scale and period.
-                *
-                * Only once prevEsa is an average: on the bar that seeds esa it is
-                * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
-                */
                num = ap - esa;
                if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa )
                {
@@ -1097,16 +1379,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
                {
                   d = fma(beta1, d, k1 * dev);
                }
-               /* Stage 3: the oscillator, then its own smoothing. */
                if( nDev >= lookbackChannel )
                {
                   nCi = nDev - lookbackChannel;
-                  /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
-                   * not the deviation: 0.015*d underflows to zero while d is still
-                   * non-zero (#395). A zero divisor is 0/0 -- no distance against no
-                   * average distance -- so the oscillator reads its neutral 0.0
-                   * (#112), as tsi.c does.
-                   */
                   scaledDev = 0.015 * d;
                   if( scaledDev > 0.0 )
                   {
@@ -1141,13 +1416,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
             today = today + 1;
          }
       }
-      /* The first output. The warm-up's last pass stored this bar's WT1 into the
-       * ring and added it to the running sum, so the average is ready here.
-       */
       outWT1[0 * outStride] = wt1;
       outWT2[0 * outStride] = sumSignal / (double)optInSignalPeriod;
       outIdx = 1;
-      sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
       /* Stable zone. One bar past the first output every stage is past its seed,
        * at every reachable parameter triple: the shortest case, 2/1/1, arrives
        * with the deviation average and the oscillator smoothing both one bar
@@ -1155,8 +1426,82 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
        * stores always run -- which is what keeps the managed backends' peek
        * frames from carrying a seeded output local.
        */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod )
+      {
+         resumInterval <<= 1;
+      }
+      barsUntilResum = resumInterval;
       while( today <= endIdx )
       {
+         barsUntilResum -= 1;
+         if( TA_UNLIKELY(barsUntilResum <= 0) )
+         {
+            barsUntilResum = resumInterval;
+            t0 = wtBuffer[wtBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = wtBuffer_Idx + 1;
+            while( j + 3 < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+               t2 += wtBuffer[j + 1];
+               t3 += wtBuffer[j + 2];
+               t0 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < optInSignalPeriod )
+            {
+               t1 += wtBuffer[j];
+            }
+            if( j + 1 < optInSignalPeriod )
+            {
+               t2 += wtBuffer[j + 1];
+            }
+            if( j + 2 < optInSignalPeriod )
+            {
+               t3 += wtBuffer[j + 2];
+            }
+            for( j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            j = 0;
+            while( j + 3 < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+               t1 += wtBuffer[j + 1];
+               t2 += wtBuffer[j + 2];
+               t3 += wtBuffer[j + 3];
+               j += 4;
+            }
+            if( j < wtBuffer_Idx )
+            {
+               t0 += wtBuffer[j];
+            }
+            if( j + 1 < wtBuffer_Idx )
+            {
+               t1 += wtBuffer[j + 1];
+            }
+            if( j + 2 < wtBuffer_Idx )
+            {
+               t2 += wtBuffer[j + 2];
+            }
+            for( j = wtBuffer_Idx & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+         }
          ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
          esa = fma(beta1, esa, k1 * ap);
          num = ap - esa;
@@ -1175,14 +1520,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
             ci = 0.0;
          }
          wt1 = fma(beta2, wt1, k2 * ci);
+         sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+         sumSignal = sum;
          wtBuffer[wtBuffer_Idx] = wt1;
-         sumSignal = sumSignal + wt1;
          outWT1[outIdx * outStride] = wt1;
-         outWT2[outIdx * outStride] = sumSignal / (double)optInSignalPeriod;
+         outWT2[outIdx * outStride] = (optInSignalPeriod == 1) ? wt1 : sum / (double)optInSignalPeriod;
          outIdx = outIdx + 1;
          wtBuffer_Idx++;
          if( wtBuffer_Idx > maxIdx_wtBuffer ) wtBuffer_Idx = 0;
-         sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
          prevAp = ap;
          prevEsa = esa;
          today = today + 1;
@@ -1209,6 +1554,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       sp->sumSignal = sumSignal;
       sp->wtBuffer_Idx = wtBuffer_Idx;
       sp->maxIdx_wtBuffer = maxIdx_wtBuffer;
+      sp->resumIntervalMask = resumInterval - 1;
+      sp->advancedCount = 0;
       sp->cbSize_wtBuffer = maxIdx_wtBuffer + 1;
       if( sp->cbSize_wtBuffer < 1 || sp->cbSize_wtBuffer > historyLen + 1 ) { if( wtBuffer != &local_wtBuffer[0] ) { TA_Free( wtBuffer ); } TA_WAVETREND_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(498); }
       sp->cb_wtBuffer = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_wtBuffer );
@@ -1217,6 +1564,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       if( wtBuffer != &local_wtBuffer[0] ) { TA_Free( wtBuffer ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_WAVETREND_RunEvents( sp );
       sp->cur_outWT1 = outWT1[(*outNBElement - 1) * outStride];
       sp->cur_outWT2 = outWT2[(*outNBElement - 1) * outStride];
       *stream = sp;
@@ -1292,12 +1640,25 @@ TA_RetCode TA_WAVETREND_OpenAndFillInternal( struct TA_WAVETREND_Stream **stream
    return TA_FMA_AVAILABLE ? TA_WAVETREND_OpenImplFma( stream, inHigh, inLow, inClose, startIdx, historyLen, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1 ) : TA_WAVETREND_OpenImplPlain( stream, inHigh, inLow, inClose, startIdx, historyLen, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_WAVETREND_UpdateEvent( struct TA_WAVETREND_Stream *sp, double inHigh, double inLow, double inClose, double *outWT1, double *outWT2 )
+{
+   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outWT1 || !outWT2 ) return TA_BAD_PARAM;
+   if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
+   TA_WAVETREND_StepImpl( sp, inHigh, inLow, inClose, outWT1, outWT2 );
+   sp->outRangeCount++;
+   TA_WAVETREND_RunEvents( sp );
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_WAVETREND_Update( TA_WAVETREND_Stream *stream, double inHigh, double inLow, double inClose, double *outWT1, double *outWT2 )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )
+      return TA_WAVETREND_UpdateEvent( stream, inHigh, inLow, inClose, outWT1, outWT2 );
    if( !outWT1 || !outWT2 ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    TA_WAVETREND_StepImpl( stream, inHigh, inLow, inClose, outWT1, outWT2 );
@@ -1314,10 +1675,12 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
    double ci;
    double num;
    double scaledDev;
+   double sum;
    double d;
    double esa;
    double sumSignal;
    double wt1;
+   double *cb_wtBuffer;
 
    if( !stream || !outWT1 || !outWT2 ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -1325,6 +1688,7 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
    esa = sp->esa;
    sumSignal = sp->sumSignal;
    wt1 = sp->wt1;
+   cb_wtBuffer = sp->cb_wtBuffer;
    ap = (inHigh + inLow + inClose) / 3.0;
    esa = fma(sp->beta1, esa, sp->k1 * ap);
    num = ap - esa;
@@ -1343,9 +1707,10 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
       ci = 0.0;
    }
    wt1 = fma(sp->beta2, wt1, sp->k2 * ci);
-   sumSignal = sumSignal + wt1;
+   sum = sumSignal + (wt1 - cb_wtBuffer[sp->wtBuffer_Idx]);
+   sumSignal = sum;
    *outWT1= wt1;
-   *outWT2= sumSignal / (double)sp->optInSignalPeriod;
+   *outWT2= (sp->optInSignalPeriod == 1) ? wt1 : sum / (double)sp->optInSignalPeriod;
    return TA_SUCCESS;
 }
 
@@ -1377,6 +1742,9 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Advance( TA_WAVETREND_Stream *stream )
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    stream->outRangeCount++;
+   stream->advancedCount++;
+   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )
+      stream->nextEvent++;
    return TA_SUCCESS;
 }
 

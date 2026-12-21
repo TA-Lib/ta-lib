@@ -16,6 +16,9 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
  *                normal double (#633).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
  */
 
    /**
@@ -126,6 +129,7 @@
       double sum1;
       double sum2;
       double sumSignal;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -138,6 +142,12 @@
       int nRsi;
       int n1;
       int n2;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -373,35 +383,104 @@
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       /* Stable zone. */
       while( today <= endIdx ) {
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 >= 2.2250738585072014e-308 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
-         ema2 = Math.fma(beta2, ema2, k2 * ema1);
-         dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         dsBuffer_Idx++;
-         if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         while( today <= runEndIdx ) {
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+            ema2 = Math.fma(beta2, ema2, k2 * ema1);
+            dsBuffer[dsBuffer_Idx] = ema2;
+            sumSignal = sumSignal + (ema2 - trailingDS);
+            outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            dsBuffer_Idx++;
+            if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+            trailingDS = dsBuffer[dsBuffer_Idx];
+         }
+         /* sma.c's re-sum of the previous window, in its order: the ring's
+          * current slot holds the oldest value.
+          */
+         if( today <= endIdx ) {
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -435,6 +514,7 @@
       double sum1;
       double sum2;
       double sumSignal;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -447,6 +527,12 @@
       int nRsi;
       int n1;
       int n2;
+      int runEndIdx;
+      int resumInterval;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -636,34 +722,100 @@
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      runEndIdx = startIdx + resumInterval - 1;
       while( today <= endIdx ) {
-         tempValue1 = (double)inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 >= 2.2250738585072014e-308 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
          }
-         ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
-         ema2 = Math.fma(beta2, ema2, k2 * ema1);
-         dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
-         outIdx = outIdx + 1;
-         dsBuffer_Idx++;
-         if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         while( today <= runEndIdx ) {
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+            ema2 = Math.fma(beta2, ema2, k2 * ema1);
+            dsBuffer[dsBuffer_Idx] = ema2;
+            sumSignal = sumSignal + (ema2 - trailingDS);
+            outReal[outIdx] = ema2 - sumSignal / (double)optInSignalPeriod;
+            outIdx = outIdx + 1;
+            dsBuffer_Idx++;
+            if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+            trailingDS = dsBuffer[dsBuffer_Idx];
+         }
+         if( today <= endIdx ) {
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+            runEndIdx = today + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -838,6 +990,8 @@
    }
 /**** Streaming API *****/
 
+/* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live DOSC stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#dosc} over the same series.
@@ -869,12 +1023,18 @@
       private double ema1;
       private double ema2;
       private double sumSignal;
+      private double trailingDS;
       private int dsBuffer_Idx;
       private int maxIdx_dsBuffer;
+      private int resumIntervalMask;
+      private int advancedCount;
       private double[] cb_dsBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private DoscStream( Core core ) { this.core = core; }
 
@@ -910,6 +1070,9 @@
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DOSC advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private DoscStream( DoscStream other ) {
@@ -929,10 +1092,14 @@
          this.ema1 = other.ema1;
          this.ema2 = other.ema2;
          this.sumSignal = other.sumSignal;
+         this.trailingDS = other.trailingDS;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.cb_dsBuffer = other.cb_dsBuffer.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -956,13 +1123,33 @@
        * start a new one.
        */
       public double update( double inReal ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            core.doscStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.sumSignal = doscRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DOSC update", "inReal");
          core.doscStepImpl(this, inReal);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -981,6 +1168,7 @@
          double tempValue1;
          double tempValue2;
          double rsiValue;
+         double signalSum;
          double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
@@ -1005,8 +1193,8 @@
          }
          ema1 = Math.fma(sp.beta1, ema1, sp.k1 * rsiValue);
          ema2 = Math.fma(sp.beta2, ema2, sp.k2 * ema1);
-         sumSignal = sumSignal + ema2;
-         cur_outReal = ema2 - sumSignal / (double)sp.optInSignalPeriod;
+         signalSum = sumSignal + (ema2 - sp.trailingDS);
+         cur_outReal = ema2 - signalSum / (double)sp.optInSignalPeriod;
          return cur_outReal;
       }
 
@@ -1036,12 +1224,76 @@
          return new DoscStream(this);
       }
    }
+   private static double doscRefresh( DoscStream sp )
+   {
+      double tempValue1;
+      int i;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      i = sp.dsBuffer_Idx + 1;
+      while( i + 3 < sp.optInSignalPeriod ) {
+         t1 += sp.cb_dsBuffer[i];
+         t2 += sp.cb_dsBuffer[i + 1];
+         t3 += sp.cb_dsBuffer[i + 2];
+         t0 += sp.cb_dsBuffer[i + 3];
+         i += 4;
+      }
+      if( i < sp.optInSignalPeriod ) {
+         t1 += sp.cb_dsBuffer[i];
+      }
+      if( i + 1 < sp.optInSignalPeriod ) {
+         t2 += sp.cb_dsBuffer[i + 1];
+      }
+      if( i + 2 < sp.optInSignalPeriod ) {
+         t3 += sp.cb_dsBuffer[i + 2];
+      }
+      for( i = (sp.optInSignalPeriod - sp.dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+         tempValue1 = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempValue1;
+      }
+      i = 0;
+      while( i + 3 < sp.dsBuffer_Idx ) {
+         t0 += sp.cb_dsBuffer[i];
+         t1 += sp.cb_dsBuffer[i + 1];
+         t2 += sp.cb_dsBuffer[i + 2];
+         t3 += sp.cb_dsBuffer[i + 3];
+         i += 4;
+      }
+      if( i < sp.dsBuffer_Idx ) {
+         t0 += sp.cb_dsBuffer[i];
+      }
+      if( i + 1 < sp.dsBuffer_Idx ) {
+         t1 += sp.cb_dsBuffer[i + 1];
+      }
+      if( i + 2 < sp.dsBuffer_Idx ) {
+         t2 += sp.cb_dsBuffer[i + 2];
+      }
+      for( i = sp.dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+         tempValue1 = t0;
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempValue1;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
    private void doscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
       double tempValue2;
       double rsiValue;
+      double signalSum;
       tempValue1 = inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       sp.prevValue = tempValue1;
@@ -1061,13 +1313,14 @@
       sp.ema1 = Math.fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
       sp.ema2 = Math.fma(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
       sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
-      sp.sumSignal = sp.sumSignal + sp.ema2;
-      sp.cur_outReal = sp.ema2 - sp.sumSignal / (double)sp.optInSignalPeriod;
+      signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
+      sp.sumSignal = signalSum;
+      sp.cur_outReal = sp.ema2 - signalSum / (double)sp.optInSignalPeriod;
       sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
       if( sp.dsBuffer_Idx > sp.maxIdx_dsBuffer ) {
          sp.dsBuffer_Idx = 0;
       }
-      sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx];
+      sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
    }
    private RetCode doscOpenImpl( DoscStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -1088,6 +1341,8 @@
       double sum1;
       double sum2;
       double sumSignal;
+      double signalSum = 0;
+      double trailingDS;
       int lookbackTotal;
       int lookbackRSI;
       int lookbackEMA1;
@@ -1100,6 +1355,12 @@
       int nRsi;
       int n1 = 0;
       int n2 = 0;
+      int resumInterval;
+      int barsUntilResum;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer = 0;
@@ -1133,33 +1394,10 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Constance Brown's "triple smoothed derivative of RSI plotted as a
-       * histogram" (MTA Journal, 1994): MACD's histogram construction applied to
-       * a double-smoothed RSI.
-       *
-       *    S1_t   = EMA(RSI(x, t), f)_t
-       *    DS_t   = EMA(S1, s)_t
-       *    DOSC_t = DS_t - SMA(DS, g)_t
-       *
-       * The output must stay bit-identical to
-       * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-       * callee's operation order, and every stage boundary is the callee's
-       * LOOKBACK, not (period-1): a warm unstable period then folds in.
-       *
-       * Compare the counters BEFORE subtracting them: the Rust backend renders
-       * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
-       */
-      /* This ptr will point on a circular buffer of at least
-       * "optInSignalPeriod" element.
-       */
       lookbackTotal = doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -1172,17 +1410,7 @@
       lookbackRSI = rsiLookback(optInTimePeriod);
       lookbackEMA1 = emaLookback(optInFirstPeriod);
       lookbackEMA2 = emaLookback(optInSecondPeriod);
-      /* The RSI values the composed chain never publishes. Derive the count
-       * from the lookback, never from TA_GetUnstablePeriod: under the Auto
-       * levels it is a function of the period.
-       */
       skipRSI = lookbackRSI - optInTimePeriod;
-      /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-       * level. Each subtraction is exact only from an operand in [0.5,1): at a
-       * period of 2 that is k, above it beta. Above it beta stays as the divide
-       * wrote it: a register last written by a subtraction costs each FMA
-       * reading it one more cycle on Intel P-cores.
-       */
       beta1 = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       k1 = 1.0 - beta1;
       if( beta1 < 0.5 ) {
@@ -1223,9 +1451,6 @@
       } else {
          rsiValue = 50.0;
       }
-      /* The first-bar seed: each EMA starts on its feeder's first value where
-       * the default seeds it. The RSI keeps its own seed and window.
-       */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
@@ -1271,11 +1496,6 @@
             rsiBar = rsiBar + 1;
          }
       } else {
-         /* Warm-up. Feeds every RSI value before startIdx through the chain and
-          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-          * first bar whose signal window is full is startIdx, by construction of
-          * the lookback.
-          */
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
                n1 = nRsi - skipRSI;
@@ -1326,11 +1546,6 @@
             rsiBar = rsiBar + 1;
          }
       }
-      /* The first output. Every stage is past its seed here, even at periods
-       * 2/2/2/2, so the store below and the one in the stable loop are
-       * unconditional. Keep them so: under a guard, the managed peek frames
-       * seed a dead output local.
-       */
       ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
       ema2 = Math.fma(beta2, ema2, k2 * ema1);
       dsBuffer[dsBuffer_Idx] = ema2;
@@ -1339,9 +1554,70 @@
       outIdx = 1;
       dsBuffer_Idx++;
       if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-      sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
-      /* Stable zone. */
+      trailingDS = dsBuffer[dsBuffer_Idx];
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInSignalPeriod ) {
+         resumInterval <<= 1;
+      }
+      barsUntilResum = resumInterval;
       while( today <= endIdx ) {
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = dsBuffer[dsBuffer_Idx];
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            i = dsBuffer_Idx + 1;
+            while( i + 3 < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+               t2 += dsBuffer[i + 1];
+               t3 += dsBuffer[i + 2];
+               t0 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < optInSignalPeriod ) {
+               t1 += dsBuffer[i];
+            }
+            if( i + 1 < optInSignalPeriod ) {
+               t2 += dsBuffer[i + 1];
+            }
+            if( i + 2 < optInSignalPeriod ) {
+               t3 += dsBuffer[i + 2];
+            }
+            for( i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            i = 0;
+            while( i + 3 < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+               t1 += dsBuffer[i + 1];
+               t2 += dsBuffer[i + 2];
+               t3 += dsBuffer[i + 3];
+               i += 4;
+            }
+            if( i < dsBuffer_Idx ) {
+               t0 += dsBuffer[i];
+            }
+            if( i + 1 < dsBuffer_Idx ) {
+               t1 += dsBuffer[i + 1];
+            }
+            if( i + 2 < dsBuffer_Idx ) {
+               t2 += dsBuffer[i + 2];
+            }
+            for( i = dsBuffer_Idx & 3; i > 0; i -= 1 ) {
+               tempValue1 = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempValue1;
+            }
+            sumSignal = t0 + t1 + (t2 + t3);
+         }
          tempValue1 = inReal[today];
          today = today + 1;
          tempValue2 = tempValue1 - prevValue;
@@ -1362,12 +1638,13 @@
          ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
          ema2 = Math.fma(beta2, ema2, k2 * ema1);
          dsBuffer[dsBuffer_Idx] = ema2;
-         sumSignal = sumSignal + ema2;
-         outReal[outIdx * outStride] = ema2 - sumSignal / (double)optInSignalPeriod;
+         signalSum = sumSignal + (ema2 - trailingDS);
+         sumSignal = signalSum;
+         outReal[outIdx * outStride] = ema2 - signalSum / (double)optInSignalPeriod;
          outIdx = outIdx + 1;
          dsBuffer_Idx++;
          if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
-         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+         trailingDS = dsBuffer[dsBuffer_Idx];
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -1391,8 +1668,11 @@
       sp.ema1 = ema1;
       sp.ema2 = ema2;
       sp.sumSignal = sumSignal;
+      sp.trailingDS = trailingDS;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1405,6 +1685,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -1423,6 +1704,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

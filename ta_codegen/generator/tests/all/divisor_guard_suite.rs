@@ -118,7 +118,7 @@ const ANNOTATED: &[(&str, &str, &str, &str)] = &[
     // carries across bars is computed from the quotient, so a non-finite value is
     // contained to the bar that produced it. KAMA below is the contrast -- it carries
     // `sumROC1`, so the same reasoning does not reach it.
-    ("VWMA", "tempV", "unguarded by decision: stateless per bar", "nan_inf_output"),
+    ("VWMA", "sumV", "unguarded by decision: stateless per bar", "nan_inf_output"),
 
     // The same decision, ruled on #572: a window with no return below the MAR is the
     // plain quotient, +Inf or NaN. The quotient is the bar's output and nothing

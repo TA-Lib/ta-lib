@@ -13,6 +13,10 @@
  *  092526 MF,CC  #446 exact zero total on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
    /**
@@ -76,6 +80,14 @@
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nullRun;
       int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -101,47 +113,108 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Consecutive zero-volume bars, ending at the last one added. Once they
-       * fill a window the total is exactly zero, where add-then-subtract would
-       * leave the rounding residue of the volumes that departed, of either sign.
-       * The run advances through a mask: as a select or a product gcc compiles
-       * it to a branch that mispredicts on scattered zero volumes. The test is
-       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-       * one flag instead of two.
-       */
-      nullRun = 0;
-      i = trailingIdx;
-      while( i < startIdx ) {
-         periodTotal += (double)inVolume[i];
-         liveIn = (Math.abs(inVolume[i]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         i = i + 1;
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
+      /* sma.c's copy at period 1. */
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = trailingVolume;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         /* Consecutive zero-volume bars, ending at the last one added. Once they
+          * fill a window the total is exactly zero, where add-then-subtract would
+          * leave the rounding residue of the volumes that departed, of either sign.
+          * The run advances through a mask: as a select or a product gcc compiles
+          * it to a branch that mispredicts on scattered zero volumes. The test is
+          * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
+          * one flag instead of two.
           */
-         baseline = periodTotal / (double)optInTimePeriod;
+         nullRun = 0;
+         i = trailingIdx;
+         while( i < startIdx ) {
+            periodTotal += (double)inVolume[i];
+            liveIn = (Math.abs(inVolume[i]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            i = i + 1;
+         }
+         /* Up to the first dead window, sma.c's running sum and re-sum make each
+          * baseline bit-identical to the moving average of the same period at the
+          * previous bar; another order differs only in the last ulp, so no
+          * tolerance can tell the two apart. Each bar steps the total by the bar
+          * before it, so the re-sum lands where sma.c's does, one bar back.
+          */
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
-         outReal[outIdx] = todayVolume / baseline;
+         outIdx = 0;
+         outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
          outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
-         liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         if( nullRun >= optInTimePeriod ) {
-            periodTotal = 0.0;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += todayVolume - trailingVolume;
+               liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+               if( nullRun >= optInTimePeriod ) {
+                  periodTotal = 0.0;
+               }
+               /* Both reads precede the store: input and output may be one buffer. */
+               trailingVolume = (double)inVolume[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               baseline = periodTotal / (double)optInTimePeriod;
+               todayVolume = (double)inVolume[i];
+               i = i + 1;
+               outReal[outIdx] = todayVolume / baseline;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingVolume;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - 1 - (int)(optInTimePeriod - 1);
+               while( j + 3 < i - 1 ) {
+                  t1 += (double)inVolume[j];
+                  t2 += (double)inVolume[j + 1];
+                  t3 += (double)inVolume[j + 2];
+                  t0 += (double)inVolume[j + 3];
+                  j += 4;
+               }
+               if( j < i - 1 ) {
+                  t1 += (double)inVolume[j];
+               }
+               if( j + 1 < i - 1 ) {
+                  t2 += (double)inVolume[j + 1];
+               }
+               if( j + 2 < i - 1 ) {
+                  t3 += (double)inVolume[j + 2];
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
          }
       }
       outNBElement.value = outIdx;
@@ -164,6 +237,14 @@
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int runEndIdx;
+      int resumInterval;
       int nullRun;
       int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -186,31 +267,92 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      nullRun = 0;
-      i = trailingIdx;
-      while( i < startIdx ) {
-         periodTotal += (double)inVolume[i];
-         liveIn = (Math.abs((double)inVolume[i]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         i = i + 1;
-      }
-      outIdx = 0;
-      while( i <= endIdx ) {
-         baseline = periodTotal / (double)optInTimePeriod;
+      if( optInTimePeriod == 1 ) {
+         i = startIdx;
+         outIdx = 0;
+         while( i <= endIdx ) {
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = trailingVolume;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+      } else {
+         periodTotal = 0.0;
+         nullRun = 0;
+         i = trailingIdx;
+         while( i < startIdx ) {
+            periodTotal += (double)inVolume[i];
+            liveIn = (Math.abs((double)inVolume[i]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            i = i + 1;
+         }
+         resumInterval = 4096;
+         while( resumInterval < 32 * (int)optInTimePeriod ) {
+            resumInterval <<= 1;
+         }
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         outReal[outIdx] = todayVolume / baseline;
+         outIdx = 0;
+         outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
          outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
-         liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (liveIn - 1);
-         if( nullRun >= optInTimePeriod ) {
-            periodTotal = 0.0;
+         runEndIdx = startIdx + resumInterval - 1;
+         while( i <= endIdx ) {
+            if( runEndIdx > endIdx ) {
+               runEndIdx = endIdx;
+            }
+            while( i <= runEndIdx ) {
+               periodTotal += todayVolume - trailingVolume;
+               liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+               if( nullRun >= optInTimePeriod ) {
+                  periodTotal = 0.0;
+               }
+               trailingVolume = (double)inVolume[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               baseline = periodTotal / (double)optInTimePeriod;
+               todayVolume = (double)inVolume[i];
+               i = i + 1;
+               outReal[outIdx] = todayVolume / baseline;
+               outIdx = outIdx + 1;
+            }
+            if( i <= endIdx ) {
+               t0 = trailingVolume;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               j = i - 1 - (int)(optInTimePeriod - 1);
+               while( j + 3 < i - 1 ) {
+                  t1 += (double)inVolume[j];
+                  t2 += (double)inVolume[j + 1];
+                  t3 += (double)inVolume[j + 2];
+                  t0 += (double)inVolume[j + 3];
+                  j += 4;
+               }
+               if( j < i - 1 ) {
+                  t1 += (double)inVolume[j];
+               }
+               if( j + 1 < i - 1 ) {
+                  t2 += (double)inVolume[j + 1];
+               }
+               if( j + 2 < i - 1 ) {
+                  t3 += (double)inVolume[j + 2];
+               }
+               for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 ) {
+                  tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = tempReal;
+               }
+               periodTotal = t0 + t1 + (t2 + t3);
+               runEndIdx = i + resumInterval - 1;
+            }
          }
       }
       outNBElement.value = outIdx;
@@ -364,6 +506,8 @@
    }
 /**** Streaming API *****/
 
+/* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live RVOL stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#rvol} over the same series.
@@ -382,13 +526,21 @@
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private double trailingVolume;
+      private double periodReal;
       private int nullRun;
+      private int resumIntervalMask;
+      private int advancedCount;
+      private double lag1_inVolume;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inVolume;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private RvolStream( Core core ) { this.core = core; }
 
@@ -424,17 +576,26 @@
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("RVOL advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private RvolStream( RvolStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.trailingVolume = other.trailingVolume;
+         this.periodReal = other.periodReal;
          this.nullRun = other.nullRun;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
+         this.lag1_inVolume = other.lag1_inVolume;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inVolume = other.ring_trailingIdx_inVolume.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -458,13 +619,33 @@
        * start a new one.
        */
       public double update( double inVolume ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inVolume) ) {
+            core.rvolStepImpl(this, inVolume);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inVolume);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = rvolRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inVolume ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("RVOL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("RVOL update", "inVolume");
          core.rvolStepImpl(this, inVolume);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -482,16 +663,11 @@
          double baseline;
          double todayVolume;
          double cur_outReal;
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
-          */
-         baseline = sp.periodTotal / (double)sp.optInTimePeriod;
+         double trailingVolume;
+         baseline = sp.periodTotal / sp.periodReal;
+         trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+         baseline = (sp.optInTimePeriod == 1) ? trailingVolume : baseline;
          todayVolume = (double)inVolume;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
          cur_outReal = todayVolume / baseline;
          return cur_outReal;
       }
@@ -522,33 +698,52 @@
          return new RvolStream(this);
       }
    }
+   private static double rvolRefresh( RvolStream sp )
+   {
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.trailingVolume;
+      for( j = sp.optInTimePeriod; j >= 2; j -= 1 ) {
+         tempReal = t0 + (double)sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      tempReal = t0 + t1 + (t2 + t3);
+      tempReal += (double)sp.lag1_inVolume - sp.trailingVolume;
+      if( sp.nullRun >= sp.optInTimePeriod ) {
+         tempReal = 0.0;
+      }
+      return tempReal;
+   }
+
    private void rvolStepImpl( RvolStream sp, double inVolume )
    {
       double baseline;
       double todayVolume;
-      double trailingVolume;
       int liveIn;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-       * window, that order makes each baseline bit-identical to the moving
-       * average of the same period at the previous bar; the reverse order
-       * differs only in the last ulp, so no tolerance can tell the two apart.
-       */
-      baseline = sp.periodTotal / (double)sp.optInTimePeriod;
-      trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      baseline = sp.periodTotal / sp.periodReal;
+      sp.trailingVolume = (double)sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+      baseline = (sp.optInTimePeriod == 1) ? sp.trailingVolume : baseline;
       todayVolume = (double)inVolume;
-      /* After both reads (input and output may be one buffer) and before the
-       * total moves, or the divide keeps the old total live across the reset.
-       */
       sp.cur_outReal = todayVolume / baseline;
-      sp.periodTotal -= trailingVolume;
-      sp.periodTotal += todayVolume;
+      sp.periodTotal += todayVolume - sp.trailingVolume;
       liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
       sp.nullRun = (sp.nullRun + 1) & (liveIn - 1);
       if( sp.nullRun >= sp.optInTimePeriod ) {
          sp.periodTotal = 0.0;
       }
+      sp.lag1_inVolume = inVolume;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -559,15 +754,24 @@
    private RetCode rvolOpenImpl( RvolStream sp, double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
-      double baseline = 0;
-      double todayVolume = 0;
-      double trailingVolume = 0;
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal = 0;
+      double periodReal;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
+      int j = 0;
+      int resumInterval;
+      int barsUntilResum;
       int nullRun;
-      int liveIn = 0;
+      int liveIn;
       int historyLen = inVolume.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -583,9 +787,6 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* One bar more than a moving average of the same period: today is excluded
-       * from its own baseline.
-       */
       lookbackTotal = (int)optInTimePeriod;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -595,16 +796,8 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Consecutive zero-volume bars, ending at the last one added. Once they
-       * fill a window the total is exactly zero, where add-then-subtract would
-       * leave the rounding residue of the volumes that departed, of either sign.
-       * The run advances through a mask: as a select or a product gcc compiles
-       * it to a branch that mispredicts on scattered zero volumes. The test is
-       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-       * one flag instead of two.
-       */
+      periodTotal = 0.0;
       nullRun = 0;
       i = trailingIdx;
       while( i < startIdx ) {
@@ -613,25 +806,63 @@
          nullRun = (nullRun + 1) & (liveIn - 1);
          i = i + 1;
       }
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       outIdx = 0;
+      periodReal = (double)optInTimePeriod;
+      baseline = periodTotal / periodReal;
+      trailingVolume = (double)inVolume[trailingIdx];
+      trailingIdx = trailingIdx + 1;
+      baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
+      todayVolume = (double)inVolume[i];
+      i = i + 1;
+      outReal[outIdx * outStride] = todayVolume / baseline;
+      outIdx += 1;
+      periodTotal += todayVolume - trailingVolume;
+      liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
+      nullRun = (nullRun + 1) & (liveIn - 1);
+      if( nullRun >= optInTimePeriod ) {
+         periodTotal = 0.0;
+      }
+      barsUntilResum = resumInterval;
+      /* The output reads the carried total and the step moves it after, so a
+       * peek divides a total no step of its own changed. The re-sum lands where
+       * the batch's does: it re-sums the window the previous output divided,
+       * from the bar that left it, then takes that output's step again.
+       */
       while( i <= endIdx ) {
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
-          */
-         baseline = periodTotal / (double)optInTimePeriod;
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = trailingVolume;
+            for( j = optInTimePeriod; j >= 2; j -= 1 ) {
+               tempReal = t0 + (double)inVolume[i - j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            tempReal = t0 + t1 + (t2 + t3);
+            tempReal += (double)inVolume[i - 1] - trailingVolume;
+            if( nullRun >= optInTimePeriod ) {
+               tempReal = 0.0;
+            }
+            periodTotal = tempReal;
+         }
+         baseline = periodTotal / periodReal;
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
+         baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
          outReal[outIdx * outStride] = todayVolume / baseline;
-         outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
+         outIdx += 1;
+         periodTotal += todayVolume - trailingVolume;
          liveIn = (Math.abs(todayVolume) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (liveIn - 1);
          if( nullRun >= optInTimePeriod ) {
@@ -645,12 +876,20 @@
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
+      if( cap_trailingIdx < (int)(optInTimePeriod) ) {
+         return RetCode.INTERNAL_ERROR;
+      }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inVolume = new double[allocN_trailingIdx];
       System.arraycopy(inVolume, historyLen - cap_trailingIdx, capRing_trailingIdx_inVolume, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.trailingVolume = trailingVolume;
+      sp.periodReal = periodReal;
       sp.nullRun = nullRun;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
+      sp.lag1_inVolume = inVolume[historyLen - 1];
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;
@@ -665,6 +904,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -683,6 +923,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

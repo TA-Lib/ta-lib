@@ -90,7 +90,7 @@ fn fma_fusion_is_seed_invariant_across_all_functions() {
     let mut checked = 0usize;
     for name in crate::common::discover_indicators() {
         let f = load_func_full(&name);
-        for body in [&f.body, &f.private_body] {
+        for body in [&f.body, &f.private_body].into_iter().chain(f.alternates.iter().map(|a| &a.body)) {
             let g = fma::build_fma_var_sets(body, &f.outputs, &fma::GUARDED_INDEX_SEEDS);
             let u = fma::build_fma_var_sets(body, &f.outputs, &fma::INDEX_PARAM_SEEDS);
             let (fa, fb, disagree) = compare_fusion(body, &g.view(), &u.view());
@@ -110,11 +110,13 @@ fn fma_fusion_is_seed_invariant_across_all_functions() {
 }
 
 /// The known fusion-candidate functions must actually fuse at least one site
-/// (guards against the detector silently going dark for all of them).
+/// in the batch body C renders, an alternate included (guards against the
+/// detector silently going dark for all of them).
 #[test]
 fn fma_fusion_fires_for_known_candidates() {
     for name in fma::FUSING_INVENTORY {
-        let f = load_func_full(name);
+        let full = load_func_full(name);
+        let f = full.resolved_for(ir::Lang::C);
         let u = fma::build_fma_var_sets(&f.private_body, &f.outputs, &fma::INDEX_PARAM_SEEDS);
         let n = fused_count(&f.private_body, &u.view());
         assert!(n > 0, "{name}: expected >=1 fused a*b+c site, found 0");

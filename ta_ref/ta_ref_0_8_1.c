@@ -26,11 +26,12 @@ static const TaRefTol TOL[] = {
    { "PLUS_DM",  TA_REF_TOL_REL_OUT, 3e-15, 0.0 }, /* measured 9.53e-16 */
    { "MINUS_DM", TA_REF_TOL_REL_OUT, 3e-15, 0.0 }, /* measured 7.98e-16 */
    /* #434 the sums of squares rebuilt against their peak. Output-relative for
-    * the variance family; absolute for CORREL, a coefficient in [-1,1], and for
-    * RVI, a bounded oscillator. */
+    * the variance family; BBANDS floored at the input scale, since its bands
+    * carry the window average of #690; absolute for CORREL, a coefficient in
+    * [-1,1], and for RVI, a bounded oscillator. */
    { "VAR",      TA_REF_TOL_REL_OUT, 2e-9,  0.0 }, /* measured 4.73e-10 */
    { "STDDEV",   TA_REF_TOL_REL_OUT, 8e-10, 0.0 }, /* measured 2.37e-10 */
-   { "BBANDS",   TA_REF_TOL_REL_OUT, 3e-10, 0.0 }, /* measured 8.96e-11 */
+   { "BBANDS",   TA_REF_TOL_REL_OUT_INFLOOR, 4.5e-12, 0.0 }, /* measured 1.5e-12 */
    { "CORREL",   TA_REF_TOL_ABS,     2e-9,  0.0 }, /* measured 3.89e-10 */
    { "RVI",      TA_REF_TOL_ABS,     3e-11, 0.0 }, /* measured 7.5e-12 */
    /* #505 the EMA step as one FMA, k*x + beta*prev. Floored at the input scale
@@ -58,7 +59,7 @@ static const TaRefTol TOL[] = {
    { "EFI",      TA_REF_TOL_REL_OUT_INFLOOR, 3e-12, 0.0 }, /* measured 9.62e-13 */
    { "TSI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 4.97e-14 */
    { "SMI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 5.68e-14 */
-   { "STOCH",    TA_REF_TOL_ABS,             2.4e-12, 0.0 }, /* measured 7.67e-13 */
+   { "STOCH",    TA_REF_TOL_ABS,             2.1e-11, 0.0 }, /* measured 6.79e-12 */
    { "STOCHF",   TA_REF_TOL_ABS,             2.1e-12, 0.0 }, /* measured 6.82e-13 */
    { "KDJ",      TA_REF_TOL_ABS,             3.2e-12, 0.0 }, /* measured 1.05e-12 */
    { "STOCHRSI", TA_REF_TOL_ABS,             1.2e-12, 0.0 }, /* measured 3.84e-13 */
@@ -76,6 +77,17 @@ static const TaRefTol TOL[] = {
    { "WMA",      TA_REF_TOL_REL_OUT_INFLOOR, 4e-14, 0.0 }, /* measured 1.1e-14 */
    { "HMA",      TA_REF_TOL_REL_OUT_INFLOOR, 8e-14, 0.0 }, /* measured 2.42e-14 */
    { "COPPOCK",  TA_REF_TOL_REL_OUT_FLOOR1,  4e-11, 0.0 }, /* measured 1.31e-11 */
+   /* #690 SMA's running total in one step per bar. STOCH above is sized by its
+    * SMA cases. RVOL, a ratio of volumes, is output-relative. */
+   { "SMA",      TA_REF_TOL_REL_OUT_INFLOOR, 7.3e-15, 0.0 }, /* measured 2.43e-15 */
+   { "ACCBANDS", TA_REF_TOL_REL_OUT_INFLOOR, 8.4e-15, 0.0 }, /* measured 2.8e-15 */
+   { "ADR",      TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 6.48e-16 */
+   { "AO",       TA_REF_TOL_REL_OUT_INFLOOR, 1.4e-14, 0.0 }, /* measured 4.43e-15 */
+   { "AC",       TA_REF_TOL_REL_OUT_INFLOOR, 4.2e-15, 0.0 }, /* measured 1.39e-15 */
+   { "DPO",      TA_REF_TOL_REL_OUT_INFLOOR, 6.9e-15, 0.0 }, /* measured 2.29e-15 */
+   { "QSTICK",   TA_REF_TOL_REL_OUT_INFLOOR, 5.7e-18, 0.0 }, /* measured 1.87e-18 */
+   { "VWMA",     TA_REF_TOL_REL_OUT_INFLOOR, 1.2e-13, 0.0 }, /* measured 3.72e-14 */
+   { "RVOL",     TA_REF_TOL_REL_OUT,         8.1e-14, 0.0 }, /* measured 2.67e-14 */
 };
 
 /* Each ceiling sits halfway between the largest share measured on one function

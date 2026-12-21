@@ -17,7 +17,7 @@ pub(crate) fn generate_go_ridealong(funcs: &[FuncDef]) -> String {
 const RIDE_GO_SUPPORT: &str = r#"
 // ---- ride-along: batch-vs-stream on caller-supplied data ----
 
-const rideMaxBars = 4096
+const rideMaxBars = 32768
 
 const rideSeenN = 2048
 
@@ -84,6 +84,8 @@ type rideResult struct {
 	benign   int64
 	m        int
 	lb       int
+	at       int
+	adv      int
 	leg      int
 	bar      int
 	out      int
@@ -93,6 +95,7 @@ type rideResult struct {
 	rcBatch  int
 	rcOpen   int
 	rcFill   int
+	peekBars int
 }
 
 func newRide() *rideResult {
@@ -100,8 +103,8 @@ func newRide() *rideResult {
 }
 
 func (r *rideResult) emit() string {
-	s := fmt.Sprintf(`,"ride_ok":%d,"ride_skip":%d,"ride_dedup":%d,"ride_open_bars":%d,"ride_fill_bars":%d,"ride_benign":%d,"ride_m":%d,"ride_lb":%d,"ride_rej":%d,"ride_rc_batch":%d,"ride_rc_open":%d,"ride_rc_fill":%d`,
-		b2i(r.ok), r.skip, r.dedup, r.openBars, r.fillBars, r.benign, r.m, r.lb, r.rej, r.rcBatch, r.rcOpen, r.rcFill)
+	s := fmt.Sprintf(`,"ride_ok":%d,"ride_skip":%d,"ride_dedup":%d,"ride_open_bars":%d,"ride_fill_bars":%d,"ride_benign":%d,"ride_m":%d,"ride_lb":%d,"ride_at":%d,"ride_adv":%d,"ride_rej":%d,"ride_rc_batch":%d,"ride_rc_open":%d,"ride_rc_fill":%d,"ride_peek":%d`,
+		b2i(r.ok), r.skip, r.dedup, r.openBars, r.fillBars, r.benign, r.m, r.lb, r.at, r.adv, r.rej, r.rcBatch, r.rcOpen, r.rcFill, r.peekBars)
 	if !r.ok {
 		s += fmt.Sprintf(`,"ride_leg":%d,"ride_bar":%d,"ride_out":%d,"ride_batch":"%016x","ride_stream":"%016x"`, r.leg, r.bar, r.out, r.batch, r.stream)
 	}
@@ -194,7 +197,7 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     let fill_args: Vec<String> = fill_bufs.iter().map(|(n, _)| n.clone()).collect();
     let u: Vec<String> = (0..nouts).map(|k| format!("u{k}")).collect();
 
-    let cmp_bar = |l: &mut L, idx: &str, leg: i32, bar: &str| {
+    let cmp_bar = |l: &mut L, idx: &str, leg: i32, bar: &str, counter: &str| {
         l.line("cmp := true");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
             if *is_int {
@@ -212,8 +215,43 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
             }
             l.close("}");
         }
-        l.guard("cmp", &["r.openBars++"]);
+        l.guard("cmp", &[&format!("r.{counter}++")]);
         l.guard("!cmp", &["r.ok = false", &format!("r.leg = {leg}"), &format!("r.bar = {bar}")]);
+    };
+
+    let pk: Vec<String> = (0..nouts).map(|k| format!("pk{k}")).collect();
+    let peek_decl = |l: &mut L| {
+        for (k, (is_int, _)) in slot_of.iter().enumerate() {
+            l.line(format!("var pk{k} {}", if *is_int { "int32" } else { "float64" }));
+        }
+    };
+    let peek_call = |l: &mut L, stv: &str, leg: i32| {
+        l.open("if peek {");
+        l.line("var perr error");
+        l.line(format!("{}, perr = {stv}.Peek({})", pk.join(", "), upd_args.join(", ")));
+        l.guard("perr != nil", &["r.ok = false", &format!("r.leg = {leg}"), "r.bar = t", "break"]);
+        l.close("}");
+    };
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |l: &mut L, leg: i32| {
+        l.open("if r.ok && peek {");
+        l.line("cmp := true");
+        for (k, (is_int, _)) in slot_of.iter().enumerate() {
+            let (pb, ub) = if *is_int {
+                (format!("math.Float64bits(float64(pk{k}))"), format!("math.Float64bits(float64(u{k}))"))
+            } else {
+                (format!("math.Float64bits(pk{k})"), format!("math.Float64bits(u{k})"))
+            };
+            l.open(format!("if cmp && {pb} != {ub} {{"));
+            l.line("cmp = false");
+            l.line(format!("r.out = {k}"));
+            l.line(format!("r.batch = {ub}"));
+            l.line(format!("r.stream = {pb}"));
+            l.close("}");
+        }
+        l.guard("cmp", &["r.peekBars++"]);
+        l.guard("!cmp", &["r.ok = false", &format!("r.leg = {leg}"), "r.bar = t"]);
+        l.close("}");
     };
 
     let mut sig = vec!["core *talib.Core".to_string(), "p params".to_string(), "endIdx int".to_string()];
@@ -230,10 +268,11 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     for n in &input_names {
         l.guard(format!("len({n}) < navail"), &[&format!("navail = len({n})")]);
     }
-    // The success path shortens the replay to keep the ride cheap; the reject
-    // path has nothing to shorten and takes the caller's own range.
+    // The success path shortens the replay to keep the ride cheap unless the
+    // request sends ride_whole; the reject path has nothing to shorten and
+    // takes the caller's own range.
     l.line("m := navail");
-    l.guard("lbErr == nil", &["m = 2*lb + 10"]);
+    l.guard("lbErr == nil && p.i64(\"ride_whole\", 0) == 0", &["m = 2*lb + 10"]);
     l.guard("m > navail", &["m = navail"]);
     l.line("r.m = m");
     l.guard("m > rideMaxBars", &["r.skip = 1", "return r.emit()"]);
@@ -241,10 +280,26 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     l.guard("lbErr == nil && m < lb+2", &["r.skip = 3", "return r.emit()"]);
     let finite: Vec<String> = input_names.iter().map(|n| format!("!rideFinite({n}[:m])")).collect();
     l.guard(finite.join(" || "), &["r.skip = 4", "return r.emit()"]);
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    l.line("at := int(p.i64(\"ride_open_at\", 0))");
+    l.guard("lbErr != nil || at < lb+1 || at > m", &["at = 0"]);
+    l.guard("lbErr == nil", &["r.at = lb + 1"]);
+    l.guard("at > 0", &["r.at = at"]);
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    l.line("adv := int(p.i64(\"ride_advance_at\", 0))");
+    l.guard("r.at <= 0 || adv < r.at || adv >= m", &["adv = 0"]);
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    l.line("peek := p.i64(\"ride_peek\", 0) != 0");
 
     l.line("key := fuzzHashInit()");
     l.line(format!("key = rideMixStr(key, \"TA_{}\")", name.to_uppercase()));
     l.line("key = rideMixU64(key, uint64(m))");
+    l.line("key = rideMixU64(key, uint64(at))");
+    l.line("key = rideMixU64(key, uint64(adv))");
     l.line("key = rideMixU64(key, rideGen)");
     l.line("key = rideMixU64(key, uint64(p.i64(\"unstablePeriod\", 0)))");
     for o in &func.optional_inputs {
@@ -259,8 +314,8 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     l.line("key = fuzzHashFin(key)");
     l.line("slot := key % rideSeenN");
     l.guard(
-        "e := rideSeen[slot]; e.key == key",
-        &["r.dedup = 1", "r.openBars = e.open", "r.fillBars = e.fill", "return r.emit()"],
+        "e := rideSeen[slot]; !peek && e.key == key",
+        &["r.dedup = 1", "r.openBars = e.open", "r.fillBars = e.fill", "r.adv = adv", "return r.emit()"],
     );
 
     for (n, t) in &ref_bufs {
@@ -291,18 +346,25 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     l.line("beg, nb := br.BegIdx, br.NBElement");
     l.guard("nb == 0", &["r.skip = 5", "return r.emit()"]);
     l.guard("beg != lb", &["r.skip = 6", "return r.emit()"]);
+    l.line("oh, fh := lb+1, m");
+    l.guard("at > 0", &["oh, fh = at, at"]);
 
-    l.line(format!("st, {}, err := core.{name}Open({})", u.join(", "), join(&[slice(":lb+1"), opt_args.clone()])));
+    l.line(format!("st, {}, err := core.{name}Open({})", u.join(", "), join(&[slice(":oh"), opt_args.clone()])));
     l.open("if err != nil {");
     l.line("r.ok = false");
     l.line("r.leg = 1");
-    l.line("r.bar = lb");
+    l.line("r.bar = oh - 1");
     l.mid("} else {");
-    cmp_bar(&mut l, "lb-beg", 1, "lb");
-    l.open("for t := lb + 1; t < m; t++ {");
+    cmp_bar(&mut l, "oh-1-beg", 1, "oh - 1", "openBars");
+    peek_decl(&mut l);
+    l.open("for t := oh; t < m; t++ {");
+    l.guard("t == adv && (st.Advance() != nil || st.Advance() != nil)", &["r.ok = false", "r.leg = 1", "r.bar = t", "break"]);
+    l.guard("t == adv", &["r.adv = t"]);
+    peek_call(&mut l, "st", 5);
     l.line(format!("{}, err := st.Update({})", u.join(", "), upd_args.join(", ")));
     l.guard("err != nil", &["r.ok = false", "r.leg = 1", "r.bar = t", "break"]);
-    cmp_bar(&mut l, "t-beg", 1, "t");
+    cmp_bar(&mut l, "t-beg", 1, "t", "openBars");
+    peek_cmp(&mut l, 5);
     l.guard("!r.ok", &["break"]);
     l.close("}");
     l.close("}");
@@ -311,15 +373,15 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     for (n, t) in &fill_bufs {
         l.line(format!("{n} := make({t}, m)"));
     }
-    l.line(format!("_, rng, err := core.{name}OpenAndFill({})", join(&[slice(":m"), opt_args, fill_args])));
+    l.line(format!("st2, rng, err := core.{name}OpenAndFill({})", join(&[slice(":fh"), opt_args, fill_args])));
     l.open("if err != nil {");
     l.line("r.ok = false");
     l.line("r.leg = 2");
-    l.mid("} else if rng.BegIdx != beg || rng.NBElement != nb {");
+    l.mid("} else if rng.BegIdx != beg || rng.NBElement != fh-lb {");
     l.line("r.ok = false");
     l.line("r.leg = 2");
     l.mid("} else {");
-    l.open("for k := 0; k < nb; k++ {");
+    l.open("for k := 0; k < fh-lb; k++ {");
     l.line("cmp := true");
     for (k, (is_int, slot)) in slot_of.iter().enumerate() {
         if *is_int {
@@ -340,10 +402,18 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     l.guard("cmp", &["r.fillBars++"]);
     l.guard("!cmp", &["r.ok = false", "r.leg = 2", "r.bar = beg + k", "break"]);
     l.close("}");
+    peek_decl(&mut l);
+    l.open("for t := fh; r.ok && t < m; t++ {");
+    peek_call(&mut l, "st2", 6);
+    l.line(format!("{}, err := st2.Update({})", u.join(", "), upd_args.join(", ")));
+    l.guard("err != nil", &["r.ok = false", "r.leg = 2", "r.bar = t", "break"]);
+    cmp_bar(&mut l, "t-beg", 2, "t", "fillBars");
+    peek_cmp(&mut l, 6);
+    l.close("}");
     l.close("}");
     l.close("}");
 
-    l.guard("r.ok", &["rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}"]);
+    l.guard("r.ok && !peek", &["rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}"]);
     l.line("return r.emit()");
     l.close("}");
     l.s

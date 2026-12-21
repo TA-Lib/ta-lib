@@ -73,13 +73,67 @@ fn ad_countdown_loop_is_t2() {
     assert!(m.counter().is_some());
 }
 
+/// SMA's stream alternate, or that alternate with `edit` applied to its source.
+fn sma_stream(edit: Option<(&str, &str)>) -> FuncDef {
+    let dir = input_dir().join("sma");
+    let mut func = parser::yaml::parse_yaml(&dir.join("sma.yaml"));
+    let mut src = std::fs::read_to_string(dir.join("sma.c")).expect("sma.c");
+    if let Some((from, to)) = edit {
+        assert_eq!(src.matches(from).count(), 1, "the fixture edit applies once: {from}");
+        src = src.replace(from, to);
+    }
+    parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source_str(&src));
+    func.resolved_for(ir::Lang::C).into_owned()
+}
+
+const SMA_RESUM_LOOP: &str = "for( j = i - lookbackTotal; j < i; j++ )";
+
 #[test]
 fn sma_is_t3_ring() {
-    let f = load("sma");
-    let m = streaming::analyze(&f).expect("SMA analyzes");
+    let f = sma_stream(None);
+    let m = streaming::analyze_with(&f, lookup()).expect("SMA analyzes");
     assert_eq!(m.tier, StreamTier::T3);
     assert_eq!(m.rings().len(), 1);
     assert_eq!(m.rings()[0].arrays, ["inReal"]);
+}
+
+#[test]
+fn sma_resum_window_is_served_by_its_plain_ring() {
+    // The re-sum reads offsets lookbackTotal..1, all bars the leaving-value
+    // ring already holds: one buffer, and the tape frame still accepts it.
+    let f = sma_stream(None);
+    let m = streaming::analyze_with(&f, lookup()).expect("SMA analyzes");
+    assert!(m.windows().is_empty(), "window served, got {:?}", m.windows().iter().map(|w| &w.var).collect::<Vec<_>>());
+    let ring = &m.rings()[0];
+    assert_eq!(ring.back, 0, "a plain oldest-slot ring");
+    assert_eq!(ring.served.iter().map(|w| (w.var.as_str(), w.min_off)).collect::<Vec<_>>(), [("j", 1)]);
+    streaming::check_tape_eligible(&m, "inReal").expect("SMA stays tape-eligible");
+}
+
+#[test]
+fn a_plain_ring_serves_a_window_as_deep_as_its_lag() {
+    // The boundary: offsets period..1 against a lag of period still fit.
+    let f = sma_stream(Some((SMA_RESUM_LOOP, "for( j = i - (lookbackTotal + 1); j < i; j++ )")));
+    let m = streaming::analyze_with(&f, lookup()).expect("deepest SMA analyzes");
+    assert!(m.windows().is_empty());
+    assert_eq!(m.rings()[0].served.len(), 1);
+}
+
+#[test]
+fn a_plain_ring_refuses_a_window_deeper_than_its_lag() {
+    let f = sma_stream(Some((SMA_RESUM_LOOP, "for( j = i - (lookbackTotal + 2); j < i; j++ )")));
+    let m = streaming::analyze_with(&f, lookup()).expect("too-deep SMA analyzes");
+    assert_eq!(m.windows().len(), 1, "unproved depth keeps the window");
+    assert!(m.rings().iter().all(|r| r.served.is_empty()));
+}
+
+#[test]
+fn a_plain_ring_refuses_a_window_reading_the_current_bar() {
+    // A `back == 0` ring stores the bar after the body, so offset 0 is not in it.
+    let f = sma_stream(Some((SMA_RESUM_LOOP, "for( j = i - lookbackTotal; j <= i; j++ )")));
+    let m = streaming::analyze_with(&f, lookup()).expect("offset-0 SMA analyzes");
+    assert_eq!(m.windows().iter().map(|w| (w.var.as_str(), w.min_off)).collect::<Vec<_>>(), [("j", 0)]);
+    assert!(m.rings().iter().all(|r| r.served.is_empty()));
 }
 
 #[test]
@@ -2848,7 +2902,7 @@ impl streaming::CalleeLookup for FlagOneCallee<'_> {
 fn nan_inf_callee_is_refused() {
     let reg = lookup();
     let bbands = load("bbands"); // composes MA (sub0) and STDDEV (sub1)
-    let sma = load("sma"); // loop tier: composes nothing
+    let sma = sma_stream(None); // loop tier: composes nothing
 
     // Control: as shipped, MA is finite-output and BBANDS composes it happily.
     assert!(

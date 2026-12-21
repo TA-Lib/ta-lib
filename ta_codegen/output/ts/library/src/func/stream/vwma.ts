@@ -12,6 +12,8 @@ import type { vwma } from '../batch/vwma.ts';
 
 /**** Streaming API *****/
 
+/* Using vwma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live VWMA stream: one value per closed bar, bit-identical to {@link vwma} over
  * the same series. Open it with {@link vwmaOpen} or {@link vwmaOpenAndFill}; there
@@ -30,7 +32,13 @@ export class VwmaStream {
   /** @internal */
   sumV: number = 0;
   /** @internal */
+  lookbackTotal: number = 0;
+  /** @internal */
   zeroCount: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
@@ -41,6 +49,10 @@ export class VwmaStream {
   ring_trailingIdx_inVolume: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -76,6 +88,10 @@ export class VwmaStream {
       throw streamFailure('VWMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -89,8 +105,8 @@ export class VwmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('VWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +vwmaUpdateEvent(this, real, volume);
     }
     if (!Number.isFinite(real) || !Number.isFinite(volume)) {
       throw nonFiniteBar('VWMA update', !Number.isFinite(real) ? 'real' : 'volume');
@@ -116,9 +132,10 @@ export class VwmaStream {
     const sp = this;
     const inReal = real;
     const inVolume = volume;
-    let tempPV = 0;
-    let tempV = 0;
     let tempReal = 0;
+    let pvSum = 0;
+    let vSum = 0;
+    let trailingPV = 0;
     let trailingVolume = 0;
     let cur_outReal = 0;
     let sumPV = sp.sumPV;
@@ -128,36 +145,19 @@ export class VwmaStream {
       cur_outReal = inReal;
       return cur_outReal;
     }
-    tempReal = inReal * inVolume;
-    sumPV += tempReal;
-    sumV += inVolume;
-    zeroCount += +(Math.abs(inVolume) <= 0.0);
-    /* Read the trailing values before writing the output, since the caller
-     * may pass the same buffer for an input and the output.
-     */
     trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-    tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
-    /* Each branch writes its own output: a branch that only zeroes the sums
-     * is if-converted into a mask on their dependency chain, hint or not.
-     */
+    trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+    tempReal = inReal * inVolume;
+    pvSum = sumPV + (tempReal - trailingPV);
+    vSum = sumV + (inVolume - trailingVolume);
+    zeroCount += +(Math.abs(inVolume) <= 0.0);
+    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
     if (zeroCount >= sp.optInTimePeriod) {
-      /* Zero, then subtract the departing bar: a non-finite price times its
-       * zero volume is NaN, not zero.
-       */
-      tempPV = 0.0;
-      tempV = 0.0;
-      cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
+      pvSum = 0.0;
+      vSum = 0.0;
+      cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
     } else {
-      /* Snapshot both sums before removing the trailing bar, mirroring the
-       * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-       * dead window, that order is what makes this bit-identical to
-       * SMA(inReal*inVolume)/SMA(inVolume).
-       */
-      tempPV = sumPV;
-      tempV = sumV;
-      sumPV -= tempReal;
-      sumV -= trailingVolume;
-      cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
+      cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
     }
     return cur_outReal;
   }
@@ -178,22 +178,127 @@ export class VwmaStream {
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumPV = this.sumPV;
     c.sumV = this.sumV;
+    c.lookbackTotal = this.lookbackTotal;
     c.zeroCount = this.zeroCount;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.ring_trailingIdx_inVolume = this.ring_trailingIdx_inVolume.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
-  let tempPV = 0;
-  let tempV = 0;
+function vwmaRunEvents(sp: VwmaStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (sp.optInTimePeriod !== 1) {
+    if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+      sp.sumPV = vwmaRefresh(sp);
+      sp.sumV = vwmaRefresh2(sp);
+    }
+    const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+    if (next < nextEvent) {
+      nextEvent = next;
+    }
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function vwmaUpdateEvent(sp: VwmaStream, real: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('VWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('VWMA update', !Number.isFinite(real) ? 'real' : 'volume');
+  }
+  vwmaStepImpl(sp, real, volume);
+  sp.outRangeCount++;
+  vwmaRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function vwmaRefresh(sp: VwmaStream): number {
   let tempReal = 0;
+  let pv = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  u0 = 0.0;
+  u1 = 0.0;
+  u2 = 0.0;
+  u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    tempReal = t0 + pv;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+    tempReal = u0 + sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    u0 = u1;
+    u1 = u2;
+    u2 = u3;
+    u3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function vwmaRefresh2(sp: VwmaStream): number {
+  let tempReal = 0;
+  let pv = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  u0 = 0.0;
+  u1 = 0.0;
+  u2 = 0.0;
+  u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    tempReal = t0 + pv;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+    tempReal = u0 + sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    u0 = u1;
+    u1 = u2;
+    u2 = u3;
+    u3 = tempReal;
+  }
+  return u0 + u1 + (u2 + u3);
+}
+
+function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
+  let tempReal = 0;
+  let pvSum = 0;
+  let vSum = 0;
+  let trailingPV = 0;
   let trailingVolume = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
@@ -201,40 +306,24 @@ function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
     sp.cur_outReal = inReal;
     return;
   }
-  tempReal = inReal * inVolume;
-  sp.sumPV += tempReal;
-  sp.sumV += inVolume;
-  sp.zeroCount += +(Math.abs(inVolume) <= 0.0);
-  /* Read the trailing values before writing the output, since the caller
-   * may pass the same buffer for an input and the output.
-   */
   trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
-  /* Each branch writes its own output: a branch that only zeroes the sums
-   * is if-converted into a mask on their dependency chain, hint or not.
-   */
-  if (sp.zeroCount >= sp.optInTimePeriod) {
-    /* Zero, then subtract the departing bar: a non-finite price times its
-     * zero volume is NaN, not zero.
-     */
-    tempPV = 0.0;
-    tempV = 0.0;
-    sp.sumPV = 0.0 - tempReal;
-    sp.sumV = 0.0 - trailingVolume;
-    sp.cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
-  } else {
-    /* Snapshot both sums before removing the trailing bar, mirroring the
-     * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-     * dead window, that order is what makes this bit-identical to
-     * SMA(inReal*inVolume)/SMA(inVolume).
-     */
-    tempPV = sp.sumPV;
-    tempV = sp.sumV;
-    sp.sumPV -= tempReal;
-    sp.sumV -= trailingVolume;
-    sp.cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
-  }
+  trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+  tempReal = inReal * inVolume;
+  pvSum = sp.sumPV + (tempReal - trailingPV);
+  vSum = sp.sumV + (inVolume - trailingVolume);
+  sp.sumPV = pvSum;
+  sp.sumV = vSum;
+  sp.zeroCount += +(Math.abs(inVolume) <= 0.0);
   sp.zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
+  if (sp.zeroCount >= sp.optInTimePeriod) {
+    sp.sumPV = 0.0;
+    sp.sumV = 0.0;
+    pvSum = 0.0;
+    vSum = 0.0;
+    sp.cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
+  } else {
+    sp.cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
+  }
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -258,15 +347,28 @@ function vwmaOpenImpl(
   const core = sp.core;
   let sumPV = 0;
   let sumV = 0;
-  let tempPV = 0;
-  let tempV = 0;
   let tempReal = 0;
+  let pv = 0;
+  let pvSum = 0;
+  let vSum = 0;
+  let trailingPV = 0;
   let trailingVolume = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
   let zeroCount = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -296,7 +398,10 @@ function vwmaOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.sumPV = 0;
     sp.sumV = 0;
+    sp.lookbackTotal = 0;
     sp.zeroCount = 0;
+    sp.resumIntervalMask = 0;
+    sp.advancedCount = 0;
     sp.ringPos_trailingIdx = 0;
     sp.ringCap_trailingIdx = 0;
     sp.ring_trailingIdx_inReal = new Float64Array(1);
@@ -313,97 +418,96 @@ function vwmaOpenImpl(
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;
   }
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
-  lookbackTotal = (optInTimePeriod - 1);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
+  lookbackTotal = optInTimePeriod - 1;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Add-up the initial period, except for the last value.
-   *
-   * The price*volume product is kept in its own statement so no compiler may
-   * contract it into an FMA: that would make this function disagree with the
-   * Rust/Java backends under the cross-language bitwise gate, and with the
-   * two-TA_SMA composite reference.
-   */
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   sumPV = 0.0;
   sumV = 0.0;
   trailingIdx = startIdx - lookbackTotal;
-  /* Zero-volume bars in the window. Once they fill it both sums are exactly
-   * zero, where add-then-subtract would leave the rounding residue of the bars
-   * that departed, of either sign. The test is fabs(v) <= 0.0 rather than
-   * == 0.0: the same result, NaN included, from one flag instead of two.
-   */
   zeroCount = 0;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      tempReal = inReal[i] * inVolume[i];
-      sumPV += tempReal;
-      sumV += inVolume[i];
-      zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the inReal and
-   * outReal to be the same buffer.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     tempReal = inReal[i] * inVolume[i];
     sumPV += tempReal;
     sumV += inVolume[i];
     zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
     i = i + 1;
-    /* Read the trailing values before writing the output, since the caller
-     * may pass the same buffer for an input and the output.
-     */
-    trailingVolume = inVolume[trailingIdx];
-    tempReal = inReal[trailingIdx] * trailingVolume;
-    /* Each branch writes its own output: a branch that only zeroes the sums
-     * is if-converted into a mask on their dependency chain, hint or not.
-     */
-    if (zeroCount >= optInTimePeriod) {
-      /* Zero, then subtract the departing bar: a non-finite price times its
-       * zero volume is NaN, not zero.
-       */
-      tempPV = 0.0;
-      tempV = 0.0;
-      sumPV = 0.0 - tempReal;
-      sumV = 0.0 - trailingVolume;
-      outReal[((outIdx * outStride) | 0)] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
-    } else {
-      /* Snapshot both sums before removing the trailing bar, mirroring the
-       * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-       * dead window, that order is what makes this bit-identical to
-       * SMA(inReal*inVolume)/SMA(inVolume).
-       */
-      tempPV = sumPV;
-      tempV = sumV;
-      sumPV -= tempReal;
-      sumV -= trailingVolume;
-      outReal[((outIdx * outStride) | 0)] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
-    }
-    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
-    trailingIdx = trailingIdx + 1;
-    outIdx = outIdx + 1;
   }
-  /* All done. Indicate the output limits and return. */
+  outIdx = 0;
+  if (zeroCount >= optInTimePeriod) {
+    sumPV = 0.0;
+    sumV = 0.0;
+  }
+  outReal[((outIdx * outStride) | 0)] = sumPV / optInTimePeriod / (sumV / optInTimePeriod);
+  outIdx += 1;
+  barsUntilResum = resumInterval;
+  /* The batch's steps, the leaving bar read at its step, and its re-sums
+   * from the bars before i.
+   */
+  while (i <= endIdx) {
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = inReal[trailingIdx] * inVolume[trailingIdx];
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = inVolume[trailingIdx];
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        pv = inReal[j] * inVolume[j];
+        tempReal = t0 + pv;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+        tempReal = u0 + inVolume[j];
+        u0 = u1;
+        u1 = u2;
+        u2 = u3;
+        u3 = tempReal;
+      }
+      sumPV = t0 + t1 + (t2 + t3);
+      sumV = u0 + u1 + (u2 + u3);
+    }
+    trailingVolume = inVolume[trailingIdx];
+    trailingPV = inReal[trailingIdx] * trailingVolume;
+    trailingIdx = trailingIdx + 1;
+    tempReal = inReal[i] * inVolume[i];
+    pvSum = sumPV + (tempReal - trailingPV);
+    vSum = sumV + (inVolume[i] - trailingVolume);
+    sumPV = pvSum;
+    sumV = vSum;
+    zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
+    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
+    i = i + 1;
+    if (zeroCount >= optInTimePeriod) {
+      sumPV = 0.0;
+      sumV = 0.0;
+      pvSum = 0.0;
+      vSum = 0.0;
+      outReal[((outIdx * outStride) | 0)] = pvSum / optInTimePeriod / (vSum / optInTimePeriod);
+    } else {
+      outReal[((outIdx * outStride) | 0)] = pvSum / optInTimePeriod / (vSum / optInTimePeriod);
+    }
+    outIdx += 1;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -414,7 +518,10 @@ function vwmaOpenImpl(
   sp.optInTimePeriod = optInTimePeriod;
   sp.sumPV = sumPV;
   sp.sumV = sumV;
+  sp.lookbackTotal = lookbackTotal;
   sp.zeroCount = zeroCount;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -439,6 +546,7 @@ export function vwmaOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    vwmaRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -466,6 +574,7 @@ export function vwmaOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    vwmaRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

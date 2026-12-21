@@ -23,6 +23,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #447).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 // Import types from parent module
@@ -200,6 +202,7 @@ impl Core {
             // it vectorizes.
             let mut _mid: [f64; 256 as usize] = [0.0_f64; 256 as usize];
             let mut maTotal: f64 = 0.0_f64;
+            let mut maTrailing: f64 = 0.0_f64;
             let mut shift: f64 = 0.0_f64;
             let mut varTotal1: f64 = 0.0_f64;
             let mut varTotal2: f64 = 0.0_f64;
@@ -218,6 +221,12 @@ impl Core {
             let mut _windowStart: usize = 0_usize;
             let mut _lookbackTotal: usize = 0_usize;
             let mut _barsSinceReseed: usize = 0_usize;
+            let mut _resumInterval: usize = 0_usize;
+            let mut _resumNext: usize = 0_usize;
+            let mut t0: f64 = 0.0_f64;
+            let mut t1: f64 = 0.0_f64;
+            let mut t2: f64 = 0.0_f64;
+            let mut t3: f64 = 0.0_f64;
             _lookbackTotal = (optInTimePeriod - 1) as usize;
             if startIdx < _lookbackTotal {
                 startIdx = _lookbackTotal;
@@ -231,6 +240,7 @@ impl Core {
             _trailingIdx = startIdx - _lookbackTotal;
             shift = inReal[_trailingIdx];
             maTotal = 0.0;
+            maTrailing = 0.0;
             varTotal1 = 0.0;
             varTotal2 = 0.0;
             _j = _trailingIdx;
@@ -250,11 +260,19 @@ impl Core {
             _outIdx = 0;
             _barsSinceReseed = (32 * optInTimePeriod) as usize;
             _peakTotal2 = varTotal2;
+            _resumInterval = 4096;
+            while _resumInterval < ((32 * optInTimePeriod) as usize) {
+                _resumInterval <<= 1;
+            }
+            _resumNext = startIdx + _resumInterval;
             loop {
                 if endIdx - _i > 255 {
                     _tileEnd = _i + 255;
                 } else {
                     _tileEnd = endIdx;
+                }
+                if _tileEnd >= _resumNext {
+                    _tileEnd = _resumNext - 1;
                 }
                 _tileBase = _outIdx;
                 if _i <= _tileEnd {
@@ -263,7 +281,7 @@ impl Core {
                     let _w1 = &inReal[_trailingIdx..][.._wn];
                     let _w2 = &mut outReal[_outIdx..][.._wn];
                     for _wk in 0.._wn {
-                        maTotal += _w0[_wk];
+                        maTotal += _w0[_wk] - maTrailing;
                         _tempReal = _w0[_wk] - shift;
                         varTotal1 += _tempReal;
                         _tempReal *= _tempReal;
@@ -272,7 +290,7 @@ impl Core {
                         meanValue1 = varTotal1 * _invPeriod;
                         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                         _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
-                        maTotal -= _w1[_wk];
+                        maTrailing = _w1[_wk];
                         _tempReal = _w1[_wk] - shift;
                         varTotal1 -= _tempReal;
                         _tempReal *= _tempReal;
@@ -345,7 +363,7 @@ impl Core {
                     }
                 } else {
                     loop {
-                        maTotal += inReal[_i];
+                        maTotal += inReal[_i] - maTrailing;
                         _tempReal = inReal[_i] - shift;
                         varTotal1 += _tempReal;
                         _tempReal *= _tempReal;
@@ -354,7 +372,7 @@ impl Core {
                         meanValue1 = varTotal1 * _invPeriod;
                         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                         _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
-                        maTotal -= inReal[_trailingIdx];
+                        maTrailing = inReal[_trailingIdx];
                         _tempReal = inReal[_trailingIdx] - shift;
                         varTotal1 -= _tempReal;
                         _tempReal *= _tempReal;
@@ -453,6 +471,45 @@ impl Core {
                         }
                         _k += 1;
                     }
+                }
+                // sma.c's re-sum of the previous window, in its order.
+                if _i <= endIdx && _i == _resumNext {
+                    t0 = maTrailing;
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    _j = _i - _lookbackTotal;
+                    if _j + 3 < _i {
+                        let _rn = (_i - _j) / 4 * 4;
+                        for _rq in inReal[_j.._j + _rn].chunks_exact(4) {
+                            t1 += _rq[0];
+                            t2 += _rq[1];
+                            t3 += _rq[2];
+                            t0 += _rq[3];
+                        }
+                        _j += _rn;
+                    }
+                    if _j < _i {
+                        t1 += inReal[_j];
+                    }
+                    if _j + 1 < _i {
+                        t2 += inReal[_j + 1];
+                    }
+                    if _j + 2 < _i {
+                        t3 += inReal[_j + 2];
+                    }
+                    // for( _j = (optInTimePeriod & 3) as usize; _j > 0; _j -= 1 )
+                    _j = (optInTimePeriod & 3) as usize;
+                    while _j > 0 {
+                        _tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = _tempReal;
+                        _j -= 1;
+                    }
+                    maTotal = t0 + t1 + (t2 + t3);
+                    _resumNext += _resumInterval;
                 }
                 if !(_i <= endIdx) { break; }
             }

@@ -17,6 +17,8 @@
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (#449).
  *  120126 MF,CC  Maximum period 10000 for every MA type (#632).
+ *  121926 MF,CC  Census counts for an SMA total that no longer re-sums within
+ *                the 3000-bar walk (#690).
  */
 
 /* Description:
@@ -1226,7 +1228,7 @@ static ErrorNumber test_pctb_all( void )
       { "degenerate",            96764, &g_pctbDegenCmp    },
       { "sub-ulp width",           610, &g_pctbSubUlpCmp   },
       { "stream",                47696, &g_pctbStreamCmp   },
-      { "stream near 1e15",         50, &g_pctbStreamHuge  },
+      { "stream near 1e15",         53, &g_pctbStreamHuge  },
    };
    ErrorNumber err;
    unsigned int c;

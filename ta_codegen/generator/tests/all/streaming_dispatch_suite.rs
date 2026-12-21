@@ -852,7 +852,7 @@ fn test_c_state_struct_text_is_the_emitted_struct() {
             continue;
         }
         let c = backends::c::generate(&func, &enums, registry, helpers);
-        let text = backends::c_stream::state_struct_text(&func, registry);
+        let text = backends::c_stream::state_struct_text(&func, registry, &|callee| registry.tape_event(callee));
         assert!(
             text.contains(&format!("struct TA_{}_Stream {{", name.to_uppercase())),
             "{name}: state_struct_text produced no struct"
@@ -879,7 +879,7 @@ fn c_stream_constant_double_is_separated_from_stepped_state() {
     let registry = make_registry();
     let neighbours = |name: &str, field: &str| -> (String, String) {
         let (func, _enums) = load_indicator(name);
-        let text = backends::c_stream::state_struct_text(&func, registry);
+        let text = backends::c_stream::state_struct_text(&func, registry, &|callee| registry.tape_event(callee));
         let lines: Vec<&str> = text.lines().map(str::trim).collect();
         let at = lines
             .iter()
@@ -1369,7 +1369,7 @@ fn assert_rust_server_step_legs(srv: &str, funcs: &[ir::FuncDef], kernel: &std::
             continue;
         }
         let reals = f.outputs.iter().filter(|o| o.param_type != ir::ParamType::Integer).count();
-        assert_eq!(steps, [4 * reals, reals], "{sn}: the Update leg, the three fork compares and the ride's Update bars");
+        assert_eq!(steps, [4 * reals, 2 * reals], "{sn}: the Update leg, the three fork compares and the ride's Update bars after each open");
         seen.insert(f.name.clone());
     }
     assert_eq!(&seen, kernel, "the Rust server's step lane is not the kernel functions'");
@@ -1490,9 +1490,9 @@ fn the_vmath_class_is_one_set_and_only_its_step_legs_take_the_lane() {
             .collect();
         assert_eq!(
             steps,
-            [4 * reals.len(), reals.len(), reals.len()],
+            [4 * reals.len(), reals.len(), 2 * reals.len()],
             "{n}: per real output the lane is the Update leg and the three fork compares, the \
-             `cur_` field, and the ride's Update bars"
+             `cur_` field, and the ride's Update bars after each open"
         );
         for (slot, i) in reals.iter().enumerate() {
             for (leg, kept) in [
@@ -1503,7 +1503,7 @@ fn the_vmath_class_is_one_set_and_only_its_step_legs_take_the_lane() {
                 assert!(verify.contains(&kept), "{n}: the {leg} leg must stay `{kept}`");
             }
             for (leg, kept) in [
-                ("Open bar", format!("sv_xtier_ne(sr_b{slot}[srLb - srBeg], srO{i}, &srBenign)")),
+                ("Open bar", format!("sv_xtier_ne(sr_b{slot}[srOpenH - 1 - srBeg], srO{i}, &srBenign)")),
                 ("fill", format!("sv_xtier_ne(sr_b{slot}[srK], sr_f{slot}[srK], &srBenign)")),
             ] {
                 assert!(ride.contains(&kept), "{n}: the ride's {leg} must stay `{kept}`");

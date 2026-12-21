@@ -13,6 +13,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#367).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -37,11 +41,19 @@ export function adrImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
-  let tempReal = 0;
+  let trailingValue = 0;
   let i = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -53,12 +65,13 @@ export function adrImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-   * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-   * running-sum order, the same read-before-write of the trailing term, and
-   * the same divide by the period. Keeping the arithmetic identical is what
-   * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-   * -- bit-exact rather than merely close.
+  /* This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+   * replaced by (inHigh[x] - inLow[x]): the same running-sum order, the same
+   * read-before-write of the trailing term, the same copy at period 1, and
+   * the same divide by the period. The leaving value starts at 0.0, so the
+   * first step is the exact add that ends sma.c's seed. Keeping the
+   * arithmetic identical is what makes the composed reference in test_adr.c
+   * -- TA_SUB followed by TA_SMA -- bit-exact rather than merely close.
    *
    * In particular the last statement divides; it does NOT multiply by a
    * precomputed 1/period, which would cost up to one ULP against TA_SMA and
@@ -85,30 +98,93 @@ export function adrImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
-  periodTotal = 0.0;
-  trailingIdx = startIdx - lookbackTotal;
-  i = trailingIdx;
-  if (optInTimePeriod > 1) {
+  /* The running total below is not a bit copy of the range at period 1. */
+  if (optInTimePeriod === 1) {
+    i = startIdx;
+    outIdx = 0;
+    if (i <= endIdx) {
+      const _wn = endIdx - i + 1;
+      const _w2_0 = outIdx;
+      const _w0_0 = i;
+      const _w1_0 = i;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w2_0 + _wk) | 0] = inHigh[(_w0_0 + _wk) | 0] - inLow[(_w1_0 + _wk) | 0];
+        outReal[(_w2_0 + _wk + 1) | 0] = inHigh[(_w0_0 + _wk + 1) | 0] - inLow[(_w1_0 + _wk + 1) | 0];
+        outReal[(_w2_0 + _wk + 2) | 0] = inHigh[(_w0_0 + _wk + 2) | 0] - inLow[(_w1_0 + _wk + 2) | 0];
+        outReal[(_w2_0 + _wk + 3) | 0] = inHigh[(_w0_0 + _wk + 3) | 0] - inLow[(_w1_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w2_0 + _wk) | 0] = inHigh[(_w0_0 + _wk) | 0] - inLow[(_w1_0 + _wk) | 0];
+      }
+      i += _wn;
+      outIdx += _wn;
+    }
+  } else {
+    /* Add-up the initial period, except for the last value. */
+    periodTotal = 0.0;
+    trailingIdx = startIdx - lookbackTotal;
+    i = trailingIdx;
     while (i < startIdx) {
       periodTotal += (inHigh[i] - inLow[i]);
       i = i + 1;
     }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
-    periodTotal += (inHigh[i] - inLow[i]);
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= (inHigh[trailingIdx] - inLow[trailingIdx]);
-    trailingIdx = trailingIdx + 1;
-    outReal[outIdx] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    /* Proceed with the calculation for the requested range.
+     * Note that this algorithm allows outReal to be the same
+     * buffer as either input.
+     */
+    trailingValue = 0.0;
+    outIdx = 0;
+    resumInterval = 4096;
+    while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+      resumInterval <<= 1;
+    }
+    runEndIdx = startIdx + resumInterval - 1;
+    while (i <= endIdx) {
+      if (runEndIdx > endIdx) {
+        runEndIdx = endIdx;
+      }
+      while (i <= runEndIdx) {
+        periodTotal += (inHigh[i] - inLow[i]) - trailingValue;
+        i = i + 1;
+        trailingValue = (inHigh[trailingIdx] - inLow[trailingIdx]);
+        trailingIdx = trailingIdx + 1;
+        outReal[outIdx] = periodTotal / optInTimePeriod;
+        outIdx = outIdx + 1;
+      }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if (i <= endIdx) {
+        t0 = trailingValue;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = i - lookbackTotal;
+        while (j + 3 < i) {
+          t1 += (inHigh[j] - inLow[j]);
+          t2 += (inHigh[j + 1] - inLow[j + 1]);
+          t3 += (inHigh[j + 2] - inLow[j + 2]);
+          t0 += (inHigh[j + 3] - inLow[j + 3]);
+          j += 4;
+        }
+        if (j < i) {
+          t1 += (inHigh[j] - inLow[j]);
+        }
+        if (j + 1 < i) {
+          t2 += (inHigh[j + 1] - inLow[j + 1]);
+        }
+        if (j + 2 < i) {
+          t3 += (inHigh[j + 2] - inLow[j + 2]);
+        }
+        for (j = optInTimePeriod & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        periodTotal = t0 + t1 + (t2 + t3);
+        runEndIdx = i + resumInterval - 1;
+      }
+    }
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;

@@ -19,6 +19,7 @@ use crate::ir::{BinOp, CircBuf, CircBufLayout, Expr, FuncDef, ParamType, Stateme
 
 pub mod composed_lag;
 mod extrema_reads;
+pub mod periodic;
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -233,10 +234,13 @@ pub struct DerivedRing {
 /// read `<shape>(in*[cursor - w])` becomes a cursor-relative read of the
 /// derived ring whose per-bar push value is that same shape, on the same bars.
 ///
-/// The containment is analytic rather than a corpus coincidence:
-/// `ringCap = ringLag + back + 1`, [`eligible_window_folds`] refuses unless
-/// `back + 1 >= winCap`, and `ringLag >= 0` is checked at open -- so the ring
-/// always spans at least the window's `[cursor - winCap + 1 .. cursor]`.
+/// For a `back > 0` ring the containment is analytic: `ringCap = ringLag +
+/// back + 1`, [`eligible_window_folds`] refuses unless `back + 1 >= winCap`,
+/// and `ringLag >= 0` is checked at open -- so the ring always spans at least
+/// the window's `[cursor - winCap + 1 .. cursor]`. A `back == 0` ring serves
+/// only a window that never reads the cursor; the window goes into its
+/// [`RingSpec::served`], so the reach is proved like a raw ring's and Open
+/// checks the capacity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowFold {
     /// The rescan-window counter the read is offset by (`totIdx`).
@@ -269,6 +273,9 @@ pub struct WindowSpec {
     /// Window capacity: the loop bound (a parameter expression; max offset
     /// is `cap - 1`, offset 0 is the current bar).
     pub cap: Expr,
+    /// The lowest offset any loop reads through the counter. At 1 or more a
+    /// `back == 0` ring, which never holds the current bar, can serve it.
+    pub min_off: i64,
     /// Input arrays read through it, in signature order.
     pub arrays: Vec<String>,
 }
@@ -917,6 +924,8 @@ pub struct StreamModel<'a> {
     /// Cursor-parity carry (`cursor % 2` odd/even branch), if the batch body
     /// has one. Seeded in open, flipped each update; see [`ParitySpec`].
     pub parity: Option<ParitySpec>,
+    /// The countdown events carried on the output count; see [`periodic`].
+    pub periodic: Vec<periodic::PeriodicSpec>,
 }
 
 impl StreamModel<'_> {
@@ -1826,16 +1835,122 @@ fn prove_buffers(
 ) -> Result<(), StreamError> {
     prove_ring_lags(model, prologue, epilogue, facts.clone(), lookup);
     serve_windows_from_rings(model, prologue, epilogue, facts.clone(), lookup);
+    prove_folded_window_reach(model, prologue, epilogue, facts.clone(), lookup)?;
     check_extrema_reach(model, prologue, epilogue, facts, lookup)
 }
 
-/// Moves each rescan window whose raw columns a raw `back > 0` ring already
-/// stores into that ring's [`RingSpec::served`], so the stream keeps one
-/// buffer, not two. Such a ring holds bars `[cursor - lag - back, cursor]`
-/// with the current bar written before the body, so it covers the window's
-/// `[cursor - cap + 1, cursor]` exactly when `cursor - cap + back + 1 - var`
-/// is proved non-negative; Open re-checks the capacity. Unproved, the window
-/// keeps its buffer.
+/// Prove each window folded into a `back == 0` derived ring reaches no deeper
+/// than the ring, `cursor - cap + 1`. Several rings can store one shape (one
+/// per moving-average leg), and the election cannot tell which is deep enough:
+/// an unproved fold moves to another ring of the shape that is proved, and a
+/// window no ring is proved to hold refuses the stream.
+fn prove_folded_window_reach(
+    model: &mut StreamModel,
+    prologue: &[Statement],
+    epilogue: &[Statement],
+    mut facts: Vec<Expr>,
+    lookup: &dyn CalleeLookup,
+) -> Result<(), StreamError> {
+    let oldest_slot = |r: &RingSpec| r.derived.is_some() && r.back == 0;
+    let served: Vec<(String, WindowSpec)> = model
+        .rings()
+        .iter()
+        .filter(|r| oldest_slot(r))
+        .flat_map(|r| r.served.iter().map(|w| (r.var.clone(), w.clone())))
+        .collect();
+    if served.is_empty() {
+        return Ok(());
+    }
+    if let Some(id) = &model.identity {
+        facts.push(Expr::Not(Box::new(id.condition.clone())));
+    }
+    let mut moves: Vec<(String, String, WindowSpec)> = Vec::new();
+    {
+        let input = crate::ring_lag::LagProofInput {
+            prologue,
+            region: model.body,
+            epilogue,
+            cursor: &model.cursor,
+            facts,
+            lookup,
+        };
+        let reaches = |ring: &str, win: &WindowSpec| {
+            let at = Expr::BinOp(
+                Box::new(Expr::BinOp(
+                    Box::new(Expr::Var(model.cursor.clone())),
+                    BinOp::Sub,
+                    Box::new(win.cap.clone()),
+                )),
+                BinOp::Add,
+                Box::new(Expr::IntLiteral(1)),
+            );
+            crate::ring_lag::reach_lower_bounds(model.func, &input, &[(ring, &at)])[0]
+                .is_some_and(|lb| lb >= 0)
+        };
+        for (ring, win) in served {
+            if reaches(&ring, &win) {
+                continue;
+            }
+            let key = model
+                .rings()
+                .iter()
+                .find(|r| r.var == ring)
+                .and_then(|r| r.derived.as_ref())
+                .map(|d| shape_key(&d.expr));
+            let other = model
+                .rings()
+                .iter()
+                .filter(|r| oldest_slot(r) && r.var != ring)
+                .filter(|r| r.derived.as_ref().map(|d| shape_key(&d.expr)) == key)
+                .find(|r| reaches(&r.var, &win));
+            match other {
+                Some(r) => moves.push((ring, r.var.clone(), win)),
+                None => {
+                    return Err(StreamError::Unsupported(format!(
+                        "no ring is proved to hold window `{}`",
+                        win.var
+                    )))
+                }
+            }
+        }
+    }
+    for (from, to, win) in moves {
+        let (old, new) = (window_slot_name(&from), window_slot_name(&to));
+        let (cursor, w) = (model.cursor.clone(), win.var.clone());
+        model.steady_stmts = rewrite_stmts(
+            &model.steady_stmts,
+            &move |e: Expr| match e {
+                Expr::ArrayAccess(n, idx)
+                    if n == old
+                        && matches!(classify_input_index(&idx, &cursor), InputIndex::WindowVar(ref v) if *v == w) =>
+                {
+                    Expr::ArrayAccess(new.clone(), idx)
+                }
+                other => other,
+            },
+            &Some,
+        );
+        if let Steady::Batch { rings, .. } = &mut model.steady {
+            for r in rings.iter_mut() {
+                if r.var == from {
+                    r.served.retain(|s| s.var != win.var);
+                } else if r.var == to && !r.served.iter().any(|s| s.var == win.var) {
+                    r.served.push(win.clone());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Moves each rescan window whose raw columns a raw ring already stores into
+/// that ring's [`RingSpec::served`], so the stream keeps one buffer, not two.
+/// A `back > 0` ring holds bars `[cursor - lag - back, cursor]`; a `back == 0`
+/// ring holds `[cursor - lag, cursor - 1]`, so it serves only a window that
+/// never reads offset 0. Either covers the window's deepest bar
+/// `cursor - cap + 1` exactly when `cursor - cap + back + 1 - var` is proved
+/// non-negative; Open re-checks the capacity. Unproved, the window keeps its
+/// buffer.
 fn serve_windows_from_rings(
     model: &mut StreamModel,
     prologue: &[Statement],
@@ -1860,7 +1975,10 @@ fn serve_windows_from_rings(
     let mut picks: Vec<(usize, usize)> = Vec::new();
     for (wi, win) in model.windows().iter().enumerate() {
         let pick = model.rings().iter().position(|r| {
-            if r.derived.is_some() || r.back <= 0 || !win.arrays.iter().all(|a| r.arrays.contains(a)) {
+            if r.derived.is_some()
+                || (r.back == 0 && (win.min_off < 1 || r.fwd != 0))
+                || !win.arrays.iter().all(|a| r.arrays.contains(a))
+            {
                 return false;
             }
             let at = Expr::BinOp(
@@ -1884,6 +2002,20 @@ fn serve_windows_from_rings(
             let win = windows.remove(wi);
             rings[ri].served.push(win);
         }
+    }
+}
+
+/// The least capacity ring `ring` needs to serve window `win`, which Open checks.
+/// A `back == 0` ring's capacity is its lag, so it needs the deepest offset only.
+#[must_use]
+pub fn served_cap_floor(ring: &RingSpec, win: &WindowSpec) -> Expr {
+    if ring.back > 0 {
+        return win.cap.clone();
+    }
+    match &win.cap {
+        Expr::IntLiteral(k) => Expr::IntLiteral(k - 1),
+        Expr::BinOp(e, BinOp::Add, one) if matches!(one.as_ref(), Expr::IntLiteral(1)) => (**e).clone(),
+        other => Expr::BinOp(Box::new(other.clone()), BinOp::Sub, Box::new(Expr::IntLiteral(1))),
     }
 }
 
@@ -2048,8 +2180,13 @@ pub fn analyze_region_scoped<'a>(
         ring_back,
         ring_fwd,
         windows: scanned_windows,
+        window_floors,
         out_index_vars,
     } = scanned;
+    let (steady_stmts, periodic) = match steady_loop_index(body) {
+        Some(at) => periodic::carry_periodic_countdown(steady_stmts, &body[..at], &out_index_vars),
+        None => (steady_stmts, Vec::new()),
+    };
     // #229: a trailing index whose arrays are read ONLY through one derived
     // scalar keeps a single ring of that scalar instead of one ring per array.
     // This runs BEFORE the fold below, so it sees raw `in<Array>[v]` reads; a
@@ -2072,16 +2209,27 @@ pub fn analyze_region_scoped<'a>(
     // already store keeps NO buffer -- the read is routed into the ring. Both
     // elections read the raw statements; both folds then run, in either order,
     // because each matches on its own index form.
-    let window_folds = eligible_window_folds(&steady_stmts, &scanned_windows, &rings, &cursor);
+    let window_folds =
+        eligible_window_folds(&steady_stmts, &scanned_windows, &window_floors, &rings, &cursor);
     let steady_stmts = fold_derived_reads(&steady_stmts, &derived_slots);
     let (steady_stmts, folded_windows) =
         apply_window_folds(steady_stmts, &window_folds, &cursor, &bar_inputs);
-    let all_windows = assemble_windows(scanned_windows, &bar_inputs);
+    let all_windows = assemble_windows(scanned_windows, &window_floors, &bar_inputs);
     let window_count = all_windows.len();
-    let windows: Vec<WindowSpec> = all_windows
-        .into_iter()
-        .filter(|w| !folded_windows.contains(&w.var))
-        .collect();
+    let mut windows: Vec<WindowSpec> = Vec::new();
+    for w in all_windows {
+        if !folded_windows.contains(&w.var) {
+            windows.push(w);
+            continue;
+        }
+        for f in window_folds.iter().filter(|f| f.win_var == w.var) {
+            if let Some(r) = rings.iter_mut().find(|r| r.var == f.ring_var && r.back == 0) {
+                if !r.served.iter().any(|s| s.var == w.var) {
+                    r.served.push(w.clone());
+                }
+            }
+        }
+    }
     // The synthetic names both folds introduce: real references in the loop,
     // never declared symbols.
     let synthetic_slots: BTreeSet<String> = derived_slots
@@ -2093,6 +2241,8 @@ pub fn analyze_region_scoped<'a>(
                 .filter(|f| folded_windows.contains(&f.win_var))
                 .map(|f| window_slot_name(&f.ring_var)),
         )
+        .chain(periodic::state_fields(&periodic))
+        .chain((!periodic.is_empty()).then(|| periodic::OUT_COUNT.to_string()))
         .collect();
 
     let out_feedback = collect_out_feedback(&steady_stmts, &outputs);
@@ -2134,6 +2284,9 @@ pub fn analyze_region_scoped<'a>(
     // it — see ParitySpec). Appended last: deterministic, after real locals.
     if let Some(ps) = &parity {
         state.push((ps.field.clone(), VarType::Integer));
+    }
+    for f in periodic::state_fields(&periodic) {
+        state.push((f, VarType::Integer));
     }
 
     // Lags in input signature order.
@@ -2202,6 +2355,7 @@ pub fn analyze_region_scoped<'a>(
         identity,
         identity_hoisted: false,
         parity,
+        periodic,
     };
     // Drift-proof the cached tier: re-derive it from the FINAL model (through
     // the accessors) and confirm it matches. Catches any construction bug that
@@ -5306,12 +5460,11 @@ pub fn tape_set(
 
 /// [`tape_set`] over already-loaded definitions.
 #[must_use]
-pub fn tape_set_of(funcs: &[FuncDef]) -> BTreeSet<String> {
+pub fn tape_set_of(funcs: &[FuncDef]) -> TapeSet {
     let dirs: Vec<String> = funcs.iter().map(|f| f.name.to_lowercase()).collect();
     tape_set_with(&dirs, &FuncsLookup(funcs), &|dir: &str| {
         funcs.iter().find(|f| f.name.eq_ignore_ascii_case(dir)).cloned()
     })
-    .members
 }
 
 /// Every function, by dir-name, with two or more outputs that a composed stream
@@ -5393,6 +5546,9 @@ pub struct TapeSet {
     /// The subset of [`Self::window_labels`] that come from the callee's
     /// identity path: those copy the input and call no batch.
     pub window_identity: std::collections::BTreeMap<String, Vec<String>>,
+    /// The members whose tape step leaves a periodic event to the bank (see
+    /// [`periodic::leaves_tape_event`]), and each dispatcher with such an arm.
+    pub events: BTreeSet<String>,
 }
 
 fn tape_set_with(
@@ -5403,6 +5559,7 @@ fn tape_set_with(
     let mut set = BTreeSet::new();
     let mut window_labels = std::collections::BTreeMap::new();
     let mut window_identity = std::collections::BTreeMap::new();
+    let mut events = BTreeSet::new();
     for dir in dirs {
         // The bank's shape starts with its YAML; only candidates pay for a parse.
         if !lookup
@@ -5452,11 +5609,14 @@ fn tape_set_with(
         for member in members {
             let def = load(&member)
                 .unwrap_or_else(|| panic!("{}: tape member `{member}` has no definition", func.name));
-            check_tape_member(&def, lookup);
+            if check_tape_member(&def, lookup) {
+                events.insert(member.clone());
+                events.insert(plan.callee.clone());
+            }
             set.insert(member);
         }
     }
-    TapeSet { members: set, window_labels, window_identity }
+    TapeSet { members: set, window_labels, window_identity, events }
 }
 
 /// The constants a dispatch identity guard compares its type parameter to
@@ -5570,7 +5730,9 @@ pub fn window_evaluable(func: &FuncDef, lookup: &dyn CalleeLookup) -> Result<(),
 
 /// A function stepped through a tape frame must be one the frame renders: a
 /// loop or dual-mode stream over one input whose history is pure lags of it.
-fn check_tape_member(func: &FuncDef, lookup: &dyn CalleeLookup) {
+/// Panics unless `func` can render a tape frame; true when that frame leaves
+/// its periodic event to the bank.
+fn check_tape_member(func: &FuncDef, lookup: &dyn CalleeLookup) -> bool {
     let resolved = func.resolved_for(crate::ir::Lang::C);
     let func: &FuncDef = &resolved;
     let inputs = input_array_names(func);
@@ -5579,12 +5741,19 @@ fn check_tape_member(func: &FuncDef, lookup: &dyn CalleeLookup) {
     };
     let refused = |e: String| panic!("{}: a tape frame cannot render it: {e}", func.name);
     match validate_streamable(func, lookup) {
-        Ok(StreamPlan::Loop(m)) => check_tape_eligible(&m, input).unwrap_or_else(refused),
+        Ok(StreamPlan::Loop(m)) => {
+            check_tape_eligible(&m, input).unwrap_or_else(refused);
+            periodic::leaves_tape_event(&m, input)
+        }
         Ok(StreamPlan::DualMode(dm)) => {
             check_tape_eligible(&dm.mode_a, input).unwrap_or_else(refused);
             check_tape_eligible(&dm.mode_b, input).unwrap_or_else(refused);
+            false
         }
-        other => refused(format!("{:?} tier", other.map(|p| plan_tier_name(&p)))),
+        other => {
+            refused(format!("{:?} tier", other.map(|p| plan_tier_name(&p))));
+            false
+        }
     }
 }
 
@@ -5869,7 +6038,7 @@ fn scan_accesses(
     let mut access_err: Option<StreamError> = None;
 
     // Inner-loop counters usable as rescan-window offsets (var -> bound).
-    let window_bounds = merge_window_bounds(steady_stmts)?;
+    let (window_bounds, window_floors) = merge_window_bounds(steady_stmts)?;
     for s in steady_stmts {
         walk_stmt_exprs(s, &mut |e| {
             walk_expr(e, &mut |x| {
@@ -5923,12 +6092,14 @@ fn scan_accesses(
             (v, cap, arrs)
         })
         .collect();
+    let window_floors = window_specs.iter().map(|(v, _, _)| (v.clone(), window_floors[v])).collect();
     Ok(ScannedAccesses {
         lags: acc.lags,
         trailing: acc.trailing,
         ring_back: acc.ring_back,
         ring_fwd: acc.ring_fwd,
         windows: window_specs,
+        window_floors,
         out_index_vars,
     })
 }
@@ -6009,14 +6180,20 @@ fn record_input_access(
     }
 }
 
+type WindowBounds = (BTreeMap<String, Expr>, BTreeMap<String, i64>);
+
 /// Collect and merge inner-loop counter bounds: a counter bound by several
 /// loops keeps the widest literal bound; mixed literal/expression bounds are
-/// unsupported.
-fn merge_window_bounds(steady_stmts: &[Statement]) -> Result<BTreeMap<String, Expr>, StreamError> {
-    let mut bound_list: Vec<(String, Expr)> = Vec::new();
+/// unsupported. Also returns each counter's lowest offset over every loop
+/// binding it.
+fn merge_window_bounds(steady_stmts: &[Statement]) -> Result<WindowBounds, StreamError> {
+    let mut bound_list: Vec<(String, Expr, i64)> = Vec::new();
     collect_window_bounds(steady_stmts, &mut bound_list);
     let mut window_bounds: BTreeMap<String, Expr> = BTreeMap::new();
-    for (v, e) in bound_list {
+    let mut floors: BTreeMap<String, i64> = BTreeMap::new();
+    for (v, e, floor) in bound_list {
+        let f = floors.entry(v.clone()).or_insert(floor);
+        *f = (*f).min(floor);
         match window_bounds.get(&v) {
             None => {
                 window_bounds.insert(v, e);
@@ -6039,14 +6216,14 @@ fn merge_window_bounds(steady_stmts: &[Statement]) -> Result<BTreeMap<String, Ex
             }
         }
     }
-    Ok(window_bounds)
+    Ok((window_bounds, floors))
 }
 
 /// Collect inner-loop counter bounds usable as rescan windows: For-countdown
 /// (`for(i=E; i--!=0;)` — body sees i in [0, E-1]) and ForC ascending from 0
 /// (`for(i=0; i<E; i++)`). Returns var -> bound expr; a var bound twice with
 /// a different expr is rejected by the caller via the Debug-format compare.
-fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr)>) {
+fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr, i64)>) {
     for st in stmts {
         match st {
             // NOTE: Statement::For (the countdown-only IR node) is never
@@ -6073,11 +6250,11 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr)>) {
                 ) = (init.as_ref(), condition)
                 {
                     if matches!(l.as_ref(), Expr::Var(lv) if lv == v) {
-                        out.push((v.clone(), (**r).clone()));
+                        out.push((v.clone(), (**r).clone(), 0));
                     }
                 }
                 // Descending inclusive: for (v = E; v >= B; v--) with a
-                // literal floor B >= 0 — offsets stay within 0..E, so the
+                // literal floor B >= 0 — offsets stay within B..E, so the
                 // window bound (exclusive) is E + 1.
                 if let (
                     Statement::Assign {
@@ -6088,9 +6265,11 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr)>) {
                     Expr::BinOp(l, BinOp::GreaterEq, r),
                 ) = (init.as_ref(), condition)
                 {
-                    if matches!(r.as_ref(), Expr::IntLiteral(b) if *b >= 0)
-                        && matches!(l.as_ref(), Expr::Var(lv) if lv == v)
-                    {
+                    let floor = match (r.as_ref(), l.as_ref()) {
+                        (Expr::IntLiteral(b @ 0..), Expr::Var(lv)) if lv == v => Some(*b),
+                        _ => None,
+                    };
+                    if let Some(floor) = floor {
                         let excl = match bound {
                             Expr::IntLiteral(k) => Expr::IntLiteral(k + 1),
                             other => Expr::BinOp(
@@ -6099,7 +6278,7 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr)>) {
                                 Box::new(Expr::IntLiteral(1)),
                             ),
                         };
-                        out.push((v.clone(), excl));
+                        out.push((v.clone(), excl, floor));
                     }
                 }
                 // Countdown: for (v = E; v-- != 0;) — body sees v in 0..E-1.
@@ -6119,7 +6298,7 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr)>) {
                         )
                         && !matches!(bound, Expr::IntLiteral(0))
                     {
-                        out.push((v.clone(), bound.clone()));
+                        out.push((v.clone(), bound.clone(), 0));
                     }
                 }
                 collect_window_bounds(body, out);
@@ -6249,7 +6428,7 @@ fn classify_or_extrema(
                 // and the cause is usually elsewhere: a rescan loop whose
                 // start is read from a NAMED LOCAL rather than written inline.
                 // `match_cursor_anchored_loop` matches `for( j = cursor - E;
-                // j <= cursor; j++ )` and nothing else, so
+                // j <= cursor; j++ )` (or `j < cursor`) and nothing else, so
                 //     windowStart = today - lookbackTotal;
                 //     for( j = windowStart; j <= today; j++ )
                 // is not recognised as a window at all. It still streams for a
@@ -6508,11 +6687,13 @@ fn check_window_disjoint(
 /// Windows in a stable order, arrays in signature order.
 fn assemble_windows(
     scanned: Vec<(String, Expr, BTreeSet<String>)>,
+    floors: &BTreeMap<String, i64>,
     bar_inputs: &[String],
 ) -> Vec<WindowSpec> {
     scanned
         .into_iter()
         .map(|(var, cap, arrs)| WindowSpec {
+            min_off: floors[&var],
             var,
             cap,
             arrays: bar_inputs
@@ -6972,6 +7153,7 @@ fn window_slot_name(ring_var: &str) -> String {
 fn eligible_window_folds(
     stmts: &[Statement],
     scanned_windows: &[(String, Expr, BTreeSet<String>)],
+    floors: &BTreeMap<String, i64>,
     rings: &[RingSpec],
     cursor: &str,
 ) -> Vec<WindowFold> {
@@ -6979,14 +7161,27 @@ fn eligible_window_folds(
     let pure = pure_helper_names();
     let mut by_shape: BTreeMap<String, Vec<&RingSpec>> = BTreeMap::new();
     for r in rings {
-        match &r.derived {
-            Some(dr) if r.back > 0 => by_shape.entry(shape_key(&dr.expr)).or_default().push(r),
-            _ => {}
+        if let Some(dr) = &r.derived {
+            by_shape.entry(shape_key(&dr.expr)).or_default().push(r);
         }
     }
     let mut out: Vec<WindowFold> = Vec::new();
     for (w, cap, _) in scanned_windows {
-        let Expr::IntLiteral(cap) = cap else { continue };
+        let literal = match cap {
+            Expr::IntLiteral(c) => Some(*c),
+            _ => None,
+        };
+        let past_cursor = floors.get(w).is_some_and(|f| *f >= 1);
+        let holds = |r: &RingSpec| {
+            if r.back > 0 {
+                literal.is_some_and(|c| r.back + 1 >= c)
+            } else {
+                past_cursor
+            }
+        };
+        if literal.is_none() && !past_cursor {
+            continue;
+        }
         // One entry per distinct shape; a shape read at several sites folds
         // once and the rewrite reaches every occurrence.
         let mut picked: BTreeMap<String, WindowFold> = BTreeMap::new();
@@ -7012,10 +7207,7 @@ fn eligible_window_folds(
                     if picked.contains_key(&key) {
                         continue;
                     }
-                    match by_shape
-                        .get(&key)
-                        .and_then(|rs| rs.iter().find(|r| r.back + 1 >= *cap))
-                    {
+                    match by_shape.get(&key).and_then(|rs| rs.iter().find(|r| holds(r))) {
                         Some(r) => {
                             picked.insert(
                                 key,
@@ -7188,6 +7380,8 @@ struct ScannedAccesses {
     ring_fwd: BTreeMap<String, i64>,
     /// Rescan windows: (counter var, bound expr, arrays read).
     windows: Vec<(String, Expr, BTreeSet<String>)>,
+    /// Per window counter: the lowest offset it reads.
+    window_floors: BTreeMap<String, i64>,
     /// Output-index variables (dropped in the transition).
     out_index_vars: BTreeSet<String>,
 }
@@ -7956,6 +8150,10 @@ pub trait NameMap {
     fn ring_wrap(&self) -> RingWrap {
         RingWrap::CompareReset
     }
+    /// The handle's output count, which a [`periodic`] event tests.
+    fn out_count(&self) -> String {
+        self.state(periodic::OUT_COUNT)
+    }
 }
 
 /// The names of a tape frame's extra parameters. The caller owns one power-of-two
@@ -8636,7 +8834,7 @@ fn hoist_ternary_indices(stmts: &[Statement]) -> Vec<Statement> {
 /// is order-independent for FP purposes — conservatively: never. Instead
 /// the counter keeps ascending bar order by iterating the OFFSET downward:
 /// offset w runs E..0, so `cursor - w` still visits bars oldest-first and
-/// the FP accumulation order is untouched.
+/// the FP accumulation order is untouched. `i < cursor` stops the offset at 1.
 fn reindex_cursor_windows(stmts: &[Statement], cursor: &str) -> Vec<Statement> {
     stmts
         .iter()
@@ -8644,13 +8842,14 @@ fn reindex_cursor_windows(stmts: &[Statement], cursor: &str) -> Vec<Statement> {
         .collect()
 }
 
-/// Match `for (i = cursor - E; i <= cursor; i++)` and return `(i, E)`.
+/// Match `for (i = cursor - E; i <= cursor; i++)` or `i < cursor`, and return
+/// `(i, E, lowest offset)`.
 fn match_cursor_anchored_loop(
     init: &Statement,
     condition: &Expr,
     update: &Statement,
     cursor: &str,
-) -> Option<(String, Expr)> {
+) -> Option<(String, Expr, i64)> {
     match (init, condition) {
         (
             Statement::Assign {
@@ -8658,8 +8857,9 @@ fn match_cursor_anchored_loop(
                 value: Expr::BinOp(l, BinOp::Sub, e),
                 ..
             },
-            Expr::BinOp(cl, BinOp::LessEq, cr),
+            Expr::BinOp(cl, op @ (BinOp::LessEq | BinOp::Less), cr),
         ) => {
+            let floor = i64::from(*op == BinOp::Less);
             let init_from_cursor = matches!(l.as_ref(), Expr::Var(v) if v == cursor);
             let cond_i_le_cursor = matches!(cl.as_ref(), Expr::Var(v) if v == iv)
                 && matches!(cr.as_ref(), Expr::Var(v) if v == cursor);
@@ -8680,7 +8880,7 @@ fn match_cursor_anchored_loop(
                 _ => false,
             };
             if init_from_cursor && cond_i_le_cursor && inc && expr_is_pure(e) {
-                Some((iv.clone(), (**e).clone()))
+                Some((iv.clone(), (**e).clone(), floor))
             } else {
                 None
             }
@@ -8697,9 +8897,9 @@ fn reindex_one(st: &Statement, cursor: &str) -> Statement {
         body,
     } = st
     {
-        if let Some((iv, bound)) = match_cursor_anchored_loop(init, condition, update, cursor) {
+        if let Some((iv, bound, floor)) = match_cursor_anchored_loop(init, condition, update, cursor) {
             // Substitute i := cursor - i in the body (bars still visit
-            // oldest-first: offset counts E down to 0).
+            // oldest-first: offset counts E down to the floor).
             let cur = cursor.to_string();
             let iv2 = iv.clone();
             let fe = move |e: Expr| -> Expr {
@@ -8722,7 +8922,7 @@ fn reindex_one(st: &Statement, cursor: &str) -> Statement {
                 condition: Expr::BinOp(
                     Box::new(Expr::Var(iv.clone())),
                     BinOp::GreaterEq,
-                    Box::new(Expr::IntLiteral(0)),
+                    Box::new(Expr::IntLiteral(floor)),
                 ),
                 // The canonical IR form for `i--` (the parser's own shape;
                 // Statement::Expr(PostDecrement) renders empty in C).
@@ -8831,16 +9031,15 @@ fn ring_offset_read(
     )
 }
 
-/// Read a derived ring at `cursor - off`: `ring[(pos + cap - off) % cap]`.
+/// Read a ring at `cursor - off`: `ring[(pos + cap - off) % cap]`.
 ///
 /// Unlike [`ring_offset_read`] there is no runtime-lag term, because this
-/// resolves a RESCAN-WINDOW offset (#229) rather than a trailing one: slot
-/// `pos` holds the CURRENT bar, stored by the transition prologue, which is
-/// why the election refuses any ring with `back == 0` (those store after the
-/// body). `off` is in `[0, winCap - 1]` and `winCap <= cap`, so
-/// `pos + cap - off` is in `[1, 2*cap)` and one conditional subtract is the
-/// exact modulo -- the same form the window buffer read used, so the fold
-/// changes the buffer and nothing about the per-element cost.
+/// resolves a RESCAN-WINDOW offset (#229) rather than a trailing one. In a
+/// `back > 0` ring slot `pos` holds the CURRENT bar, stored by the transition
+/// prologue, and `off` is in `[0, winCap - 1]` with `winCap <= cap`. In a
+/// `back == 0` ring `pos` holds the bar `cap` behind, and `off` is in
+/// `[1, cap]`. Either way `pos + cap - off` is in `[0, 2*cap)` and one
+/// conditional subtract is the exact modulo.
 fn ring_cursor_read(ring: &RingSpec, array: &str, off: Expr, names: &dyn NameMap) -> Expr {
     let cap = Expr::Var(names.ring_cap(&ring.var));
     let x = Expr::BinOp(
@@ -9200,10 +9399,8 @@ fn rewrite_expr_for_transition(
                 }
                 InputIndex::WindowVar(w0)
                     if tape.is_some()
-                        && model
-                            .windows()
-                            .iter()
-                            .any(|w| w.var == w0 || names.state(&w.var) == w0) =>
+                        && (model.windows().iter().any(|w| w.var == w0 || names.state(&w.var) == w0)
+                            || served_window_ring(model, &w0, &n, names).is_some()) =>
                 {
                     tape.unwrap().read(Expr::Var(w0))
                 }
@@ -9227,6 +9424,7 @@ fn rewrite_expr_for_transition(
         {
             Expr::ArrayAccess(names.circ_buf(&n), idx)
         }
+        Expr::Var(n) if n == periodic::OUT_COUNT && !model.periodic.is_empty() => Expr::Var(names.out_count()),
         Expr::Var(n) if state_names.contains(&n) => Expr::Var(names.state(&n)),
         other => other,
     }
@@ -9675,12 +9873,22 @@ pub fn tape_peek_transition(
     // The shadowed bar sits at lag 0, and a ring read at lag `ringCap` lands on
     // it only when `ringCap` is a multiple of the tape size. A proven ring's
     // Open rejects `ringCap < 1` and the tape is sized above every `ringCap`,
-    // so its read never does. Anything else, a window read included, can.
-    let unshadowed: Vec<(Expr, Expr)> = tape_covered_rings(model, &t.input)
-        .into_iter()
+    // so its read never does; nor does a window a plain ring serves, whose
+    // offsets run 1..ringCap. Anything else, another window read included, can.
+    let covered = tape_covered_rings(model, &t.input);
+    let mut unshadowed: Vec<(Expr, Expr)> = covered
+        .iter()
         .filter(|r| r.lag_ge1)
         .map(|r| (t.read(Expr::Var(names.ring_cap(&r.var))), t.current_slot()))
         .collect();
+    for w in covered.iter().filter(|r| r.back == 0).flat_map(|r| &r.served) {
+        for v in [w.var.clone(), names.state(&w.var)] {
+            let read = (t.read(Expr::Var(v)), t.current_slot());
+            if !unshadowed.contains(&read) {
+                unshadowed.push(read);
+            }
+        }
+    }
     widest_peek(model, names, &with_bar, slot_cast, &unshadowed)
 }
 
@@ -12613,10 +12821,14 @@ mod tests {
         )]
     }
 
+    fn floor_at(f: i64) -> BTreeMap<String, i64> {
+        [("w".to_string(), f)].into_iter().collect()
+    }
+
     #[test]
     fn window_folds_when_a_deep_enough_derived_ring_holds_the_shape() {
         let folds =
-            eligible_window_folds(&win_stmts(), &scanned_win(3), &[derived_ring(2)], "i");
+            eligible_window_folds(&win_stmts(), &scanned_win(3), &floor_at(0), &[derived_ring(2)], "i");
         assert_eq!(folds.len(), 1, "one shape, one fold");
         assert_eq!(folds[0].ring_var, "trailIdx");
         let bars = vec!["inHigh".to_string(), "inLow".to_string()];
@@ -12645,27 +12857,73 @@ mod tests {
             var("other"),
             add(var("other"), acc("inLow", cursor_minus("w"))),
         ));
-        let folds = eligible_window_folds(&stmts, &scanned_win(3), &[derived_ring(2)], "i");
+        let folds = eligible_window_folds(&stmts, &scanned_win(3), &floor_at(0), &[derived_ring(2)], "i");
         assert!(folds.is_empty(), "one raw read refuses the whole window");
     }
 
     #[test]
-    fn window_refuses_an_oldest_slot_ring() {
+    fn window_refuses_an_oldest_slot_ring_when_it_reads_the_cursor() {
         // `back == 0` is the layout that stores the current bar AFTER the body,
-        // so slot `pos` holds the trailing bar at read time. Nothing in the
-        // corpus pairs one with a window, and this is what keeps it that way.
+        // so slot `pos` holds the trailing bar at read time: a window reading
+        // offset 0 cannot be served from it.
         //
         // cap 1 is the ONLY depth at which a `back == 0` ring clears
         // `back + 1 >= cap`, so it is the only cap at which this test measures
-        // the `back > 0` filter rather than the depth check standing in for it.
+        // the layout rather than the depth.
         let folds =
-            eligible_window_folds(&win_stmts(), &scanned_win(1), &[derived_ring(0)], "i");
+            eligible_window_folds(&win_stmts(), &scanned_win(1), &floor_at(0), &[derived_ring(0)], "i");
         assert!(folds.is_empty(), "an oldest-slot ring cannot serve the cursor");
         // Control: the same cap with an absolute-mod ring DOES fold, so the
         // emptiness above is the filter and not the parameters.
         let folds =
-            eligible_window_folds(&win_stmts(), &scanned_win(1), &[derived_ring(1)], "i");
+            eligible_window_folds(&win_stmts(), &scanned_win(1), &floor_at(0), &[derived_ring(1)], "i");
         assert_eq!(folds.len(), 1, "back > 0 at the same cap folds");
+    }
+
+    #[test]
+    fn window_past_the_cursor_folds_into_an_oldest_slot_ring_at_any_cap() {
+        let param_cap = vec![(
+            "w".to_string(),
+            var("P"),
+            ["inHigh".to_string(), "inLow".to_string()].into_iter().collect(),
+        )];
+        let folds = eligible_window_folds(&win_stmts(), &param_cap, &floor_at(1), &[derived_ring(0)], "i");
+        assert_eq!(folds.len(), 1, "offsets from 1 up are all stored");
+        let folds = eligible_window_folds(&win_stmts(), &param_cap, &floor_at(0), &[derived_ring(0)], "i");
+        assert!(folds.is_empty(), "offset 0 is not stored yet");
+        let folds = eligible_window_folds(&win_stmts(), &param_cap, &floor_at(1), &[derived_ring(2)], "i");
+        assert!(folds.is_empty(), "a back > 0 ring needs a literal cap to compare");
+    }
+
+    #[test]
+    fn a_window_stopping_before_the_cursor_reads_offsets_down_to_1() {
+        let anchored = |op: BinOp| Statement::ForC {
+            init: Box::new(assign(var("j"), sub(var("i"), var("E")))),
+            condition: Expr::BinOp(Box::new(var("j")), op, Box::new(var("i"))),
+            update: Box::new(Statement::Expr(Expr::PostIncrement(Box::new(var("j"))))),
+            body: vec![assign(var("total"), add(var("total"), acc("inReal", var("j"))))],
+        };
+        for (op, floor) in [(BinOp::Less, 1), (BinOp::LessEq, 0)] {
+            let out = reindex_cursor_windows(&[anchored(op.clone())], "i");
+            let Statement::ForC { init, condition, body, .. } = &out[0] else {
+                panic!("{op:?}: still a loop")
+            };
+            assert_eq!(format!("{init:?}"), format!("{:?}", assign(var("j"), var("E"))));
+            let ge = Expr::BinOp(Box::new(var("j")), BinOp::GreaterEq, Box::new(Expr::IntLiteral(floor)));
+            assert_eq!(*condition, ge, "{op:?}: offsets stop at {floor}");
+            let read = assign(var("total"), add(var("total"), acc("inReal", sub(var("i"), var("j")))));
+            assert_eq!(format!("{:?}", body[0]), format!("{read:?}"), "bars still oldest first");
+            let (bounds, floors) = merge_window_bounds(&out).expect("one bound");
+            assert_eq!(bounds["j"], add(var("E"), Expr::IntLiteral(1)), "{op:?}: cap stays E + 1");
+            assert_eq!(floors["j"], floor);
+        }
+        // Not anchored at the cursor: left as written.
+        let mut off = anchored(BinOp::Less);
+        if let Statement::ForC { condition, .. } = &mut off {
+            *condition = Expr::BinOp(Box::new(var("j")), BinOp::Less, Box::new(var("k")));
+        }
+        let out = reindex_cursor_windows(std::slice::from_ref(&off), "i");
+        assert_eq!(format!("{:?}", out[0]), format!("{off:?}"));
     }
 
     #[test]
@@ -12725,7 +12983,7 @@ mod tests {
             assign(var("a"), add(var("a"), well_formed)),
             assign(var("b"), add(var("b"), mixed)),
         ];
-        let folds = eligible_window_folds(&stmts, &scanned_win(3), &rings, "i");
+        let folds = eligible_window_folds(&stmts, &scanned_win(3), &floor_at(0), &rings, "i");
         assert!(!folds.is_empty(), "the well-formed read is still elected");
         let bars = vec!["inOpen".to_string(), "inHigh".to_string(), "inLow".to_string()];
         let (folded, _) = apply_window_folds(stmts, &folds, "i", &bars);
@@ -12741,10 +12999,10 @@ mod tests {
         // cap 4 needs offsets 0..3, so `back + 1 >= 4`. At back == 2 the ring
         // spans three bars and the deepest read would name the wrong one.
         let folds =
-            eligible_window_folds(&win_stmts(), &scanned_win(4), &[derived_ring(2)], "i");
+            eligible_window_folds(&win_stmts(), &scanned_win(4), &floor_at(0), &[derived_ring(2)], "i");
         assert!(folds.is_empty(), "cap 4 needs back >= 3");
         let folds =
-            eligible_window_folds(&win_stmts(), &scanned_win(4), &[derived_ring(3)], "i");
+            eligible_window_folds(&win_stmts(), &scanned_win(4), &floor_at(0), &[derived_ring(3)], "i");
         assert_eq!(folds.len(), 1, "back == 3 is exactly deep enough");
     }
 
@@ -12757,7 +13015,7 @@ mod tests {
             "ta_realbody".into(),
             vec![acc("inClose", trail_minus("w")), acc("inOpen", trail_minus("w"))],
         );
-        let folds = eligible_window_folds(&win_stmts(), &scanned_win(3), &[other], "i");
+        let folds = eligible_window_folds(&win_stmts(), &scanned_win(3), &floor_at(0), &[other], "i");
         assert!(folds.is_empty(), "a different shape is not a match");
     }
 
@@ -12806,7 +13064,7 @@ mod tests {
                 .into_iter()
                 .collect(),
         )];
-        let folds = eligible_window_folds(&win_stmts(), &scanned, &[derived_ring(9)], "i");
+        let folds = eligible_window_folds(&win_stmts(), &scanned, &floor_at(0), &[derived_ring(9)], "i");
         assert!(folds.is_empty(), "an unbounded window cannot be sized");
     }
 

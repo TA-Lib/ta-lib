@@ -497,7 +497,9 @@ fn sv_comparator(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, Enum
     use crate::streaming::FuncsLookup;
 
     let name = &func.name;
-    let text = c_stream::state_struct_text(func, &FuncsLookup(funcs));
+    let text = c_stream::state_struct_text(func, &FuncsLookup(funcs), &|callee| {
+        crate::streaming::tape_set_of(funcs).events.contains(callee)
+    });
     let decls = sv_parse_state_struct(name, &text);
     let (roles, phases) = sv_ptr_roles(func, funcs);
     // `cur_` is the last step's value on one handle and the opener's fill on
@@ -514,6 +516,11 @@ fn sv_comparator(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, Enum
             // the two opens seed it differently by design and the rotated
             // buffer compare below is what actually pins the ring.
             if phases.contains(n.as_str()) {
+                continue;
+            }
+            // A schedule, not state: Open starts it at 0 and a fill leaves it
+            // mid-count, and either is safe.
+            if n == c_stream::BANK_COUNTDOWN {
                 continue;
             }
             if d.len > 1 {

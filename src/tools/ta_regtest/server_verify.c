@@ -60,6 +60,10 @@ static int          g_curPipe = -1; /* pipe being verified (for diagnostics) */
  * already fails at. */
 static long long    g_svRideBars[SV_MAX_PIPES];
 static int          g_svRideCases[SV_MAX_PIPES];
+static int          g_svRideOpenAt;
+static int          g_svRideAdvanceAt;
+static int          g_svRidePeek;
+static int          g_svRideHonored[SV_MAX_PIPES];
 
 /* Unstable period lookup table (same as test_codegen.c) */
 typedef struct { const char *name; TA_FuncUnstId id; } UnstableLookup;
@@ -154,11 +158,12 @@ static int sv_ride_read(const char *funcName, int pipe, const char *lang, const 
         char b[17], t[17];
         sv_ride_hex(resp, "\"ride_batch\":", b);
         sv_ride_hex(resp, "\"ride_stream\":", t);
+        int leg = sv_ride_flag(resp, "\"ride_leg\":");
         printf("  SV RIDE MISMATCH [%s] (pipe %d, %s): leg %d (%s) bar %d output %d  "
                "batch=%s stream=%s  (m=%d lookback=%d)\n",
-               funcName, pipe, lang ? lang : "?",
-               sv_ride_flag(resp, "\"ride_leg\":"),
-               sv_ride_flag(resp, "\"ride_leg\":") == 2 ? "OpenAndFill" : "Open+Update",
+               funcName, pipe, lang ? lang : "?", leg,
+               leg == 2 ? "OpenAndFill" : leg == 5 ? "Peek vs Update after Open"
+               : leg == 6 ? "Peek vs Update after OpenAndFill" : "Open+Update",
                sv_ride_flag(resp, "\"ride_bar\":"),
                sv_ride_flag(resp, "\"ride_out\":"),
                b[0] ? b : "?", t[0] ? t : "?",
@@ -174,6 +179,15 @@ static int sv_ride_read(const char *funcName, int pipe, const char *lang, const 
         {
             g_svRideBars[pipe] += (long long)ob + fb;
             g_svRideCases[pipe]++;
+            /* One Peek per Update: m - at Updates per leg, and the fill leg
+             * feeds any only when the request names the open. */
+            int peeks = (sv_ride_flag(resp, "\"ride_m\":") - sv_ride_flag(resp, "\"ride_at\":"))
+                        * (g_svRideOpenAt > 0 ? 2 : 1);
+            if( (g_svRideOpenAt > 0 || g_svRideAdvanceAt > 0 || g_svRidePeek)
+                && (g_svRideOpenAt <= 0 || sv_ride_flag(resp, "\"ride_at\":") == g_svRideOpenAt)
+                && (g_svRideAdvanceAt <= 0 || sv_ride_flag(resp, "\"ride_adv\":") == g_svRideAdvanceAt)
+                && (!g_svRidePeek || (peeks > 0 && sv_ride_flag(resp, "\"ride_peek\":") == peeks)) )
+                g_svRideHonored[pipe]++;
         }
     }
     return 0;
@@ -293,6 +307,13 @@ int server_verify_ride_cases(void)
 {
     int total = 0;
     for( int p = 0; p < g_nbPipes && p < SV_MAX_PIPES; p++ ) total += g_svRideCases[p];
+    return total;
+}
+
+long long server_verify_ride_bars(void)
+{
+    long long total = 0;
+    for( int p = 0; p < g_nbPipes && p < SV_MAX_PIPES; p++ ) total += g_svRideBars[p];
     return total;
 }
 
@@ -497,6 +518,39 @@ void server_verify_set_float(int on)
     g_svFloat = on;
 }
 
+static int g_svRideWhole;
+
+void server_verify_set_ride_whole(int on)
+{
+    g_svRideWhole = on;
+}
+
+void server_verify_set_ride_open_at(int historyLen)
+{
+    g_svRideOpenAt = historyLen;
+    for( int p = 0; p < SV_MAX_PIPES; p++ ) g_svRideHonored[p] = 0;
+}
+
+void server_verify_set_ride_advance_at(int bar)
+{
+    g_svRideAdvanceAt = bar;
+    for( int p = 0; p < SV_MAX_PIPES; p++ ) g_svRideHonored[p] = 0;
+}
+
+void server_verify_set_ride_peek(int on)
+{
+    g_svRidePeek = on;
+    for( int p = 0; p < SV_MAX_PIPES; p++ ) g_svRideHonored[p] = 0;
+}
+
+int server_verify_ride_honored_min(void)
+{
+    int least = -1;
+    for( int p = 0; p < g_nbPipes && p < SV_MAX_PIPES; p++ )
+        if( least < 0 || g_svRideHonored[p] < least ) least = g_svRideHonored[p];
+    return least < 0 ? 0 : least;
+}
+
 int server_verify_float_active(void)
 {
     for( int p = 0; p < g_nbPipes; p++ )
@@ -526,6 +580,14 @@ static int build_request(const char *funcName,
                     funcName, (int)startIdx, (int)endIdx);
     if( g_svFloat )
         pos = codegen_appendf(g_reqBuf, SV_BUF_SIZE, pos, ",\"use_float\":1");
+    if( g_svRideWhole )
+        pos = codegen_appendf(g_reqBuf, SV_BUF_SIZE, pos, ",\"ride_whole\":1");
+    if( g_svRideOpenAt > 0 )
+        pos = codegen_appendf(g_reqBuf, SV_BUF_SIZE, pos, ",\"ride_open_at\":%d", g_svRideOpenAt);
+    if( g_svRideAdvanceAt > 0 )
+        pos = codegen_appendf(g_reqBuf, SV_BUF_SIZE, pos, ",\"ride_advance_at\":%d", g_svRideAdvanceAt);
+    if( g_svRidePeek )
+        pos = codegen_appendf(g_reqBuf, SV_BUF_SIZE, pos, ",\"ride_peek\":1");
 
     /* Count real inputs for naming (inReal vs inReal0/inReal1) */
     int nbRealInputs = 0;

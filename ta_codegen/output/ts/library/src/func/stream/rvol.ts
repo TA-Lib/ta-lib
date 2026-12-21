@@ -12,6 +12,8 @@ import type { rvol } from '../batch/rvol.ts';
 
 /**** Streaming API *****/
 
+/* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live RVOL stream: one value per closed bar, bit-identical to {@link rvol} over
  * the same series. Open it with {@link rvolOpen} or {@link rvolOpenAndFill}; there
@@ -28,7 +30,17 @@ export class RvolStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  trailingVolume: number = 0;
+  /** @internal */
+  periodReal: number = 0;
+  /** @internal */
   nullRun: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
+  lag1_inVolume: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
@@ -37,6 +49,10 @@ export class RvolStream {
   ring_trailingIdx_inVolume: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -72,6 +88,10 @@ export class RvolStream {
       throw streamFailure('RVOL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -84,8 +104,8 @@ export class RvolStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('RVOL update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +rvolUpdateEvent(this, volume);
     }
     if (!Number.isFinite(volume)) {
       throw nonFiniteBar('RVOL update', 'volume');
@@ -112,16 +132,11 @@ export class RvolStream {
     let baseline = 0;
     let todayVolume = 0;
     let cur_outReal = 0;
-    /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-     * window, that order makes each baseline bit-identical to the moving
-     * average of the same period at the previous bar; the reverse order
-     * differs only in the last ulp, so no tolerance can tell the two apart.
-     */
-    baseline = sp.periodTotal / sp.optInTimePeriod;
+    let trailingVolume = 0;
+    baseline = sp.periodTotal / sp.periodReal;
+    trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+    baseline = (sp.optInTimePeriod === 1) ? trailingVolume : baseline;
     todayVolume = inVolume;
-    /* After both reads (input and output may be one buffer) and before the
-     * total moves, or the divide keeps the old total live across the reset.
-     */
     cur_outReal = todayVolume / baseline;
     return cur_outReal;
   }
@@ -141,43 +156,92 @@ export class RvolStream {
     const c = new RvolStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
+    c.trailingVolume = this.trailingVolume;
+    c.periodReal = this.periodReal;
     c.nullRun = this.nullRun;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
+    c.lag1_inVolume = this.lag1_inVolume;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inVolume = this.ring_trailingIdx_inVolume.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
+function rvolRunEvents(sp: RvolStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.periodTotal = rvolRefresh(sp);
+  }
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function rvolUpdateEvent(sp: RvolStream, volume: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('RVOL update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(volume)) {
+    throw nonFiniteBar('RVOL update', 'volume');
+  }
+  rvolStepImpl(sp, volume);
+  sp.outRangeCount++;
+  rvolRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function rvolRefresh(sp: RvolStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.trailingVolume;
+  for (j = sp.optInTimePeriod; j >= 2; j -= 1) {
+    tempReal = t0 + sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  tempReal = t0 + t1 + (t2 + t3);
+  tempReal += sp.lag1_inVolume - sp.trailingVolume;
+  if (sp.nullRun >= sp.optInTimePeriod) {
+    tempReal = 0.0;
+  }
+  return tempReal;
+}
+
 function rvolStepImpl(sp: RvolStream, inVolume: number): void {
   let baseline = 0;
   let todayVolume = 0;
-  let trailingVolume = 0;
   let liveIn = 0;
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
-  /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-   * window, that order makes each baseline bit-identical to the moving
-   * average of the same period at the previous bar; the reverse order
-   * differs only in the last ulp, so no tolerance can tell the two apart.
-   */
-  baseline = sp.periodTotal / sp.optInTimePeriod;
-  trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  baseline = sp.periodTotal / sp.periodReal;
+  sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  baseline = (sp.optInTimePeriod === 1) ? sp.trailingVolume : baseline;
   todayVolume = inVolume;
-  /* After both reads (input and output may be one buffer) and before the
-   * total moves, or the divide keeps the old total live across the reset.
-   */
   sp.cur_outReal = todayVolume / baseline;
-  sp.periodTotal -= trailingVolume;
-  sp.periodTotal += todayVolume;
+  sp.periodTotal += todayVolume - sp.trailingVolume;
   liveIn = +(!(Math.abs(todayVolume) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (liveIn - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.periodTotal = 0.0;
   }
+  sp.lag1_inVolume = inVolume;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -204,6 +268,15 @@ function rvolOpenImpl(
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let tempReal = 0;
+  let periodReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   let nullRun = 0;
   let liveIn = 0;
   const historyLen = inVolume.length;
@@ -221,9 +294,6 @@ function rvolOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* One bar more than a moving average of the same period: today is excluded
-   * from its own baseline.
-   */
   lookbackTotal = optInTimePeriod;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
@@ -233,16 +303,8 @@ function rvolOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
-  /* Consecutive zero-volume bars, ending at the last one added. Once they
-   * fill a window the total is exactly zero, where add-then-subtract would
-   * leave the rounding residue of the volumes that departed, of either sign.
-   * The run advances through a mask: as a select or a product gcc compiles
-   * it to a branch that mispredicts on scattered zero volumes. The test is
-   * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-   * one flag instead of two.
-   */
+  periodTotal = 0.0;
   nullRun = 0;
   i = trailingIdx;
   while (i < startIdx) {
@@ -251,25 +313,63 @@ function rvolOpenImpl(
     nullRun = (nullRun + 1) & (liveIn - 1);
     i = i + 1;
   }
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   outIdx = 0;
+  periodReal = optInTimePeriod;
+  baseline = periodTotal / periodReal;
+  trailingVolume = inVolume[trailingIdx];
+  trailingIdx = trailingIdx + 1;
+  baseline = (optInTimePeriod === 1) ? trailingVolume : baseline;
+  todayVolume = inVolume[i];
+  i = i + 1;
+  outReal[((outIdx * outStride) | 0)] = todayVolume / baseline;
+  outIdx += 1;
+  periodTotal += todayVolume - trailingVolume;
+  liveIn = +(!(Math.abs(todayVolume) <= 0.0));
+  nullRun = (nullRun + 1) & (liveIn - 1);
+  if (nullRun >= optInTimePeriod) {
+    periodTotal = 0.0;
+  }
+  barsUntilResum = resumInterval;
+  /* The output reads the carried total and the step moves it after, so a
+   * peek divides a total no step of its own changed. The re-sum lands where
+   * the batch's does: it re-sums the window the previous output divided,
+   * from the bar that left it, then takes that output's step again.
+   */
   while (i <= endIdx) {
-    /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-     * window, that order makes each baseline bit-identical to the moving
-     * average of the same period at the previous bar; the reverse order
-     * differs only in the last ulp, so no tolerance can tell the two apart.
-     */
-    baseline = periodTotal / optInTimePeriod;
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = trailingVolume;
+      for (j = optInTimePeriod; j >= 2; j -= 1) {
+        tempReal = t0 + inVolume[i - j];
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      tempReal = t0 + t1 + (t2 + t3);
+      tempReal += inVolume[i - 1] - trailingVolume;
+      if (nullRun >= optInTimePeriod) {
+        tempReal = 0.0;
+      }
+      periodTotal = tempReal;
+    }
+    baseline = periodTotal / periodReal;
     trailingVolume = inVolume[trailingIdx];
     trailingIdx = trailingIdx + 1;
+    baseline = (optInTimePeriod === 1) ? trailingVolume : baseline;
     todayVolume = inVolume[i];
     i = i + 1;
-    /* After both reads (input and output may be one buffer) and before the
-     * total moves, or the divide keeps the old total live across the reset.
-     */
     outReal[((outIdx * outStride) | 0)] = todayVolume / baseline;
-    outIdx = outIdx + 1;
-    periodTotal -= trailingVolume;
-    periodTotal += todayVolume;
+    outIdx += 1;
+    periodTotal += todayVolume - trailingVolume;
     liveIn = +(!(Math.abs(todayVolume) <= 0.0));
     nullRun = (nullRun + 1) & (liveIn - 1);
     if (nullRun >= optInTimePeriod) {
@@ -279,7 +379,7 @@ function rvolOpenImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -287,7 +387,12 @@ function rvolOpenImpl(
   capRing_trailingIdx_inVolume.set(inVolume.subarray(historyLen - cap_trailingIdx, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
+  sp.trailingVolume = trailingVolume;
+  sp.periodReal = periodReal;
   sp.nullRun = nullRun;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
+  sp.lag1_inVolume = inVolume[historyLen - 1];
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;
@@ -310,6 +415,7 @@ export function rvolOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    rvolRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -336,6 +442,7 @@ export function rvolOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    rvolRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

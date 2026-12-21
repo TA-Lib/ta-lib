@@ -18,6 +18,9 @@
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -68,11 +71,19 @@ export function wavetrendImpl(
   let sumD = 0;
   let sumCi = 0;
   let sumSignal = 0;
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let lookbackTotal = 0;
   let lookbackChannel = 0;
   let lookbackAverage = 0;
   let today = 0;
   let outIdx = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   let nAp = 0;
   let nDev = 0;
   let nCi = 0;
@@ -410,85 +421,215 @@ export function wavetrendImpl(
   outWT1[0] = wt1;
   outWT2[0] = sumSignal / optInSignalPeriod;
   outIdx = 1;
-  sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-  /* Stable zone. One bar past the first output every stage is past its seed,
-   * at every reachable parameter triple: the shortest case, 2/1/1, arrives
-   * with the deviation average and the oscillator smoothing both one bar
-   * into their recursions. So nothing here branches on a counter, and the
-   * stores always run -- which is what keeps the managed backends' peek
-   * frames from carrying a seeded output local.
-   */
-  while (today <= endIdx) {
-    ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-    {
-      const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      esa = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  if (optInSignalPeriod === 1) {
+    /* sma.c's copy at period 1. */
+    while (today <= endIdx) {
+      ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+      {
+        const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        esa = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      num = ap - esa;
+      if (ap === prevAp && esa === prevEsa) {
+        num = 0.0;
+      }
+      dev = Math.abs(num);
+      {
+        const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        d = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      scaledDev = 0.015 * d;
+      if (scaledDev > 0.0) {
+        ci = num / scaledDev;
+      } else {
+        ci = 0.0;
+      }
+      {
+        const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        wt1 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      outWT1[outIdx] = wt1;
+      outWT2[outIdx] = wt1;
+      outIdx = outIdx + 1;
+      prevAp = ap;
+      prevEsa = esa;
+      today = today + 1;
     }
-    num = ap - esa;
-    if (ap === prevAp && esa === prevEsa) {
-      num = 0.0;
+  } else {
+    resumInterval = 4096;
+    while (resumInterval < ((32 * optInSignalPeriod) | 0)) {
+      resumInterval <<= 1;
     }
-    dev = Math.abs(num);
-    {
-      const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      d = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    runEndIdx = startIdx + resumInterval - 1;
+    while (today <= endIdx) {
+      if (runEndIdx > endIdx) {
+        runEndIdx = endIdx;
+      }
+      while (today <= runEndIdx) {
+        ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+        {
+          const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          esa = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        num = ap - esa;
+        if (ap === prevAp && esa === prevEsa) {
+          num = 0.0;
+        }
+        dev = Math.abs(num);
+        {
+          const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          d = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        scaledDev = 0.015 * d;
+        if (scaledDev > 0.0) {
+          ci = num / scaledDev;
+        } else {
+          ci = 0.0;
+        }
+        {
+          const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          wt1 = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        /* sma.c's step. */
+        sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+        wtBuffer[wtBuffer_Idx] = wt1;
+        outWT1[outIdx] = wt1;
+        outWT2[outIdx] = sumSignal / optInSignalPeriod;
+        outIdx = outIdx + 1;
+        wtBuffer_Idx++;
+        if (wtBuffer_Idx > maxIdx_wtBuffer) {
+          wtBuffer_Idx = 0;
+        }
+        prevAp = ap;
+        prevEsa = esa;
+        today = today + 1;
+      }
+      /* sma.c's re-sum of the previous window, in its order: the ring's
+       * current slot holds the oldest value.
+       */
+      if (today <= endIdx) {
+        t0 = wtBuffer[wtBuffer_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = wtBuffer_Idx + 1;
+        while (j + 3 < optInSignalPeriod) {
+          t1 += wtBuffer[j];
+          t2 += wtBuffer[j + 1];
+          t3 += wtBuffer[j + 2];
+          t0 += wtBuffer[j + 3];
+          j += 4;
+        }
+        if (j < optInSignalPeriod) {
+          t1 += wtBuffer[j];
+        }
+        if (j + 1 < optInSignalPeriod) {
+          t2 += wtBuffer[j + 1];
+        }
+        if (j + 2 < optInSignalPeriod) {
+          t3 += wtBuffer[j + 2];
+        }
+        for (j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        j = 0;
+        while (j + 3 < wtBuffer_Idx) {
+          t0 += wtBuffer[j];
+          t1 += wtBuffer[j + 1];
+          t2 += wtBuffer[j + 2];
+          t3 += wtBuffer[j + 3];
+          j += 4;
+        }
+        if (j < wtBuffer_Idx) {
+          t0 += wtBuffer[j];
+        }
+        if (j + 1 < wtBuffer_Idx) {
+          t1 += wtBuffer[j + 1];
+        }
+        if (j + 2 < wtBuffer_Idx) {
+          t2 += wtBuffer[j + 2];
+        }
+        for (j = wtBuffer_Idx & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        sumSignal = t0 + t1 + (t2 + t3);
+        runEndIdx = today + resumInterval - 1;
+      }
     }
-    scaledDev = 0.015 * d;
-    if (scaledDev > 0.0) {
-      ci = num / scaledDev;
-    } else {
-      ci = 0.0;
-    }
-    {
-      const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      wt1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    wtBuffer[wtBuffer_Idx] = wt1;
-    sumSignal = sumSignal + wt1;
-    outWT1[outIdx] = wt1;
-    outWT2[outIdx] = sumSignal / optInSignalPeriod;
-    outIdx = outIdx + 1;
-    wtBuffer_Idx++;
-    if (wtBuffer_Idx > maxIdx_wtBuffer) {
-      wtBuffer_Idx = 0;
-    }
-    sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-    prevAp = ap;
-    prevEsa = esa;
-    today = today + 1;
   }
   if (wtBuffer.length === 32) {
     wavetrend_wtBuffer_slot = wtBuffer;

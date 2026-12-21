@@ -245,6 +245,10 @@ impl Scope {
 /// pruned, which reads every line's indentation as its scope.
 const LABEL_DEDENT: char = '\u{1}';
 
+/// The fewest bars apart a run loop's events must be for its bar loop to be
+/// called out of line while it carries a real across the call.
+const RUN_KERNEL_FLOOR: i64 = 256;
+
 pub(super) fn indented(lines: &[String]) -> impl Iterator<Item = String> + '_ {
     lines.iter().map(|l| format!("\t{l}"))
 }
@@ -324,6 +328,26 @@ pub(super) struct Ctx<'a> {
     bound: std::cell::RefCell<Vec<Bound>>,
     /// Rendering an expression as it reads unbound.
     unbound: Cell<bool>,
+    /// Inside a [`super::select_rule::run_loop`] of a batch body.
+    in_run: Cell<bool>,
+    /// The run kernels ([`Ctx::run_kernel`]) the body calls.
+    kernels: std::cell::RefCell<Vec<Kernel>>,
+    /// The Go type of each local and parameter a run kernel may take over.
+    kernel_types: std::cell::RefCell<HashMap<String, String>>,
+    private_impl: Cell<bool>,
+    /// The batch body's [`super::go_select::far_names`].
+    far_names: std::cell::RefCell<HashSet<String>>,
+}
+
+/// A run loop's bar loop, rendered as a call ([`Ctx::run_kernel`]): the
+/// names it reads, those it returns, and its own locals.
+pub(super) struct Kernel {
+    name: String,
+    params: Vec<String>,
+    carried: Vec<String>,
+    locals: Vec<String>,
+    types: HashMap<String, String>,
+    body: Vec<String>,
 }
 
 thread_local! {
@@ -531,6 +555,11 @@ impl<'a> Ctx<'a> {
             epilogue: std::cell::RefCell::new(None),
             bound: std::cell::RefCell::new(Vec::new()),
             unbound: Cell::new(false),
+            in_run: Cell::new(false),
+            kernels: std::cell::RefCell::new(Vec::new()),
+            kernel_types: std::cell::RefCell::new(HashMap::new()),
+            private_impl: Cell::new(false),
+            far_names: std::cell::RefCell::new(HashSet::new()),
         }
     }
 
@@ -582,6 +611,11 @@ impl<'a> Ctx<'a> {
             epilogue: std::cell::RefCell::new(None),
             bound: std::cell::RefCell::new(Vec::new()),
             unbound: Cell::new(false),
+            in_run: Cell::new(false),
+            kernels: std::cell::RefCell::new(Vec::new()),
+            kernel_types: std::cell::RefCell::new(HashMap::new()),
+            private_impl: Cell::new(false),
+            far_names: std::cell::RefCell::new(HashSet::new()),
         }
     }
 
@@ -1345,8 +1379,11 @@ impl<'a> Ctx<'a> {
             Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } | Statement::ForC { .. }
         );
         let body = super::go_select::loop_body(s);
+        let run = in_loop && self.loop_selects.get() && self.loop_depth.get() == 0 && super::go_select::run_loop(s);
+        let in_loop = in_loop && !run;
+        let was_run = run.then(|| self.in_run.replace(true));
         let outer_scan = match body {
-            Some(b) if self.loop_selects.get() && self.loop_depth.get() == 0 => {
+            Some(b) if in_loop && self.loop_selects.get() && self.loop_depth.get() == 0 => {
                 self.loop_out.set(super::go_select::stores_output(b));
                 Some(self.scan.replace(super::go_select::scan_loop(b)))
             }
@@ -1356,8 +1393,17 @@ impl<'a> Ctx<'a> {
             self.loop_depth.set(self.loop_depth.get() + 1);
         }
         let outer = self.cur_stmt.replace(super::go_select::addr(s));
-        self.stmt_inner(s, out);
+        if in_loop && self.in_run.get() && self.loop_depth.get() == 1 {
+            let mut lines = Vec::new();
+            self.stmt_inner(s, &mut lines);
+            out.extend(self.run_kernel(s, &lines).unwrap_or(lines));
+        } else {
+            self.stmt_inner(s, out);
+        }
         self.cur_stmt.set(outer);
+        if let Some(w) = was_run {
+            self.in_run.set(w);
+        }
         if in_loop {
             self.loop_depth.set(self.loop_depth.get() - 1);
         }
@@ -1397,6 +1443,7 @@ impl<'a> Ctx<'a> {
     fn stmt_inner(&self, s: &Statement, out: &mut Vec<String>) {
         match s {
             Statement::VarDecl { var_type, name, init } => {
+                self.kernel_types.borrow_mut().insert(go_ident(name), var_go_type(var_type));
                 out.push(format!("var {} {}", go_ident(name), var_go_type(var_type)));
                 if matches!(var_type, VarType::RealArray(_) | VarType::IntArray(_)) {
                     return;
@@ -1743,6 +1790,187 @@ impl<'a> Ctx<'a> {
             _ => false,
         });
         ok.then_some(tail)
+    }
+
+    /// A run loop's bar loop `s`, rendered as `lines`, with its `for` as a
+    /// call to an out-of-line function that returns what is read after it.
+    /// Inline, every value the run loop keeps live through the bar loop holds
+    /// a register at its header, and Go reloads each on every back edge. The
+    /// re-slicing around a lockstep `for` stays with the caller: the counts
+    /// it advances afterwards would be live through the kernel's loop too.
+    #[allow(clippy::too_many_lines)]
+    fn run_kernel(&self, s: &Statement, lines: &[String]) -> Option<Vec<String>> {
+        let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let names_of = |l: &str| -> Vec<String> { line_names(l).into_iter().map(|(_, n)| n.to_string()).collect() };
+        let tabs = |l: &str| l.len() - l.trim_start_matches('\t').len();
+        let fo = lines.iter().position(|l| l.trim_start().starts_with("for "))?;
+        let depth = tabs(&lines[fo]);
+        let fe = fo + lines[fo..].iter().position(|l| tabs(l) == depth && l.trim_start() == "}")?;
+        let seg: Vec<String> = lines[fo..=fe].iter().map(|l| l[depth..].to_string()).collect();
+        // Slices the wrapper cuts for the loop: one length, the range's.
+        let mut cut: HashMap<String, String> = HashMap::new();
+        let mut cut_len: HashMap<String, String> = HashMap::new();
+        for l in &lines[..fo] {
+            if let Some((x, rhs)) = l.trim_start().split_once(" := ") {
+                if let Some(t) = names_of(rhs).first().and_then(|y| self.kernel_type(y)).filter(|t| t.starts_with("[]")) {
+                    if let Some(len) = cut_length(rhs) {
+                        cut.insert(x.to_string(), t);
+                        cut_len.insert(x.to_string(), len.to_string());
+                    }
+                }
+            }
+        }
+        let range = seg[0].strip_prefix("for ").and_then(|h| h.split_once(" := range ")).map(|(_, r)| r.trim_end_matches(" {").to_string());
+        let mut first: Vec<String> = Vec::new();
+        let mut at: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut declared: HashSet<String> = HashSet::new();
+        let mut assigned: HashSet<String> = HashSet::new();
+        let mut stores = false;
+        for (i, l) in seg.iter().enumerate() {
+            let t = l.trim_start();
+            let jump = |kw: &str| t.strip_prefix(kw).is_some_and(|r| !r.is_empty() && !r.starts_with(|c: char| ident(c)) && r.trim() != "");
+            if t.contains('"') || t.contains("c.") || t.starts_with("return") || t.starts_with("goto") || jump("break") || jump("continue") || t.ends_with(':') {
+                return None;
+            }
+            if let Some(rest) = t.strip_prefix("var ") {
+                declared.insert(rest.split(' ').next()?.to_string());
+            }
+            if let Some((lhs, _)) = t.split_once(" := ") {
+                let lhs = lhs.trim_start_matches("for ").trim_start_matches("if ").trim_start_matches("switch ");
+                for n in lhs.split(", ") {
+                    declared.insert(n.trim().to_string());
+                }
+            }
+            assigned.extend(assigned_names(t).into_iter().map(str::to_string));
+            let lead: String = t.chars().take_while(|c| ident(*c)).collect();
+            let after = &t[lead.len()..];
+            if !lead.is_empty() && after.starts_with('[') {
+                stores |= after.split_once("] ").is_some_and(|(_, r)| ["++", "--"].iter().chain(ASSIGN_OPS).any(|op| r.starts_with(op.trim_start())));
+            }
+            for n in names_of(t) {
+                if !first.contains(&n) {
+                    first.push(n.clone());
+                }
+                at.entry(n).or_default().push(i);
+            }
+        }
+        let ty = |n: &str| cut.get(n).cloned().or_else(|| self.kernel_type(n));
+        let free: Vec<String> = first.into_iter().filter(|n| !declared.contains(n)).collect();
+        // A name neither a known local nor package-level is one this frame
+        // declared out of sight: keep the loop inline.
+        let package = |n: &str| n.starts_with(|c: char| c.is_ascii_uppercase()) || RESERVED_WORDS.contains(&n) || SHADOWED.contains(&n);
+        if free.iter().any(|n| ty(n).is_none() && !package(n)) {
+            return None;
+        }
+        let outer: Vec<String> = free.into_iter().filter(|n| ty(n).is_some()).collect();
+        if outer.iter().any(|n| ty(n).is_some_and(|t| t.starts_with('[') && !t.starts_with("[]"))) {
+            return None;
+        }
+        // A value the loop leaves holds a register through it: only what is
+        // read after the loop comes back.
+        let live = self.live_after.borrow().get(&super::go_select::addr(s)).cloned();
+        let tail: HashSet<String> = lines[fe + 1..].iter().flat_map(|l| names_of(l.trim_start())).collect();
+        let read_after = |n: &str| tail.contains(n) || live.as_ref().is_none_or(|l| l.contains(n));
+        // A dead-after name whose every use is in the loop body, which first
+        // writes it whole, takes no value in.
+        let local = |n: &str| {
+            let Some(occ) = at.get(n) else { return false };
+            let l = &seg[occ[0]];
+            live.is_some()
+                && occ.iter().all(|&i| 0 < i && i < seg.len() - 1)
+                && tabs(l) == 1
+                && l.trim_start().strip_prefix(n).and_then(|r| r.strip_prefix(" = ")).is_some_and(|rhs| !names_of(rhs).iter().any(|m| m == n))
+        };
+        let (mut params, mut carried, mut locals) = (Vec::new(), Vec::new(), Vec::new());
+        for n in outer {
+            if assigned.contains(&n) && read_after(&n) {
+                carried.push(n);
+            } else if assigned.contains(&n) && local(&n) {
+                locals.push(n);
+            } else {
+                params.push(n);
+            }
+        }
+        let carried_types: Vec<String> = carried.iter().filter_map(|n| ty(n)).collect();
+        if !self.kernel_repaid(s, stores, &carried_types) {
+            return None;
+        }
+        let mut body: Vec<String> = Vec::new();
+        // Go hoists no conversion out of a loop: the caller's copy was CSE'd
+        // with one before the loop, the kernel's runs every bar. The value
+        // is exact either way.
+        let mut seg = seg;
+        let ints: HashSet<&str> = params.iter().filter(|n| !assigned.contains(*n) && ty(n).is_some_and(|t| t.starts_with("int"))).map(String::as_str).collect();
+        let mut convs: Vec<String> = Vec::new();
+        for l in &seg[1..] {
+            let mut rest = l.as_str();
+            while let Some(p) = rest.find("float64(") {
+                let inner = &rest[p + 8..];
+                let mut d = 1;
+                let Some(e) = inner.char_indices().find_map(|(i, c)| {
+                    d += i32::from(c == '(') - i32::from(c == ')');
+                    (d == 0).then_some(i)
+                }) else { break };
+                let conv = &rest[p..=p + 8 + e];
+                let names = names_of(&inner[..e]);
+                if !names.is_empty() && names.iter().all(|n| ints.contains(n.as_str())) && !convs.iter().any(|c| c == conv) {
+                    convs.push(conv.to_string());
+                }
+                rest = &rest[p + 8..];
+            }
+        }
+        // gofmt spaces a lone binary operator only outside a wider expression.
+        let spaced = |conv: &str| -> Option<String> {
+            let inner = &conv[8..conv.len() - 1];
+            let ops: Vec<(usize, char)> = inner.char_indices().skip(1).filter(|(_, c)| "+-*/%&|^<>".contains(*c)).collect();
+            match ops.as_slice() {
+                [] => Some(conv.to_string()),
+                [(i, o)] if !inner.contains(' ') => Some(format!("float64({} {o} {})", &inner[..*i], &inner[i + 1..])),
+                _ => None,
+            }
+        };
+        convs.retain(|c| spaced(c).is_some());
+        for (i, conv) in convs.iter().enumerate() {
+            let f = format!("_cvt{}", i + 1);
+            if at.contains_key(&f) {
+                break;
+            }
+            body.push(format!("{f} := {}", spaced(conv)?));
+            for l in &mut seg[1..] {
+                *l = l.replace(conv.as_str(), &f);
+            }
+        }
+        if let Some(r) = range.as_ref().filter(|r| cut.contains_key(*r)) {
+            body.extend(recuts(r, &params, &cut_len)?);
+        }
+        body.extend(seg);
+        let mut kernels = self.kernels.borrow_mut();
+        let name = format!("{}{}Run{}", go_names(self.func).body, if self.private_impl.get() { "Private" } else { "" }, kernels.len() + 1);
+        let args: Vec<String> = params.iter().chain(&carried).map(|n| go_ident(n)).collect();
+        let call = format!("{name}({})", args.join(", "));
+        let call = if carried.is_empty() { call } else { format!("{} = {call}", carried.iter().map(|n| go_ident(n)).collect::<Vec<_>>().join(", ")) };
+        let types = params.iter().chain(&carried).chain(&locals).map(|n| (n.clone(), ty(n).unwrap_or_default())).collect();
+        kernels.push(Kernel { name, params, carried, locals, types, body });
+        let mut out = lines[..fo].to_vec();
+        out.push(format!("{}{call}", &lines[fo][..depth]));
+        out.extend(lines[fe + 1..].iter().cloned());
+        Some(out)
+    }
+
+    /// Go keeps no register across a call, so each call stores and reloads
+    /// all the run loop keeps live and the reals it carries. A bar loop that
+    /// stores nothing is a window's re-sum, which never repays it; one that
+    /// carries a real repays it only when its run loop's events are far apart.
+    fn kernel_repaid(&self, s: &Statement, stores: bool, carried_types: &[String]) -> bool {
+        stores && (!carried_types.iter().any(|t| t.starts_with("float")) || super::go_select::run_floor(s, &self.far_names.borrow(), RUN_KERNEL_FLOOR))
+    }
+
+    /// The Go type of a local or parameter a kernel takes over.
+    fn kernel_type(&self, n: &str) -> Option<String> {
+        if let Some(t) = self.kernel_types.borrow().get(n) {
+            return Some(t.clone());
+        }
+        None
     }
 
     /// The loop by [`super::go_lockstep::plan`] in a batch body: the pass
@@ -3127,6 +3355,7 @@ fn gen_display_shift(func: &FuncDef, svc: &Services) -> String {
     out
 }
 
+#[allow(clippy::too_many_lines)]
 fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
     let names = go_names(&func.name);
     let name = if private { names.private.clone() } else { names.body.clone() };
@@ -3214,9 +3443,40 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
             lines.push("}".to_string());
         }
     }
+    {
+        let mut types = ctx.kernel_types.borrow_mut();
+        for (n, t) in &params {
+            types.insert(n.clone(), t.clone());
+        }
+        for l in &lines {
+            if let Some((n, t)) = l.strip_prefix("var ").and_then(|r| r.split_once(' ')) {
+                types.insert(n.to_string(), t.to_string());
+            }
+        }
+    }
+    ctx.private_impl.set(private);
+    *ctx.far_names.borrow_mut() = super::go_select::far_names(body, RUN_KERNEL_FLOOR);
     ctx.initializers(body, &mut lines);
     ctx.body_stmts(body, func, &mut lines);
-    func_text(&format!("func (c *Core) {name}({}) RetCode", param_list(&params)), &lines)
+    let mut text = func_text(&format!("func (c *Core) {name}({}) RetCode", param_list(&params)), &lines);
+    for kn in ctx.kernels.borrow().iter() {
+        let ty = |n: &String| kn.types[n].clone();
+        let sig: Vec<(String, String)> = kn.params.iter().chain(&kn.carried).map(|n| (go_ident(n), ty(n))).collect();
+        let rets: Vec<String> = kn.carried.iter().map(ty).collect();
+        let rets = match rets.len() {
+            0 => String::new(),
+            1 => format!(" {}", rets[0]),
+            _ => format!(" ({})", rets.join(", ")),
+        };
+        let mut l: Vec<String> = kn.locals.iter().map(|n| format!("var {} {}", go_ident(n), ty(n))).collect();
+        l.extend(kn.body.iter().cloned());
+        if !kn.carried.is_empty() {
+            l.push(format!("return {}", kn.carried.iter().map(|n| go_ident(n)).collect::<Vec<_>>().join(", ")));
+        }
+        text.push_str("\n//go:noinline");
+        text.push_str(&func_text(&format!("func {}({}){rets}", kn.name, param_list(&sig)), &l));
+    }
+    text
 }
 
 fn gen_public_lookback(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> String {
@@ -3335,6 +3595,90 @@ pub fn go_predicate_expr(which: SpecialBuiltin, x: &str, scale: &str) -> String 
     }
 }
 
+/// The operators that assign the names on their left.
+const ASSIGN_OPS: &[&str] = &[" = ", " += ", " -= ", " *= ", " /= ", " %= ", " <<= ", " >>= ", " &= ", " |= ", " ^= ", " &^= "];
+
+/// Each identifier in a rendered Go line with its byte offset, skipping a
+/// selector's member.
+fn line_names(l: &str) -> Vec<(usize, &str)> {
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out = Vec::new();
+    let b = l.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if ident(b[i]) && !b[i].is_ascii_digit() && (i == 0 || !(ident(b[i - 1]) || b[i - 1] == b'.')) {
+            let st = i;
+            while i < b.len() && ident(b[i]) {
+                i += 1;
+            }
+            out.push((st, &l[st..i]));
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Every name a rendered Go line may rebind, wherever the assignment sits: a
+/// whole statement, a tuple, a `for`/`if`/`switch` init or post clause, or an
+/// `++`/`--`. Missing one passes it to a run kernel by value and drops its
+/// update, so this over-approximates; a store through an index or a pointer
+/// rebinds nothing.
+fn assigned_names(line: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut t = line.trim_start();
+    t = t.strip_prefix("} ").unwrap_or(t);
+    t = t.strip_prefix("else ").unwrap_or(t);
+    for kw in ["for ", "if ", "switch ", "var "] {
+        t = t.strip_prefix(kw).unwrap_or(t);
+    }
+    for clause in t.split(';') {
+        let Some(at) = ASSIGN_OPS.iter().filter_map(|op| clause.find(op)).min() else { continue };
+        let lhs = &clause[..at];
+        let (b, mut depth) = (lhs.as_bytes(), 0i32);
+        let mut names = line_names(lhs).into_iter().peekable();
+        for (i, &c) in b.iter().enumerate() {
+            while let Some(&(st, n)) = names.peek() {
+                if st != i {
+                    break;
+                }
+                names.next();
+                let next = b.get(st + n.len());
+                if depth == 0 && !matches!(next, Some(b'[' | b'.' | b'(')) && (st == 0 || b[st - 1] != b'*') {
+                    out.push(n);
+                }
+            }
+            depth += i32::from(matches!(c, b'[' | b'(')) - i32::from(matches!(c, b']' | b')'));
+        }
+    }
+    for (st, n) in line_names(line) {
+        let rest = &line[st + n.len()..];
+        if rest.starts_with("++") || rest.starts_with("--") {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// The length a lane's cut gives it: the text of its last `[:...]`.
+fn cut_length(rhs: &str) -> Option<&str> {
+    let at = rhs.rfind("[:")?;
+    rhs[at + 2..].find(']').map(|e| &rhs[at + 2..at + 2 + e])
+}
+
+/// A run kernel's re-cut of each lane `params` hands it to the range lane
+/// `r`'s length, so the compiler drops their bounds checks. `None` when a lane
+/// was cut to another length: re-cut, a shorter one would grow into its
+/// caller's slice.
+fn recuts(r: &str, params: &[String], cut_len: &HashMap<String, String>) -> Option<Vec<String>> {
+    let want = cut_len.get(r)?;
+    params
+        .iter()
+        .filter(|n| *n != r && cut_len.contains_key(*n))
+        .map(|n| (cut_len.get(n) == Some(want)).then(|| format!("{n} = {n}[:len({r})]")))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{go_predicate_expr, stem_problem, SpecialBuiltin};
@@ -3356,5 +3700,49 @@ mod tests {
         for stem in ["sma", "ht_dcperiod", "test", "linux", "cdl3blackcrows", "swak_2php"] {
             assert!(stem_problem(stem).is_none(), "{stem}");
         }
+    }
+
+    #[test]
+    fn a_run_kernel_sees_every_rebinding() {
+        let cases: &[(&str, &[&str])] = &[
+            ("x = y + z", &["x"]),
+            ("a, b = b, a", &["a", "b"]),
+            ("for _j = 0; _j < n; _j++ {", &["_j"]),
+            ("for ; i <= e; i, k = i+1, k+2 {", &["i", "k"]),
+            ("if t += d; t > 0 {", &["t"]),
+            ("} else if v = f(w); v > 0 {", &["v"]),
+            ("switch m = n & 3; m {", &["m"]),
+            ("s <<= 1", &["s"]),
+            ("q &^= r", &["q"]),
+            ("n++", &["n"]),
+            ("x = a[i]; j--", &["x", "j"]),
+            ("out[i] = v", &[]),
+            ("out[k+1] += v", &[]),
+            ("*p = v", &[]),
+            ("if a == b || c <= d || e >= f || g != h {", &[]),
+            ("v := w", &[]),
+            ("for k := range r {", &[]),
+        ];
+        for (line, want) in cases {
+            let mut got = super::assigned_names(line);
+            got.sort_unstable();
+            got.dedup();
+            let mut want = want.to_vec();
+            want.sort_unstable();
+            assert_eq!(got, want, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_run_kernel_recuts_only_lanes_cut_to_the_range_length() {
+        let lens = |v: &[(&str, &str)]| v.iter().map(|(n, l)| ((*n).to_string(), (*l).to_string())).collect::<std::collections::HashMap<_, _>>();
+        let params: Vec<String> = ["r", "a", "b", "k"].iter().map(ToString::to_string).collect();
+        assert_eq!(super::cut_length("in[i:][:_n12]"), Some("_n12"));
+        assert_eq!(super::cut_length("in[i:][:_n:_n]"), Some("_n:_n"));
+        assert_eq!(super::cut_length("in[i:]"), None);
+        let same = lens(&[("r", "_n"), ("a", "_n"), ("b", "_n")]);
+        assert_eq!(super::recuts("r", &params, &same), Some(vec!["a = a[:len(r)]".to_string(), "b = b[:len(r)]".to_string()]));
+        let short = lens(&[("r", "_n"), ("a", "_n"), ("b", "_n - 1")]);
+        assert_eq!(super::recuts("r", &params, &short), None);
     }
 }

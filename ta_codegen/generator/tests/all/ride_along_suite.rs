@@ -62,8 +62,8 @@ fn server(lang: &str) -> &'static str {
 }
 
 /// Every streaming function rides in every backend, and every one of its real
-/// outputs is compared on all three sites (the open anchor, each update, and the
-/// fill array). The expected count is DERIVED from the corpus, so it moves with
+/// outputs is compared on all four sites (the open anchor, each update, the fill
+/// array, and each update after the fill). The expected count is DERIVED from the corpus, so it moves with
 /// a new indicator instead of dating the day it was written.
 #[test]
 fn every_backend_compares_every_ride_output() {
@@ -74,7 +74,7 @@ fn every_backend_compares_every_ride_output() {
         streaming
             .iter()
             .map(|f| {
-                3 * f
+                4 * f
                     .outputs
                     .iter()
                     .filter(|o| (o.param_type == ir::ParamType::Integer) == want_int)
@@ -108,13 +108,13 @@ fn every_backend_compares_every_ride_output() {
         assert_eq!(
             src.matches(cmp_needle).count() + steps,
             want_cmps,
-            "{lang}: ride comparisons != 3 per real output. A deleted comparison \
+            "{lang}: ride comparisons != 4 per real output. A deleted comparison \
              leaves its bar counter climbing, so no runtime floor can see this."
         );
         assert_eq!(
             src.matches(int_needle).count(),
             want_int_cmps,
-            "{lang}: ride comparisons != 3 per INTEGER output. Every candlestick \
+            "{lang}: ride comparisons != 4 per INTEGER output. Every candlestick \
              function has only integer outputs, so dropping this arm leaves them \
              riding and comparing nothing, with full bar counts."
         );
@@ -126,7 +126,7 @@ fn every_backend_compares_every_ride_output() {
 /// differently reads as "not offered" and goes dark silently.
 #[test]
 fn every_backend_emits_the_same_ride_field_set() {
-    const FIELDS: [&str; 12] = [
+    const FIELDS: [&str; 14] = [
         "ride_ok",
         "ride_skip",
         "ride_dedup",
@@ -135,6 +135,8 @@ fn every_backend_emits_the_same_ride_field_set() {
         "ride_benign",
         "ride_m",
         "ride_lb",
+        "ride_at",
+        "ride_adv",
         "ride_rej",
         "ride_rc_batch",
         "ride_rc_open",

@@ -54,6 +54,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var sum1 float64
 	var sum2 float64
 	var sumSignal float64
+	var trailingDS float64
 	var lookbackTotal int32
 	var lookbackRSI int32
 	var lookbackEMA1 int32
@@ -66,6 +67,12 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var nRsi int32
 	var n1 int32
 	var n2 int32
+	var runEndIdx int32
+	var resumInterval int32
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var dsBuffer []float64
 	var local_dsBuffer [32]float64
 	var dsBuffer_Idx int32
@@ -274,43 +281,122 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	if dsBuffer_Idx > maxIdx_dsBuffer {
 		dsBuffer_Idx = 0
 	}
-	sumSignal = sumSignal - dsBuffer[dsBuffer_Idx]
-	if _n9 := int(endIdx) - int(today) + 1; _n9 > 0 {
-		_r11 := inReal[today:][:_n9]
-		_r12 := outReal[outIdx:][:_n9]
-		for _k10 := range _r11 {
-			tempValue1 = _r11[_k10]
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
-			prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-			prevGain = float64(prevGain * float64(optInTimePeriod-1))
-			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevGain += gainDelta
-			prevLoss += gainDelta - tempValue2
-			prevLoss = float64(prevLoss * invPeriod)
-			prevGain = float64(prevGain * invPeriod)
-			tempValue1 = prevGain + prevLoss
-			if tempValue1 >= 2.2250738585072014e-308 {
-				rsiValue = float64(100.0 * (prevGain / tempValue1))
-			} else {
-				rsiValue = 50.0
-			}
-			ema1 = math.FMA(beta1, ema1, float64(k1*rsiValue))
-			ema2 = math.FMA(beta2, ema2, float64(k2*ema1))
-			dsBuffer[dsBuffer_Idx] = ema2
-			sumSignal = sumSignal + ema2
-			_r12[_k10] = ema2 - sumSignal/float64(optInSignalPeriod)
-			dsBuffer_Idx++
-			if dsBuffer_Idx > maxIdx_dsBuffer {
-				dsBuffer_Idx = 0
-			}
-			sumSignal = sumSignal - dsBuffer[dsBuffer_Idx]
+	trailingDS = dsBuffer[dsBuffer_Idx]
+	resumInterval = 4096
+	for resumInterval < 32*optInSignalPeriod {
+		resumInterval <<= 1
+	}
+	runEndIdx = startIdx + resumInterval - 1
+	for today <= endIdx {
+		if runEndIdx > endIdx {
+			runEndIdx = endIdx
 		}
-		outIdx += int32(_n9)
+		if _n9 := int(runEndIdx) - int(today) + 1; _n9 > 0 {
+			_r11 := inReal[today:][:_n9]
+			_r12 := outReal[outIdx:][:_n9]
+			prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS = doscImplRun1(_r11, optInTimePeriod, invPeriod, rsiValue, beta1, k1, beta2, k2, dsBuffer, _r12, optInSignalPeriod, maxIdx_dsBuffer, prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS)
+			outIdx += int32(_n9)
+			today += int32(_n9)
+		}
+		if today <= endIdx {
+			t0 = dsBuffer[dsBuffer_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			i = dsBuffer_Idx + 1
+			for i+3 < optInSignalPeriod {
+				t1 += dsBuffer[i]
+				t2 += dsBuffer[i+1]
+				t3 += dsBuffer[i+2]
+				t0 += dsBuffer[i+3]
+				i += 4
+			}
+			if i < optInSignalPeriod {
+				t1 += dsBuffer[i]
+			}
+			if i+1 < optInSignalPeriod {
+				t2 += dsBuffer[i+1]
+			}
+			if i+2 < optInSignalPeriod {
+				t3 += dsBuffer[i+2]
+			}
+			for i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 {
+				tempValue1 = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempValue1
+			}
+			i = 0
+			for i+3 < dsBuffer_Idx {
+				t0 += dsBuffer[i]
+				t1 += dsBuffer[i+1]
+				t2 += dsBuffer[i+2]
+				t3 += dsBuffer[i+3]
+				i += 4
+			}
+			if i < dsBuffer_Idx {
+				t0 += dsBuffer[i]
+			}
+			if i+1 < dsBuffer_Idx {
+				t1 += dsBuffer[i+1]
+			}
+			if i+2 < dsBuffer_Idx {
+				t2 += dsBuffer[i+2]
+			}
+			for i = dsBuffer_Idx & 3; i > 0; i -= 1 {
+				tempValue1 = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempValue1
+			}
+			sumSignal = t0 + t1 + (t2 + t3)
+			runEndIdx = today + resumInterval - 1
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func doscImplRun1(_r11 []float64, optInTimePeriod int32, invPeriod, rsiValue, beta1, k1, beta2, k2 float64, dsBuffer, _r12 []float64, optInSignalPeriod, maxIdx_dsBuffer int32, prevValue, prevLoss, prevGain, ema1, ema2 float64, dsBuffer_Idx int32, sumSignal, trailingDS float64) (float64, float64, float64, float64, float64, int32, float64, float64) {
+	var tempValue1 float64
+	var tempValue2 float64
+	var gainDelta float64
+	_cvt1 := float64(optInTimePeriod - 1)
+	_cvt2 := float64(optInSignalPeriod)
+	_r12 = _r12[:len(_r11)]
+	for _k10 := range _r11 {
+		tempValue1 = _r11[_k10]
+		tempValue2 = tempValue1 - prevValue
+		prevValue = tempValue1
+		prevLoss = float64(prevLoss * _cvt1)
+		prevGain = float64(prevGain * _cvt1)
+		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
+		prevGain += gainDelta
+		prevLoss += gainDelta - tempValue2
+		prevLoss = float64(prevLoss * invPeriod)
+		prevGain = float64(prevGain * invPeriod)
+		tempValue1 = prevGain + prevLoss
+		if tempValue1 >= 2.2250738585072014e-308 {
+			rsiValue = float64(100.0 * (prevGain / tempValue1))
+		} else {
+			rsiValue = 50.0
+		}
+		ema1 = math.FMA(beta1, ema1, float64(k1*rsiValue))
+		ema2 = math.FMA(beta2, ema2, float64(k2*ema1))
+		dsBuffer[dsBuffer_Idx] = ema2
+		sumSignal = sumSignal + (ema2 - trailingDS)
+		_r12[_k10] = ema2 - sumSignal/_cvt2
+		dsBuffer_Idx++
+		if dsBuffer_Idx > maxIdx_dsBuffer {
+			dsBuffer_Idx = 0
+		}
+		trailingDS = dsBuffer[dsBuffer_Idx]
+	}
+	return prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS
 }
 
 // DOSCLookback returns how many leading bars [Core.DOSC] consumes before its
@@ -440,6 +526,8 @@ func (c *Core) DOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod, opt
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // DOSCStream is a live DOSC over a growing series: [DOSCStream.Update] takes
 // each new closed bar and returns the value [Core.DOSC] computes at that bar
 // over the same series. Open one with [Core.DOSCOpen] or
@@ -463,10 +551,14 @@ type DOSCStream struct {
 	ema1              float64
 	ema2              float64
 	sumSignal         float64
+	trailingDS        float64
 	dsBuffer_Idx      int32
 	maxIdx_dsBuffer   int32
+	resumIntervalMask int
+	advancedCount     int
 	cb_dsBuffer       []float64
 	cur_outReal       float64
+	nextEvent         int
 	outRangeBegIdx    int
 	outRangeCount     int
 }
@@ -485,6 +577,10 @@ func (sp *DOSCStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -492,8 +588,8 @@ func (sp *DOSCStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *DOSCStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inReal)
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
@@ -503,6 +599,7 @@ func (sp *DOSCStream) Update(inReal float64) (float64, error) {
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
+	var signalSum float64
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - sp.prevValue
 	sp.prevValue = tempValue1
@@ -522,13 +619,14 @@ func (sp *DOSCStream) Update(inReal float64) (float64, error) {
 	sp.ema1 = math.FMA(sp.beta1, sp.ema1, float64(sp.k1*rsiValue))
 	sp.ema2 = math.FMA(sp.beta2, sp.ema2, float64(sp.k2*sp.ema1))
 	sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2
-	sp.sumSignal = sp.sumSignal + sp.ema2
-	sp.cur_outReal = sp.ema2 - sp.sumSignal/float64(sp.optInSignalPeriod)
+	signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS)
+	sp.sumSignal = signalSum
+	sp.cur_outReal = sp.ema2 - signalSum/float64(sp.optInSignalPeriod)
 	sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1
 	if sp.dsBuffer_Idx > sp.maxIdx_dsBuffer {
 		sp.dsBuffer_Idx = 0
 	}
-	sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx]
+	sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx]
 	return sp.cur_outReal, nil
 }
 
@@ -542,6 +640,7 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
+	var signalSum float64
 	var cur_outReal float64
 	ema1 := sp.ema1
 	ema2 := sp.ema2
@@ -566,8 +665,8 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	}
 	ema1 = math.FMA(sp.beta1, ema1, float64(sp.k1*rsiValue))
 	ema2 = math.FMA(sp.beta2, ema2, float64(sp.k2*ema1))
-	sumSignal = sumSignal + ema2
-	cur_outReal = ema2 - sumSignal/float64(sp.optInSignalPeriod)
+	signalSum = sumSignal + (ema2 - sp.trailingDS)
+	cur_outReal = ema2 - signalSum/float64(sp.optInSignalPeriod)
 	return cur_outReal, nil
 }
 
@@ -582,6 +681,136 @@ func (sp *DOSCStream) Clone() *DOSCStream {
 	cl := *sp
 	cl.cb_dsBuffer = append(sp.cb_dsBuffer[:0:0], sp.cb_dsBuffer...)
 	return &cl
+}
+
+//go:noinline
+func (sp *DOSCStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.sumSignal = doscRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *DOSCStream) updateEvent(inReal float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if inReal-inReal != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var gainDelta float64
+	var tempValue1 float64
+	var tempValue2 float64
+	var rsiValue float64
+	var signalSum float64
+	tempValue1 = inReal
+	tempValue2 = tempValue1 - sp.prevValue
+	sp.prevValue = tempValue1
+	sp.prevLoss = float64(sp.prevLoss * float64(sp.optInTimePeriod-1))
+	sp.prevGain = float64(sp.prevGain * float64(sp.optInTimePeriod-1))
+	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
+	sp.prevGain += gainDelta
+	sp.prevLoss += gainDelta - tempValue2
+	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
+	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
+	tempValue1 = sp.prevGain + sp.prevLoss
+	if tempValue1 >= 2.2250738585072014e-308 {
+		rsiValue = float64(100.0 * (sp.prevGain / tempValue1))
+	} else {
+		rsiValue = 50.0
+	}
+	sp.ema1 = math.FMA(sp.beta1, sp.ema1, float64(sp.k1*rsiValue))
+	sp.ema2 = math.FMA(sp.beta2, sp.ema2, float64(sp.k2*sp.ema1))
+	sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2
+	signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS)
+	sp.sumSignal = signalSum
+	sp.cur_outReal = sp.ema2 - signalSum/float64(sp.optInSignalPeriod)
+	sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1
+	if sp.dsBuffer_Idx > sp.maxIdx_dsBuffer {
+		sp.dsBuffer_Idx = 0
+	}
+	sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx]
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func doscRefresh(sp *DOSCStream) float64 {
+	var tempValue1 float64
+	var i int32
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var cb_dsBuffer []float64
+	var optInSignalPeriod int32
+	var dsBuffer_Idx int32
+	t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	i = sp.dsBuffer_Idx + 1
+	cb_dsBuffer = sp.cb_dsBuffer
+	optInSignalPeriod = sp.optInSignalPeriod
+	for i+3 < optInSignalPeriod {
+		t1 += cb_dsBuffer[i]
+		t2 += cb_dsBuffer[i+1]
+		t3 += cb_dsBuffer[i+2]
+		t0 += cb_dsBuffer[i+3]
+		i += 4
+	}
+	if i < sp.optInSignalPeriod {
+		t1 += sp.cb_dsBuffer[i]
+	}
+	if i+1 < sp.optInSignalPeriod {
+		t2 += sp.cb_dsBuffer[i+1]
+	}
+	if i+2 < sp.optInSignalPeriod {
+		t3 += sp.cb_dsBuffer[i+2]
+	}
+	dsBuffer_Idx = sp.dsBuffer_Idx
+	optInSignalPeriod = sp.optInSignalPeriod
+	for i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 {
+		tempValue1 = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempValue1
+	}
+	i = 0
+	cb_dsBuffer = sp.cb_dsBuffer
+	dsBuffer_Idx = sp.dsBuffer_Idx
+	for i+3 < dsBuffer_Idx {
+		t0 += cb_dsBuffer[i]
+		t1 += cb_dsBuffer[i+1]
+		t2 += cb_dsBuffer[i+2]
+		t3 += cb_dsBuffer[i+3]
+		i += 4
+	}
+	if i < sp.dsBuffer_Idx {
+		t0 += sp.cb_dsBuffer[i]
+	}
+	if i+1 < sp.dsBuffer_Idx {
+		t1 += sp.cb_dsBuffer[i+1]
+	}
+	if i+2 < sp.dsBuffer_Idx {
+		t2 += sp.cb_dsBuffer[i+2]
+	}
+	dsBuffer_Idx = sp.dsBuffer_Idx
+	for i = dsBuffer_Idx & 3; i > 0; i -= 1 {
+		tempValue1 = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempValue1
+	}
+	return t0 + t1 + (t2 + t3)
 }
 
 func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
@@ -602,6 +831,8 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var sum1 float64
 	var sum2 float64
 	var sumSignal float64
+	var signalSum float64
+	var trailingDS float64
 	var lookbackTotal int32
 	var lookbackRSI int32
 	var lookbackEMA1 int32
@@ -614,6 +845,12 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var nRsi int32
 	var n1 int32
 	var n2 int32
+	var resumInterval int32
+	var barsUntilResum int32
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var dsBuffer []float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
@@ -815,8 +1052,70 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	if dsBuffer_Idx > maxIdx_dsBuffer {
 		dsBuffer_Idx = 0
 	}
-	sumSignal = sumSignal - dsBuffer[dsBuffer_Idx]
+	trailingDS = dsBuffer[dsBuffer_Idx]
+	resumInterval = 4096
+	for resumInterval < 32*optInSignalPeriod {
+		resumInterval <<= 1
+	}
+	barsUntilResum = resumInterval
 	for today <= endIdx {
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = dsBuffer[dsBuffer_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			i = dsBuffer_Idx + 1
+			for i+3 < optInSignalPeriod {
+				t1 += dsBuffer[i]
+				t2 += dsBuffer[i+1]
+				t3 += dsBuffer[i+2]
+				t0 += dsBuffer[i+3]
+				i += 4
+			}
+			if i < optInSignalPeriod {
+				t1 += dsBuffer[i]
+			}
+			if i+1 < optInSignalPeriod {
+				t2 += dsBuffer[i+1]
+			}
+			if i+2 < optInSignalPeriod {
+				t3 += dsBuffer[i+2]
+			}
+			for i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1 {
+				tempValue1 = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempValue1
+			}
+			i = 0
+			for i+3 < dsBuffer_Idx {
+				t0 += dsBuffer[i]
+				t1 += dsBuffer[i+1]
+				t2 += dsBuffer[i+2]
+				t3 += dsBuffer[i+3]
+				i += 4
+			}
+			if i < dsBuffer_Idx {
+				t0 += dsBuffer[i]
+			}
+			if i+1 < dsBuffer_Idx {
+				t1 += dsBuffer[i+1]
+			}
+			if i+2 < dsBuffer_Idx {
+				t2 += dsBuffer[i+2]
+			}
+			for i = dsBuffer_Idx & 3; i > 0; i -= 1 {
+				tempValue1 = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempValue1
+			}
+			sumSignal = t0 + t1 + (t2 + t3)
+		}
 		tempValue1 = inReal[today]
 		today = today + 1
 		tempValue2 = tempValue1 - prevValue
@@ -837,14 +1136,15 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 		ema1 = math.FMA(beta1, ema1, float64(k1*rsiValue))
 		ema2 = math.FMA(beta2, ema2, float64(k2*ema1))
 		dsBuffer[dsBuffer_Idx] = ema2
-		sumSignal = sumSignal + ema2
-		outReal[outIdx*outStride] = ema2 - sumSignal/float64(optInSignalPeriod)
+		signalSum = sumSignal + (ema2 - trailingDS)
+		sumSignal = signalSum
+		outReal[outIdx*outStride] = ema2 - signalSum/float64(optInSignalPeriod)
 		outIdx = outIdx + 1
 		dsBuffer_Idx++
 		if dsBuffer_Idx > maxIdx_dsBuffer {
 			dsBuffer_Idx = 0
 		}
-		sumSignal = sumSignal - dsBuffer[dsBuffer_Idx]
+		trailingDS = dsBuffer[dsBuffer_Idx]
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
@@ -867,8 +1167,11 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	sp.ema1 = ema1
 	sp.ema2 = ema2
 	sp.sumSignal = sumSignal
+	sp.trailingDS = trailingDS
 	sp.dsBuffer_Idx = dsBuffer_Idx
 	sp.maxIdx_dsBuffer = maxIdx_dsBuffer
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.cb_dsBuffer = dsBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
@@ -881,6 +1184,7 @@ func (c *Core) doscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -893,6 +1197,7 @@ func (c *Core) doscOpenInternal(inReal []float64, startIdx, optInTimePeriod, opt
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

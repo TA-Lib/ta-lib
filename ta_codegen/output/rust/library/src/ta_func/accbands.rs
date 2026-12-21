@@ -35,6 +35,8 @@
  *                operands instead of the fixed TA_IS_ZERO band, which widened
  *                the bands of any instrument quoted small enough to fall
  *                under it.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
  */
 
 // Import types from parent module
@@ -131,13 +133,30 @@ impl Core {
         let mut periodTotalMiddle: f64 = 0.0_f64;
         let mut periodTotalLower: f64 = 0.0_f64;
         let mut tempUpper: f64 = 0.0_f64;
-        let mut tempMiddle: f64 = 0.0_f64;
         let mut tempLower: f64 = 0.0_f64;
+        let mut trailingUpper: f64 = 0.0_f64;
+        let mut trailingMiddle: f64 = 0.0_f64;
+        let mut trailingLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut u0: f64 = 0.0_f64;
+        let mut u1: f64 = 0.0_f64;
+        let mut u2: f64 = 0.0_f64;
+        let mut u3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
+        let mut l0: f64 = 0.0_f64;
+        let mut l1: f64 = 0.0_f64;
+        let mut l2: f64 = 0.0_f64;
+        let mut l3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = self.sma_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -162,10 +181,11 @@ impl Core {
         //    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
         //    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
         // When high+low is zero the upper/lower map degenerates to high/low.
-        // Fusing the three moving averages into one loop is bit-identical to the
-        // former "two scratch buffers + three sma() calls": each accumulator's
-        // add/record/subtract order is unchanged, and the High/Low map is a pure
-        // function recomputed from the raw trailing bar.
+        // Each accumulator keeps sma.c's running-sum order and its periodic
+        // re-sum, so a band is TA_SMA over its mapped series bit for bit. The
+        // High/Low map is a pure function recomputed from the raw bar. The leaving
+        // values start at 0.0, so the first step is the exact add that ends sma.c's
+        // seed.
         periodTotalUpper = 0.0;
         periodTotalMiddle = 0.0;
         periodTotalLower = 0.0;
@@ -197,41 +217,100 @@ impl Core {
         // Proceed with the calculation for the requested range.
         // Note that this algorithm allows the input and output to be the
         // same buffer: every trailing bar is read before any output is written.
+        trailingUpper = 0.0;
+        trailingMiddle = 0.0;
+        trailingLower = 0.0;
         outIdx = 0;
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
+        runEndIdx = startIdx + resumInterval - 1;
         while i <= endIdx {
-            // Add the incoming bar to each running sum.
-            tempReal = inHigh[i] + inLow[i];
-            if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
-                tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
-                periodTotalUpper += inHigh[i] * (1_f64 + tempReal);
-                periodTotalLower += inLow[i] * (1_f64 - tempReal);
-            } else {
-                periodTotalUpper += inHigh[i];
-                periodTotalLower += inLow[i];
+            if runEndIdx > endIdx {
+                runEndIdx = endIdx;
             }
-            periodTotalMiddle += inClose[i];
-            i = i + 1;
-            // Record the current window sums.
-            tempUpper = periodTotalUpper;
-            tempMiddle = periodTotalMiddle;
-            tempLower = periodTotalLower;
-            // Remove the trailing bar from each running sum.
-            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-            if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
-                tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-                periodTotalUpper -= inHigh[trailingIdx] * (1_f64 + tempReal);
-                periodTotalLower -= inLow[trailingIdx] * (1_f64 - tempReal);
-            } else {
-                periodTotalUpper -= inHigh[trailingIdx];
-                periodTotalLower -= inLow[trailingIdx];
+            while i <= runEndIdx {
+                tempReal = inHigh[i] + inLow[i];
+                if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
+                    tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
+                    tempUpper = inHigh[i] * (1_f64 + tempReal);
+                    tempLower = inLow[i] * (1_f64 - tempReal);
+                } else {
+                    tempUpper = inHigh[i];
+                    tempLower = inLow[i];
+                }
+                periodTotalUpper += tempUpper - trailingUpper;
+                periodTotalMiddle += inClose[i] - trailingMiddle;
+                periodTotalLower += tempLower - trailingLower;
+                i = i + 1;
+                // The bar that leaves the window on the next step.
+                tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+                if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
+                    tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+                    trailingUpper = inHigh[trailingIdx] * (1_f64 + tempReal);
+                    trailingLower = inLow[trailingIdx] * (1_f64 - tempReal);
+                } else {
+                    trailingUpper = inHigh[trailingIdx];
+                    trailingLower = inLow[trailingIdx];
+                }
+                trailingMiddle = inClose[trailingIdx];
+                trailingIdx = trailingIdx + 1;
+                outRealUpperBand[outIdx] = periodTotalUpper / (optInTimePeriod as f64);
+                outRealMiddleBand[outIdx] = periodTotalMiddle / (optInTimePeriod as f64);
+                outRealLowerBand[outIdx] = periodTotalLower / (optInTimePeriod as f64);
+                outIdx = outIdx + 1;
             }
-            periodTotalMiddle -= inClose[trailingIdx];
-            trailingIdx = trailingIdx + 1;
-            // Write the three bands.
-            outRealUpperBand[outIdx] = tempUpper / (optInTimePeriod as f64);
-            outRealMiddleBand[outIdx] = tempMiddle / (optInTimePeriod as f64);
-            outRealLowerBand[outIdx] = tempLower / (optInTimePeriod as f64);
-            outIdx = outIdx + 1;
+            // sma.c's re-sum of the window each total covers, in the stream's
+            // order. The oldest bar comes from the trailing values: at an output
+            // aliasing an input its slot is overwritten.
+            if i <= endIdx {
+                u0 = 0.0;
+                u1 = 0.0;
+                u2 = 0.0;
+                u3 = trailingUpper;
+                m0 = 0.0;
+                m1 = 0.0;
+                m2 = 0.0;
+                m3 = trailingMiddle;
+                l0 = 0.0;
+                l1 = 0.0;
+                l2 = 0.0;
+                l3 = trailingLower;
+                // for( j = i - lookbackTotal; j < i; j += 1 )
+                j = i - lookbackTotal;
+                while j < i {
+                    tempReal = inHigh[j] + inLow[j];
+                    if !(tempReal.abs() <= 1e-14 * (inHigh[j].abs() + inLow[j].abs())) {
+                        tempReal = 4_f64 * (inHigh[j] - inLow[j]) / tempReal;
+                        tempUpper = inHigh[j] * (1_f64 + tempReal);
+                        tempLower = inLow[j] * (1_f64 - tempReal);
+                    } else {
+                        tempUpper = inHigh[j];
+                        tempLower = inLow[j];
+                    }
+                    tempReal = u0 + tempUpper;
+                    u0 = u1;
+                    u1 = u2;
+                    u2 = u3;
+                    u3 = tempReal;
+                    tempReal = m0 + inClose[j];
+                    m0 = m1;
+                    m1 = m2;
+                    m2 = m3;
+                    m3 = tempReal;
+                    tempReal = l0 + tempLower;
+                    l0 = l1;
+                    l1 = l2;
+                    l2 = l3;
+                    l3 = tempReal;
+                    j += 1;
+                }
+                periodTotalUpper = u0 + u1 + (u2 + u3);
+                periodTotalMiddle = m0 + m1 + (m2 + m3);
+                periodTotalLower = l0 + l1 + (l2 + l3);
+                runEndIdx = i + resumInterval - 1;
+            }
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
@@ -383,6 +462,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using accbands_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live ACCBANDS stream: one value per closed bar, bit-identical to [`Core::accbands`]
 /// over the same series. Open with [`Core::accbands_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -395,6 +476,9 @@ pub struct AccbandsStream {
     state: AccbandsStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -402,10 +486,16 @@ pub struct AccbandsStream {
 #[derive(Debug, Clone)]
 struct AccbandsStreamState {
     periodTotalUpper: f64,
-    ringPos_trailingIdx: usize,
+    lookbackTotal: usize,
     periodTotalMiddle: f64,
-    ringCap_trailingIdx: usize,
+    resumIntervalMask: usize,
     periodTotalLower: f64,
+    advancedCount: usize,
+    trailingUpper: f64,
+    ringPos_trailingIdx: usize,
+    trailingMiddle: f64,
+    ringCap_trailingIdx: usize,
+    trailingLower: f64,
     ring_trailingIdx_inHigh: Vec<f64>,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
@@ -422,6 +512,12 @@ struct AccbandsStreamState {
     periodTotalUpper: f64,
     periodTotalMiddle: f64,
     periodTotalLower: f64,
+    trailingUpper: f64,
+    trailingMiddle: f64,
+    trailingLower: f64,
+    lookbackTotal: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inHigh: Vec<f64>,
@@ -433,6 +529,204 @@ struct AccbandsStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn accbands_refresh(sp: &AccbandsStreamState) -> f64 {
+        let mut tempUpper: f64 = 0.0_f64;
+        let mut tempLower: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut u0: f64 = 0.0_f64;
+        let mut u1: f64 = 0.0_f64;
+        let mut u2: f64 = 0.0_f64;
+        let mut u3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
+        let mut l0: f64 = 0.0_f64;
+        let mut l1: f64 = 0.0_f64;
+        let mut l2: f64 = 0.0_f64;
+        let mut l3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        u0 = 0.0;
+        u1 = 0.0;
+        u2 = 0.0;
+        u3 = sp.trailingUpper;
+        m0 = 0.0;
+        m1 = 0.0;
+        m2 = 0.0;
+        m3 = sp.trailingMiddle;
+        l0 = 0.0;
+        l1 = 0.0;
+        l2 = 0.0;
+        l3 = sp.trailingLower;
+        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+        j = sp.lookbackTotal;
+        if j >= 1 {
+            loop {
+                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                } else {
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                }
+                tempReal = u0 + tempUpper;
+                u0 = u1;
+                u1 = u2;
+                u2 = u3;
+                u3 = tempReal;
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                m0 = m1;
+                m1 = m2;
+                m2 = m3;
+                m3 = tempReal;
+                tempReal = l0 + tempLower;
+                l0 = l1;
+                l1 = l2;
+                l2 = l3;
+                l3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        u0 + u1 + (u2 + u3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn accbands_refresh2(sp: &AccbandsStreamState) -> f64 {
+        let mut tempUpper: f64 = 0.0_f64;
+        let mut tempLower: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut u0: f64 = 0.0_f64;
+        let mut u1: f64 = 0.0_f64;
+        let mut u2: f64 = 0.0_f64;
+        let mut u3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
+        let mut l0: f64 = 0.0_f64;
+        let mut l1: f64 = 0.0_f64;
+        let mut l2: f64 = 0.0_f64;
+        let mut l3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        u0 = 0.0;
+        u1 = 0.0;
+        u2 = 0.0;
+        u3 = sp.trailingUpper;
+        m0 = 0.0;
+        m1 = 0.0;
+        m2 = 0.0;
+        m3 = sp.trailingMiddle;
+        l0 = 0.0;
+        l1 = 0.0;
+        l2 = 0.0;
+        l3 = sp.trailingLower;
+        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+        j = sp.lookbackTotal;
+        if j >= 1 {
+            loop {
+                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                } else {
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                }
+                tempReal = u0 + tempUpper;
+                u0 = u1;
+                u1 = u2;
+                u2 = u3;
+                u3 = tempReal;
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                m0 = m1;
+                m1 = m2;
+                m2 = m3;
+                m3 = tempReal;
+                tempReal = l0 + tempLower;
+                l0 = l1;
+                l1 = l2;
+                l2 = l3;
+                l3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        m0 + m1 + (m2 + m3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn accbands_refresh3(sp: &AccbandsStreamState) -> f64 {
+        let mut tempUpper: f64 = 0.0_f64;
+        let mut tempLower: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut u0: f64 = 0.0_f64;
+        let mut u1: f64 = 0.0_f64;
+        let mut u2: f64 = 0.0_f64;
+        let mut u3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
+        let mut l0: f64 = 0.0_f64;
+        let mut l1: f64 = 0.0_f64;
+        let mut l2: f64 = 0.0_f64;
+        let mut l3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        u0 = 0.0;
+        u1 = 0.0;
+        u2 = 0.0;
+        u3 = sp.trailingUpper;
+        m0 = 0.0;
+        m1 = 0.0;
+        m2 = 0.0;
+        m3 = sp.trailingMiddle;
+        l0 = 0.0;
+        l1 = 0.0;
+        l2 = 0.0;
+        l3 = sp.trailingLower;
+        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+        j = sp.lookbackTotal;
+        if j >= 1 {
+            loop {
+                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                } else {
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                }
+                tempReal = u0 + tempUpper;
+                u0 = u1;
+                u1 = u2;
+                u2 = u3;
+                u3 = tempReal;
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                m0 = m1;
+                m1 = m2;
+                m2 = m3;
+                m3 = tempReal;
+                tempReal = l0 + tempLower;
+                l0 = l1;
+                l1 = l2;
+                l2 = l3;
+                l3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        l0 + l1 + (l2 + l3)
+    }
+
     fn accbands_step_impl(sp: &mut AccbandsStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64, f64) {
         let mut outRealUpperBand: f64 = 0.0_f64;
         let outRealUpperBand = &mut outRealUpperBand;
@@ -441,41 +735,41 @@ impl Core {
         let mut outRealLowerBand: f64 = 0.0_f64;
         let outRealLowerBand = &mut outRealLowerBand;
         let mut tempUpper: f64 = 0.0_f64;
-        let mut tempMiddle: f64 = 0.0_f64;
         let mut tempLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut sumUpper: f64 = 0.0_f64;
+        let mut sumMiddle: f64 = 0.0_f64;
+        let mut sumLower: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        // Add the incoming bar to each running sum.
         tempReal = inHigh + inLow;
         if !(tempReal.abs() <= 1e-14 * (inHigh.abs() + inLow.abs())) {
             tempReal = 4_f64 * (inHigh - inLow) / tempReal;
-            sp.periodTotalUpper += inHigh * (1_f64 + tempReal);
-            sp.periodTotalLower += inLow * (1_f64 - tempReal);
+            tempUpper = inHigh * (1_f64 + tempReal);
+            tempLower = inLow * (1_f64 - tempReal);
         } else {
-            sp.periodTotalUpper += inHigh;
-            sp.periodTotalLower += inLow;
+            tempUpper = inHigh;
+            tempLower = inLow;
         }
-        sp.periodTotalMiddle += inClose;
-        // Record the current window sums.
-        tempUpper = sp.periodTotalUpper;
-        tempMiddle = sp.periodTotalMiddle;
-        tempLower = sp.periodTotalLower;
-        // Remove the trailing bar from each running sum.
+        sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper);
+        sumMiddle = sp.periodTotalMiddle + (inClose - sp.trailingMiddle);
+        sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower);
+        sp.periodTotalUpper = sumUpper;
+        sp.periodTotalMiddle = sumMiddle;
+        sp.periodTotalLower = sumLower;
         tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
         if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx].abs() + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx].abs())) {
             tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-            sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1_f64 + tempReal);
-            sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1_f64 - tempReal);
+            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1_f64 + tempReal);
+            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1_f64 - tempReal);
         } else {
-            sp.periodTotalUpper -= sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-            sp.periodTotalLower -= sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
+            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
         }
-        sp.periodTotalMiddle -= sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
-        // Write the three bands.
-        *outRealUpperBand = tempUpper / (sp.optInTimePeriod as f64);
-        *outRealMiddleBand = tempMiddle / (sp.optInTimePeriod as f64);
-        *outRealLowerBand = tempLower / (sp.optInTimePeriod as f64);
+        sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+        *outRealUpperBand = sumUpper / (sp.optInTimePeriod as f64);
+        *outRealMiddleBand = sumMiddle / (sp.optInTimePeriod as f64);
+        *outRealLowerBand = sumLower / (sp.optInTimePeriod as f64);
         sp.cur_outRealUpperBand = *outRealUpperBand;
         sp.cur_outRealMiddleBand = *outRealMiddleBand;
         sp.cur_outRealLowerBand = *outRealLowerBand;
@@ -520,54 +814,48 @@ impl Core {
         let mut periodTotalMiddle: f64 = 0.0_f64;
         let mut periodTotalLower: f64 = 0.0_f64;
         let mut tempUpper: f64 = 0.0_f64;
-        let mut tempMiddle: f64 = 0.0_f64;
         let mut tempLower: f64 = 0.0_f64;
+        let mut trailingUpper: f64 = 0.0_f64;
+        let mut trailingMiddle: f64 = 0.0_f64;
+        let mut trailingLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut sumUpper: f64 = 0.0_f64;
+        let mut sumMiddle: f64 = 0.0_f64;
+        let mut sumLower: f64 = 0.0_f64;
+        let mut u0: f64 = 0.0_f64;
+        let mut u1: f64 = 0.0_f64;
+        let mut u2: f64 = 0.0_f64;
+        let mut u3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
+        let mut l0: f64 = 0.0_f64;
+        let mut l1: f64 = 0.0_f64;
+        let mut l2: f64 = 0.0_f64;
+        let mut l3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         lookbackTotal = self.sma_lookback(optInTimePeriod)?;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Each band is a simple moving average maintained as a running sum over a
-        // shared trailing window (all three share optInTimePeriod, so one trailing
-        // index walks all three windows in lockstep):
-        //    middle = SMA( close )
-        //    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
-        //    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
-        // When high+low is zero the upper/lower map degenerates to high/low.
-        // Fusing the three moving averages into one loop is bit-identical to the
-        // former "two scratch buffers + three sma() calls": each accumulator's
-        // add/record/subtract order is unchanged, and the High/Low map is a pure
-        // function recomputed from the raw trailing bar.
         periodTotalUpper = 0.0;
         periodTotalMiddle = 0.0;
         periodTotalLower = 0.0;
         trailingIdx = startIdx - lookbackTotal;
-        // Warm up the running sums with the initial period,
-        // except for the last value.
         i = trailingIdx;
-        while i < startIdx {
-            // The band factor 4*(H-L)/(H+L) is a ratio of two prices, so it is
-            // scale-free -- but H+L is a sum that CANCELS when the two prices have
-            // opposite signs, and the factor then blows up on what is left of the
-            // operands' last bits. Test the sum against ITS OWN operands, not against
-            // a fixed band: an absolute threshold answers "cancelled" for every bar
-            // of an instrument quoted small enough to fall under it, and widened
-            // every band it touched (issue #253). Same test on all three sites, so
-            // the bar that enters a running sum is the one that later leaves it.
+        while i <= startIdx {
             tempReal = inHigh[i] + inLow[i];
             if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
                 tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
@@ -580,43 +868,107 @@ impl Core {
             periodTotalMiddle += inClose[i];
             i = i + 1;
         }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the input and output to be the
-        // same buffer: every trailing bar is read before any output is written.
         outIdx = 0;
+        outRealUpperBand[outIdx * outStride] = periodTotalUpper / (optInTimePeriod as f64);
+        outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (optInTimePeriod as f64);
+        outRealLowerBand[outIdx * outStride] = periodTotalLower / (optInTimePeriod as f64);
+        outIdx += 1;
+        tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+        if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
+            tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+            trailingUpper = inHigh[trailingIdx] * (1_f64 + tempReal);
+            trailingLower = inLow[trailingIdx] * (1_f64 - tempReal);
+        } else {
+            trailingUpper = inHigh[trailingIdx];
+            trailingLower = inLow[trailingIdx];
+        }
+        trailingMiddle = inClose[trailingIdx];
+        trailingIdx = trailingIdx + 1;
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
+        barsUntilResum = resumInterval;
         while i <= endIdx {
-            // Add the incoming bar to each running sum.
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                u0 = 0.0;
+                u1 = 0.0;
+                u2 = 0.0;
+                u3 = trailingUpper;
+                m0 = 0.0;
+                m1 = 0.0;
+                m2 = 0.0;
+                m3 = trailingMiddle;
+                l0 = 0.0;
+                l1 = 0.0;
+                l2 = 0.0;
+                l3 = trailingLower;
+                // for( j = i - lookbackTotal; j < i; j += 1 )
+                j = i - lookbackTotal;
+                while j < i {
+                    tempReal = inHigh[j] + inLow[j];
+                    if !(tempReal.abs() <= 1e-14 * (inHigh[j].abs() + inLow[j].abs())) {
+                        tempReal = 4_f64 * (inHigh[j] - inLow[j]) / tempReal;
+                        tempUpper = inHigh[j] * (1_f64 + tempReal);
+                        tempLower = inLow[j] * (1_f64 - tempReal);
+                    } else {
+                        tempUpper = inHigh[j];
+                        tempLower = inLow[j];
+                    }
+                    tempReal = u0 + tempUpper;
+                    u0 = u1;
+                    u1 = u2;
+                    u2 = u3;
+                    u3 = tempReal;
+                    tempReal = m0 + inClose[j];
+                    m0 = m1;
+                    m1 = m2;
+                    m2 = m3;
+                    m3 = tempReal;
+                    tempReal = l0 + tempLower;
+                    l0 = l1;
+                    l1 = l2;
+                    l2 = l3;
+                    l3 = tempReal;
+                    j += 1;
+                }
+                periodTotalUpper = u0 + u1 + (u2 + u3);
+                periodTotalMiddle = m0 + m1 + (m2 + m3);
+                periodTotalLower = l0 + l1 + (l2 + l3);
+            }
             tempReal = inHigh[i] + inLow[i];
             if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
                 tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
-                periodTotalUpper += inHigh[i] * (1_f64 + tempReal);
-                periodTotalLower += inLow[i] * (1_f64 - tempReal);
+                tempUpper = inHigh[i] * (1_f64 + tempReal);
+                tempLower = inLow[i] * (1_f64 - tempReal);
             } else {
-                periodTotalUpper += inHigh[i];
-                periodTotalLower += inLow[i];
+                tempUpper = inHigh[i];
+                tempLower = inLow[i];
             }
-            periodTotalMiddle += inClose[i];
+            sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+            sumMiddle = periodTotalMiddle + (inClose[i] - trailingMiddle);
+            sumLower = periodTotalLower + (tempLower - trailingLower);
+            periodTotalUpper = sumUpper;
+            periodTotalMiddle = sumMiddle;
+            periodTotalLower = sumLower;
             i = i + 1;
-            // Record the current window sums.
-            tempUpper = periodTotalUpper;
-            tempMiddle = periodTotalMiddle;
-            tempLower = periodTotalLower;
-            // Remove the trailing bar from each running sum.
             tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
             if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
                 tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-                periodTotalUpper -= inHigh[trailingIdx] * (1_f64 + tempReal);
-                periodTotalLower -= inLow[trailingIdx] * (1_f64 - tempReal);
+                trailingUpper = inHigh[trailingIdx] * (1_f64 + tempReal);
+                trailingLower = inLow[trailingIdx] * (1_f64 - tempReal);
             } else {
-                periodTotalUpper -= inHigh[trailingIdx];
-                periodTotalLower -= inLow[trailingIdx];
+                trailingUpper = inHigh[trailingIdx];
+                trailingLower = inLow[trailingIdx];
             }
-            periodTotalMiddle -= inClose[trailingIdx];
+            trailingMiddle = inClose[trailingIdx];
             trailingIdx = trailingIdx + 1;
-            // Write the three bands.
-            outRealUpperBand[outIdx * outStride] = tempUpper / (optInTimePeriod as f64);
-            outRealMiddleBand[outIdx * outStride] = tempMiddle / (optInTimePeriod as f64);
-            outRealLowerBand[outIdx * outStride] = tempLower / (optInTimePeriod as f64);
+            outRealUpperBand[outIdx * outStride] = sumUpper / (optInTimePeriod as f64);
+            outRealMiddleBand[outIdx * outStride] = sumMiddle / (optInTimePeriod as f64);
+            outRealLowerBand[outIdx * outStride] = sumLower / (optInTimePeriod as f64);
             outIdx = outIdx + 1;
         }
         *outBegIdx = startIdx;
@@ -625,6 +977,9 @@ impl Core {
         // Capture the live batch state into the handle.
         let cap_trailingIdx: i64 = (i as i64) - (trailingIdx as i64);
         if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        if cap_trailingIdx < lookbackTotal as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -642,6 +997,12 @@ impl Core {
             periodTotalUpper,
             periodTotalMiddle,
             periodTotalLower,
+            trailingUpper,
+            trailingMiddle,
+            trailingLower,
+            lookbackTotal,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outRealUpperBand: outRealUpperBand[(*outNBElement - 1) * outStride],
             cur_outRealMiddleBand: outRealMiddleBand[(*outNBElement - 1) * outStride],
             cur_outRealLowerBand: outRealLowerBand[(*outNBElement - 1) * outStride],
@@ -651,7 +1012,7 @@ impl Core {
             ring_trailingIdx_inLow,
             ring_trailingIdx_inClose,
         };
-        Ok(AccbandsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AccbandsStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::accbands_open`] (composition seam).
@@ -810,8 +1171,12 @@ impl AccbandsStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ACCBANDS_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let ((outRealUpperBand, outRealMiddleBand, outRealLowerBand), retCode) = self.update_event(inHigh, inLow, inClose);
+            return match retCode {
+                RetCode::Success => Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand)),
+                e => Err(e),
+            };
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
@@ -847,32 +1212,32 @@ impl AccbandsStream {
             let outRealMiddleBand = &mut outRealMiddleBand;
             let outRealLowerBand = &mut outRealLowerBand;
             let mut tempUpper: f64 = 0.0_f64;
-            let mut tempMiddle: f64 = 0.0_f64;
             let mut tempLower: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
-            let mut periodTotalLower = sp.periodTotalLower;
-            let mut periodTotalMiddle = sp.periodTotalMiddle;
-            let mut periodTotalUpper = sp.periodTotalUpper;
-            // Add the incoming bar to each running sum.
+            let mut sumUpper: f64 = 0.0_f64;
+            let mut sumMiddle: f64 = 0.0_f64;
+            let mut sumLower: f64 = 0.0_f64;
+            let periodTotalLower = sp.periodTotalLower;
+            let periodTotalMiddle = sp.periodTotalMiddle;
+            let periodTotalUpper = sp.periodTotalUpper;
+            let trailingLower = sp.trailingLower;
+            let trailingMiddle = sp.trailingMiddle;
+            let trailingUpper = sp.trailingUpper;
             tempReal = inHigh + inLow;
             if !(tempReal.abs() <= 1e-14 * (inHigh.abs() + inLow.abs())) {
                 tempReal = 4_f64 * (inHigh - inLow) / tempReal;
-                periodTotalUpper += inHigh * (1_f64 + tempReal);
-                periodTotalLower += inLow * (1_f64 - tempReal);
+                tempUpper = inHigh * (1_f64 + tempReal);
+                tempLower = inLow * (1_f64 - tempReal);
             } else {
-                periodTotalUpper += inHigh;
-                periodTotalLower += inLow;
+                tempUpper = inHigh;
+                tempLower = inLow;
             }
-            periodTotalMiddle += inClose;
-            // Record the current window sums.
-            tempUpper = periodTotalUpper;
-            tempMiddle = periodTotalMiddle;
-            tempLower = periodTotalLower;
-            // Remove the trailing bar from each running sum.
-            // Write the three bands.
-            *outRealUpperBand = tempUpper / (sp.optInTimePeriod as f64);
-            *outRealMiddleBand = tempMiddle / (sp.optInTimePeriod as f64);
-            *outRealLowerBand = tempLower / (sp.optInTimePeriod as f64);
+            sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
+            sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
+            sumLower = periodTotalLower + (tempLower - trailingLower);
+            *outRealUpperBand = sumUpper / (sp.optInTimePeriod as f64);
+            *outRealMiddleBand = sumMiddle / (sp.optInTimePeriod as f64);
+            *outRealLowerBand = sumLower / (sp.optInTimePeriod as f64);
         }
         Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand))
     }
@@ -926,7 +1291,48 @@ impl AccbandsStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: AccbandsStreamState, out: OutRange) -> AccbandsStream {
+        let mut s = AccbandsStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.periodTotalUpper = Core::accbands_refresh(&self.state);
+            self.state.periodTotalMiddle = Core::accbands_refresh2(&self.state);
+            self.state.periodTotalLower = Core::accbands_refresh3(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> ((f64, f64, f64), RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return ((0.0, 0.0, 0.0), RetCode::OutOfRangeEndIndex);
+        }
+        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+            return ((0.0, 0.0, 0.0), RetCode::BadParam);
+        }
+        let (outRealUpperBand, outRealMiddleBand, outRealLowerBand) = Core::accbands_step_impl(&mut self.state, inHigh, inLow, inClose);
+        self.out.count += 1;
+        self.run_events();
+        ((outRealUpperBand, outRealMiddleBand, outRealLowerBand), RetCode::Success)
     }
 }
 

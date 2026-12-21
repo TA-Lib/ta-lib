@@ -14,6 +14,12 @@
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121426 MF,CC Fix #690. Faster: one add per bar; batch takes the divide
+ *               off the loop with an exactly rounded quotient.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121526 MF,CC Re-sum the window every 4096 outputs, doubled while under
+ *               32 periods: the running total kept the rounding of values
+ *               long gone.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -37,8 +43,16 @@ export function smaImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
+  let trailingValue = 0;
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
@@ -69,30 +83,105 @@ export function smaImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
+  /* The running total below is not a bit copy of the input at period 1. */
+  if (optInTimePeriod === 1) {
+    outBegIdx.value = startIdx;
+    outNBElement.value = endIdx - startIdx + 1;
+    i = startIdx;
+    outIdx = 0;
+    if (outIdx < outNBElement.value) {
+      const _wn = outNBElement.value - outIdx;
+      const _w1_0 = outIdx;
+      const _w0_0 = i;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+        outReal[(_w1_0 + _wk + 1) | 0] = inReal[(_w0_0 + _wk + 1) | 0];
+        outReal[(_w1_0 + _wk + 2) | 0] = inReal[(_w0_0 + _wk + 2) | 0];
+        outReal[(_w1_0 + _wk + 3) | 0] = inReal[(_w0_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+      }
+      i += _wn;
+      outIdx += _wn;
+    }
+    return RetCode.SUCCESS;
+  }
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      periodTotal += inReal[i];
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the inReal and
-   * outReal to be the same buffer.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     periodTotal += inReal[i];
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= inReal[trailingIdx];
-    trailingIdx = trailingIdx + 1;
-    outReal[outIdx] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    i += 1;
+  }
+  /* Read each leaving value before the store: at outReal == inReal it can
+   * be the same slot.
+   */
+  trailingValue = inReal[trailingIdx];
+  trailingIdx += 1;
+  outIdx = 0;
+  outReal[outIdx] = periodTotal / optInTimePeriod;
+  outIdx += 1;
+  runEndIdx = startIdx + resumInterval - 1;
+  while (i <= endIdx) {
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
+    }
+    trailingIdx = i - lookbackTotal;
+    while (i <= runEndIdx) {
+      /* One parenthesised step: an add then a subtract on the total would
+       * be two dependent operations per bar.
+       */
+      periodTotal += inReal[i] - trailingValue;
+      i += 1;
+      trailingValue = inReal[trailingIdx];
+      trailingIdx += 1;
+      outReal[outIdx] = periodTotal / optInTimePeriod;
+      outIdx += 1;
+    }
+    /* Every resumInterval outputs, re-sum the previous window and step
+     * from it: the running total keeps the rounding of values long gone,
+     * which grows the relative error when prices fall. The stream re-sums
+     * on the same bars in the same order, so both give the same bits: keep
+     * every body's re-sum identical. The oldest bar comes from
+     * trailingValue, since at outReal == inReal its slot is overwritten.
+     */
+    if (i <= endIdx) {
+      t0 = trailingValue;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - lookbackTotal;
+      while (j + 3 < i) {
+        t1 += inReal[j];
+        t2 += inReal[j + 1];
+        t3 += inReal[j + 2];
+        t0 += inReal[j + 3];
+        j += 4;
+      }
+      if (j < i) {
+        t1 += inReal[j];
+      }
+      if (j + 1 < i) {
+        t2 += inReal[j + 1];
+      }
+      if (j + 2 < i) {
+        t3 += inReal[j + 2];
+      }
+      for (j = (optInTimePeriod & 3); j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+      runEndIdx = i + resumInterval - 1;
+    }
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;

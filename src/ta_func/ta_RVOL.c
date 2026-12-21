@@ -28,6 +28,10 @@
  *  092526 MF,CC  #446 exact zero total on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
 TA_LIB_API int TA_RVOL_Lookback( int optInTimePeriod )
@@ -64,6 +68,14 @@ TA_LIB_API TA_RetCode TA_RVOL( int    startIdx,
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int nullRun;
    int liveIn;
 
@@ -97,50 +109,123 @@ TA_LIB_API TA_RetCode TA_RVOL( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   periodTotal = 0.0;
    trailingIdx = startIdx - lookbackTotal;
-   /* Consecutive zero-volume bars, ending at the last one added. Once they
-    * fill a window the total is exactly zero, where add-then-subtract would
-    * leave the rounding residue of the volumes that departed, of either sign.
-    * The run advances through a mask: as a select or a product gcc compiles
-    * it to a branch that mispredicts on scattered zero volumes. The test is
-    * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-    * one flag instead of two.
-    */
-   nullRun = 0;
-   i = trailingIdx;
-   while( i < startIdx )
+   /* sma.c's copy at period 1. */
+   if( optInTimePeriod == 1 )
    {
-      periodTotal += (double)inVolume[i];
-      liveIn = (fabs(inVolume[i]) <= 0.0) ? 0 : 1;
-      nullRun = (nullRun + 1) & (liveIn - 1);
-      i = i + 1;
-   }
-   outIdx = 0;
-   while( i <= endIdx )
+      i = startIdx;
+      outIdx = 0;
+      while( i <= endIdx )
+      {
+         trailingVolume = (double)inVolume[trailingIdx];
+         trailingIdx = trailingIdx + 1;
+         baseline = trailingVolume;
+         todayVolume = (double)inVolume[i];
+         i = i + 1;
+         outReal[outIdx] = todayVolume / baseline;
+         outIdx = outIdx + 1;
+      }
+   } else 
    {
-      /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-       * window, that order makes each baseline bit-identical to the moving
-       * average of the same period at the previous bar; the reverse order
-       * differs only in the last ulp, so no tolerance can tell the two apart.
+      periodTotal = 0.0;
+      /* Consecutive zero-volume bars, ending at the last one added. Once they
+       * fill a window the total is exactly zero, where add-then-subtract would
+       * leave the rounding residue of the volumes that departed, of either sign.
+       * The run advances through a mask: as a select or a product gcc compiles
+       * it to a branch that mispredicts on scattered zero volumes. The test is
+       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
+       * one flag instead of two.
        */
-      baseline = periodTotal / (double)optInTimePeriod;
+      nullRun = 0;
+      i = trailingIdx;
+      while( i < startIdx )
+      {
+         periodTotal += (double)inVolume[i];
+         liveIn = (fabs(inVolume[i]) <= 0.0) ? 0 : 1;
+         nullRun = (nullRun + 1) & (liveIn - 1);
+         i = i + 1;
+      }
+      /* Up to the first dead window, sma.c's running sum and re-sum make each
+       * baseline bit-identical to the moving average of the same period at the
+       * previous bar; another order differs only in the last ulp, so no
+       * tolerance can tell the two apart. Each bar steps the total by the bar
+       * before it, so the re-sum lands where sma.c's does, one bar back.
+       */
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       trailingVolume = (double)inVolume[trailingIdx];
       trailingIdx = trailingIdx + 1;
       todayVolume = (double)inVolume[i];
       i = i + 1;
-      /* After both reads (input and output may be one buffer) and before the
-       * total moves, or the divide keeps the old total live across the reset.
-       */
-      outReal[outIdx] = todayVolume / baseline;
+      outIdx = 0;
+      outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
       outIdx = outIdx + 1;
-      periodTotal -= trailingVolume;
-      periodTotal += todayVolume;
-      liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
-      nullRun = (nullRun + 1) & (liveIn - 1);
-      if( TA_UNLIKELY(nullRun >= optInTimePeriod) )
+      runEndIdx = startIdx + resumInterval - 1;
+      while( i <= endIdx )
       {
-         periodTotal = 0.0;
+         if( runEndIdx > endIdx )
+         {
+            runEndIdx = endIdx;
+         }
+         while( i <= runEndIdx )
+         {
+            periodTotal += todayVolume - trailingVolume;
+            liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            if( TA_UNLIKELY(nullRun >= optInTimePeriod) )
+            {
+               periodTotal = 0.0;
+            }
+            /* Both reads precede the store: input and output may be one buffer. */
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = periodTotal / (double)optInTimePeriod;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx )
+         {
+            t0 = trailingVolume;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - 1 - (int)(optInTimePeriod - 1);
+            while( j + 3 < i - 1 )
+            {
+               t1 += (double)inVolume[j];
+               t2 += (double)inVolume[j + 1];
+               t3 += (double)inVolume[j + 2];
+               t0 += (double)inVolume[j + 3];
+               j += 4;
+            }
+            if( j < i - 1 )
+            {
+               t1 += (double)inVolume[j];
+            }
+            if( j + 1 < i - 1 )
+            {
+               t2 += (double)inVolume[j + 1];
+            }
+            if( j + 2 < i - 1 )
+            {
+               t3 += (double)inVolume[j + 2];
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
    }
    *outNBElement= outIdx;
@@ -164,6 +249,14 @@ TA_RetCode TA_S_RVOL( int    startIdx,
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int nullRun;
    int liveIn;
 
@@ -194,34 +287,107 @@ TA_RetCode TA_S_RVOL( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   periodTotal = 0.0;
    trailingIdx = startIdx - lookbackTotal;
-   nullRun = 0;
-   i = trailingIdx;
-   while( i < startIdx )
+   if( optInTimePeriod == 1 )
    {
-      periodTotal += (double)inVolume[i];
-      liveIn = (fabs((double)inVolume[i]) <= 0.0) ? 0 : 1;
-      nullRun = (nullRun + 1) & (liveIn - 1);
-      i = i + 1;
-   }
-   outIdx = 0;
-   while( i <= endIdx )
+      i = startIdx;
+      outIdx = 0;
+      while( i <= endIdx )
+      {
+         trailingVolume = (double)inVolume[trailingIdx];
+         trailingIdx = trailingIdx + 1;
+         baseline = trailingVolume;
+         todayVolume = (double)inVolume[i];
+         i = i + 1;
+         outReal[outIdx] = todayVolume / baseline;
+         outIdx = outIdx + 1;
+      }
+   } else 
    {
-      baseline = periodTotal / (double)optInTimePeriod;
+      periodTotal = 0.0;
+      nullRun = 0;
+      i = trailingIdx;
+      while( i < startIdx )
+      {
+         periodTotal += (double)inVolume[i];
+         liveIn = (fabs((double)inVolume[i]) <= 0.0) ? 0 : 1;
+         nullRun = (nullRun + 1) & (liveIn - 1);
+         i = i + 1;
+      }
+      resumInterval = 4096;
+      while( resumInterval < 32 * (int)optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       trailingVolume = (double)inVolume[trailingIdx];
       trailingIdx = trailingIdx + 1;
       todayVolume = (double)inVolume[i];
       i = i + 1;
-      outReal[outIdx] = todayVolume / baseline;
+      outIdx = 0;
+      outReal[outIdx] = todayVolume / (periodTotal / (double)optInTimePeriod);
       outIdx = outIdx + 1;
-      periodTotal -= trailingVolume;
-      periodTotal += todayVolume;
-      liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
-      nullRun = (nullRun + 1) & (liveIn - 1);
-      if( TA_UNLIKELY(nullRun >= optInTimePeriod) )
+      runEndIdx = startIdx + resumInterval - 1;
+      while( i <= endIdx )
       {
-         periodTotal = 0.0;
+         if( runEndIdx > endIdx )
+         {
+            runEndIdx = endIdx;
+         }
+         while( i <= runEndIdx )
+         {
+            periodTotal += todayVolume - trailingVolume;
+            liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (liveIn - 1);
+            if( TA_UNLIKELY(nullRun >= optInTimePeriod) )
+            {
+               periodTotal = 0.0;
+            }
+            trailingVolume = (double)inVolume[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            baseline = periodTotal / (double)optInTimePeriod;
+            todayVolume = (double)inVolume[i];
+            i = i + 1;
+            outReal[outIdx] = todayVolume / baseline;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx )
+         {
+            t0 = trailingVolume;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - 1 - (int)(optInTimePeriod - 1);
+            while( j + 3 < i - 1 )
+            {
+               t1 += (double)inVolume[j];
+               t2 += (double)inVolume[j + 1];
+               t3 += (double)inVolume[j + 2];
+               t0 += (double)inVolume[j + 3];
+               j += 4;
+            }
+            if( j < i - 1 )
+            {
+               t1 += (double)inVolume[j];
+            }
+            if( j + 1 < i - 1 )
+            {
+               t2 += (double)inVolume[j + 1];
+            }
+            if( j + 2 < i - 1 )
+            {
+               t3 += (double)inVolume[j + 2];
+            }
+            for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+            {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
    }
    *outNBElement= outIdx;
@@ -231,7 +397,10 @@ TA_RetCode TA_S_RVOL( int    startIdx,
 
 /**** Streaming API *****/
 
+/* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 struct TA_RVOL_Stream {
+   double lag1_inVolume;
    /* The bars this handle has an output for (see TA_RVOL_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -239,10 +408,18 @@ struct TA_RVOL_Stream {
    double cur_outReal;
    int optInTimePeriod;
    double periodTotal;
+   double trailingVolume;
+   double pad_0;
+   double periodReal;
    int nullRun;
+   int resumIntervalMask;
+   int advancedCount;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inVolume;
+   /* The first outRangeCount Update cannot take its fast path at: the step
+      to it lands on a re-sum, or it is the ceiling. */
+   int nextEvent;
 };
 
 /* Private function, not in public API. */
@@ -254,29 +431,67 @@ static void TA_RVOL_ReleaseImpl( struct TA_RVOL_Stream *sp )
 }
 
 /* Private function, not in public API. */
+static TA_COLD double TA_RVOL_Refresh( const struct TA_RVOL_Stream *sp )
+{
+   double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+
+   t0 = 0.0;
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = sp->trailingVolume;
+   for( j = sp->optInTimePeriod; j >= 2; j -= 1 )
+   {
+      tempReal = t0 + (double)sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+   }
+   tempReal = t0 + t1 + (t2 + t3);
+   tempReal += (double)sp->lag1_inVolume - sp->trailingVolume;
+   if( sp->nullRun >= sp->optInTimePeriod )
+   {
+      tempReal = 0.0;
+   }
+   return tempReal;
+}
+
+/* Private function, not in public API. */
+static TA_COLD void TA_RVOL_RunEvents( struct TA_RVOL_Stream *sp )
+{
+   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;
+   int next;
+
+   if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+      sp->periodTotal = TA_RVOL_Refresh( sp );
+   next = sp->outRangeCount + ((sp->advancedCount - sp->outRangeCount - 1) & sp->resumIntervalMask);
+   if( next < nextEvent )
+      nextEvent = next;
+   sp->nextEvent = nextEvent;
+}
+
+/* Private function, not in public API. */
 static void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double inVolume, double *outReal )
 {
    double baseline;
    double todayVolume;
-   double trailingVolume;
    int liveIn;
    int ringPosL_trailingIdx;
    int ringCapL_trailingIdx;
+   double trailingVolume;
 
-   /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-    * window, that order makes each baseline bit-identical to the moving
-    * average of the same period at the previous bar; the reverse order
-    * differs only in the last ulp, so no tolerance can tell the two apart.
-    */
-   baseline = sp->periodTotal / (double)sp->optInTimePeriod;
+   trailingVolume = sp->trailingVolume;
+   baseline = sp->periodTotal / sp->periodReal;
    trailingVolume = (double)sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   baseline = (sp->optInTimePeriod == 1) ? trailingVolume : baseline;
    todayVolume = (double)inVolume;
-   /* After both reads (input and output may be one buffer) and before the
-    * total moves, or the divide keeps the old total live across the reset.
-    */
    *outReal= todayVolume / baseline;
-   sp->periodTotal -= trailingVolume;
-   sp->periodTotal += todayVolume;
+   sp->periodTotal += todayVolume - trailingVolume;
    liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
    sp->nullRun = (sp->nullRun + 1) & (liveIn - 1);
    if( TA_UNLIKELY(sp->nullRun >= sp->optInTimePeriod) )
@@ -284,6 +499,7 @@ static void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double inVolume, double
       sp->periodTotal = 0.0;
    }
    sp->cur_outReal = *outReal;
+   sp->lag1_inVolume = inVolume;
    ringCapL_trailingIdx = sp->ringCap_trailingIdx;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
    sp->ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -293,6 +509,7 @@ static void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double inVolume, double
       ringPosL_trailingIdx = 0;
    }
    sp->ringPos_trailingIdx = ringPosL_trailingIdx;
+   sp->trailingVolume = trailingVolume;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **stream, const double inVolume[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -306,16 +523,22 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
       double periodTotal = 0.0;
       double baseline;
       double todayVolume;
-      double trailingVolume;
+      double trailingVolume = 0.0;
       int i;
       int outIdx;
       int trailingIdx;
       int lookbackTotal;
+      double tempReal;
+      double periodReal = 0.0;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      int resumInterval;
+      int barsUntilResum;
       int nullRun = 0;
       int liveIn;
-      /* One bar more than a moving average of the same period: today is excluded
-       * from its own baseline.
-       */
       lookbackTotal = (int)optInTimePeriod;
       if( startIdx < lookbackTotal )
       {
@@ -327,16 +550,8 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Consecutive zero-volume bars, ending at the last one added. Once they
-       * fill a window the total is exactly zero, where add-then-subtract would
-       * leave the rounding residue of the volumes that departed, of either sign.
-       * The run advances through a mask: as a select or a product gcc compiles
-       * it to a branch that mispredicts on scattered zero volumes. The test is
-       * fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-       * one flag instead of two.
-       */
+      periodTotal = 0.0;
       nullRun = 0;
       i = trailingIdx;
       while( i < startIdx )
@@ -346,26 +561,69 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
          nullRun = (nullRun + 1) & (liveIn - 1);
          i = i + 1;
       }
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       outIdx = 0;
+      periodReal = (double)optInTimePeriod;
+      baseline = periodTotal / periodReal;
+      trailingVolume = (double)inVolume[trailingIdx];
+      trailingIdx = trailingIdx + 1;
+      baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
+      todayVolume = (double)inVolume[i];
+      i = i + 1;
+      outReal[outIdx * outStride] = todayVolume / baseline;
+      outIdx += 1;
+      periodTotal += todayVolume - trailingVolume;
+      liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
+      nullRun = (nullRun + 1) & (liveIn - 1);
+      if( nullRun >= optInTimePeriod )
+      {
+         periodTotal = 0.0;
+      }
+      barsUntilResum = resumInterval;
+      /* The output reads the carried total and the step moves it after, so a
+       * peek divides a total no step of its own changed. The re-sum lands where
+       * the batch's does: it re-sums the window the previous output divided,
+       * from the bar that left it, then takes that output's step again.
+       */
       while( i <= endIdx )
       {
-         /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-          * window, that order makes each baseline bit-identical to the moving
-          * average of the same period at the previous bar; the reverse order
-          * differs only in the last ulp, so no tolerance can tell the two apart.
-          */
-         baseline = periodTotal / (double)optInTimePeriod;
+         barsUntilResum -= 1;
+         if( TA_UNLIKELY(barsUntilResum <= 0) )
+         {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = trailingVolume;
+            for( j = optInTimePeriod; j >= 2; j -= 1 )
+            {
+               tempReal = t0 + (double)inVolume[i - j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            tempReal = t0 + t1 + (t2 + t3);
+            tempReal += (double)inVolume[i - 1] - trailingVolume;
+            if( nullRun >= optInTimePeriod )
+            {
+               tempReal = 0.0;
+            }
+            periodTotal = tempReal;
+         }
+         baseline = periodTotal / periodReal;
          trailingVolume = (double)inVolume[trailingIdx];
          trailingIdx = trailingIdx + 1;
+         baseline = (optInTimePeriod == 1) ? trailingVolume : baseline;
          todayVolume = (double)inVolume[i];
          i = i + 1;
-         /* After both reads (input and output may be one buffer) and before the
-          * total moves, or the divide keeps the old total live across the reset.
-          */
          outReal[outIdx * outStride] = todayVolume / baseline;
-         outIdx = outIdx + 1;
-         periodTotal -= trailingVolume;
-         periodTotal += todayVolume;
+         outIdx += 1;
+         periodTotal += todayVolume - trailingVolume;
          liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (liveIn - 1);
          if( TA_UNLIKELY(nullRun >= optInTimePeriod) )
@@ -382,17 +640,24 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->periodTotal = periodTotal;
+      sp->trailingVolume = trailingVolume;
+      sp->periodReal = periodReal;
       sp->nullRun = nullRun;
+      sp->resumIntervalMask = resumInterval - 1;
+      sp->advancedCount = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
       if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_RVOL_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(408); }
+      if( sp->ringCap_trailingIdx < (int)(optInTimePeriod) ) { TA_RVOL_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(580); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inVolume = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inVolume ) { TA_RVOL_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
         memcpy( sp->ring_trailingIdx_inVolume, inVolume + (historyLen - sp->ringCap_trailingIdx), sizeof(double) * (size_t)sp->ringCap_trailingIdx );
       }
       sp->ringPos_trailingIdx = 0;
+      sp->lag1_inVolume = inVolume[historyLen - 1];
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_RVOL_RunEvents( sp );
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -475,11 +740,24 @@ TA_RetCode TA_RVOL_OpenAndFillInternal( struct TA_RVOL_Stream **stream, const do
    return TA_RVOL_OpenImpl( stream, inVolume, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_RVOL_UpdateEvent( struct TA_RVOL_Stream *sp, double inVolume, double *outReal )
+{
+   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
+   TA_RVOL_StepImpl( sp, inVolume, outReal );
+   sp->outRangeCount++;
+   TA_RVOL_RunEvents( sp );
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_RVOL_Update( TA_RVOL_Stream *stream, double inVolume, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )
+      return TA_RVOL_UpdateEvent( stream, inVolume, outReal );
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
    TA_RVOL_StepImpl( stream, inVolume, outReal );
@@ -492,19 +770,17 @@ TA_LIB_API TA_RetCode TA_RVOL_Peek( const TA_RVOL_Stream *stream, double inVolum
    const struct TA_RVOL_Stream *sp = stream;
    double baseline;
    double todayVolume;
+   double trailingVolume;
+   double *ring_trailingIdx_inVolume;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
-   /* Drop the trailing bar BEFORE adding today's. Up to the first dead
-    * window, that order makes each baseline bit-identical to the moving
-    * average of the same period at the previous bar; the reverse order
-    * differs only in the last ulp, so no tolerance can tell the two apart.
-    */
-   baseline = sp->periodTotal / (double)sp->optInTimePeriod;
+   trailingVolume = sp->trailingVolume;
+   ring_trailingIdx_inVolume = sp->ring_trailingIdx_inVolume;
+   baseline = sp->periodTotal / sp->periodReal;
+   trailingVolume = (double)ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   baseline = (sp->optInTimePeriod == 1) ? trailingVolume : baseline;
    todayVolume = (double)inVolume;
-   /* After both reads (input and output may be one buffer) and before the
-    * total moves, or the divide keeps the old total live across the reset.
-    */
    *outReal= todayVolume / baseline;
    return TA_SUCCESS;
 }
@@ -536,6 +812,9 @@ TA_LIB_API TA_RetCode TA_RVOL_Advance( TA_RVOL_Stream *stream )
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    stream->outRangeCount++;
+   stream->advancedCount++;
+   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )
+      stream->nextEvent++;
    return TA_SUCCESS;
 }
 

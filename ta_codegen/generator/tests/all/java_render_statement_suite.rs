@@ -662,3 +662,14 @@ fn java_not_expression() {
 }
 
 // ===========================================================================
+
+/// Only a bar loop holding a nested loop becomes a kernel method: BBANDS'
+/// bar loop holds one, SMA's does not.
+#[test]
+fn java_run_kernel_only_for_a_bar_loop_holding_a_loop() {
+    for (name, kernel) in [("bbands", true), ("sma", false)] {
+        let (func, enums) = load_indicator(name);
+        let java = generate_all(&func, &enums).java;
+        assert_eq!(java.contains(&format!("private static double {name}ImplRun1(")), kernel, "{name}:\n{java}");
+    }
+}

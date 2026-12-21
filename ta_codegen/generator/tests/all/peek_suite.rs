@@ -1171,16 +1171,16 @@ fn no_tier_carries_a_peek_mirror_or_a_routing_flag() {
     assert!(common::sweep_filtered() || swept >= 200, "only {swept} function(s) examined");
 }
 
-/// SMA is the whole mechanism in one function: the degenerate `cap == 0` store
-/// is loaded back by the trailing read (`ringPos` is 0 exactly then), so it
-/// becomes a shadow and that read becomes a select; the tail push is loaded by
-/// nothing, so it is deleted rather than shadowed.
+/// ZLEMA is the whole mechanism in one function: the degenerate `cap == 0`
+/// store (period 2, lag 0) is loaded back by the trailing read (`ringPos` is 0
+/// exactly then), so it becomes a shadow and that read becomes a select; the
+/// tail push is loaded by nothing, so it is deleted rather than shadowed.
 #[test]
-fn sma_shadows_the_store_its_own_bar_reads_and_deletes_the_one_it_does_not() {
-    let (func, enums) = load("sma").expect("SMA streams");
+fn zlema_shadows_the_store_its_own_bar_reads_and_deletes_the_one_it_does_not() {
+    let (func, enums) = load("zlema").expect("ZLEMA streams");
     let src = stream_c(&func, &enums);
-    let peek = body_of(&src, "TA_RetCode TA_SMA_Peek(").expect("SMA has a Peek");
-    let step = body_of(&src, "TA_SMA_StepImpl(").expect("SMA has an update frame");
+    let peek = body_of(&src, "TA_RetCode TA_ZLEMA_Peek(").expect("ZLEMA has a Peek");
+    let step = body_of(&src, "TA_ZLEMA_StepImpl(").expect("ZLEMA has an update frame");
 
     assert_eq!(
         step.matches("sp->ring_trailingIdx_inReal[").count(),

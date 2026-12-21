@@ -66,8 +66,8 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	if optInMAType == int32(MATypeSMA) {
 		var _fastTotal float64
 		var _slowTotal float64
-		var _fastValue float64
-		var _slowValue float64
+		var _fastLeaving float64
+		var _slowLeaving float64
 		var _i int32
 		var _j int32
 		var _outIdx int32
@@ -75,6 +75,16 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		var _slowStart int32
 		var _fastTrailing int32
 		var _slowTrailing int32
+		var _fastInterval int32
+		var _slowInterval int32
+		var _fastNext int32
+		var _slowNext int32
+		var _runEndIdx int32
+		var t0 float64
+		var t1 float64
+		var t2 float64
+		var t3 float64
+		var _tempReal float64
 		if optInSlowPeriod < optInFastPeriod {
 			tempInteger = optInSlowPeriod
 			optInSlowPeriod = optInFastPeriod
@@ -90,6 +100,7 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		}
 		_fastTrailing = _fastStart - (optInFastPeriod - 1)
 		_fastTotal = 0.0
+		_fastLeaving = 0.0
 		_j = _fastTrailing
 		if _n0 := int(_fastStart) - int(_j); _n0 > 0 {
 			_r2 := inReal[_j:][:_n0]
@@ -99,6 +110,7 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		}
 		_slowTrailing = _slowStart - (optInSlowPeriod - 1)
 		_slowTotal = 0.0
+		_slowLeaving = 0.0
 		_j = _slowTrailing
 		if _n3 := int(_slowStart) - int(_j); _n3 > 0 {
 			_r5 := inReal[_j:][:_n3]
@@ -106,33 +118,117 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 				_slowTotal += _r5[_k4]
 			}
 		}
-		_i = _fastStart
-		if _n6 := int(_slowStart) - int(_i); _n6 > 0 {
-			_r8 := inReal[_i:][:_n6]
-			_r9 := inReal[_fastTrailing:][:_n6]
-			for _k7 := range _r8 {
-				_fastTotal += _r8[_k7]
-				_fastTotal -= _r9[_k7]
-			}
-			_fastTrailing += int32(_n6)
+		_fastInterval = 4096
+		for _fastInterval < 32*optInFastPeriod {
+			_fastInterval <<= 1
 		}
+		_slowInterval = 4096
+		for _slowInterval < 32*optInSlowPeriod {
+			_slowInterval <<= 1
+		}
+		_fastNext = _fastStart + _fastInterval
+		_slowNext = _slowStart + _slowInterval
 		_outIdx = 0
-		_i = _slowStart
-		if _n10 := int(endIdx) - int(_i) + 1; _n10 > 0 {
-			_r12 := inReal[_i:][:_n10]
-			_r13 := inReal[_fastTrailing:][:_n10]
-			_r14 := inReal[_slowTrailing:][:_n10]
-			_r15 := outReal[_outIdx:][:_n10]
-			for _k11 := range _r12 {
-				_fastTotal += _r12[_k11]
-				_fastValue = _fastTotal
-				_fastTotal -= _r13[_k11]
-				_slowTotal += _r12[_k11]
-				_slowValue = _slowTotal
-				_slowTotal -= _r14[_k11]
-				_r15[_k11] = _fastValue/float64(optInFastPeriod) - _slowValue/float64(optInSlowPeriod)
+		_i = _fastStart
+		for _i <= endIdx {
+			_runEndIdx = endIdx
+			if _fastNext <= _runEndIdx {
+				_runEndIdx = _fastNext - 1
 			}
-			_outIdx += int32(_n10)
+			if _slowNext <= _runEndIdx {
+				_runEndIdx = _slowNext - 1
+			}
+			if _i < _slowStart {
+				if _slowStart <= _runEndIdx {
+					_runEndIdx = _slowStart - 1
+				}
+				if _n6 := int(_runEndIdx) - int(_i) + 1; _n6 > 0 {
+					_r8 := inReal[_i:][:_n6]
+					_r9 := inReal[_fastTrailing:][:_n6]
+					for _k7 := range _r8 {
+						_fastTotal += _r8[_k7] - _fastLeaving
+						_fastLeaving = _r9[_k7]
+					}
+					_fastTrailing += int32(_n6)
+					_i += int32(_n6)
+				}
+			} else {
+				if _n10 := int(_runEndIdx) - int(_i) + 1; _n10 > 0 {
+					_r12 := inReal[_i:][:_n10]
+					_r13 := inReal[_fastTrailing:][:_n10]
+					_r14 := inReal[_slowTrailing:][:_n10]
+					_r15 := outReal[_outIdx:][:_n10]
+					_fastTotal, _fastLeaving, _slowTotal, _slowLeaving = apoImplRun1(_r12, _r13, _r14, _r15, optInFastPeriod, optInSlowPeriod, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving)
+					_fastTrailing += int32(_n10)
+					_i += int32(_n10)
+					_outIdx += int32(_n10)
+					_slowTrailing += int32(_n10)
+				}
+			}
+			if _i <= endIdx && _i == _fastNext {
+				t0 = _fastLeaving
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - (optInFastPeriod - 1)
+				for _j+3 < _i {
+					t1 += inReal[_j]
+					t2 += inReal[_j+1]
+					t3 += inReal[_j+2]
+					t0 += inReal[_j+3]
+					_j += 4
+				}
+				if _j < _i {
+					t1 += inReal[_j]
+				}
+				if _j+1 < _i {
+					t2 += inReal[_j+1]
+				}
+				if _j+2 < _i {
+					t3 += inReal[_j+2]
+				}
+				for _j = optInFastPeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				_fastTotal = t0 + t1 + (t2 + t3)
+				_fastNext += _fastInterval
+			}
+			if _i <= endIdx && _i == _slowNext {
+				t0 = _slowLeaving
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - (optInSlowPeriod - 1)
+				for _j+3 < _i {
+					t1 += inReal[_j]
+					t2 += inReal[_j+1]
+					t3 += inReal[_j+2]
+					t0 += inReal[_j+3]
+					_j += 4
+				}
+				if _j < _i {
+					t1 += inReal[_j]
+				}
+				if _j+1 < _i {
+					t2 += inReal[_j+1]
+				}
+				if _j+2 < _i {
+					t3 += inReal[_j+2]
+				}
+				for _j = optInSlowPeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				_slowTotal = t0 + t1 + (t2 + t3)
+				_slowNext += _slowInterval
+			}
 		}
 		*outBegIdx = _slowStart
 		*outNBElement = _outIdx
@@ -268,6 +364,23 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		}
 	}
 	return Success
+}
+
+//go:noinline
+func apoImplRun1(_r12, _r13, _r14, _r15 []float64, optInFastPeriod, optInSlowPeriod int32, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving float64) (float64, float64, float64, float64) {
+	_cvt1 := float64(optInFastPeriod)
+	_cvt2 := float64(optInSlowPeriod)
+	_r13 = _r13[:len(_r12)]
+	_r14 = _r14[:len(_r12)]
+	_r15 = _r15[:len(_r12)]
+	for _k11 := range _r12 {
+		_fastTotal += _r12[_k11] - _fastLeaving
+		_fastLeaving = _r13[_k11]
+		_slowTotal += _r12[_k11] - _slowLeaving
+		_slowLeaving = _r14[_k11]
+		_r15[_k11] = _fastTotal/_cvt1 - _slowTotal/_cvt2
+	}
+	return _fastTotal, _fastLeaving, _slowTotal, _slowLeaving
 }
 
 // APOLookback returns how many leading bars [Core.APO] consumes before its

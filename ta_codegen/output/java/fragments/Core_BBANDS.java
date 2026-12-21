@@ -39,6 +39,8 @@
  *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
  *                move out of the bar loop into the band pass; the peak follows
  *                var.c. Bit-identical.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -215,6 +217,7 @@
           * it. tempBuffer1/2 never alias inReal (checked above).
           */
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -223,6 +226,10 @@
          double _invPeriod;
          double _tempReal;
          double _peakTotal2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -230,6 +237,8 @@
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -243,6 +252,7 @@
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -254,89 +264,63 @@
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
-         do {
-            maTotal += inReal[_i];
-            _tempReal = inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-            maTotal -= inReal[_trailingIdx];
-            _tempReal = inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                     _tempReal = inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               /* The floor from var.c, verbatim: it owns the sign, so the
-                * square root below can be unconditional.
-                */
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                  variance = 0.0;
-               }
-               _tempReal = inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+         double[] _rkD0 = new double[5];
+         int[] _rkI0 = new int[4];
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
             }
-            /* The TA_EPSILON test that used to stand here compared a SQUARED
-             * quantity to a fixed 1e-14 and flattened all three bands onto each
-             * other for any finely quoted series (#243). What replaces it skips
-             * the root ONLY where the answer is already known, because the
-             * rebuild above has made it exactly 0 -- worth doing because
-             * this root, unlike stddev.c's, sits in the fused loop with a
-             * carried dependency and cannot vectorize, so running it on flat
-             * input cost 1.59x.
-             *
-             * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
-             * sends it to the false arm, which would emit a zero-width band
-             * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
-             * return NaN. Reaching it needs a squared deviation to overflow
-             * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
-             * declared domain can tell the two apart -- but there is no reason
-             * to buy the disagreement, and `!= 0.0` is what this is for.
-             */
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+            _peakTotal2 = bbandsImplRun1( _barsSinceReseed, _i, _invPeriod, _lookbackTotal, _outIdx, _peakTotal2, _runEndIdx, _trailingIdx, inReal, maTotal, maTrailing, optInTimePeriod, shift, tempBuffer1, tempBuffer2, varTotal1, varTotal2, _rkD0, _rkI0 );
+            _barsSinceReseed = _rkI0[0];
+            _i = _rkI0[1];
+            _outIdx = _rkI0[2];
+            _trailingIdx = _rkI0[3];
+            maTotal = _rkD0[0];
+            maTrailing = _rkD0[1];
+            shift = _rkD0[2];
+            varTotal1 = _rkD0[3];
+            varTotal2 = _rkD0[4];
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
+            }
+         }
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
          /* Copy the MA calculation into the middle band ouput, unless
@@ -345,20 +329,23 @@
          if( tempBuffer1 != outRealMiddleBand ) {
             System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
          }
-         /* Now do a tight loop to calculate the upper/lower band at the same time. */
+         /* Now do a tight loop to calculate the upper/lower band at the same time.
+          * Store the lower band first: Java's C2 leaves this loop scalar when the
+          * upper band is stored last.
+          */
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
+               outRealUpperBand[i] = tempReal2 + tempReal;
             }
          } else {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
             }
          }
          return RetCode.SUCCESS ;
@@ -492,6 +479,105 @@
       }
       return RetCode.SUCCESS ;
    }
+   private static double bbandsImplRun1( int _barsSinceReseed, int _i, double _invPeriod, int _lookbackTotal, int _outIdx, double _peakTotal2, int _runEndIdx, int _trailingIdx, double[] inReal, double maTotal, double maTrailing, int optInTimePeriod, double shift, double[] tempBuffer1, double[] tempBuffer2, double varTotal1, double varTotal2, double[] _rkD, int[] _rkI )
+   {
+      int _j = 0;
+      double _tempReal = 0;
+      int _windowStart = 0;
+      double meanValue1 = 0;
+      double variance = 0;
+      do {
+         maTotal += inReal[_i] - maTrailing;
+         _tempReal = inReal[_i] - shift;
+         varTotal1 += _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 += _tempReal;
+         _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+         meanValue1 = varTotal1 * _invPeriod;
+         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+         tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+         maTrailing = inReal[_trailingIdx];
+         _tempReal = inReal[_trailingIdx] - shift;
+         varTotal1 -= _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 -= _tempReal;
+         _trailingIdx += 1;
+         _barsSinceReseed -= 1;
+         if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            _barsSinceReseed = 32 * optInTimePeriod;
+            _windowStart = _i - _lookbackTotal;
+            _tempReal = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal += inReal[_j];
+            }
+            shift = _tempReal * _invPeriod;
+            varTotal1 = 0.0;
+            varTotal2 = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal = inReal[_j] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+            }
+            meanValue1 = varTotal1 * _invPeriod;
+            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+               shift = inReal[_i];
+               varTotal1 = 0.0;
+               varTotal2 = 0.0;
+               for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                  _tempReal = inReal[_j] - shift;
+                  varTotal1 += _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 += _tempReal;
+               }
+               meanValue1 = varTotal1 * _invPeriod;
+               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            }
+            _peakTotal2 = varTotal2;
+            /* The floor from var.c, verbatim: it owns the sign, so the
+             * square root below can be unconditional.
+             */
+            if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
+               variance = 0.0;
+            }
+            _tempReal = inReal[_windowStart] - shift;
+            varTotal1 -= _tempReal;
+            _tempReal *= _tempReal;
+            varTotal2 -= _tempReal;
+         }
+         /* The TA_EPSILON test that used to stand here compared a SQUARED
+          * quantity to a fixed 1e-14 and flattened all three bands onto each
+          * other for any finely quoted series (#243). What replaces it skips
+          * the root ONLY where the answer is already known, because the
+          * rebuild above has made it exactly 0 -- worth doing because
+          * this root, unlike stddev.c's, sits in the fused loop with a
+          * carried dependency and cannot vectorize, so running it on flat
+          * input cost 1.59x.
+          *
+          * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
+          * sends it to the false arm, which would emit a zero-width band
+          * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
+          * return NaN. Reaching it needs a squared deviation to overflow
+          * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
+          * declared domain can tell the two apart -- but there is no reason
+          * to buy the disagreement, and `!= 0.0` is what this is for.
+          */
+         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         _outIdx += 1;
+         _i += 1;
+      } while( _i <= _runEndIdx );
+      _rkI[0] = _barsSinceReseed;
+      _rkI[1] = _i;
+      _rkI[2] = _outIdx;
+      _rkI[3] = _trailingIdx;
+      _rkD[0] = maTotal;
+      _rkD[1] = maTrailing;
+      _rkD[2] = shift;
+      _rkD[3] = varTotal1;
+      _rkD[4] = varTotal2;
+      return _peakTotal2;
+   }
    RetCode bbandsImpl( int startIdx,
                        int endIdx,
                        float inReal[],
@@ -558,6 +644,7 @@
             return RetCode.BAD_PARAM ;
          }
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -566,6 +653,10 @@
          double _invPeriod;
          double _tempReal;
          double _peakTotal2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -573,6 +664,8 @@
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -586,6 +679,7 @@
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -597,69 +691,62 @@
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval <<= 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakTotal2 = varTotal2;
-         do {
-            maTotal += (double)inReal[_i];
-            _tempReal = (double)inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-            maTotal -= (double)inReal[_trailingIdx];
-            _tempReal = (double)inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += (double)inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = (double)inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = (double)inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                     _tempReal = (double)inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                  variance = 0.0;
-               }
-               _tempReal = (double)inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+         double[] _rkD0 = new double[5];
+         int[] _rkI0 = new int[4];
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
             }
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+            _peakTotal2 = bbandsImplSRun1( _barsSinceReseed, _i, _invPeriod, _lookbackTotal, _outIdx, _peakTotal2, _runEndIdx, _trailingIdx, inReal, maTotal, maTrailing, optInTimePeriod, shift, tempBuffer1, tempBuffer2, varTotal1, varTotal2, _rkD0, _rkI0 );
+            _barsSinceReseed = _rkI0[0];
+            _i = _rkI0[1];
+            _outIdx = _rkI0[2];
+            _trailingIdx = _rkI0[3];
+            maTotal = _rkD0[0];
+            maTrailing = _rkD0[1];
+            shift = _rkD0[2];
+            varTotal1 = _rkD0[3];
+            varTotal2 = _rkD0[4];
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
+            }
+         }
          outNBElement.value = _outIdx;
          outBegIdx.value = startIdx;
          if( tempBuffer1 != outRealMiddleBand ) {
@@ -669,15 +756,15 @@
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
+               outRealUpperBand[i] = tempReal2 + tempReal;
             }
          } else {
             for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
-               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+               outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
             }
          }
          return RetCode.SUCCESS ;
@@ -769,6 +856,85 @@
          }
       }
       return RetCode.SUCCESS ;
+   }
+   private static double bbandsImplSRun1( int _barsSinceReseed, int _i, double _invPeriod, int _lookbackTotal, int _outIdx, double _peakTotal2, int _runEndIdx, int _trailingIdx, float[] inReal, double maTotal, double maTrailing, int optInTimePeriod, double shift, double[] tempBuffer1, double[] tempBuffer2, double varTotal1, double varTotal2, double[] _rkD, int[] _rkI )
+   {
+      int _j = 0;
+      double _tempReal = 0;
+      int _windowStart = 0;
+      double meanValue1 = 0;
+      double variance = 0;
+      do {
+         maTotal += (double)inReal[_i] - maTrailing;
+         _tempReal = (double)inReal[_i] - shift;
+         varTotal1 += _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 += _tempReal;
+         _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+         meanValue1 = varTotal1 * _invPeriod;
+         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+         tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+         maTrailing = (double)inReal[_trailingIdx];
+         _tempReal = (double)inReal[_trailingIdx] - shift;
+         varTotal1 -= _tempReal;
+         _tempReal *= _tempReal;
+         varTotal2 -= _tempReal;
+         _trailingIdx += 1;
+         _barsSinceReseed -= 1;
+         if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            _barsSinceReseed = 32 * optInTimePeriod;
+            _windowStart = _i - _lookbackTotal;
+            _tempReal = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal += (double)inReal[_j];
+            }
+            shift = _tempReal * _invPeriod;
+            varTotal1 = 0.0;
+            varTotal2 = 0.0;
+            for( _j = _windowStart; _j <= _i; _j += 1 ) {
+               _tempReal = (double)inReal[_j] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+            }
+            meanValue1 = varTotal1 * _invPeriod;
+            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+               shift = (double)inReal[_i];
+               varTotal1 = 0.0;
+               varTotal2 = 0.0;
+               for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                  _tempReal = (double)inReal[_j] - shift;
+                  varTotal1 += _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 += _tempReal;
+               }
+               meanValue1 = varTotal1 * _invPeriod;
+               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+            }
+            _peakTotal2 = varTotal2;
+            if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
+               variance = 0.0;
+            }
+            _tempReal = (double)inReal[_windowStart] - shift;
+            varTotal1 -= _tempReal;
+            _tempReal *= _tempReal;
+            varTotal2 -= _tempReal;
+         }
+         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         _outIdx += 1;
+         _i += 1;
+      } while( _i <= _runEndIdx );
+      _rkI[0] = _barsSinceReseed;
+      _rkI[1] = _i;
+      _rkI[2] = _outIdx;
+      _rkI[3] = _trailingIdx;
+      _rkD[0] = maTotal;
+      _rkD[1] = maTrailing;
+      _rkD[2] = shift;
+      _rkD[3] = varTotal1;
+      _rkD[4] = varTotal2;
+      return _peakTotal2;
    }
    /**
     * Bollinger Bands: a moving-average middle band with upper and lower bands

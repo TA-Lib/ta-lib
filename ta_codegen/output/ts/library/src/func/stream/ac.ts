@@ -12,6 +12,8 @@ import type { ac } from '../batch/ac.ts';
 
 /**** Streaming API *****/
 
+/* Using ac_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live AC stream: one value per closed bar, bit-identical to {@link ac} over the
  * same series. Open it with {@link acOpen} or {@link acOpenAndFill}; there is
@@ -40,6 +42,18 @@ export class AcStream {
   /** @internal */
   maxIdx_oscBuffer: number = 0;
   /** @internal */
+  fastIntervalMask: number = 0;
+  /** @internal */
+  barsUntilFastResidue: number = 0;
+  /** @internal */
+  slowIntervalMask: number = 0;
+  /** @internal */
+  barsUntilSlowResidue: number = 0;
+  /** @internal */
+  signalIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingFastIdx: number = 0;
   /** @internal */
   ringCap_trailingFastIdx: number = 0;
@@ -55,6 +69,10 @@ export class AcStream {
   cb_oscBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -90,6 +108,10 @@ export class AcStream {
       throw streamFailure('AC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -103,8 +125,8 @@ export class AcStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('AC update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +acUpdateEvent(this, high, low);
     }
     if (!Number.isFinite(high) || !Number.isFinite(low)) {
       throw nonFiniteBar('AC update', !Number.isFinite(high) ? 'high' : 'low');
@@ -130,47 +152,24 @@ export class AcStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
+    let fast = 0;
+    let slow = 0;
+    let signalSum = 0;
     let medianPrice = 0;
+    let trailingOsc = 0;
     let osc = 0;
     let tempReal = 0;
     let cur_outReal = 0;
-    let oscBuffer_Idx = sp.oscBuffer_Idx;
     let sumFast = sp.sumFast;
     let sumSignal = sp.sumSignal;
     let sumSlow = sp.sumSlow;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
     medianPrice = (inHigh + inLow) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
-    /* Snapshot the oscillator before either total drops its trailing bar,
-     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-     */
-    osc = sumFast / sp.optInFastPeriod - sumSlow / sp.optInSlowPeriod;
-    sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-    sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-    /* Today's oscillator enters the signal window at its own slot, and the
-     * bar leaving that window is read only after the ring has advanced onto
-     * it -- writing first is what makes the slot the loop is about to
-     * overwrite the newest value rather than the oldest one.
-     */
-    pkSlot0 = oscBuffer_Idx;
-    pkVal0 = osc;
-    sumSignal += osc;
-    tempReal = osc - sumSignal / sp.optInSignalPeriod;
-    oscBuffer_Idx = oscBuffer_Idx + 1;
-    if (oscBuffer_Idx > sp.maxIdx_oscBuffer) {
-      oscBuffer_Idx = 0;
-    }
-    sumSignal -= (oscBuffer_Idx !== pkSlot0) ? sp.cb_oscBuffer[oscBuffer_Idx] : pkVal0;
-    /* Every input read for this bar is done above, so the store is safe
-     * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-     * there is slack here -- the signal window puts both trailing indices
-     * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-     * parameter makes them collide -- but the order is kept anyway, so
-     * that admitting a signal period of 1 would not silently reintroduce
-     * the collision ao.c has to guard against.
-     */
+    fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+    slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+    osc = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
+    trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
+    signalSum = sumSignal + (osc - trailingOsc);
+    tempReal = osc - signalSum / sp.optInSignalPeriod;
     cur_outReal = tempReal;
     return cur_outReal;
   }
@@ -196,6 +195,12 @@ export class AcStream {
     c.sumSignal = this.sumSignal;
     c.oscBuffer_Idx = this.oscBuffer_Idx;
     c.maxIdx_oscBuffer = this.maxIdx_oscBuffer;
+    c.fastIntervalMask = this.fastIntervalMask;
+    c.barsUntilFastResidue = this.barsUntilFastResidue;
+    c.slowIntervalMask = this.slowIntervalMask;
+    c.barsUntilSlowResidue = this.barsUntilSlowResidue;
+    c.signalIntervalMask = this.signalIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingFastIdx = this.ringPos_trailingFastIdx;
     c.ringCap_trailingFastIdx = this.ringCap_trailingFastIdx;
     c.ring_trailingFastIdx_derived = this.ring_trailingFastIdx_derived.slice();
@@ -204,14 +209,162 @@ export class AcStream {
     c.ring_trailingSlowIdx_derived = this.ring_trailingSlowIdx_derived.slice();
     c.cb_oscBuffer = this.cb_oscBuffer.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
+function acRunEvents(sp: AcStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.fastIntervalMask) === sp.barsUntilFastResidue) {
+    sp.sumFast = acRefresh(sp);
+  }
+  let next = sp.outRangeCount + ((sp.barsUntilFastResidue + sp.advancedCount - sp.outRangeCount - 1) & sp.fastIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  if (((sp.outRangeCount - sp.advancedCount) & sp.slowIntervalMask) === sp.barsUntilSlowResidue) {
+    sp.sumSlow = acRefresh2(sp);
+  }
+  next = sp.outRangeCount + ((sp.barsUntilSlowResidue + sp.advancedCount - sp.outRangeCount - 1) & sp.slowIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  if (((sp.outRangeCount - sp.advancedCount) & sp.signalIntervalMask) === 0) {
+    sp.sumSignal = acRefresh3(sp);
+  }
+  next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.signalIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function acUpdateEvent(sp: AcStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('AC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('AC update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  acStepImpl(sp, high, low);
+  sp.outRangeCount++;
+  acRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function acRefresh(sp: AcStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+  for (j = sp.optInFastPeriod - 1; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingFastIdx_derived[(sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx) ? sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx : sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function acRefresh2(sp: AcStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let k = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+  for (k = sp.optInSlowPeriod - 1; k >= 1; k -= 1) {
+    tempReal = t0 + sp.ring_trailingSlowIdx_derived[(sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx) ? sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx : sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function acRefresh3(sp: AcStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = sp.cb_oscBuffer[sp.oscBuffer_Idx];
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = 0.0;
+  j = sp.oscBuffer_Idx + 1;
+  while (j + 3 < sp.optInSignalPeriod) {
+    t1 += sp.cb_oscBuffer[j];
+    t2 += sp.cb_oscBuffer[j + 1];
+    t3 += sp.cb_oscBuffer[j + 2];
+    t0 += sp.cb_oscBuffer[j + 3];
+    j += 4;
+  }
+  if (j < sp.optInSignalPeriod) {
+    t1 += sp.cb_oscBuffer[j];
+  }
+  if (j + 1 < sp.optInSignalPeriod) {
+    t2 += sp.cb_oscBuffer[j + 1];
+  }
+  if (j + 2 < sp.optInSignalPeriod) {
+    t3 += sp.cb_oscBuffer[j + 2];
+  }
+  for (j = (sp.optInSignalPeriod - sp.oscBuffer_Idx) & 3; j > 0; j -= 1) {
+    tempReal = t0;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  j = 0;
+  while (j + 3 < sp.oscBuffer_Idx) {
+    t0 += sp.cb_oscBuffer[j];
+    t1 += sp.cb_oscBuffer[j + 1];
+    t2 += sp.cb_oscBuffer[j + 2];
+    t3 += sp.cb_oscBuffer[j + 3];
+    j += 4;
+  }
+  if (j < sp.oscBuffer_Idx) {
+    t0 += sp.cb_oscBuffer[j];
+  }
+  if (j + 1 < sp.oscBuffer_Idx) {
+    t1 += sp.cb_oscBuffer[j + 1];
+  }
+  if (j + 2 < sp.oscBuffer_Idx) {
+    t2 += sp.cb_oscBuffer[j + 2];
+  }
+  for (j = sp.oscBuffer_Idx & 3; j > 0; j -= 1) {
+    tempReal = t0;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
 function acStepImpl(sp: AcStream, inHigh: number, inLow: number): void {
+  let fast = 0;
+  let slow = 0;
+  let signalSum = 0;
   let medianPrice = 0;
+  let trailingOsc = 0;
   let osc = 0;
   let tempReal = 0;
   let ringPosL_trailingFastIdx = 0;
@@ -219,36 +372,21 @@ function acStepImpl(sp: AcStream, inHigh: number, inLow: number): void {
   let ringCapL_trailingFastIdx = 0;
   let ringCapL_trailingSlowIdx = 0;
   medianPrice = (inHigh + inLow) / 2.0;
-  sp.sumFast += medianPrice;
-  sp.sumSlow += medianPrice;
-  /* Snapshot the oscillator before either total drops its trailing bar,
-   * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-   */
-  osc = sp.sumFast / sp.optInFastPeriod - sp.sumSlow / sp.optInSlowPeriod;
-  sp.sumFast -= sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
-  sp.sumSlow -= sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
-  /* Today's oscillator enters the signal window at its own slot, and the
-   * bar leaving that window is read only after the ring has advanced onto
-   * it -- writing first is what makes the slot the loop is about to
-   * overwrite the newest value rather than the oldest one.
-   */
+  fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+  slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+  sp.sumFast = fast;
+  sp.sumSlow = slow;
+  osc = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
+  trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
   sp.cb_oscBuffer[sp.oscBuffer_Idx] = osc;
-  sp.sumSignal += osc;
-  tempReal = osc - sp.sumSignal / sp.optInSignalPeriod;
+  signalSum = sp.sumSignal + (osc - trailingOsc);
+  sp.sumSignal = signalSum;
+  tempReal = osc - signalSum / sp.optInSignalPeriod;
+  sp.cur_outReal = tempReal;
   sp.oscBuffer_Idx = sp.oscBuffer_Idx + 1;
   if (sp.oscBuffer_Idx > sp.maxIdx_oscBuffer) {
     sp.oscBuffer_Idx = 0;
   }
-  sp.sumSignal -= sp.cb_oscBuffer[sp.oscBuffer_Idx];
-  /* Every input read for this bar is done above, so the store is safe
-   * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-   * there is slack here -- the signal window puts both trailing indices
-   * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-   * parameter makes them collide -- but the order is kept anyway, so
-   * that admitting a signal period of 1 would not silently reintroduce
-   * the collision ao.c has to guard against.
-   */
-  sp.cur_outReal = tempReal;
   ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
   ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
   sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
@@ -278,17 +416,33 @@ function acOpenImpl(
 ): RetCode {
   const core = sp.core;
   let sumFast = 0;
+  let fast = 0;
   let sumSlow = 0;
+  let slow = 0;
   let sumSignal = 0;
+  let signalSum = 0;
   let medianPrice = 0;
+  let trailingOsc = 0;
   let osc = 0;
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
+  let k = 0;
   let outIdx = 0;
   let trailingFastIdx = 0;
   let trailingSlowIdx = 0;
   let oscStartIdx = 0;
   let lookbackTotal = 0;
+  let fastInterval = 0;
+  let slowInterval = 0;
+  let signalInterval = 0;
+  let barsUntilFast = 0;
+  let barsUntilSlow = 0;
+  let barsUntilSignal = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
   let maxIdx_oscBuffer = 0;
@@ -320,76 +474,41 @@ function acOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Bill Williams' Accelerator/Decelerator Oscillator (New Trading
-   * Dimensions, 1998): how fast the Awesome Oscillator is itself
-   * accelerating, drawn as a zero-centred histogram.
-   *
-   *    AO_t = SMA(median, fast)_t - SMA(median, slow)_t
-   *    AC_t = AO_t - SMA(AO, signal)_t
-   *
-   * Every leg is a plain SMA, so there is no seeding convention to get wrong
-   * and no cross-library divergence of the kind an EMA brings.
-   *
-   * This is ta_codegen/input/ao/ao.c walking one derived series with a third
-   * running sum layered on top: the oscillator is never materialised into an
-   * array, it goes straight into a ring of the last `signal` values. The
-   * order is the one ta_codegen/input/sma/sma.c uses -- add the new value,
-   * snapshot the total, subtract the bar leaving the window, divide by the
-   * period -- for all three sums, which is what makes the composed reference
-   * in test_composite.c (TA_AO, TA_SMA and TA_SUB) bit-exact rather than
-   * merely close. Any future drift in either path is then a hard failure
-   * instead of a tolerance argument.
-   *
-   * Each total is DIVIDED by its period; it is not multiplied by a
-   * precomputed 1/period, for the reason spelled out in ao.c and #117/#118.
-   */
-  /* This ptr will point on a circular buffer of at least
-   * "optInSignalPeriod" element.
-   */
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
   lookbackTotal = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Allocate a circular buffer equal to the requested signal period. */
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   oscBuffer = new Float64Array(optInSignalPeriod);
   maxIdx_oscBuffer = optInSignalPeriod - 1;
   oscBuffer_Idx = 0;
-  /* The first bar the oscillator is evaluated on for this call. It trails
-   * the first output by the signal window, because that many oscillator
-   * values have to exist before their average does.
-   */
+  fastInterval = 4096;
+  while (fastInterval < ((32 * optInFastPeriod) | 0)) {
+    fastInterval <<= 1;
+  }
+  slowInterval = 4096;
+  while (slowInterval < ((32 * optInSlowPeriod) | 0)) {
+    slowInterval <<= 1;
+  }
+  signalInterval = 4096;
+  while (signalInterval < ((32 * optInSignalPeriod) | 0)) {
+    signalInterval <<= 1;
+  }
   oscStartIdx = startIdx - (optInSignalPeriod - 1);
   sumFast = 0.0;
   sumSlow = 0.0;
   sumSignal = 0.0;
   trailingFastIdx = oscStartIdx - (optInFastPeriod - 1);
   trailingSlowIdx = oscStartIdx - (optInSlowPeriod - 1);
-  /* Add-up both initial periods, except for the last value.
-   *
-   * One pass over the longer warm-up window replaces two overlapping passes.
-   * A bar inside the shorter window is added to that total as it is reached,
-   * so each total still accumulates exactly the same bars in exactly the same
-   * ascending order two separate loops would have given it -- which is what
-   * keeps each leg bit-identical to the TA_SMA that TA_AO would have called
-   * had it been started at oscStartIdx.
-   */
   i = startIdx - lookbackTotal;
-  while (i < oscStartIdx) {
+  while (i <= oscStartIdx) {
     medianPrice = (inHigh[i] + inLow[i]) / 2.0;
     if (i >= trailingFastIdx) {
       sumFast += medianPrice;
@@ -399,20 +518,58 @@ function acOpenImpl(
     }
     i = i + 1;
   }
-  /* Fill the signal ring with the oscillator values that precede the first
-   * output. This is the same body as the main loop below minus the store --
-   * the window is not full yet, so there is nothing to emit.
+  osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
+  oscBuffer[oscBuffer_Idx] = osc;
+  sumSignal += osc;
+  oscBuffer_Idx++;
+  if (oscBuffer_Idx > maxIdx_oscBuffer) {
+    oscBuffer_Idx = 0;
+  }
+  barsUntilFast = fastInterval;
+  barsUntilSlow = slowInterval;
+  /* The oscillator's re-sums count from oscStartIdx, so they run through the
+   * bars before the first output too.
    */
-  while (i < startIdx) {
+  while (i <= startIdx) {
+    barsUntilFast -= 1;
+    if (barsUntilFast <= 0) {
+      barsUntilFast = fastInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+      for (j = i - (optInFastPeriod - 1); j < i; j += 1) {
+        tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumFast = t0 + t1 + (t2 + t3);
+    }
+    barsUntilSlow -= 1;
+    if (barsUntilSlow <= 0) {
+      barsUntilSlow = slowInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+      for (k = i - (optInSlowPeriod - 1); k < i; k += 1) {
+        tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSlow = t0 + t1 + (t2 + t3);
+    }
     medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
+    sumFast += medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+    sumSlow += medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
     osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
-    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+    i = i + 1;
     trailingFastIdx = trailingFastIdx + 1;
     trailingSlowIdx = trailingSlowIdx + 1;
-    i = i + 1;
     oscBuffer[oscBuffer_Idx] = osc;
     sumSignal += osc;
     oscBuffer_Idx++;
@@ -420,53 +577,128 @@ function acOpenImpl(
       oscBuffer_Idx = 0;
     }
   }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
   outIdx = 0;
+  outReal[((outIdx * outStride) | 0)] = osc - sumSignal / optInSignalPeriod;
+  outIdx += 1;
+  barsUntilSignal = signalInterval;
+  /* A stream never runs in place: read each leaving value at its step, and
+   * re-sum each total from the values before i on its own bars.
+   */
   while (i <= endIdx) {
+    barsUntilFast -= 1;
+    if (barsUntilFast <= 0) {
+      barsUntilFast = fastInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+      for (j = i - (optInFastPeriod - 1); j < i; j += 1) {
+        tempReal = t0 + (inHigh[j] + inLow[j]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumFast = t0 + t1 + (t2 + t3);
+    }
+    barsUntilSlow -= 1;
+    if (barsUntilSlow <= 0) {
+      barsUntilSlow = slowInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+      for (k = i - (optInSlowPeriod - 1); k < i; k += 1) {
+        tempReal = t0 + (inHigh[k] + inLow[k]) / 2.0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSlow = t0 + t1 + (t2 + t3);
+    }
+    barsUntilSignal -= 1;
+    if (barsUntilSignal <= 0) {
+      barsUntilSignal = signalInterval;
+      t0 = oscBuffer[oscBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = oscBuffer_Idx + 1;
+      while (j + 3 < optInSignalPeriod) {
+        t1 += oscBuffer[j];
+        t2 += oscBuffer[j + 1];
+        t3 += oscBuffer[j + 2];
+        t0 += oscBuffer[j + 3];
+        j += 4;
+      }
+      if (j < optInSignalPeriod) {
+        t1 += oscBuffer[j];
+      }
+      if (j + 1 < optInSignalPeriod) {
+        t2 += oscBuffer[j + 1];
+      }
+      if (j + 2 < optInSignalPeriod) {
+        t3 += oscBuffer[j + 2];
+      }
+      for (j = (optInSignalPeriod - oscBuffer_Idx) & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      j = 0;
+      while (j + 3 < oscBuffer_Idx) {
+        t0 += oscBuffer[j];
+        t1 += oscBuffer[j + 1];
+        t2 += oscBuffer[j + 2];
+        t3 += oscBuffer[j + 3];
+        j += 4;
+      }
+      if (j < oscBuffer_Idx) {
+        t0 += oscBuffer[j];
+      }
+      if (j + 1 < oscBuffer_Idx) {
+        t1 += oscBuffer[j + 1];
+      }
+      if (j + 2 < oscBuffer_Idx) {
+        t2 += oscBuffer[j + 2];
+      }
+      for (j = oscBuffer_Idx & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSignal = t0 + t1 + (t2 + t3);
+    }
     medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
-    /* Snapshot the oscillator before either total drops its trailing bar,
-     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-     */
-    osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
-    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+    fast = sumFast + (medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0);
+    slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
+    sumFast = fast;
+    sumSlow = slow;
+    osc = fast / optInFastPeriod - slow / optInSlowPeriod;
+    i = i + 1;
     trailingFastIdx = trailingFastIdx + 1;
     trailingSlowIdx = trailingSlowIdx + 1;
-    i = i + 1;
-    /* Today's oscillator enters the signal window at its own slot, and the
-     * bar leaving that window is read only after the ring has advanced onto
-     * it -- writing first is what makes the slot the loop is about to
-     * overwrite the newest value rather than the oldest one.
-     */
+    trailingOsc = oscBuffer[oscBuffer_Idx];
     oscBuffer[oscBuffer_Idx] = osc;
-    sumSignal += osc;
-    tempReal = osc - sumSignal / optInSignalPeriod;
+    signalSum = sumSignal + (osc - trailingOsc);
+    sumSignal = signalSum;
+    tempReal = osc - signalSum / optInSignalPeriod;
+    outReal[((outIdx * outStride) | 0)] = tempReal;
+    outIdx += 1;
     oscBuffer_Idx++;
     if (oscBuffer_Idx > maxIdx_oscBuffer) {
       oscBuffer_Idx = 0;
     }
-    sumSignal -= oscBuffer[oscBuffer_Idx];
-    /* Every input read for this bar is done above, so the store is safe
-     * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-     * there is slack here -- the signal window puts both trailing indices
-     * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-     * parameter makes them collide -- but the order is kept anyway, so
-     * that admitting a signal period of 1 would not silently reintroduce
-     * the collision ao.c has to guard against.
-     */
-    outReal[((outIdx * outStride) | 0)] = tempReal;
-    outIdx = outIdx + 1;
   }
-  /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingFastIdx = i - trailingFastIdx;
-  if (cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen) {
+  if (cap_trailingFastIdx < 1 || cap_trailingFastIdx > historyLen || cap_trailingFastIdx < optInFastPeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingFastIdx = cap_trailingFastIdx > 0 ? cap_trailingFastIdx : 1;
@@ -475,7 +707,7 @@ function acOpenImpl(
     capRing_trailingFastIdx_derived[fillJ - (historyLen - cap_trailingFastIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
   }
   const cap_trailingSlowIdx = i - trailingSlowIdx;
-  if (cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen) {
+  if (cap_trailingSlowIdx < 1 || cap_trailingSlowIdx > historyLen || cap_trailingSlowIdx < optInSlowPeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingSlowIdx = cap_trailingSlowIdx > 0 ? cap_trailingSlowIdx : 1;
@@ -495,6 +727,12 @@ function acOpenImpl(
   sp.sumSignal = sumSignal;
   sp.oscBuffer_Idx = oscBuffer_Idx;
   sp.maxIdx_oscBuffer = maxIdx_oscBuffer;
+  sp.fastIntervalMask = (fastInterval - 1) | 0;
+  sp.barsUntilFastResidue = ((outIdx + barsUntilFast - 1) & (fastInterval - 1)) | 0;
+  sp.slowIntervalMask = (slowInterval - 1) | 0;
+  sp.barsUntilSlowResidue = ((outIdx + barsUntilSlow - 1) & (slowInterval - 1)) | 0;
+  sp.signalIntervalMask = (signalInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingFastIdx = 0;
   sp.ringCap_trailingFastIdx = cap_trailingFastIdx;
   sp.ring_trailingFastIdx_derived = capRing_trailingFastIdx_derived;
@@ -524,6 +762,7 @@ export function acOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    acRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -553,6 +792,7 @@ export function acOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    acRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

@@ -465,6 +465,12 @@ recipe's step of one `Advance` per bar counted without being fed. MININDEX,
 MAXINDEX and MINMAXINDEX ride the same leg: their index after the counted bars
 is still the batch index over the bars fed.
 
+The fork leg's requests stop short of the bar where a running total is next
+re-summed. Past it, the ride-along's Open leg calls `Advance` twice on the bar
+`ride_advance_at` names and must still match batch on every bar after:
+`test_ma.c` sends SMA and MA, `test_rebuild.c` AC and `test_mavp.c` MAVP.
+With `ride_peek`, both legs `Peek` each bar before its `Update` and require the same bits: `test_ma.c`, `test_mavp.c` and `test_rebuild.c` send it.
+
 rH9: `test_open_contract.c` requires `TA_FUNC_FLG_STREAM` on every function
 `TA_ForEachFunc` lists and as many entries in the stream table.
 

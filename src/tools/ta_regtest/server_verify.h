@@ -29,6 +29,8 @@ int server_verify_active(void);
  * defaults and passes without testing anything it claims to test. */
 int server_verify_ride_silent_pipes(void);
 int server_verify_ride_cases(void);
+/* Open/Update plus OpenAndFill bars the ride compared, summed over pipes. */
+long long server_verify_ride_bars(void);
 
 int server_verify_candle_syncs(void);
 
@@ -75,6 +77,23 @@ void server_verify_set_float(int on);
 /* 1 if a live pipe serves the single-precision tier. A float-mode call asserts
  * it compared something only under this, not under server_verify_active(). */
 int server_verify_float_active(void);
+
+/* While on, each server replays the whole request through its stream tiers
+ * instead of only its first bars. A request over the ride cap is not
+ * replayed at all. */
+void server_verify_set_ride_whole(int on);
+
+/* While nonzero, each server opens both its stream legs on this many bars
+ * (Open, then OpenAndFill) and feeds the rest by Update. */
+void server_verify_set_ride_open_at(int historyLen);
+/* While nonzero, the Open leg calls Advance twice before Update on this bar. */
+void server_verify_set_ride_advance_at(int bar);
+/* While on, both stream legs Peek each bar before its Update and require the
+ * two to agree bit for bit. */
+void server_verify_set_ride_peek(int on);
+/* The fewest passing replays, over the live pipes, that echoed back every ride
+ * setting above that is nonzero. Each setter clears the count. */
+int server_verify_ride_honored_min(void);
 
 ErrorNumber server_verify(
     const char       *funcName,

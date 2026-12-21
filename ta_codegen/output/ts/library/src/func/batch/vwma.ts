@@ -18,6 +18,9 @@
  *  092526 MF,CC  #446 exact zero sums on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -43,14 +46,24 @@ export function vwmaImpl(
 ): RetCode {
   let sumPV = 0;
   let sumV = 0;
-  let tempPV = 0;
-  let tempV = 0;
   let tempReal = 0;
+  let trailingPV = 0;
   let trailingVolume = 0;
   let i = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
   let zeroCount = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -136,46 +149,122 @@ export function vwmaImpl(
   /* Proceed with the calculation for the requested range.
    * Note that this algorithm allows the inReal and
    * outReal to be the same buffer.
+   *
+   * Up to the first dead window, sma.c's running-sum order is what makes
+   * this bit-identical to SMA(inReal*inVolume)/SMA(inVolume). The leaving
+   * values start at 0.0, so the first step is the exact add that ends
+   * sma.c's seed.
    */
+  trailingPV = 0.0;
+  trailingVolume = 0.0;
   outIdx = 0;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  runEndIdx = startIdx + resumInterval - 1;
   while (i <= endIdx) {
-    tempReal = inReal[i] * inVolume[i];
-    sumPV += tempReal;
-    sumV += inVolume[i];
-    zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
-    i = i + 1;
-    /* Read the trailing values before writing the output, since the caller
-     * may pass the same buffer for an input and the output.
-     */
-    trailingVolume = inVolume[trailingIdx];
-    tempReal = inReal[trailingIdx] * trailingVolume;
-    /* Each branch writes its own output: a branch that only zeroes the sums
-     * is if-converted into a mask on their dependency chain, hint or not.
-     */
-    if (zeroCount >= optInTimePeriod) {
-      /* Zero, then subtract the departing bar: a non-finite price times its
-       * zero volume is NaN, not zero.
-       */
-      tempPV = 0.0;
-      tempV = 0.0;
-      sumPV = 0.0 - tempReal;
-      sumV = 0.0 - trailingVolume;
-      outReal[outIdx] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
-    } else {
-      /* Snapshot both sums before removing the trailing bar, mirroring the
-       * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-       * dead window, that order is what makes this bit-identical to
-       * SMA(inReal*inVolume)/SMA(inVolume).
-       */
-      tempPV = sumPV;
-      tempV = sumV;
-      sumPV -= tempReal;
-      sumV -= trailingVolume;
-      outReal[outIdx] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
     }
-    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
-    trailingIdx = trailingIdx + 1;
-    outIdx = outIdx + 1;
+    while (i <= runEndIdx) {
+      tempReal = inReal[i] * inVolume[i];
+      sumPV += tempReal - trailingPV;
+      sumV += inVolume[i] - trailingVolume;
+      zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
+      i = i + 1;
+      /* Read the trailing values before writing the output, since the caller
+       * may pass the same buffer for an input and the output.
+       */
+      trailingVolume = inVolume[trailingIdx];
+      trailingPV = inReal[trailingIdx] * trailingVolume;
+      /* Each branch writes its own output: a branch that only zeroes the sums
+       * is if-converted into a mask on their dependency chain, hint or not.
+       */
+      if (zeroCount >= optInTimePeriod) {
+        /* Zero only the sums: the departing bar still leaves through
+         * trailingPV on the next step, and a non-finite price times its zero
+         * volume is NaN, not zero.
+         */
+        sumPV = 0.0;
+        sumV = 0.0;
+        outReal[outIdx] = sumPV / optInTimePeriod / (sumV / optInTimePeriod);
+      } else {
+        outReal[outIdx] = sumPV / optInTimePeriod / (sumV / optInTimePeriod);
+      }
+      zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
+      trailingIdx = trailingIdx + 1;
+      outIdx = outIdx + 1;
+    }
+    /* sma.c's re-sum of each sum's previous window, in its order. */
+    if (i <= endIdx) {
+      t0 = trailingPV;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - lookbackTotal;
+      while (j + 3 < i) {
+        tempReal = inReal[j] * inVolume[j];
+        t1 += tempReal;
+        tempReal = inReal[j + 1] * inVolume[j + 1];
+        t2 += tempReal;
+        tempReal = inReal[j + 2] * inVolume[j + 2];
+        t3 += tempReal;
+        tempReal = inReal[j + 3] * inVolume[j + 3];
+        t0 += tempReal;
+        j += 4;
+      }
+      if (j < i) {
+        tempReal = inReal[j] * inVolume[j];
+        t1 += tempReal;
+      }
+      if (j + 1 < i) {
+        tempReal = inReal[j + 1] * inVolume[j + 1];
+        t2 += tempReal;
+      }
+      if (j + 2 < i) {
+        tempReal = inReal[j + 2] * inVolume[j + 2];
+        t3 += tempReal;
+      }
+      for (j = optInTimePeriod & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumPV = t0 + t1 + (t2 + t3);
+      u0 = trailingVolume;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = 0.0;
+      j = i - lookbackTotal;
+      while (j + 3 < i) {
+        u1 += inVolume[j];
+        u2 += inVolume[j + 1];
+        u3 += inVolume[j + 2];
+        u0 += inVolume[j + 3];
+        j += 4;
+      }
+      if (j < i) {
+        u1 += inVolume[j];
+      }
+      if (j + 1 < i) {
+        u2 += inVolume[j + 1];
+      }
+      if (j + 2 < i) {
+        u3 += inVolume[j + 2];
+      }
+      for (j = optInTimePeriod & 3; j > 0; j -= 1) {
+        tempReal = u0;
+        u0 = u1;
+        u1 = u2;
+        u2 = u3;
+        u3 = tempReal;
+      }
+      sumV = u0 + u1 + (u2 + u3);
+      runEndIdx = i + resumInterval - 1;
+    }
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;

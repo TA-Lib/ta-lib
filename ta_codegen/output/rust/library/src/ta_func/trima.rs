@@ -264,12 +264,14 @@ impl Core {
             numeratorSub = 0.0;
             // for( i = middleIdx; i >= trailingIdx; i -= 1 )
             i = middleIdx;
-            loop {
-                tempReal = inReal[i];
-                numeratorSub += tempReal;
-                numerator += numeratorSub;
-                if i == trailingIdx { break; }
-                i -= 1;
+            if i >= trailingIdx {
+                loop {
+                    tempReal = inReal[i];
+                    numeratorSub += tempReal;
+                    numerator += numeratorSub;
+                    if i == trailingIdx { break; }
+                    i -= 1;
+                }
             }
             numeratorAdd = 0.0;
             middleIdx += 1;
@@ -335,12 +337,14 @@ impl Core {
             numeratorSub = 0.0;
             // for( i = middleIdx; i >= trailingIdx; i -= 1 )
             i = middleIdx;
-            loop {
-                tempReal = inReal[i];
-                numeratorSub += tempReal;
-                numerator += numeratorSub;
-                if i == trailingIdx { break; }
-                i -= 1;
+            if i >= trailingIdx {
+                loop {
+                    tempReal = inReal[i];
+                    numeratorSub += tempReal;
+                    numerator += numeratorSub;
+                    if i == trailingIdx { break; }
+                    i -= 1;
+                }
             }
             numeratorAdd = 0.0;
             middleIdx += 1;
@@ -841,12 +845,14 @@ impl Core {
             numeratorSub = 0.0;
             // for( i = middleIdx; i >= trailingIdx; i -= 1 )
             i = middleIdx;
-            loop {
-                tempReal = inReal[i];
-                numeratorSub += tempReal;
-                numerator += numeratorSub;
-                if i == trailingIdx { break; }
-                i -= 1;
+            if i >= trailingIdx {
+                loop {
+                    tempReal = inReal[i];
+                    numeratorSub += tempReal;
+                    numerator += numeratorSub;
+                    if i == trailingIdx { break; }
+                    i -= 1;
+                }
             }
             numeratorAdd = 0.0;
             middleIdx += 1;
@@ -1048,12 +1054,14 @@ impl Core {
             numeratorSub = 0.0;
             // for( i = middleIdx; i >= trailingIdx; i -= 1 )
             i = middleIdx;
-            loop {
-                tempReal = inReal[i];
-                numeratorSub += tempReal;
-                numerator += numeratorSub;
-                if i == trailingIdx { break; }
-                i -= 1;
+            if i >= trailingIdx {
+                loop {
+                    tempReal = inReal[i];
+                    numeratorSub += tempReal;
+                    numerator += numeratorSub;
+                    if i == trailingIdx { break; }
+                    i -= 1;
+                }
             }
             numeratorAdd = 0.0;
             middleIdx += 1;

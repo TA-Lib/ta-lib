@@ -12,6 +12,8 @@ import type { adr } from '../batch/adr.ts';
 
 /**** Streaming API *****/
 
+/* Using adr_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live ADR stream: one value per closed bar, bit-identical to {@link adr} over
  * the same series. Open it with {@link adrOpen} or {@link adrOpenAndFill}; there
@@ -28,6 +30,14 @@ export class AdrStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  periodReal: number = 0;
+  /** @internal */
+  lookbackTotal: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -35,6 +45,10 @@ export class AdrStream {
   ring_trailingIdx_derived: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -70,6 +84,10 @@ export class AdrStream {
       throw streamFailure('ADR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -83,8 +101,8 @@ export class AdrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ADR update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +adrUpdateEvent(this, high, low);
     }
     if (!Number.isFinite(high) || !Number.isFinite(low)) {
       throw nonFiniteBar('ADR update', !Number.isFinite(high) ? 'high' : 'low');
@@ -110,19 +128,13 @@ export class AdrStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
-    let tempReal = 0;
+    let sum = 0;
+    let range = 0;
     let cur_outReal = 0;
     let periodTotal = sp.periodTotal;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    if (sp.ringCap_trailingIdx === 0) {
-      pkSlot0 = 0;
-      pkVal0 = (inHigh - inLow);
-    }
-    periodTotal += (inHigh - inLow);
-    tempReal = periodTotal;
-    periodTotal -= (sp.ringPos_trailingIdx !== pkSlot0) ? sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx] : pkVal0;
-    cur_outReal = tempReal / sp.optInTimePeriod;
+    range = (inHigh - inLow);
+    sum = periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+    cur_outReal = (sp.optInTimePeriod === 1) ? range : sum / sp.periodReal;
     return cur_outReal;
   }
 
@@ -141,30 +153,81 @@ export class AdrStream {
     const c = new AdrStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
+    c.periodReal = this.periodReal;
+    c.lookbackTotal = this.lookbackTotal;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_derived = this.ring_trailingIdx_derived.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function adrStepImpl(sp: AdrStream, inHigh: number, inLow: number): void {
-  let tempReal = 0;
-  let ringPosL_trailingIdx = 0;
-  if (sp.ringCap_trailingIdx === 0) {
-    sp.ring_trailingIdx_derived[0] = (inHigh - inLow);
+function adrRunEvents(sp: AdrStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.periodTotal = adrRefresh(sp);
   }
-  sp.periodTotal += (inHigh - inLow);
-  tempReal = sp.periodTotal;
-  sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-  sp.cur_outReal = tempReal / sp.optInTimePeriod;
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function adrUpdateEvent(sp: AdrStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('ADR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('ADR update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  adrStepImpl(sp, high, low);
+  sp.outRangeCount++;
+  adrRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function adrRefresh(sp: AdrStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingIdx_derived[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function adrStepImpl(sp: AdrStream, inHigh: number, inLow: number): void {
+  let sum = 0;
+  let range = 0;
+  let ringPosL_trailingIdx = 0;
+  let ringCapL_trailingIdx = 0;
+  range = (inHigh - inLow);
+  sum = sp.periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+  sp.periodTotal = sum;
+  sp.cur_outReal = (sp.optInTimePeriod === 1) ? range : sum / sp.periodReal;
+  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (inHigh - inLow);
+  sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = range;
   ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
   sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
@@ -180,11 +243,21 @@ function adrOpenImpl(
   outStride: number,
 ): RetCode {
   let periodTotal = 0;
+  let sum = 0;
+  let range = 0;
   let tempReal = 0;
+  let periodReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -203,68 +276,64 @@ function adrOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-   * (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-   * running-sum order, the same read-before-write of the trailing term, and
-   * the same divide by the period. Keeping the arithmetic identical is what
-   * makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-   * -- bit-exact rather than merely close.
-   *
-   * In particular the last statement divides; it does NOT multiply by a
-   * precomputed 1/period, which would cost up to one ULP against TA_SMA and
-   * silently downgrade that memcmp into a tolerance argument.
-   *
-   * Averaging the ranges is not the same computation as differencing two
-   * averages: SMA(high) - SMA(low) is algebraically equal but subtracts two
-   * price-magnitude means to reach a range-magnitude answer, so it inherits
-   * the larger scale's rounding.
-   */
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
-  lookbackTotal = (optInTimePeriod - 1);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
+  lookbackTotal = optInTimePeriod - 1;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
+  periodReal = optInTimePeriod;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      periodTotal += (inHigh[i] - inLow[i]);
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     periodTotal += (inHigh[i] - inLow[i]);
     i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= (inHigh[trailingIdx] - inLow[trailingIdx]);
-    trailingIdx = trailingIdx + 1;
-    outReal[((outIdx * outStride) | 0)] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
   }
-  /* All done. Indicate the output limits and return. */
+  outIdx = 0;
+  range = (inHigh[startIdx] - inLow[startIdx]);
+  outReal[((outIdx * outStride) | 0)] = (optInTimePeriod === 1) ? range : periodTotal / periodReal;
+  outIdx += 1;
+  barsUntilResum = resumInterval;
+  /* A stream never runs in place: read the leaving value at its step, and
+   * re-sum from the bars before i.
+   */
+  while (i <= endIdx) {
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inHigh[trailingIdx] - inLow[trailingIdx]);
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        tempReal = t0 + (inHigh[j] - inLow[j]);
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+    }
+    range = (inHigh[i] - inLow[i]);
+    sum = periodTotal + (range - (inHigh[trailingIdx] - inLow[trailingIdx]));
+    periodTotal = sum;
+    i = i + 1;
+    trailingIdx = trailingIdx + 1;
+    outReal[((outIdx * outStride) | 0)] = (optInTimePeriod === 1) ? range : sum / periodReal;
+    outIdx += 1;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 0 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -274,6 +343,10 @@ function adrOpenImpl(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
+  sp.periodReal = periodReal;
+  sp.lookbackTotal = lookbackTotal;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_derived = capRing_trailingIdx_derived;
@@ -297,6 +370,7 @@ export function adrOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    adrRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -324,6 +398,7 @@ export function adrOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    adrRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

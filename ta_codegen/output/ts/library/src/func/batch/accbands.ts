@@ -25,6 +25,8 @@
  *                operands instead of the fixed TA_IS_ZERO band, which widened
  *                the bands of any instrument quoted small enough to fall
  *                under it.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -56,13 +58,30 @@ export function accbandsImpl(
   let periodTotalMiddle = 0;
   let periodTotalLower = 0;
   let tempUpper = 0;
-  let tempMiddle = 0;
   let tempLower = 0;
+  let trailingUpper = 0;
+  let trailingMiddle = 0;
+  let trailingLower = 0;
   let tempReal = 0;
+  let u0 = 0;
+  let u1 = 0;
+  let u2 = 0;
+  let u3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
+  let l0 = 0;
+  let l1 = 0;
+  let l2 = 0;
+  let l3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -100,10 +119,11 @@ export function accbandsImpl(
    *    upper  = SMA( high * (1 + 4*(high-low)/(high+low)) )
    *    lower  = SMA( low  * (1 - 4*(high-low)/(high+low)) )
    * When high+low is zero the upper/lower map degenerates to high/low.
-   * Fusing the three moving averages into one loop is bit-identical to the
-   * former "two scratch buffers + three sma() calls": each accumulator's
-   * add/record/subtract order is unchanged, and the High/Low map is a pure
-   * function recomputed from the raw trailing bar.
+   * Each accumulator keeps sma.c's running-sum order and its periodic
+   * re-sum, so a band is TA_SMA over its mapped series bit for bit. The
+   * High/Low map is a pure function recomputed from the raw bar. The leaving
+   * values start at 0.0, so the first step is the exact add that ends sma.c's
+   * seed.
    */
   periodTotalUpper = 0.0;
   periodTotalMiddle = 0.0;
@@ -139,41 +159,98 @@ export function accbandsImpl(
    * Note that this algorithm allows the input and output to be the
    * same buffer: every trailing bar is read before any output is written.
    */
+  trailingUpper = 0.0;
+  trailingMiddle = 0.0;
+  trailingLower = 0.0;
   outIdx = 0;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  runEndIdx = startIdx + resumInterval - 1;
   while (i <= endIdx) {
-    /* Add the incoming bar to each running sum. */
-    tempReal = inHigh[i] + inLow[i];
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
-      tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-      periodTotalUpper += inHigh[i] * (1 + tempReal);
-      periodTotalLower += inLow[i] * (1 - tempReal);
-    } else {
-      periodTotalUpper += inHigh[i];
-      periodTotalLower += inLow[i];
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
     }
-    periodTotalMiddle += inClose[i];
-    i = i + 1;
-    /* Record the current window sums. */
-    tempUpper = periodTotalUpper;
-    tempMiddle = periodTotalMiddle;
-    tempLower = periodTotalLower;
-    /* Remove the trailing bar from each running sum. */
-    tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
-      tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-      periodTotalUpper -= inHigh[trailingIdx] * (1 + tempReal);
-      periodTotalLower -= inLow[trailingIdx] * (1 - tempReal);
-    } else {
-      periodTotalUpper -= inHigh[trailingIdx];
-      periodTotalLower -= inLow[trailingIdx];
+    while (i <= runEndIdx) {
+      tempReal = inHigh[i] + inLow[i];
+      if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
+        tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+        tempUpper = inHigh[i] * (1 + tempReal);
+        tempLower = inLow[i] * (1 - tempReal);
+      } else {
+        tempUpper = inHigh[i];
+        tempLower = inLow[i];
+      }
+      periodTotalUpper += tempUpper - trailingUpper;
+      periodTotalMiddle += inClose[i] - trailingMiddle;
+      periodTotalLower += tempLower - trailingLower;
+      i = i + 1;
+      /* The bar that leaves the window on the next step. */
+      tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+      if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
+        tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+        trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+        trailingLower = inLow[trailingIdx] * (1 - tempReal);
+      } else {
+        trailingUpper = inHigh[trailingIdx];
+        trailingLower = inLow[trailingIdx];
+      }
+      trailingMiddle = inClose[trailingIdx];
+      trailingIdx = trailingIdx + 1;
+      outRealUpperBand[outIdx] = periodTotalUpper / optInTimePeriod;
+      outRealMiddleBand[outIdx] = periodTotalMiddle / optInTimePeriod;
+      outRealLowerBand[outIdx] = periodTotalLower / optInTimePeriod;
+      outIdx = outIdx + 1;
     }
-    periodTotalMiddle -= inClose[trailingIdx];
-    trailingIdx = trailingIdx + 1;
-    /* Write the three bands. */
-    outRealUpperBand[outIdx] = tempUpper / optInTimePeriod;
-    outRealMiddleBand[outIdx] = tempMiddle / optInTimePeriod;
-    outRealLowerBand[outIdx] = tempLower / optInTimePeriod;
-    outIdx = outIdx + 1;
+    /* sma.c's re-sum of the window each total covers, in the stream's
+     * order. The oldest bar comes from the trailing values: at an output
+     * aliasing an input its slot is overwritten.
+     */
+    if (i <= endIdx) {
+      u0 = 0.0;
+      u1 = 0.0;
+      u2 = 0.0;
+      u3 = trailingUpper;
+      m0 = 0.0;
+      m1 = 0.0;
+      m2 = 0.0;
+      m3 = trailingMiddle;
+      l0 = 0.0;
+      l1 = 0.0;
+      l2 = 0.0;
+      l3 = trailingLower;
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        tempReal = inHigh[j] + inLow[j];
+        if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[j]) + Math.abs(inLow[j])))) {
+          tempReal = 4 * (inHigh[j] - inLow[j]) / tempReal;
+          tempUpper = inHigh[j] * (1 + tempReal);
+          tempLower = inLow[j] * (1 - tempReal);
+        } else {
+          tempUpper = inHigh[j];
+          tempLower = inLow[j];
+        }
+        tempReal = u0 + tempUpper;
+        u0 = u1;
+        u1 = u2;
+        u2 = u3;
+        u3 = tempReal;
+        tempReal = m0 + inClose[j];
+        m0 = m1;
+        m1 = m2;
+        m2 = m3;
+        m3 = tempReal;
+        tempReal = l0 + tempLower;
+        l0 = l1;
+        l1 = l2;
+        l2 = l3;
+        l3 = tempReal;
+      }
+      periodTotalUpper = u0 + u1 + (u2 + u3);
+      periodTotalMiddle = m0 + m1 + (m2 + m3);
+      periodTotalLower = l0 + l1 + (l2 + l3);
+      runEndIdx = i + resumInterval - 1;
+    }
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

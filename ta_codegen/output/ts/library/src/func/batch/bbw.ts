@@ -13,6 +13,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #447).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { MAType, MATypes } from '../../enums.ts';
@@ -88,6 +90,7 @@ export function bbwImpl(
      */
     const _mid = new Float64Array(256);
     let maTotal = 0;
+    let maTrailing = 0;
     let shift = 0;
     let varTotal1 = 0;
     let varTotal2 = 0;
@@ -106,6 +109,12 @@ export function bbwImpl(
     let _windowStart = 0;
     let _lookbackTotal = 0;
     let _barsSinceReseed = 0;
+    let _resumInterval = 0;
+    let _resumNext = 0;
+    let t0 = 0;
+    let t1 = 0;
+    let t2 = 0;
+    let t3 = 0;
     _lookbackTotal = optInTimePeriod - 1;
     if (startIdx < _lookbackTotal) {
       startIdx = _lookbackTotal;
@@ -119,6 +128,7 @@ export function bbwImpl(
     _trailingIdx = startIdx - _lookbackTotal;
     shift = inReal[_trailingIdx];
     maTotal = 0.0;
+    maTrailing = 0.0;
     varTotal1 = 0.0;
     varTotal2 = 0.0;
     for (_j = _trailingIdx; _j < startIdx; _j += 1) {
@@ -132,15 +142,23 @@ export function bbwImpl(
     _outIdx = 0;
     _barsSinceReseed = ((32 * optInTimePeriod) | 0);
     _peakTotal2 = varTotal2;
+    _resumInterval = 4096;
+    while (_resumInterval < ((32 * optInTimePeriod) | 0)) {
+      _resumInterval <<= 1;
+    }
+    _resumNext = startIdx + _resumInterval;
     do {
       if (endIdx - _i > 255) {
         _tileEnd = _i + 255;
       } else {
         _tileEnd = endIdx;
       }
+      if (_tileEnd >= _resumNext) {
+        _tileEnd = _resumNext - 1;
+      }
       _tileBase = _outIdx;
       do {
-        maTotal += inReal[_i];
+        maTotal += inReal[_i] - maTrailing;
         _tempReal = inReal[_i] - shift;
         varTotal1 += _tempReal;
         _tempReal *= _tempReal;
@@ -149,7 +167,7 @@ export function bbwImpl(
         meanValue1 = varTotal1 * _invPeriod;
         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
         _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-        maTotal -= inReal[_trailingIdx];
+        maTrailing = inReal[_trailingIdx];
         _tempReal = inReal[_trailingIdx] - shift;
         varTotal1 -= _tempReal;
         _tempReal *= _tempReal;
@@ -233,6 +251,39 @@ export function bbwImpl(
             outReal[_tileBase + _k] = 0.0;
           }
         }
+      }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if (_i <= endIdx && _i === _resumNext) {
+        t0 = maTrailing;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        _j = _i - _lookbackTotal;
+        while (_j + 3 < _i) {
+          t1 += inReal[_j];
+          t2 += inReal[_j + 1];
+          t3 += inReal[_j + 2];
+          t0 += inReal[_j + 3];
+          _j += 4;
+        }
+        if (_j < _i) {
+          t1 += inReal[_j];
+        }
+        if (_j + 1 < _i) {
+          t2 += inReal[_j + 1];
+        }
+        if (_j + 2 < _i) {
+          t3 += inReal[_j + 2];
+        }
+        for (_j = optInTimePeriod & 3; _j > 0; _j -= 1) {
+          _tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = _tempReal;
+        }
+        maTotal = t0 + t1 + (t2 + t3);
+        _resumNext += _resumInterval;
       }
     } while (_i <= endIdx);
     outNBElement.value = _outIdx;

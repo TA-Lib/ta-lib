@@ -54,6 +54,8 @@ public partial class Core
     *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
     *                move out of the bar loop into the band pass; the peak follows
     *                var.c. Bit-identical.
+    *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+    *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
     */
    /// <summary>
    /// Number of leading input bars <c>Bbands</c> consumes before it can produce
@@ -238,6 +240,7 @@ public partial class Core
           * it. tempBuffer1/2 never alias inReal (checked above).
           */
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -247,6 +250,10 @@ public partial class Core
          double _invPeriod;
          double _tempReal;
          double _peakMeanValue2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -254,6 +261,8 @@ public partial class Core
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -267,6 +276,7 @@ public partial class Core
          _trailingIdx = startIdx - _lookbackTotal;
          shift = inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -278,46 +288,43 @@ public partial class Core
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval = _resumInterval << 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakMeanValue2 = varTotal2 * _invPeriod;
-         do {
-            maTotal += inReal[_i];
-            _tempReal = inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _meanValue2 = varTotal2 * _invPeriod;
-            _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = _meanValue2 - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal;
-            maTotal -= inReal[_trailingIdx];
-            _tempReal = inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
+            }
+            do {
+               maTotal += inReal[_i] - maTrailing;
+               _tempReal = inReal[_i] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+               _meanValue2 = varTotal2 * _invPeriod;
+               _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
                meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = inReal[_i];
+               variance = _meanValue2 - meanValue1 * meanValue1;
+               tempBuffer1[_outIdx] = maTotal;
+               maTrailing = inReal[_trailingIdx];
+               _tempReal = inReal[_trailingIdx] - shift;
+               varTotal1 -= _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 -= _tempReal;
+               _trailingIdx += 1;
+               _barsSinceReseed -= 1;
+               if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
+                  _barsSinceReseed = 32 * optInTimePeriod;
+                  _windowStart = _i - _lookbackTotal;
+                  _tempReal = 0.0;
+                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                     _tempReal += inReal[_j];
+                  }
+                  shift = _tempReal * _invPeriod;
                   varTotal1 = 0.0;
                   varTotal2 = 0.0;
                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
@@ -328,21 +335,67 @@ public partial class Core
                   }
                   meanValue1 = varTotal1 * _invPeriod;
                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                  if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+                     shift = inReal[_i];
+                     varTotal1 = 0.0;
+                     varTotal2 = 0.0;
+                     for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                        _tempReal = inReal[_j] - shift;
+                        varTotal1 += _tempReal;
+                        _tempReal *= _tempReal;
+                        varTotal2 += _tempReal;
+                     }
+                     meanValue1 = varTotal1 * _invPeriod;
+                     variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                  }
+                  _peakMeanValue2 = varTotal2 * _invPeriod;
+                  /* The floor from var.c, verbatim: it owns the sign, so the
+                   * band pass roots the variance with no sign test.
+                   */
+                  variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
+                  _tempReal = inReal[_windowStart] - shift;
+                  varTotal1 -= _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 -= _tempReal;
                }
-               _peakMeanValue2 = varTotal2 * _invPeriod;
-               /* The floor from var.c, verbatim: it owns the sign, so the
-                * band pass roots the variance with no sign test.
-                */
-               variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
-               _tempReal = inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+               tempBuffer2[_outIdx] = variance;
+               _outIdx += 1;
+               _i += 1;
+            } while( _i <= _runEndIdx );
+            /* sma.c's re-sum of the previous window, in its order. */
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += inReal[_j];
+                  t2 += inReal[_j + 1];
+                  t3 += inReal[_j + 2];
+                  t0 += inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
             }
-            tempBuffer2[_outIdx] = variance;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+         }
          outNBElement = _outIdx;
          outBegIdx = startIdx;
          /* tempBuffer1 and tempBuffer2 may be any two of the outputs: each element
@@ -563,6 +616,7 @@ public partial class Core
          tempBuffer1 = outRealMiddleBand;
          tempBuffer2 = outRealUpperBand;
          double maTotal;
+         double maTrailing;
          double shift;
          double varTotal1;
          double varTotal2;
@@ -572,6 +626,10 @@ public partial class Core
          double _invPeriod;
          double _tempReal;
          double _peakMeanValue2;
+         double t0;
+         double t1;
+         double t2;
+         double t3;
          int _i;
          int _j;
          int _outIdx;
@@ -579,6 +637,8 @@ public partial class Core
          int _windowStart;
          int _lookbackTotal;
          int _barsSinceReseed;
+         int _runEndIdx;
+         int _resumInterval;
          _lookbackTotal = optInTimePeriod - 1;
          if( startIdx < _lookbackTotal ) {
             startIdx = _lookbackTotal;
@@ -592,6 +652,7 @@ public partial class Core
          _trailingIdx = startIdx - _lookbackTotal;
          shift = (double)inReal[_trailingIdx];
          maTotal = 0.0;
+         maTrailing = 0.0;
          varTotal1 = 0.0;
          varTotal2 = 0.0;
          for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
@@ -603,46 +664,43 @@ public partial class Core
          }
          _i = startIdx;
          _outIdx = 0;
+         _resumInterval = 4096;
+         while( _resumInterval < 32 * optInTimePeriod ) {
+            _resumInterval = _resumInterval << 1;
+         }
+         _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakMeanValue2 = varTotal2 * _invPeriod;
-         do {
-            maTotal += (double)inReal[_i];
-            _tempReal = (double)inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _meanValue2 = varTotal2 * _invPeriod;
-            _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = _meanValue2 - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal;
-            maTotal -= (double)inReal[_trailingIdx];
-            _tempReal = (double)inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal += (double)inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                  _tempReal = (double)inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
+         while( _i <= endIdx ) {
+            if( _runEndIdx > endIdx ) {
+               _runEndIdx = endIdx;
+            }
+            do {
+               maTotal += (double)inReal[_i] - maTrailing;
+               _tempReal = (double)inReal[_i] - shift;
+               varTotal1 += _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 += _tempReal;
+               _meanValue2 = varTotal2 * _invPeriod;
+               _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
                meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                  shift = (double)inReal[_i];
+               variance = _meanValue2 - meanValue1 * meanValue1;
+               tempBuffer1[_outIdx] = maTotal;
+               maTrailing = (double)inReal[_trailingIdx];
+               _tempReal = (double)inReal[_trailingIdx] - shift;
+               varTotal1 -= _tempReal;
+               _tempReal *= _tempReal;
+               varTotal2 -= _tempReal;
+               _trailingIdx += 1;
+               _barsSinceReseed -= 1;
+               if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
+                  _barsSinceReseed = 32 * optInTimePeriod;
+                  _windowStart = _i - _lookbackTotal;
+                  _tempReal = 0.0;
+                  for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                     _tempReal += (double)inReal[_j];
+                  }
+                  shift = _tempReal * _invPeriod;
                   varTotal1 = 0.0;
                   varTotal2 = 0.0;
                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
@@ -653,18 +711,63 @@ public partial class Core
                   }
                   meanValue1 = varTotal1 * _invPeriod;
                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                  if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
+                     shift = (double)inReal[_i];
+                     varTotal1 = 0.0;
+                     varTotal2 = 0.0;
+                     for( _j = _windowStart; _j <= _i; _j += 1 ) {
+                        _tempReal = (double)inReal[_j] - shift;
+                        varTotal1 += _tempReal;
+                        _tempReal *= _tempReal;
+                        varTotal2 += _tempReal;
+                     }
+                     meanValue1 = varTotal1 * _invPeriod;
+                     variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
+                  }
+                  _peakMeanValue2 = varTotal2 * _invPeriod;
+                  variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
+                  _tempReal = (double)inReal[_windowStart] - shift;
+                  varTotal1 -= _tempReal;
+                  _tempReal *= _tempReal;
+                  varTotal2 -= _tempReal;
                }
-               _peakMeanValue2 = varTotal2 * _invPeriod;
-               variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
-               _tempReal = (double)inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
+               tempBuffer2[_outIdx] = variance;
+               _outIdx += 1;
+               _i += 1;
+            } while( _i <= _runEndIdx );
+            if( _i <= endIdx ) {
+               t0 = maTrailing;
+               t1 = 0.0;
+               t2 = 0.0;
+               t3 = 0.0;
+               _j = _i - _lookbackTotal;
+               while( _j + 3 < _i ) {
+                  t1 += (double)inReal[_j];
+                  t2 += (double)inReal[_j + 1];
+                  t3 += (double)inReal[_j + 2];
+                  t0 += (double)inReal[_j + 3];
+                  _j += 4;
+               }
+               if( _j < _i ) {
+                  t1 += (double)inReal[_j];
+               }
+               if( _j + 1 < _i ) {
+                  t2 += (double)inReal[_j + 1];
+               }
+               if( _j + 2 < _i ) {
+                  t3 += (double)inReal[_j + 2];
+               }
+               for( _j = optInTimePeriod & 3; _j > 0; _j -= 1 ) {
+                  _tempReal = t0;
+                  t0 = t1;
+                  t1 = t2;
+                  t2 = t3;
+                  t3 = _tempReal;
+               }
+               maTotal = t0 + t1 + (t2 + t3);
+               _runEndIdx = _i + _resumInterval - 1;
             }
-            tempBuffer2[_outIdx] = variance;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= endIdx );
+         }
          outNBElement = _outIdx;
          outBegIdx = startIdx;
          if( optInNbDevUp == optInNbDevDn ) {

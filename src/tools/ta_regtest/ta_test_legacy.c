@@ -125,6 +125,10 @@ static const TA_LegacyTol LEGACY_TOL[] =
    { "WMA",                 4e-13 },  /* #692  measured 1.14e-13             */
    { "APO",                 9e-13 },  /* #692  measured 2.98e-13             */
    { "PPO",                 8e-13 },  /* #692  measured 2.73e-13             */
+   { "SMA",                 4e-13 },  /* #690  measured 1.14e-13             */
+   { "MA",                  2e-13 },  /* #690  measured 4.26e-14             */
+   { "MAVP",                3e-13 },  /* #690  measured 8.53e-14             */
+   { "ACCBANDS",            6e-13 },  /* #690  measured 1.71e-13             */
    { "LINEARREG_SLOPE",     2e-12 },  /* #103  measured 3.49e-13             */
    { "STOCH",               3e-13 },  /* #390  measured 8.53e-14             */
    { "STOCHF",              2e-13 },  /* #390  measured 4.26e-14             */
@@ -159,7 +163,7 @@ static const TA_LegacyTol LEGACY_TOL[] =
    { "SAREXT",              9e-14 },  /* measured 2.84e-14                   */
    { "SAR",                 5e-14 },  /* measured 1.42e-14                   */
    { "MACD",                7e-14 },  /* #505  measured 2.22e-14             */
-   { "MACDEXT",             1e-14 },  /* #505  measured 3.11e-15             */
+   { "MACDEXT",             3e-13 },  /* #690  measured 6.79e-14             */
    { "MACDFIX",             6e-14 },  /* #505  measured 1.73e-14             */
 
    /* --- (a) plus the 8-ULP libm floor (atan-derived output) -------------- */

@@ -23,6 +23,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#367).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
 // Import types from parent module
@@ -113,17 +117,26 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
+        let mut trailingValue: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-        // (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-        // running-sum order, the same read-before-write of the trailing term, and
-        // the same divide by the period. Keeping the arithmetic identical is what
-        // makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-        // -- bit-exact rather than merely close.
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        // This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+        // replaced by (inHigh[x] - inLow[x]): the same running-sum order, the same
+        // read-before-write of the trailing term, the same copy at period 1, and
+        // the same divide by the period. The leaving value starts at 0.0, so the
+        // first step is the exact add that ends sma.c's seed. Keeping the
+        // arithmetic identical is what makes the composed reference in test_adr.c
+        // -- TA_SUB followed by TA_SMA -- bit-exact rather than merely close.
         //
         // In particular the last statement divides; it does NOT multiply by a
         // precomputed 1/period, which would cost up to one ULP against TA_SMA and
@@ -149,34 +162,95 @@ impl Core {
         }
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
-        // Do the MA calculation using tight loops.
-        // Add-up the initial period, except for the last value.
-        periodTotal = 0.0;
-        trailingIdx = startIdx - lookbackTotal;
-        i = trailingIdx;
-        if optInTimePeriod > 1 {
+        // The running total below is not a bit copy of the range at period 1.
+        if optInTimePeriod == 1 {
+            i = startIdx;
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                let _w0 = &inHigh[i..][.._wn];
+                let _w1 = &inLow[i..][.._wn];
+                let _w2 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    _w2[_wk] = (_w0[_wk] - _w1[_wk]) as f64;
+                    outIdx += 1;
+                }
+            }
+        } else {
+            // Add-up the initial period, except for the last value.
+            periodTotal = 0.0;
+            trailingIdx = startIdx - lookbackTotal;
+            i = trailingIdx;
             while i < startIdx {
                 periodTotal += (inHigh[i] - inLow[i]) as f64;
                 i = i + 1;
             }
-        }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows outReal to be the same
-        // buffer as either input.
-        outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            let _w0 = &inHigh[i..][.._wn];
-            let _w1 = &inHigh[trailingIdx..][.._wn];
-            let _w2 = &inLow[i..][.._wn];
-            let _w3 = &inLow[trailingIdx..][.._wn];
-            let _w4 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                periodTotal += (_w0[_wk] - _w2[_wk]) as f64;
-                tempReal = periodTotal;
-                periodTotal -= (_w1[_wk] - _w3[_wk]) as f64;
-                _w4[_wk] = tempReal / (optInTimePeriod as f64);
-                outIdx = outIdx + 1;
+            // Proceed with the calculation for the requested range.
+            // Note that this algorithm allows outReal to be the same
+            // buffer as either input.
+            trailingValue = 0.0;
+            outIdx = 0;
+            resumInterval = 4096;
+            while resumInterval < 32 * (optInTimePeriod as usize) {
+                resumInterval <<= 1;
+            }
+            runEndIdx = startIdx + resumInterval - 1;
+            while i <= endIdx {
+                if runEndIdx > endIdx {
+                    runEndIdx = endIdx;
+                }
+                if i <= runEndIdx {
+                    let _wn: usize = runEndIdx - i + 1;
+                    let _w0 = &inHigh[i..][.._wn];
+                    let _w1 = &inHigh[trailingIdx..][.._wn];
+                    let _w2 = &inLow[i..][.._wn];
+                    let _w3 = &inLow[trailingIdx..][.._wn];
+                    let _w4 = &mut outReal[outIdx..][.._wn];
+                    for _wk in 0.._wn {
+                        periodTotal += ((_w0[_wk] - _w2[_wk]) as f64) - trailingValue;
+                        i = i + 1;
+                        trailingValue = (_w1[_wk] - _w3[_wk]) as f64;
+                        trailingIdx = trailingIdx + 1;
+                        _w4[_wk] = periodTotal / (optInTimePeriod as f64);
+                        outIdx = outIdx + 1;
+                    }
+                }
+                // sma.c's re-sum of the previous window, in its order.
+                if i <= endIdx {
+                    t0 = trailingValue;
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = i - lookbackTotal;
+                    while j + 3 < i {
+                        t1 += (inHigh[j] - inLow[j]) as f64;
+                        t2 += (inHigh[j + 1] - inLow[j + 1]) as f64;
+                        t3 += (inHigh[j + 2] - inLow[j + 2]) as f64;
+                        t0 += (inHigh[j + 3] - inLow[j + 3]) as f64;
+                        j += 4;
+                    }
+                    if j < i {
+                        t1 += (inHigh[j] - inLow[j]) as f64;
+                    }
+                    if j + 1 < i {
+                        t2 += (inHigh[j + 1] - inLow[j + 1]) as f64;
+                    }
+                    if j + 2 < i {
+                        t3 += (inHigh[j + 2] - inLow[j + 2]) as f64;
+                    }
+                    // for( j = (optInTimePeriod as usize) & 3; j > 0; j -= 1 )
+                    j = (optInTimePeriod as usize) & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    periodTotal = t0 + t1 + (t2 + t3);
+                    runEndIdx = i + resumInterval - 1;
+                }
             }
         }
         // All done. Indicate the output limits and return.
@@ -318,6 +392,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using adr_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live ADR stream: one value per closed bar, bit-identical to [`Core::adr`]
 /// over the same series. Open with [`Core::adr_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -330,15 +406,22 @@ pub struct AdrStream {
     state: AdrStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct AdrStreamState {
+    periodReal: f64,
+    lookbackTotal: usize,
     periodTotal: f64,
-    ringPos_trailingIdx: usize,
+    resumIntervalMask: usize,
     cur_outReal: f64,
+    advancedCount: usize,
+    ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_derived: Vec<f64>,
     optInTimePeriod: i32,
@@ -349,6 +432,10 @@ struct AdrStreamState {
 struct AdrStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
+    periodReal: f64,
+    lookbackTotal: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_derived: Vec<f64>,
@@ -356,23 +443,52 @@ struct AdrStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn adr_refresh(sp: &AdrStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+        j = sp.lookbackTotal;
+        if j >= 1 {
+            loop {
+                tempReal = t0 + sp.ring_trailingIdx_derived[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                t0 = t1;
+                t1 = t2;
+                t2 = t3;
+                t3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn adr_step_impl(sp: &mut AdrStreamState, inHigh: f64, inLow: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut tempReal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
+        let mut range: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
-        if sp.ringCap_trailingIdx == 0 {
-            sp.ring_trailingIdx_derived[0] = (inHigh - inLow) as f64;
-        }
-        sp.periodTotal += (inHigh - inLow) as f64;
-        tempReal = sp.periodTotal;
-        sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-        *outReal = tempReal / (sp.optInTimePeriod as f64);
+        let mut ringCapL_trailingIdx: usize = 0_usize;
+        range = (inHigh - inLow) as f64;
+        sum = sp.periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+        sp.periodTotal = sum;
+        *outReal = if sp.optInTimePeriod == 1 { range } else { sum / sp.periodReal };
         sp.cur_outReal = *outReal;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-        sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (inHigh - inLow) as f64;
+        sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = range;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-        if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+        if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
@@ -404,71 +520,87 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
+        let mut range: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut periodReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-        // (inHigh[x] - inLow[x]), and deliberately nothing else -- the same
-        // running-sum order, the same read-before-write of the trailing term, and
-        // the same divide by the period. Keeping the arithmetic identical is what
-        // makes the composed reference in test_adr.c -- TA_SUB followed by TA_SMA
-        // -- bit-exact rather than merely close.
-        //
-        // In particular the last statement divides; it does NOT multiply by a
-        // precomputed 1/period, which would cost up to one ULP against TA_SMA and
-        // silently downgrade that memcmp into a tolerance argument.
-        //
-        // Averaging the ranges is not the same computation as differencing two
-        // averages: SMA(high) - SMA(low) is algebraically equal but subtracts two
-        // price-magnitude means to reach a range-magnitude answer, so it inherits
-        // the larger scale's rounding.
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         lookbackTotal = (optInTimePeriod - 1) as usize;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Do the MA calculation using tight loops.
-        // Add-up the initial period, except for the last value.
+        periodReal = optInTimePeriod as f64;
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
         periodTotal = 0.0;
         trailingIdx = startIdx - lookbackTotal;
         i = trailingIdx;
-        if optInTimePeriod > 1 {
-            while i < startIdx {
-                periodTotal += (inHigh[i] - inLow[i]) as f64;
-                i = i + 1;
-            }
-        }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows outReal to be the same
-        // buffer as either input.
-        outIdx = 0;
-        while i <= endIdx {
+        while i <= startIdx {
             periodTotal += (inHigh[i] - inLow[i]) as f64;
             i = i + 1;
-            tempReal = periodTotal;
-            periodTotal -= (inHigh[trailingIdx] - inLow[trailingIdx]) as f64;
-            trailingIdx = trailingIdx + 1;
-            outReal[outIdx * outStride] = tempReal / (optInTimePeriod as f64);
-            outIdx = outIdx + 1;
         }
-        // All done. Indicate the output limits and return.
+        outIdx = 0;
+        range = (inHigh[startIdx] - inLow[startIdx]) as f64;
+        outReal[outIdx * outStride] = if optInTimePeriod == 1 { range } else { periodTotal / periodReal };
+        outIdx += 1;
+        barsUntilResum = resumInterval;
+        // A stream never runs in place: read the leaving value at its step, and
+        // re-sum from the bars before i.
+        while i <= endIdx {
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = (inHigh[trailingIdx] - inLow[trailingIdx]) as f64;
+                // for( j = i - lookbackTotal; j < i; j += 1 )
+                j = i - lookbackTotal;
+                while j < i {
+                    tempReal = t0 + ((inHigh[j] - inLow[j]) as f64);
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j += 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+            }
+            range = (inHigh[i] - inLow[i]) as f64;
+            sum = periodTotal + (range - ((inHigh[trailingIdx] - inLow[trailingIdx]) as f64));
+            periodTotal = sum;
+            i = i + 1;
+            trailingIdx = trailingIdx + 1;
+            outReal[outIdx * outStride] = if optInTimePeriod == 1 { range } else { sum / periodReal };
+            outIdx += 1;
+        }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
         let cap_trailingIdx: i64 = (i as i64) - (trailingIdx as i64);
-        if cap_trailingIdx < 0 || cap_trailingIdx > historyLen as i64 {
+        if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        if cap_trailingIdx < lookbackTotal as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -483,12 +615,16 @@ impl Core {
         let state = AdrStreamState {
             optInTimePeriod,
             periodTotal,
+            periodReal,
+            lookbackTotal,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_derived,
         };
-        Ok(AdrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AdrStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::adr_open`] (composition seam).
@@ -623,8 +759,12 @@ impl AdrStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ADR_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inHigh, inLow);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
@@ -655,11 +795,12 @@ impl AdrStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut tempReal: f64 = 0.0_f64;
-            let mut periodTotal = sp.periodTotal;
-            periodTotal += (inHigh - inLow) as f64;
-            tempReal = periodTotal;
-            *outReal = tempReal / (sp.optInTimePeriod as f64);
+            let mut sum: f64 = 0.0_f64;
+            let mut range: f64 = 0.0_f64;
+            let periodTotal = sp.periodTotal;
+            range = (inHigh - inLow) as f64;
+            sum = periodTotal + (range - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+            *outReal = if sp.optInTimePeriod == 1 { range } else { sum / sp.periodReal };
         }
         Ok(outReal)
     }
@@ -713,7 +854,46 @@ impl AdrStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: AdrStreamState, out: OutRange) -> AdrStream {
+        let mut s = AdrStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.periodTotal = Core::adr_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inHigh: f64, inLow: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inHigh.is_finite() || !inLow.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::adr_step_impl(&mut self.state, inHigh, inLow);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 

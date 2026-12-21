@@ -14,7 +14,7 @@ import { HmaStream, hmaOpenAndFillInternal, hmaOpenAndFillPositional, hmaOpenInt
 import { KamaStream, kamaOpenAndFillInternal, kamaOpenAndFillPositional, kamaOpenInternal, kamaPeekTape, kamaStepTape, kamaTapeDetach } from '../stream/kama.ts';
 import { MamaOut, MamaStream, mamaOpenAndFillInternal, mamaOpenAndFillPositional, mamaOpenInternal, mamaPeekTape, mamaStepTape, mamaTapeDetach } from '../stream/mama.ts';
 import { RmaStream, rmaOpenAndFillInternal, rmaOpenAndFillPositional, rmaOpenInternal, rmaPeekTape, rmaStepTape, rmaTapeDetach } from '../stream/rma.ts';
-import { SmaStream, smaOpenAndFillInternal, smaOpenAndFillPositional, smaOpenInternal, smaPeekTape, smaStepTape, smaTapeDetach } from '../stream/sma.ts';
+import { SmaStream, smaOpenAndFillInternal, smaOpenAndFillPositional, smaOpenInternal, smaPeekTape, smaStepTape, smaTapeDetach, smaTapeEvent } from '../stream/sma.ts';
 import { SsfStream, ssfOpenAndFillInternal, ssfOpenAndFillPositional, ssfOpenInternal, ssfPeekTape, ssfStepTape, ssfTapeDetach } from '../stream/ssf.ts';
 import { T3Stream, t3OpenAndFillInternal, t3OpenAndFillPositional, t3OpenInternal, t3PeekTape, t3StepTape, t3TapeDetach } from '../stream/t3.ts';
 import { TemaStream, temaOpenAndFillInternal, temaOpenAndFillPositional, temaOpenInternal, temaPeekTape, temaStepTape, temaTapeDetach } from '../stream/tema.ts';
@@ -1134,6 +1134,16 @@ export function maPeekTape(sp: MaStream, tape: Float64Array, tapeBase: number, t
     }
     default:
       throw failure('MA peek', RetCode.INTERNAL_ERROR);
+  }
+}
+
+/** @internal */
+export function maTapeEvent(sp: MaStream, tape: Float64Array, tapeBase: number, tapeMask: number): number {
+  switch (sp.arm) {
+    case 0:
+      return smaTapeEvent(sp.sub as SmaStream, tape, tapeBase, tapeMask);
+    default:
+      return 2147483647;
   }
 }
 

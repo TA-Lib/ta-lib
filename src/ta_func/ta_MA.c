@@ -1230,6 +1230,19 @@ void TA_MA_PeekTape( const struct TA_MA_Stream *stream, const double tape[], int
 }
 
 /* Private function, not in public API. */
+TA_COLD int TA_MA_TapeEvent( struct TA_MA_Stream *stream, const double tape[], int tapeBase, int tapeMask )
+{
+   if( stream->optInTimePeriod == 1 || stream->optInMAType == TA_MAType_DISABLED ) return INT_MAX;
+   switch( stream->optInMAType )
+   {
+   case TA_MAType_SMA:
+      return TA_SMA_TapeEvent( (struct TA_SMA_Stream *)stream->sub, tape, tapeBase, tapeMask );
+   default:
+      return INT_MAX;
+   }
+}
+
+/* Private function, not in public API. */
 int TA_MA_TapeDetach( struct TA_MA_Stream *stream )
 {
    if( stream->optInTimePeriod == 1 || stream->optInMAType == TA_MAType_DISABLED ) return 0;

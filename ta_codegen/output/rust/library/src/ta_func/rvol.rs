@@ -26,6 +26,10 @@
  *  092526 MF,CC  #446 exact zero total on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC  Stream divides by the period converted once (#690).
  */
 
 // Import types from parent module
@@ -115,6 +119,14 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
         let mut nullRun: usize = 0_usize;
         let mut liveIn: usize = 0_usize;
         // One bar more than a moving average of the same period: today is excluded
@@ -129,45 +141,123 @@ impl Core {
             return RetCode::Success;
         }
         let inVolume = &inVolume[..=endIdx];
-        periodTotal = 0.0;
         trailingIdx = startIdx - lookbackTotal;
-        // Consecutive zero-volume bars, ending at the last one added. Once they
-        // fill a window the total is exactly zero, where add-then-subtract would
-        // leave the rounding residue of the volumes that departed, of either sign.
-        // The run advances through a mask: as a select or a product gcc compiles
-        // it to a branch that mispredicts on scattered zero volumes. The test is
-        // fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-        // one flag instead of two.
-        nullRun = 0;
-        i = trailingIdx;
-        while i < startIdx {
-            periodTotal += inVolume[i] as f64;
-            liveIn = if inVolume[i].abs() <= 0.0 { 0 } else { 1 };
-            nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
-            i = i + 1;
-        }
-        outIdx = 0;
-        while i <= endIdx {
-            // Drop the trailing bar BEFORE adding today's. Up to the first dead
-            // window, that order makes each baseline bit-identical to the moving
-            // average of the same period at the previous bar; the reverse order
-            // differs only in the last ulp, so no tolerance can tell the two apart.
-            baseline = periodTotal / (optInTimePeriod as f64);
+        // sma.c's copy at period 1.
+        if optInTimePeriod == 1 {
+            i = startIdx;
+            outIdx = 0;
+            if i <= endIdx {
+                let _wn: usize = endIdx - i + 1;
+                let _w0 = &inVolume[i..][.._wn];
+                let _w1 = &inVolume[trailingIdx..][.._wn];
+                let _w2 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    trailingVolume = _w1[_wk] as f64;
+                    baseline = trailingVolume;
+                    todayVolume = _w0[_wk] as f64;
+                    _w2[_wk] = todayVolume / baseline;
+                    outIdx = outIdx + 1;
+                }
+            }
+        } else {
+            periodTotal = 0.0;
+            // Consecutive zero-volume bars, ending at the last one added. Once they
+            // fill a window the total is exactly zero, where add-then-subtract would
+            // leave the rounding residue of the volumes that departed, of either sign.
+            // The run advances through a mask: as a select or a product gcc compiles
+            // it to a branch that mispredicts on scattered zero volumes. The test is
+            // fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
+            // one flag instead of two.
+            nullRun = 0;
+            i = trailingIdx;
+            while i < startIdx {
+                periodTotal += inVolume[i] as f64;
+                liveIn = if inVolume[i].abs() <= 0.0 { 0 } else { 1 };
+                nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
+                i = i + 1;
+            }
+            // Up to the first dead window, sma.c's running sum and re-sum make each
+            // baseline bit-identical to the moving average of the same period at the
+            // previous bar; another order differs only in the last ulp, so no
+            // tolerance can tell the two apart. Each bar steps the total by the bar
+            // before it, so the re-sum lands where sma.c's does, one bar back.
+            resumInterval = 4096;
+            while resumInterval < 32 * (optInTimePeriod as usize) {
+                resumInterval <<= 1;
+            }
             trailingVolume = inVolume[trailingIdx] as f64;
             trailingIdx = trailingIdx + 1;
             todayVolume = inVolume[i] as f64;
             i = i + 1;
-            // After both reads (input and output may be one buffer) and before the
-            // total moves, or the divide keeps the old total live across the reset.
-            outReal[outIdx] = todayVolume / baseline;
+            outIdx = 0;
+            outReal[outIdx] = todayVolume / (periodTotal / (optInTimePeriod as f64));
             outIdx = outIdx + 1;
-            periodTotal -= trailingVolume;
-            periodTotal += todayVolume;
-            liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
-            nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
-            if nullRun >= (optInTimePeriod as usize) {
-                unlikely_arm();
-                periodTotal = 0.0;
+            runEndIdx = startIdx + resumInterval - 1;
+            while i <= endIdx {
+                if runEndIdx > endIdx {
+                    runEndIdx = endIdx;
+                }
+                if i <= runEndIdx {
+                    let _wn: usize = runEndIdx - i + 1;
+                    let _w0 = &inVolume[i..][.._wn];
+                    let _w1 = &inVolume[trailingIdx..][.._wn];
+                    let _w2 = &mut outReal[outIdx..][.._wn];
+                    for _wk in 0.._wn {
+                        periodTotal += todayVolume - trailingVolume;
+                        liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
+                        nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
+                        if nullRun >= (optInTimePeriod as usize) {
+                            unlikely_arm();
+                            periodTotal = 0.0;
+                        }
+                        // Both reads precede the store: input and output may be one buffer.
+                        trailingVolume = _w1[_wk] as f64;
+                        trailingIdx = trailingIdx + 1;
+                        baseline = periodTotal / (optInTimePeriod as f64);
+                        todayVolume = _w0[_wk] as f64;
+                        i = i + 1;
+                        _w2[_wk] = todayVolume / baseline;
+                        outIdx = outIdx + 1;
+                    }
+                }
+                if i <= endIdx {
+                    t0 = trailingVolume;
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = i - 1 - ((optInTimePeriod - 1) as usize);
+                    if j + 3 < i - 1 {
+                        let _rn = (i - 1 - j) / 4 * 4;
+                        for _rq in inVolume[j..j + _rn].chunks_exact(4) {
+                            t1 += _rq[0] as f64;
+                            t2 += _rq[1] as f64;
+                            t3 += _rq[2] as f64;
+                            t0 += _rq[3] as f64;
+                        }
+                        j += _rn;
+                    }
+                    if j < i - 1 {
+                        t1 += inVolume[j] as f64;
+                    }
+                    if j + 1 < i - 1 {
+                        t2 += inVolume[j + 1] as f64;
+                    }
+                    if j + 2 < i - 1 {
+                        t3 += inVolume[j + 2] as f64;
+                    }
+                    // for( j = (optInTimePeriod as usize) & 3; j > 0; j -= 1 )
+                    j = (optInTimePeriod as usize) & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    periodTotal = t0 + t1 + (t2 + t3);
+                    runEndIdx = i + resumInterval - 1;
+                }
             }
         }
         *outNBElement = outIdx;
@@ -289,6 +379,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live RVOL stream: one value per closed bar, bit-identical to [`Core::rvol`]
 /// over the same series. Open with [`Core::rvol_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -301,16 +393,24 @@ pub struct RvolStream {
     state: RvolStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct RvolStreamState {
-    periodTotal: f64,
+    lag1_inVolume: f64,
     nullRun: usize,
-    cur_outReal: f64,
+    periodReal: f64,
+    resumIntervalMask: usize,
+    periodTotal: f64,
+    advancedCount: usize,
+    trailingVolume: f64,
     ringPos_trailingIdx: usize,
+    cur_outReal: f64,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inVolume: Vec<f64>,
     optInTimePeriod: i32,
@@ -321,7 +421,12 @@ struct RvolStreamState {
 struct RvolStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
+    trailingVolume: f64,
+    periodReal: f64,
     nullRun: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
+    lag1_inVolume: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inVolume: Vec<f64>,
@@ -329,27 +434,54 @@ struct RvolStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn rvol_refresh(sp: &RvolStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.trailingVolume;
+        // for( j = sp.optInTimePeriod; j >= 2; j -= 1 )
+        j = sp.optInTimePeriod as usize;
+        if j >= 2 {
+            loop {
+                tempReal = t0 + (sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] as f64);
+                t0 = t1;
+                t1 = t2;
+                t2 = t3;
+                t3 = tempReal;
+                if j == 2 { break; }
+                j -= 1;
+            }
+        }
+        tempReal = t0 + t1 + (t2 + t3);
+        tempReal += (sp.lag1_inVolume as f64) - sp.trailingVolume;
+        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+            tempReal = 0.0;
+        }
+        tempReal
+    }
+
     fn rvol_step_impl(sp: &mut RvolStreamState, inVolume: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut baseline: f64 = 0.0_f64;
         let mut todayVolume: f64 = 0.0_f64;
-        let mut trailingVolume: f64 = 0.0_f64;
         let mut liveIn: usize = 0_usize;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        // Drop the trailing bar BEFORE adding today's. Up to the first dead
-        // window, that order makes each baseline bit-identical to the moving
-        // average of the same period at the previous bar; the reverse order
-        // differs only in the last ulp, so no tolerance can tell the two apart.
-        baseline = sp.periodTotal / (sp.optInTimePeriod as f64);
-        trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx] as f64;
+        baseline = sp.periodTotal / sp.periodReal;
+        sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx] as f64;
+        baseline = if sp.optInTimePeriod == 1 { sp.trailingVolume } else { baseline };
         todayVolume = inVolume as f64;
-        // After both reads (input and output may be one buffer) and before the
-        // total moves, or the divide keeps the old total live across the reset.
         *outReal = todayVolume / baseline;
-        sp.periodTotal -= trailingVolume;
-        sp.periodTotal += todayVolume;
+        sp.periodTotal += todayVolume - sp.trailingVolume;
         liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & liveIn.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
@@ -357,6 +489,7 @@ impl Core {
             sp.periodTotal = 0.0;
         }
         sp.cur_outReal = *outReal;
+        sp.lag1_inVolume = inVolume;
         ringCapL_trailingIdx = sp.ringCap_trailingIdx;
         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
         sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -397,10 +530,17 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut periodReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         let mut nullRun: usize = 0_usize;
         let mut liveIn: usize = 0_usize;
-        // One bar more than a moving average of the same period: today is excluded
-        // from its own baseline.
         lookbackTotal = optInTimePeriod as usize;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -410,15 +550,8 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        periodTotal = 0.0;
         trailingIdx = startIdx - lookbackTotal;
-        // Consecutive zero-volume bars, ending at the last one added. Once they
-        // fill a window the total is exactly zero, where add-then-subtract would
-        // leave the rounding residue of the volumes that departed, of either sign.
-        // The run advances through a mask: as a select or a product gcc compiles
-        // it to a branch that mispredicts on scattered zero volumes. The test is
-        // fabs(v) <= 0.0 rather than == 0.0: the same result, NaN included, from
-        // one flag instead of two.
+        periodTotal = 0.0;
         nullRun = 0;
         i = trailingIdx;
         while i < startIdx {
@@ -427,23 +560,69 @@ impl Core {
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             i = i + 1;
         }
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
         outIdx = 0;
+        periodReal = optInTimePeriod as f64;
+        baseline = periodTotal / periodReal;
+        trailingVolume = inVolume[trailingIdx] as f64;
+        trailingIdx = trailingIdx + 1;
+        baseline = if optInTimePeriod == 1 { trailingVolume } else { baseline };
+        todayVolume = inVolume[i] as f64;
+        i = i + 1;
+        outReal[outIdx * outStride] = todayVolume / baseline;
+        outIdx += 1;
+        periodTotal += todayVolume - trailingVolume;
+        liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
+        nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
+        if nullRun >= (optInTimePeriod as usize) {
+            periodTotal = 0.0;
+        }
+        barsUntilResum = resumInterval;
+        // The output reads the carried total and the step moves it after, so a
+        // peek divides a total no step of its own changed. The re-sum lands where
+        // the batch's does: it re-sums the window the previous output divided,
+        // from the bar that left it, then takes that output's step again.
         while i <= endIdx {
-            // Drop the trailing bar BEFORE adding today's. Up to the first dead
-            // window, that order makes each baseline bit-identical to the moving
-            // average of the same period at the previous bar; the reverse order
-            // differs only in the last ulp, so no tolerance can tell the two apart.
-            baseline = periodTotal / (optInTimePeriod as f64);
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = trailingVolume;
+                // for( j = optInTimePeriod; j >= 2; j -= 1 )
+                j = optInTimePeriod as usize;
+                if j >= 2 {
+                    loop {
+                        tempReal = t0 + (inVolume[i - j] as f64);
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        if j == 2 { break; }
+                        j -= 1;
+                    }
+                }
+                tempReal = t0 + t1 + (t2 + t3);
+                tempReal += (inVolume[i - 1] as f64) - trailingVolume;
+                if nullRun >= (optInTimePeriod as usize) {
+                    tempReal = 0.0;
+                }
+                periodTotal = tempReal;
+            }
+            baseline = periodTotal / periodReal;
             trailingVolume = inVolume[trailingIdx] as f64;
             trailingIdx = trailingIdx + 1;
+            baseline = if optInTimePeriod == 1 { trailingVolume } else { baseline };
             todayVolume = inVolume[i] as f64;
             i = i + 1;
-            // After both reads (input and output may be one buffer) and before the
-            // total moves, or the divide keeps the old total live across the reset.
             outReal[outIdx * outStride] = todayVolume / baseline;
-            outIdx = outIdx + 1;
-            periodTotal -= trailingVolume;
-            periodTotal += todayVolume;
+            outIdx += 1;
+            periodTotal += todayVolume - trailingVolume;
             liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
@@ -459,6 +638,9 @@ impl Core {
         if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
+        if cap_trailingIdx < optInTimePeriod as i64 {
+            return Err(RetCode::InternalError);
+        }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
         let mut ring_trailingIdx_inVolume: Vec<f64> = vec![0.0_f64; allocN_trailingIdx];
         ring_trailingIdx_inVolume[..cap_trailingIdx as usize]
@@ -466,13 +648,18 @@ impl Core {
         let state = RvolStreamState {
             optInTimePeriod,
             periodTotal,
+            trailingVolume,
+            periodReal,
             nullRun,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            lag1_inVolume: inVolume[historyLen - 1],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inVolume,
         };
-        Ok(RvolStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(RvolStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::rvol_open`] (composition seam).
@@ -598,8 +785,12 @@ impl RvolStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_RVOL_Update")]
     pub fn update(&mut self, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inVolume);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -632,14 +823,11 @@ impl RvolStream {
             let outReal = &mut outReal;
             let mut baseline: f64 = 0.0_f64;
             let mut todayVolume: f64 = 0.0_f64;
-            // Drop the trailing bar BEFORE adding today's. Up to the first dead
-            // window, that order makes each baseline bit-identical to the moving
-            // average of the same period at the previous bar; the reverse order
-            // differs only in the last ulp, so no tolerance can tell the two apart.
-            baseline = sp.periodTotal / (sp.optInTimePeriod as f64);
+            let mut trailingVolume = sp.trailingVolume;
+            baseline = sp.periodTotal / sp.periodReal;
+            trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx] as f64;
+            baseline = if sp.optInTimePeriod == 1 { trailingVolume } else { baseline };
             todayVolume = inVolume as f64;
-            // After both reads (input and output may be one buffer) and before the
-            // total moves, or the divide keeps the old total live across the reset.
             *outReal = todayVolume / baseline;
         }
         Ok(outReal)
@@ -694,7 +882,46 @@ impl RvolStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: RvolStreamState, out: OutRange) -> RvolStream {
+        let mut s = RvolStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.periodTotal = Core::rvol_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inVolume: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inVolume.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::rvol_step_impl(&mut self.state, inVolume);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 

@@ -494,7 +494,8 @@ static void ride_scan(const char *request, const char *response)
     g_rideMismatchesEver++;
     {
         static const char *const LEG[] = {
-            "?", "Open+Update", "OpenAndFill", "rejection code", "exception class"
+            "?", "Open+Update", "OpenAndFill", "rejection code", "exception class",
+            "Peek vs Update after Open", "Peek vs Update after OpenAndFill"
         };
         char b[17], st[17], fn[64];
         const char *m = strstr(request, "\"method\":\"");
@@ -507,8 +508,8 @@ static void ride_scan(const char *request, const char *response)
             while( i < (int)sizeof(fn) - 1 && m[i] && m[i] != '"' ) { fn[i] = m[i]; i++; }
             fn[i] = '\0';
         }
-        if( leg < 0 || leg > 4 ) leg = 0;
-        if( leg >= 3 )
+        if( leg < 0 || leg > 6 ) leg = 0;
+        if( leg == 3 || leg == 4 )
         {
             printf("  RIDE MISMATCH [%s]: leg %d (%s) batch=%d Open=%d "
                    "OpenAndFill=%d  (m=%d lookback=%d)\n",
@@ -519,7 +520,7 @@ static void ride_scan(const char *request, const char *response)
                    ride_int_field(response, "\"ride_m\":"),
                    ride_int_field(response, "\"ride_lb\":"));
         }
-        if( leg < 3 )
+        if( leg < 3 || leg > 4 )
         {
             ride_hex_field(response, "\"ride_batch\":", b);
             ride_hex_field(response, "\"ride_stream\":", st);

@@ -40,7 +40,9 @@
 //! Recorded so that a later reader does not re-optimize on intuition:
 //!
 //! - No `MethodImpl` attributes: the JIT's IL-size heuristic already inlines
-//!   the small steps and correctly declines the big candlestick ones.
+//!   the small steps and correctly declines the big candlestick ones. The one
+//!   exception is a periodic event's cold half, kept `NoInlining` so `Update`
+//!   stays small enough to inline.
 //! - `Update`/`Peek`/`Value` stay thin — no validation, no logging. That is
 //!   what keeps them inlinable.
 //! - No unsafe indexing (`MemoryMarshal.GetArrayDataReference` + `Unsafe.Add`
@@ -63,6 +65,7 @@ use crate::candle_settings::detect_candle_settings;
 use crate::helper_registry::{hoist_block_helpers, HelperRegistry};
 use crate::ir::{CircBuf, DocDef, EnumDef, Expr, FuncDef, OptInput, ParamType, Statement, VarType};
 use crate::registry::Registry;
+use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common::{pascal_words, CANDLE_FNS};
@@ -585,18 +588,155 @@ fn emit_loop_shape(
 ) {
     let step_settings = detect_candle_settings(&model.steady_stmts);
     let fields = state_fields(func, model, &step_settings);
-    let frame = peek_frame_arm(
-        func, model, &fields, &step_settings, stream_fma, enums, registry, helpers, counter, 9,
-        &BTreeSet::new(),
+    let event = cs_event_cut(model);
+    let ev_frame = if event.is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    let frame = peek_frame_arm_named(
+        func, model, &CsStreamNames, &fields, &step_settings, stream_fma, enums, registry, helpers,
+        counter, 9, &BTreeSet::new(), ev_frame,
     );
-    emit_handle_class(o, func, &fields, &SubMembers::none(), frame.as_deref());
-    emit_step(o, func, model, &step_settings, stream_fma, enums, registry, helpers, counter);
+    let class_at = o.len();
+    match &event {
+        Some(_) => emit_handle_class_with_members(
+            o,
+            func,
+            &fields,
+            &SubMembers { copy: "         this.nextEvent = other.nextEvent;\n".to_string() },
+            "      /* The first outRangeCount Update cannot take its fast path at: the step\n         to it lands on a re-sum, or it is the ceiling. */\n      internal int nextEvent;\n",
+            frame.as_deref(),
+        ),
+        None => emit_handle_class(o, func, &fields, &SubMembers::none(), frame.as_deref()),
+    }
+    if let Some(ev) = &event {
+        let class = o.split_off(class_at);
+        o.push_str(&cs_event_methods(func, model, ev, &class, stream_fma, enums, registry, helpers, counter));
+    }
+    emit_step(o, func, model, &step_settings, stream_fma, enums, registry, helpers, counter, ev_frame);
+    let open_at = o.len();
     let sink_frame = emit_open_body(
         o, func, model, body, &fields, &step_settings, stream_fma, enums, registry, helpers,
         counter,
     );
     emit_open_and_fill_internal_wrapper(o, func, true);
     emit_open_wrappers(o, func, true, model.open_needs_last_bar_only(), sink_frame, enums);
+    if event.is_some() {
+        let opened = o.split_off(open_at);
+        o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}sp.RunEvents();\n")));
+    }
+}
+
+/// The periodic event a loop model's step and peek leave out.
+fn cs_event_cut(model: &StreamModel) -> Option<periodic::EventCut> {
+    if model.periodic.is_empty() {
+        return None;
+    }
+    let transition = streaming::build_transition(model, &CsStreamNames).ok()?;
+    periodic::cut(model, &transition, &CsStreamNames)
+}
+
+/// The handle class `class` with `Update` taking its fast path only below
+/// `nextEvent`, its cold half, `RunEvents`, `Advance` moving no schedule, and
+/// the event's values as static Core methods after the class.
+#[allow(clippy::too_many_arguments)]
+fn cs_event_methods(
+    func: &FuncDef,
+    model: &StreamModel,
+    ev: &periodic::EventCut,
+    class: &str,
+    stream_fma: &FmaVarSets,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) -> String {
+    let base = pascal_words(&base_name(func));
+    let cls = stream_class_name(func);
+    let vt = value_surface_type(func);
+    let (sig_bars, fwd_bars) = bar_params(func);
+    let empty = HashSet::new();
+    let ctx = stream_ctx(&empty, counter, stream_fma, enums);
+    let on_this = |e: &Expr| periodic::rebase_state(&render_expr(e, &ctx, registry, helpers), "sp.", "");
+    let guard = periodic::live_guard(model, &CsStreamNames);
+    let no_inline = "      [MethodImpl(MethodImplOptions.NoInlining)]";
+
+    let head = format!("      public {vt} Update( {sig_bars} )\n      {{\n");
+    let at = class.find(&head).expect("the handle's Update");
+    let end = class[at..].find("\n      }\n").expect("Update's end") + at + "\n      }\n".len();
+    let mut update = head.clone();
+    let _ = writeln!(update, "         if( outRangeCount >= nextEvent )\n            return UpdateEvent({fwd_bars});");
+    update.push_str(&finite_bar_check(func, "         ", "update"));
+    let _ = writeln!(update, "         core.{base}StepImpl(this, {fwd_bars});");
+    update.push_str(&advance_out_range("         "));
+    let _ = writeln!(update, "         return {};\n      }}", fresh_value_expr(func, ""));
+    let _ = writeln!(update, "\n{no_inline}\n      internal void RunEvents()\n      {{");
+    let _ = writeln!(update, "         int nextEvent = Core.IndexMax + 1 - outRangeBegIdx;");
+    let mut body = String::new();
+    for (i, ((due, targets), p)) in ev.calls(model, &CsStreamNames).into_iter().zip(&model.periodic).enumerate() {
+        let due = crate::backends::builtins::strip_unlikely(&due).0.clone();
+        let calls: Vec<String> = targets
+            .iter()
+            .map(|(t, k)| format!("{} = Core.{base}Refresh{}(this);", on_this(t), periodic::refresh_suffix(*k)))
+            .collect();
+        if let [one] = calls.as_slice() {
+            let _ = writeln!(body, "if( {} )\n   {one}", on_this(&due));
+        } else {
+            let _ = writeln!(body, "if( {} )\n{{", on_this(&due));
+            for c in &calls {
+                let _ = writeln!(body, "   {c}");
+            }
+            let _ = writeln!(body, "}}");
+        }
+        let decl = if i == 0 { "int " } else { "" };
+        let at = periodic::due_residue_text(periodic::ADVANCED, p.residue.as_deref());
+        let next = periodic::next_event_text("outRangeCount", &p.mask, &at);
+        let _ = writeln!(body, "{decl}next = {next};\nif( next < nextEvent )\n   nextEvent = next;");
+    }
+    let indent = |pad: &str| {
+        body.lines().fold(String::new(), |mut s, l| {
+            let _ = writeln!(s, "{pad}{l}");
+            s
+        })
+    };
+    match &guard {
+        Some(g) => {
+            let _ = writeln!(update, "         if( {} ) {{\n{}         }}", on_this(g), indent("            "));
+        }
+        None => update.push_str(&indent("         ")),
+    }
+    let _ = writeln!(update, "         this.nextEvent = nextEvent;\n      }}");
+    let _ = writeln!(update, "\n{no_inline}\n      private {vt} UpdateEvent( {sig_bars} )\n      {{");
+    update.push_str(&out_range_ceiling_guard(func, "         ", "update"));
+    update.push_str(&finite_bar_check(func, "         ", "update"));
+    let _ = writeln!(update, "         core.{base}StepImpl(this, {fwd_bars});");
+    update.push_str(&advance_out_range("         "));
+    let _ = writeln!(update, "         RunEvents();\n         return {};\n      }}", fresh_value_expr(func, ""));
+
+    let mut out = String::new();
+    out.push_str(&class[..at]);
+    out.push_str(&update);
+    out.push_str(&class[end..]);
+    let adv = out.find("      public void Advance()\n").expect("the handle's Advance");
+    let count = advance_out_range("         ");
+    let after = out[adv..].find(&count).expect("Advance counts the bar") + adv + count.len();
+    out.insert_str(
+        after,
+        &format!(
+            "         {}++;\n         if( outRangeBegIdx + nextEvent <= Core.IndexMax )\n            nextEvent++;\n",
+            periodic::ADVANCED
+        ),
+    );
+    for (k, event, value) in ev.refreshes() {
+        let sfx = periodic::refresh_suffix(k);
+        let _ = writeln!(out, "\n   [MethodImpl(MethodImplOptions.NoInlining)]\n   private static double {base}Refresh{sfx}( {cls} sp )\n   {{");
+        for (name, ty) in &streaming::temps_used(&model.temps, &event.body) {
+            let (cty, _) = field_type_and_default(ty);
+            let _ = writeln!(out, "      {cty} {name};");
+        }
+        for st in &event.body {
+            out.push_str(&render_statement_ctx(st, 6, &ctx, enums, registry, helpers));
+        }
+        let _ = writeln!(out, "      return {};\n   }}", render_expr(value, &ctx, registry, helpers));
+    }
+    out
 }
 
 /// Prefix every non-empty line of `s` with `extra` spaces — cosmetic re-indent
@@ -1549,7 +1689,7 @@ fn peek_frame_arm(
 ) -> Option<String> {
     peek_frame_arm_named(
         func, model, &CsStreamNames, fields, step_settings, stream_fma, enums, registry, helpers,
-        counter, indent, predeclared,
+        counter, indent, predeclared, EventFrame::Whole,
     )
 }
 
@@ -1570,9 +1710,11 @@ fn peek_frame_arm_named(
     counter: &Cell<usize>,
     indent: usize,
     predeclared: &BTreeSet<String>,
+    ev: EventFrame,
 ) -> Option<String> {
     let pad = " ".repeat(indent);
     let transition = streaming::build_transition(model, names).ok()?;
+    let transition = periodic::frame_transition(model, transition, names, ev);
     let pt = if names.tape().is_some() {
         streaming::tape_peek_transition(model, names, &transition, None)
     } else {
@@ -1668,11 +1810,12 @@ fn emit_step(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
+    ev: EventFrame,
 ) {
     emit_step_sig(o, func);
     emit_step_body(
         o, func, model, &CsStreamNames, step_settings, stream_fma, enums, registry, helpers,
-        counter, 6,
+        counter, 6, ev,
     );
     let _ = writeln!(o, "   }}");
 }
@@ -1702,12 +1845,18 @@ fn emit_step_body(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
     indent: usize,
+    ev: EventFrame,
 ) {
     let pad = " ".repeat(indent);
     let transition = streaming::build_transition(model, names)
         .unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let transition = periodic::frame_transition(model, transition, names, ev);
     let unassigned = super::local_init::read_unassigned(&transition, &BTreeSet::new(), &BTreeSet::new());
-    for (name, ty) in &streaming::step_temps(model, names.tape().as_ref()) {
+    let mut temps = streaming::step_temps(model, names.tape().as_ref());
+    if ev == EventFrame::Hot {
+        temps = streaming::temps_used(&temps, &transition);
+    }
+    for (name, ty) in &temps {
         let (cty, default) = field_type_and_default(ty);
         let value = if unassigned.contains(name) { format!(" = {default}") } else { String::new() };
         let _ = writeln!(o, "{pad}{cty} {name}{value};");
@@ -2492,7 +2641,7 @@ fn emit_served_recheck(
     for win in &ring.served {
         let empty = HashSet::new();
         let ctx = stream_ctx(&empty, counter, stream_fma, enums);
-        let cap = render_expr(&win.cap, &ctx, registry, helpers);
+        let cap = render_expr(&streaming::served_cap_floor(ring, win), &ctx, registry, helpers);
         let _ = writeln!(o, "      if( cap_{v} < (int)({cap}) ) {{");
         let _ = writeln!(o, "         return RetCode.InternalError;");
         let _ = writeln!(o, "      }}");
@@ -2534,7 +2683,6 @@ fn emit_capture(
             );
             let _ = writeln!(o, "         return RetCode.InternalError;");
             let _ = writeln!(o, "      }}");
-            emit_served_recheck(o, ring, counter, stream_fma, registry, helpers, enums);
         } else {
             let _ = writeln!(o, "      int cap_{v} = {c} - {v};");
             let _ = writeln!(
@@ -2545,6 +2693,7 @@ fn emit_capture(
             let _ = writeln!(o, "         return RetCode.InternalError;");
             let _ = writeln!(o, "      }}");
         }
+        emit_served_recheck(o, ring, counter, stream_fma, registry, helpers, enums);
         let _ = writeln!(o, "      int allocN_{v} = (cap_{v} > 0)? cap_{v} : 1;");
         for arr in &ring.arrays {
             let _ = writeln!(o, "      double[] capRing_{v}_{arr} = new double[allocN_{v}];");
@@ -2645,9 +2794,8 @@ fn emit_capture(
         let _ = writeln!(o, "      sp.{name} = {name};");
     }
     for (name, _ty) in scalars {
-        if model.parity.as_ref().is_some_and(|p| &p.field == name) {
-            // Synthetic parity field: seeded to the NEXT bar's parity.
-            let _ = writeln!(o, "      sp.{name} = historyLen % 2;");
+        if let Some(seed) = periodic::synthetic_seed(model, name) {
+            let _ = writeln!(o, "      sp.{name} = {seed};");
         } else {
             let _ = writeln!(o, "      sp.{name} = {name};");
         }
@@ -3420,12 +3568,12 @@ fn emit_dual_mode(
     let _ = writeln!(o, "      if( {pred_sp} ) {{");
     emit_step_body(
         o, func, ma, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
-        9,
+        9, EventFrame::Whole,
     );
     let _ = writeln!(o, "      }} else {{");
     emit_step_body(
         o, func, mb, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
-        9,
+        9, EventFrame::Whole,
     );
     let _ = writeln!(o, "      }}");
     let _ = writeln!(o, "   }}");
@@ -3926,6 +4074,8 @@ fn emit_tape_entries(
         render_predicate(&params_on_state(func, &dmp.predicate), &ctx, registry, helpers)
     });
     let answer = fresh_value_expr(func, "");
+    let event = registry.tape_event(&func.name.to_lowercase());
+    let ev_frame = if event { EventFrame::Hot } else { EventFrame::Whole };
 
     // --- StepTape -----------------------------------------------------------
     let _ = writeln!(
@@ -3942,31 +4092,35 @@ fn emit_tape_entries(
             }
             emit_step_body(
                 o, func, m, &tape, &step_settings, stream_fma, enums, registry, helpers, counter,
-                9,
+                9, EventFrame::Whole,
             );
         }
         let _ = writeln!(o, "      }}");
     } else {
         emit_step_body(
             o, func, models[0], &tape, &step_settings, stream_fma, enums, registry, helpers,
-            counter, 6,
+            counter, 6, ev_frame,
         );
     }
     let _ = writeln!(o, "      sp.outRangeCount++;");
     let _ = writeln!(o, "      return {};\n   }}", fresh_value_expr(func, "sp"));
+    if event {
+        emit_tape_event(o, func, models[0], &tape, stream_fma, enums, registry, helpers, counter);
+    }
 
     // --- PeekTape -----------------------------------------------------------
+    let frame_as = |m: &StreamModel, indent: usize, predeclared: &BTreeSet<String>, ev: EventFrame| {
+        peek_frame_arm_named(
+            func, m, &tape, &fields, &step_settings, stream_fma, enums, registry, helpers, counter,
+            indent, predeclared, ev,
+        )
+        .unwrap_or_else(|| panic!("{}: no tape peek frame", func.name))
+    };
+    let frame = |m: &StreamModel, indent: usize, predeclared: &BTreeSet<String>| frame_as(m, indent, predeclared, ev_frame);
     let _ = writeln!(
         o,
         "\n   private {vt} {base}PeekTape( {class} sp, {TAPE_PARAMS}, {sig_bars} )\n   {{"
     );
-    let frame = |m: &StreamModel, indent: usize, predeclared: &BTreeSet<String>| {
-        peek_frame_arm_named(
-            func, m, &tape, &fields, &step_settings, stream_fma, enums, registry, helpers, counter,
-            indent, predeclared,
-        )
-        .unwrap_or_else(|| panic!("{}: no tape peek frame", func.name))
-    };
     if detach.is_empty() {
         let _ = writeln!(o, "      return sp.Peek({fwd_bars});\n   }}");
     } else if let Some(pred) = &pred {
@@ -3999,6 +4153,45 @@ fn emit_tape_entries(
         }
         let _ = writeln!(o, "      return reach;\n   }}");
     }
+}
+
+/// `<N>TapeEvent`: the event a bank runs after `<N>StepTape` when its
+/// countdown runs out, with `tapeBase` where the next bar goes; returns how
+/// many later steps may skip it.
+#[allow(clippy::too_many_arguments)]
+fn emit_tape_event(
+    o: &mut String,
+    func: &FuncDef,
+    model: &StreamModel,
+    names: &dyn streaming::NameMap,
+    stream_fma: &FmaVarSets,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let base = pascal_words(&base_name(func));
+    let class = stream_class_name(func);
+    let transition = streaming::build_transition(model, names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let ev = periodic::cut(model, &transition, names).expect("a tape event is cut");
+    let (ev_body, target, value) = ev.single();
+    let p = &model.periodic[0];
+    let mask = names.state(&p.mask);
+    let count = names.out_count();
+    let mut then_body = ev_body.to_vec();
+    then_body.push(Statement::Assign { target: target.clone(), value: value.clone(), compound: false });
+    let due = periodic::due(model, names).expect("a tape event is periodic");
+    let event = Statement::If { condition: due, then_body, else_body: Vec::new(), cond_comments: Vec::new() };
+    let empty = HashSet::new();
+    let ctx = stream_ctx(&empty, counter, stream_fma, enums);
+    let _ = writeln!(o, "\n   internal static int {base}TapeEvent( {class} sp, {TAPE_PARAMS} )\n   {{");
+    for (name, ty) in &streaming::temps_used(&model.temps, ev_body) {
+        let (cty, _) = field_type_and_default(ty);
+        let _ = writeln!(o, "      {cty} {name};");
+    }
+    o.push_str(&render_statement_ctx(&event, 6, &ctx, enums, registry, helpers));
+    let advanced = names.state(periodic::ADVANCED);
+    let _ = writeln!(o, "      int next = {count} + 1;\n      return {};\n   }}", periodic::steps_to_due_text("next", &mask, &advanced));
 }
 
 /// A dispatcher's tape entries (#445): route each to the arm's own, and answer
@@ -4068,6 +4261,22 @@ fn emit_dispatch_tape(
         },
     ));
     let _ = writeln!(o, "      return {};\n   }}", fresh_value_expr(func, ""));
+
+    // --- TapeEvent ----------------------------------------------------------
+    if registry.tape_event(&func.name.to_lowercase()) {
+        let _ = writeln!(o, "\n   internal static int {base}TapeEvent( {class} sp, {TAPE_PARAMS} )\n   {{");
+        if let Some((cond, _)) = &identity {
+            let _ = writeln!(o, "      if( {cond} ) {{\n         return int.MaxValue;\n      }}");
+        }
+        let _ = writeln!(o, "      switch( sp.{} )\n      {{", dp.param);
+        for arm in arms.iter().filter(|a| registry.tape_event(&a.callee)) {
+            let label = render_csharp_switch_label(&arm.label, enums);
+            let cls = callee_stream_class(registry, &arm.callee);
+            let _ = writeln!(o, "      case {label}:");
+            let _ = writeln!(o, "         return {}TapeEvent(({cls}) sp.sub!, tape, tapeBase, tapeMask);", callee_base(arm));
+        }
+        let _ = writeln!(o, "      default:\n         return int.MaxValue;\n      }}\n   }}");
+    }
 
     // --- TapeDetach ---------------------------------------------------------
     let _ = writeln!(o, "\n   private int {base}TapeDetach( {class} sp )\n   {{");
@@ -4171,6 +4380,14 @@ fn emit_period_bank(
         let _ = writeln!(o, "{pad}sp.tape[sp.tapePos] = {bar};");
         let _ = writeln!(o, "{pad}int tapeBase = sp.tapePos + sp.tapeMask + 1;");
     };
+    let event = registry.tape_event(callee);
+    let count_down = |o: &mut String, pad: &str| {
+        if event {
+            let _ = writeln!(o, "{pad}if( sp.bankEventCountdown == 0 ) {{");
+            let _ = writeln!(o, "{pad}   sp.bankEventCountdown = {base}BankEvent(bank, sp.tape, tapeBase + 1, sp.tapeMask);");
+            let _ = writeln!(o, "{pad}}} else {{\n{pad}   sp.bankEventCountdown--;\n{pad}}}");
+        }
+    };
     let step_tape = |bar: &str| {
         format!("{callee_pascal}StepTape(bank[bankIdx], sp.tape, tapeBase, sp.tapeMask, {bar})")
     };
@@ -4186,11 +4403,14 @@ fn emit_period_bank(
     fields.push(("tapeMask".into(), "int".into(), "0".into()));
     fields.push(("tapePos".into(), "int".into(), "0".into()));
     fields.push(("tape".into(), "double[]".into(), "[]".into()));
-    let extra_members = format!(
+    let mut extra_members = format!(
         "      // {}ne sub-{} stream per period in [{min}, {max}], advanced in lockstep.\n      internal {subty}[] bank = [];\n",
         if windowed { "Empty in window mode; otherwise o" } else { "O" },
         callee.to_uppercase()
     );
+    if event {
+        let _ = writeln!(extra_members, "      // Bank steps left before one lands on a {callee_pascal}TapeEvent; 0 is always safe.\n      internal int bankEventCountdown;");
+    }
     // An array copy is SHALLOW whatever spelling it uses: the bank must copy
     // element-wise or a peek would advance the LIVE handle's sub-streams
     // through the aliased slots.
@@ -4199,6 +4419,9 @@ fn emit_period_bank(
     let _ = writeln!(copy_extra, "         for( int bankIdx = 0; bankIdx < other.bank.Length; bankIdx++ ) {{");
     let _ = writeln!(copy_extra, "            this.bank[bankIdx] = new {subty}(other.bank[bankIdx]);");
     let _ = writeln!(copy_extra, "         }}");
+    if event {
+        let _ = writeln!(copy_extra, "         this.bankEventCountdown = other.bankEventCountdown;");
+    }
     let subs = SubMembers { copy: copy_extra };
     // The peek frame: only the SELECTED slot is peeked. The other slots' next
     // values are not this bar's answer and peeking is non-committing per
@@ -4254,7 +4477,17 @@ fn emit_period_bank(
     let _ = writeln!(o, "            sp.cur_{out} = subValue;");
     let _ = writeln!(o, "         }}");
     let _ = writeln!(o, "      }}");
+    count_down(o, "      ");
     let _ = writeln!(o, "   }}");
+    if event {
+        let _ = writeln!(o, "\n   [MethodImpl(MethodImplOptions.NoInlining)]");
+        let _ = writeln!(o, "   private static int {base}BankEvent( {subty}[] bank, ReadOnlySpan<double> tape, int tapeBase, int tapeMask )\n   {{");
+        let _ = writeln!(o, "      int next = int.MaxValue;");
+        let _ = writeln!(o, "      for( int bankIdx = 0; bankIdx < bank.Length; bankIdx++ ) {{");
+        let _ = writeln!(o, "         int n = {callee_pascal}TapeEvent(bank[bankIdx], tape, tapeBase, tapeMask);");
+        let _ = writeln!(o, "         if( n < next ) {{\n            next = n;\n         }}\n      }}");
+        let _ = writeln!(o, "      return next;\n   }}");
+    }
 
     // --- TapeOpen -----------------------------------------------------------
     let class = stream_class_name(func);
@@ -4460,6 +4693,7 @@ fn emit_period_bank(
     let _ = writeln!(o, "         for( int bankIdx = 0; bankIdx < nBank; bankIdx++ ) {{");
     let _ = writeln!(o, "            scratch[bankIdx] = {};", step_tape(&format!("{price}[t]")));
     let _ = writeln!(o, "         }}");
+    count_down(o, "         ");
     let _ = writeln!(o, "         cp = (int){period}[t];");
     let _ = writeln!(o, "         if( cp < {min} ) {{");
     let _ = writeln!(o, "            cp = {min};");
@@ -4649,7 +4883,7 @@ fn emit_composed_step(
                 .collect();
             o.push_str(&peek_frame_arm_named(
                 func, model, &names, fields, step_settings, stream_fma, enums, registry, helpers,
-                counter, indent, &declared,
+                counter, indent, &declared, EventFrame::Whole,
             )?);
         } else {
             // Same load-bearing local names as the loop tier — `fma::expr_is_float_typed`

@@ -202,34 +202,7 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 			_r10 := inReal[roc1Idx:][:_n8]
 			_r11 := inReal[roc2Idx:][:_n8]
 			_r12 := outReal[outIdx:][:_n8]
-			for _k9 := range _r10 {
-				base1 = _r10[_k9]
-				base2 = _r11[_k9]
-				var _T13 float64
-				if base1 != 0.0 {
-					_T13 = float64((inReal[inIdx+int32(_k9)]/base1 - 1.0) * 100.0)
-				} else {
-					_T13 = 0.0
-				}
-				roc1 = _T13
-				var _T14 float64
-				if base2 != 0.0 {
-					_T14 = float64((inReal[inIdx+int32(_k9)]/base2 - 1.0) * 100.0)
-				} else {
-					_T14 = 0.0
-				}
-				roc2 = _T14
-				tempReal = roc1 + roc2
-				periodSum += float64(tempReal*newestWeight) - periodSub
-				periodSub += tempReal - trailingValue
-				trailingValue = sRing[sRing_Idx]
-				sRing[sRing_Idx] = tempReal
-				sRing_Idx++
-				if sRing_Idx > maxIdx_sRing {
-					sRing_Idx = 0
-				}
-				_r12[_k9] = periodSum / divider
-			}
+			sRing_Idx = coppockImplRun1(_r10, _r11, inReal, inIdx, periodSum, newestWeight, periodSub, trailingValue, sRing, maxIdx_sRing, _r12, divider, sRing_Idx)
 			inIdx += int32(_n8)
 			outIdx += int32(_n8)
 			roc1Idx += int32(_n8)
@@ -239,6 +212,46 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
 	return Success
+}
+
+//go:noinline
+func coppockImplRun1(_r10, _r11, inReal []float64, inIdx int32, periodSum, newestWeight, periodSub, trailingValue float64, sRing []float64, maxIdx_sRing int32, _r12 []float64, divider float64, sRing_Idx int32) int32 {
+	var base1 float64
+	var base2 float64
+	var roc1 float64
+	var roc2 float64
+	var tempReal float64
+	_r11 = _r11[:len(_r10)]
+	_r12 = _r12[:len(_r10)]
+	for _k9 := range _r10 {
+		base1 = _r10[_k9]
+		base2 = _r11[_k9]
+		var _T13 float64
+		if base1 != 0.0 {
+			_T13 = float64((inReal[inIdx+int32(_k9)]/base1 - 1.0) * 100.0)
+		} else {
+			_T13 = 0.0
+		}
+		roc1 = _T13
+		var _T14 float64
+		if base2 != 0.0 {
+			_T14 = float64((inReal[inIdx+int32(_k9)]/base2 - 1.0) * 100.0)
+		} else {
+			_T14 = 0.0
+		}
+		roc2 = _T14
+		tempReal = roc1 + roc2
+		periodSum += float64(tempReal*newestWeight) - periodSub
+		periodSub += tempReal - trailingValue
+		trailingValue = sRing[sRing_Idx]
+		sRing[sRing_Idx] = tempReal
+		sRing_Idx++
+		if sRing_Idx > maxIdx_sRing {
+			sRing_Idx = 0
+		}
+		_r12[_k9] = periodSum / divider
+	}
+	return sRing_Idx
 }
 
 // COPPOCKLookback returns how many leading bars [Core.COPPOCK] consumes before

@@ -70,9 +70,8 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 	if optInMAType == int32(MATypeSMA) {
 		var _fastTotal float64
 		var _slowTotal float64
-		var _fastValue float64
-		var _slowValue float64
-		var _slowMA float64
+		var _fastLeaving float64
+		var _slowLeaving float64
 		var _i int32
 		var _j int32
 		var _outIdx int32
@@ -80,6 +79,16 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 		var _slowStart int32
 		var _fastTrailing int32
 		var _slowTrailing int32
+		var _fastInterval int32
+		var _slowInterval int32
+		var _fastNext int32
+		var _slowNext int32
+		var _runEndIdx int32
+		var t0 float64
+		var t1 float64
+		var t2 float64
+		var t3 float64
+		var _tempReal float64
 		var _slowLookback int32
 		var _zeroRun int32
 		if optInSlowPeriod < optInFastPeriod {
@@ -97,6 +106,7 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 		}
 		_fastTrailing = _fastStart - (optInFastPeriod - 1)
 		_fastTotal = 0.0
+		_fastLeaving = 0.0
 		_j = _fastTrailing
 		if _n0 := int(_fastStart) - int(_j); _n0 > 0 {
 			_r2 := inVolume[_j:][:_n0]
@@ -108,6 +118,7 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 		_zeroRun = 0
 		_slowTrailing = _slowStart - _slowLookback
 		_slowTotal = 0.0
+		_slowLeaving = 0.0
 		_j = _slowTrailing
 		if _n3 := int(_slowStart) - int(_j); _n3 > 0 {
 			_r5 := inVolume[_j:][:_n3]
@@ -122,48 +133,117 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 				_zeroRun = _T6
 			}
 		}
-		_i = _fastStart
-		if _n7 := int(_slowStart) - int(_i); _n7 > 0 {
-			_r9 := inVolume[_i:][:_n7]
-			_r10 := inVolume[_fastTrailing:][:_n7]
-			for _k8 := range _r9 {
-				_fastTotal += _r9[_k8]
-				_fastTotal -= _r10[_k8]
-			}
-			_fastTrailing += int32(_n7)
+		_fastInterval = 4096
+		for _fastInterval < 32*optInFastPeriod {
+			_fastInterval <<= 1
 		}
+		_slowInterval = 4096
+		for _slowInterval < 32*optInSlowPeriod {
+			_slowInterval <<= 1
+		}
+		_fastNext = _fastStart + _fastInterval
+		_slowNext = _slowStart + _slowInterval
 		_outIdx = 0
-		_i = _slowStart
-		if _n11 := int(endIdx) - int(_i) + 1; _n11 > 0 {
-			_r13 := inVolume[_i:][:_n11]
-			_r14 := inVolume[_fastTrailing:][:_n11]
-			_r15 := inVolume[_slowTrailing:][:_n11]
-			_r16 := outReal[_outIdx:][:_n11]
-			for _k12 := range _r13 {
-				var _T17 int32
-				if math.Abs(_r13[_k12]) <= 0.0 {
-					_T17 = _zeroRun + 1
-				} else {
-					_T17 = 0
+		_i = _fastStart
+		for _i <= endIdx {
+			_runEndIdx = endIdx
+			if _fastNext <= _runEndIdx {
+				_runEndIdx = _fastNext - 1
+			}
+			if _slowNext <= _runEndIdx {
+				_runEndIdx = _slowNext - 1
+			}
+			if _i < _slowStart {
+				if _slowStart <= _runEndIdx {
+					_runEndIdx = _slowStart - 1
 				}
-				_zeroRun = _T17
-				_fastTotal += _r13[_k12]
-				_fastValue = _fastTotal
-				_fastTotal -= _r14[_k12]
-				_slowTotal += _r13[_k12]
-				_slowValue = _slowTotal
-				_slowTotal -= _r15[_k12]
-				_slowMA = _slowValue / float64(optInSlowPeriod)
-				if _zeroRun > _slowLookback {
-					_zeroRun = _slowLookback
-					_r16[_k12] = 0.0
-				} else if !isZero(_slowMA) {
-					_r16[_k12] = float64((_fastValue/float64(optInFastPeriod) - _slowMA) / _slowMA * 100.0)
-				} else {
-					_r16[_k12] = 0.0
+				if _n7 := int(_runEndIdx) - int(_i) + 1; _n7 > 0 {
+					_r9 := inVolume[_i:][:_n7]
+					_r10 := inVolume[_fastTrailing:][:_n7]
+					for _k8 := range _r9 {
+						_fastTotal += _r9[_k8] - _fastLeaving
+						_fastLeaving = _r10[_k8]
+					}
+					_fastTrailing += int32(_n7)
+					_i += int32(_n7)
+				}
+			} else {
+				if _n11 := int(_runEndIdx) - int(_i) + 1; _n11 > 0 {
+					_r13 := inVolume[_i:][:_n11]
+					_r14 := inVolume[_fastTrailing:][:_n11]
+					_r15 := inVolume[_slowTrailing:][:_n11]
+					_r16 := outReal[_outIdx:][:_n11]
+					_zeroRun, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving = pvoImplRun1(_r13, _r14, _r15, optInSlowPeriod, _slowLookback, _r16, optInFastPeriod, _zeroRun, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving)
+					_fastTrailing += int32(_n11)
+					_i += int32(_n11)
+					_outIdx += int32(_n11)
+					_slowTrailing += int32(_n11)
 				}
 			}
-			_outIdx += int32(_n11)
+			if _i <= endIdx && _i == _fastNext {
+				t0 = _fastLeaving
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - (optInFastPeriod - 1)
+				for _j+3 < _i {
+					t1 += inVolume[_j]
+					t2 += inVolume[_j+1]
+					t3 += inVolume[_j+2]
+					t0 += inVolume[_j+3]
+					_j += 4
+				}
+				if _j < _i {
+					t1 += inVolume[_j]
+				}
+				if _j+1 < _i {
+					t2 += inVolume[_j+1]
+				}
+				if _j+2 < _i {
+					t3 += inVolume[_j+2]
+				}
+				for _j = optInFastPeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				_fastTotal = t0 + t1 + (t2 + t3)
+				_fastNext += _fastInterval
+			}
+			if _i <= endIdx && _i == _slowNext {
+				t0 = _slowLeaving
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				_j = _i - (optInSlowPeriod - 1)
+				for _j+3 < _i {
+					t1 += inVolume[_j]
+					t2 += inVolume[_j+1]
+					t3 += inVolume[_j+2]
+					t0 += inVolume[_j+3]
+					_j += 4
+				}
+				if _j < _i {
+					t1 += inVolume[_j]
+				}
+				if _j+1 < _i {
+					t2 += inVolume[_j+1]
+				}
+				if _j+2 < _i {
+					t3 += inVolume[_j+2]
+				}
+				for _j = optInSlowPeriod & 3; _j > 0; _j -= 1 {
+					_tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = _tempReal
+				}
+				_slowTotal = t0 + t1 + (t2 + t3)
+				_slowNext += _slowInterval
+			}
 		}
 		*outBegIdx = _slowStart
 		*outNBElement = _outIdx
@@ -416,6 +496,39 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 		}
 	}
 	return Success
+}
+
+//go:noinline
+func pvoImplRun1(_r13, _r14, _r15 []float64, optInSlowPeriod, _slowLookback int32, _r16 []float64, optInFastPeriod, _zeroRun int32, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving float64) (int32, float64, float64, float64, float64) {
+	var _slowMA float64
+	_cvt1 := float64(optInSlowPeriod)
+	_cvt2 := float64(optInFastPeriod)
+	_r14 = _r14[:len(_r13)]
+	_r15 = _r15[:len(_r13)]
+	_r16 = _r16[:len(_r13)]
+	for _k12 := range _r13 {
+		var _T17 int32
+		if math.Abs(_r13[_k12]) <= 0.0 {
+			_T17 = _zeroRun + 1
+		} else {
+			_T17 = 0
+		}
+		_zeroRun = _T17
+		_fastTotal += _r13[_k12] - _fastLeaving
+		_fastLeaving = _r14[_k12]
+		_slowTotal += _r13[_k12] - _slowLeaving
+		_slowLeaving = _r15[_k12]
+		_slowMA = _slowTotal / _cvt1
+		if _zeroRun > _slowLookback {
+			_zeroRun = _slowLookback
+			_r16[_k12] = 0.0
+		} else if !isZero(_slowMA) {
+			_r16[_k12] = float64((_fastTotal/_cvt2 - _slowMA) / _slowMA * 100.0)
+		} else {
+			_r16[_k12] = 0.0
+		}
+	}
+	return _zeroRun, _fastTotal, _fastLeaving, _slowTotal, _slowLeaving
 }
 
 // PVOLookback returns how many leading bars [Core.PVO] consumes before its

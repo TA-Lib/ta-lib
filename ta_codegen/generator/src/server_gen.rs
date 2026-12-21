@@ -340,7 +340,7 @@ pub fn generate_c_stream_private_header(funcs: &[FuncDef]) -> String {
     let tape_set = crate::streaming::tape_set_of(funcs);
     for func in funcs
         .iter()
-        .filter(|f| tape_set.contains(&f.name.to_lowercase()))
+        .filter(|f| tape_set.members.contains(&f.name.to_lowercase()))
     {
         for sig in [
             crate::backends::c_stream::step_tape_signature(func),
@@ -348,6 +348,10 @@ pub fn generate_c_stream_private_header(funcs: &[FuncDef]) -> String {
             crate::backends::c_stream::tape_detach_signature(func),
         ] {
             s.push_str(&sig);
+            s.push_str(";\n");
+        }
+        if tape_set.events.contains(&func.name.to_lowercase()) {
+            s.push_str(&crate::backends::c_stream::tape_event_signature(func));
             s.push_str(";\n");
         }
     }

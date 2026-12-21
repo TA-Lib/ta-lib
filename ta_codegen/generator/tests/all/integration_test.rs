@@ -41,12 +41,7 @@ fn load_sma() -> ir::FuncDef {
 
     let mut func_def = parser::yaml::parse_yaml(&yaml_path);
     let parsed = parser::c_source::parse_c_source(&c_path);
-    let guarded = parsed.functions.first()
-        .expect("C source must contain at least one function");
-    func_def.body = guarded.body.clone();
-    func_def.lookback = Some(ir::LookbackExpr::Code(parsed.lookback_body));
-    // SMA declares no _private, so the private body is a copy of the body.
-    func_def.private_body = func_def.body.clone();
+    parser::c_source::wire_parsed_source(&mut func_def, &parsed);
     func_def
 }
 
@@ -310,15 +305,15 @@ fn test_sma_from_c_lookback_body() {
 }
 
 #[test]
-fn test_sma_from_c_has_logic_function() {
+fn test_ema_from_c_has_logic_function() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let c_path = base.join("../../ta_codegen/input/sma/sma.c");
+    let c_path = base.join("../../ta_codegen/input/ema/ema.c");
     let parsed = parser::c_source::parse_c_source(&c_path);
 
     assert_eq!(parsed.functions.len(), 1, "Should have one function");
     assert_eq!(
-        parsed.functions[0].name, "sma",
-        "Function name should be sma"
+        parsed.functions[0].name, "ema",
+        "Function name should be ema"
     );
     assert!(
         !parsed.functions[0].body.is_empty(),

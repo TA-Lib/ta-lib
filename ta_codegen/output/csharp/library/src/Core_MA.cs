@@ -1794,6 +1794,20 @@ public partial class Core
       return cur_outReal;
    }
 
+   internal static int MaTapeEvent( MaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask )
+   {
+      if( sp.optInTimePeriod == 1 || sp.optInMAType == MAType.DISABLED ) {
+         return int.MaxValue;
+      }
+      switch( sp.optInMAType )
+      {
+      case MAType.SMA:
+         return SmaTapeEvent((SmaStream) sp.sub!, tape, tapeBase, tapeMask);
+      default:
+         return int.MaxValue;
+      }
+   }
+
    private int MaTapeDetach( MaStream sp )
    {
       if( sp.optInTimePeriod == 1 || sp.optInMAType == MAType.DISABLED ) {

@@ -20,7 +20,7 @@ pub(crate) fn generate_csharp_ridealong(funcs: &[FuncDef]) -> String {
 
 const RIDE_CSHARP_SUPPORT: &str = r#"
     // ---- ride-along: batch-vs-stream on caller-supplied data ----
-    const int RIDE_MAX_BARS = 4096;
+    const int RIDE_MAX_BARS = 32768;
     const int RIDE_SEEN_N = 2048;
     static readonly ulong[] rideSeenHash = new ulong[RIDE_SEEN_N];
     static readonly bool[] rideSeenUsed = new bool[RIDE_SEEN_N];
@@ -81,17 +81,17 @@ const RIDE_CSHARP_SUPPORT: &str = r#"
     sealed class RideResult
     {
         public bool Ok = true;
-        public int Skip, Dedup, OpenBars, FillBars, Leg, Bar = -1, Out = -1, M, Lb = -1;
-        public int Rej, RcBatch, RcOpen, RcFill;
+        public int Skip, Dedup, OpenBars, FillBars, Leg, Bar = -1, Out = -1, M, Lb = -1, At, Adv;
+        public int Rej, RcBatch, RcOpen, RcFill, PeekBars;
         public long Batch, Stream;
         public long[] Benign = new long[1];
         public void Emit(System.Text.StringBuilder sb)
         {
             sb.Append($",\"ride_ok\":{(Ok ? 1 : 0)},\"ride_skip\":{Skip},\"ride_dedup\":{Dedup}");
             sb.Append($",\"ride_open_bars\":{OpenBars},\"ride_fill_bars\":{FillBars}");
-            sb.Append($",\"ride_benign\":{Benign[0]},\"ride_m\":{M},\"ride_lb\":{Lb}");
+            sb.Append($",\"ride_benign\":{Benign[0]},\"ride_m\":{M},\"ride_lb\":{Lb},\"ride_at\":{At},\"ride_adv\":{Adv}");
             sb.Append($",\"ride_rej\":{Rej},\"ride_rc_batch\":{RcBatch}");
-            sb.Append($",\"ride_rc_open\":{RcOpen},\"ride_rc_fill\":{RcFill}");
+            sb.Append($",\"ride_rc_open\":{RcOpen},\"ride_rc_fill\":{RcFill},\"ride_peek\":{PeekBars}");
             if (!Ok)
             {
                 sb.Append($",\"ride_leg\":{Leg},\"ride_bar\":{Bar},\"ride_out\":{Out}");
@@ -114,6 +114,7 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     let mut sig_ins = String::new();
     let mut args_m = String::new();
     let mut args_open = String::new();
+    let mut args_fill = String::new();
     let mut upd_args = String::new();
     // The reject leg hands every entry point the SAME range: nothing reads a
     // bar before it says no, so there is nothing to shorten.
@@ -121,7 +122,8 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(sig_ins, "double[] {name}, ");
         let _ = write!(args_m, "{name}.AsSpan(0, m), ");
-        let _ = write!(args_open, "{name}.AsSpan(0, lb + 1), ");
+        let _ = write!(args_open, "{name}.AsSpan(0, oh), ");
+        let _ = write!(args_fill, "{name}.AsSpan(0, fh), ");
         let _ = write!(args_rej, "{name}.AsSpan(0, m), ");
         let _ = write!(upd_args, "{name}[t], ");
     }
@@ -172,7 +174,7 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
         }
     };
 
-    let cmp_bar = |indent: &str, idx: &str, barexpr: &str| -> String {
+    let cmp_bar = |indent: &str, idx: &str, barexpr: &str, counter: &str, leg: i32| -> String {
         let mut c = String::new();
         let _ = writeln!(c, "{indent}cmp = true;");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
@@ -189,8 +191,31 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
                 );
             }
         }
-        let _ = writeln!(c, "{indent}if (cmp) r.OpenBars++;");
-        let _ = writeln!(c, "{indent}if (!cmp) {{ r.Ok = false; r.Leg = 1; r.Bar = {barexpr}; }}");
+        let _ = writeln!(c, "{indent}if (cmp) r.{counter}++;");
+        let _ = writeln!(c, "{indent}if (!cmp) {{ r.Ok = false; r.Leg = {leg}; r.Bar = {barexpr}; }}");
+        c
+    };
+
+    let upd_bare = upd_args.trim_end().trim_end_matches(',').to_string();
+    let peek_call = |indent: &str, stv: &str, leg: i32| -> String {
+        format!("{indent}if (peek) {{ try {{ pv = {stv}.Peek({upd_bare}); }} catch (Exception) {{ r.Ok = false; r.Leg = {leg}; r.Bar = t; break; }} }}\n")
+    };
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |indent: &str, leg: i32| -> String {
+        let mut c = String::new();
+        let _ = writeln!(c, "{indent}if (r.Ok && peek)\n{indent}{{");
+        let _ = writeln!(c, "{indent}    bool pc = true;");
+        for k in 0..outs.len() {
+            let uv = val(k);
+            let pvk = if multi { uv.replacen("uv.", "pv.", 1) } else { "pv".to_string() };
+            let _ = writeln!(
+                c,
+                "{indent}    if (pc && BitConverter.DoubleToInt64Bits((double) {pvk}) != BitConverter.DoubleToInt64Bits((double) {uv})) {{ pc = false; r.Out = {k}; r.Batch = BitConverter.DoubleToInt64Bits((double) {uv}); r.Stream = BitConverter.DoubleToInt64Bits((double) {pvk}); }}"
+            );
+        }
+        let _ = writeln!(c, "{indent}    if (pc) r.PeekBars++;");
+        let _ = writeln!(c, "{indent}    if (!pc) {{ r.Ok = false; r.Leg = {leg}; r.Bar = t; }}");
+        let _ = writeln!(c, "{indent}}}");
         c
     };
 
@@ -224,9 +249,10 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = writeln!(s, "        if ({name}.Length < navail) navail = {name}.Length;");
     }
-    // The success path shortens the replay to keep the ride cheap; the reject
-    // path has nothing to shorten and takes the caller's own range.
-    s.push_str("        int m = lb >= 0 ? 2 * lb + 10 : navail;\n");
+    // The success path shortens the replay to keep the ride cheap unless the
+    // request sends ride_whole; the reject path has nothing to shorten and
+    // takes the caller's own range.
+    s.push_str("        int m = lb >= 0 && GetInt(p, \"ride_whole\", 0) == 0 ? 2 * lb + 10 : navail;\n");
     s.push_str("        if (m > navail) m = navail;\n");
     s.push_str("        r.M = m;\n");
     s.push_str("        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }\n");
@@ -236,11 +262,26 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(s, "!RideFinite({name}, m) || ");
     }
-    s.push_str("false) { r.Skip = 4; return; }\n\n");
+    s.push_str("false) { r.Skip = 4; return; }\n");
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    s.push_str("        int at = GetInt(p, \"ride_open_at\", 0);\n");
+    s.push_str("        if (lb < 0 || at < lb + 1 || at > m) at = 0;\n");
+    s.push_str("        r.At = at > 0 ? at : lb + 1;\n");
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    s.push_str("        int adv = GetInt(p, \"ride_advance_at\", 0);\n");
+    s.push_str("        if (lb < 0 || adv < r.At || adv >= m) adv = 0;\n");
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    s.push_str("        bool peek = GetInt(p, \"ride_peek\", 0) != 0;\n\n");
 
     s.push_str("        ulong hash = 0xcbf29ce484222325UL;\n");
     let _ = writeln!(s, "        hash = RideMixStr(hash, \"TA_{}\");", func.name.to_uppercase());
     s.push_str("        hash = RideMix(hash, (ulong) m);\n");
+    s.push_str("        hash = RideMix(hash, (ulong) at);\n");
+    s.push_str("        hash = RideMix(hash, (ulong) adv);\n");
     s.push_str("        hash = RideMix(hash, rideGen);\n");
     s.push_str("        hash = RideMix(hash, (ulong)(long) GetInt(p, \"unstablePeriod\", 0));\n");
     for opt in &func.optional_inputs {
@@ -258,8 +299,8 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
         let _ = writeln!(s, "        hash = RideMixArr(hash, {name}, m);");
     }
     s.push_str("        int slot = (int)(hash % (ulong) RIDE_SEEN_N);\n");
-    s.push_str("        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)\n        {\n");
-    s.push_str("            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;\n        }\n\n");
+    s.push_str("        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash)\n        {\n");
+    s.push_str("            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; r.Adv = adv; return;\n        }\n\n");
 
     s.push_str(&ref_decl);
     s.push_str("        int beg = 0;\n        int nb = 0;\n");
@@ -303,7 +344,9 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     // parameters, so the replay below has no anchor to stand on.
     s.push_str("        if (lb < 0) { r.Skip = 7; return; }\n");
     s.push_str("        if (nb == 0) { r.Skip = 5; return; }\n");
-    s.push_str("        if (beg != lb) { r.Skip = 6; return; }\n\n");
+    s.push_str("        if (beg != lb) { r.Skip = 6; return; }\n");
+    s.push_str("        int oh = at > 0 ? at : lb + 1;\n");
+    s.push_str("        int fh = at > 0 ? at : m;\n\n");
 
     s.push_str("        try\n        {\n");
     s.push_str("            bool cmp;\n");
@@ -311,10 +354,14 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     let open_call = open_call.trim_end().trim_end_matches(',').to_string();
     let _ = writeln!(s, "            var st = core.{pas}Open({open_call});");
     s.push_str("            var uv = st.Value;\n");
-    s.push_str(&cmp_bar("            ", "lb - beg", "lb"));
-    s.push_str("            for (int t = lb + 1; r.Ok && t < m; t++)\n            {\n");
+    s.push_str(&cmp_bar("            ", "oh - 1 - beg", "oh - 1", "OpenBars", 1));
+    s.push_str("            var pv = uv;\n");
+    s.push_str("            for (int t = oh; r.Ok && t < m; t++)\n            {\n");
+    s.push_str("                if (t == adv) { st.Advance(); st.Advance(); r.Adv = t; }\n");
+    s.push_str(&peek_call("                ", "st", 5));
     let _ = writeln!(s, "                uv = st.Update({});", upd_args.trim_end().trim_end_matches(','));
-    s.push_str(&cmp_bar("                ", "t - beg", "t"));
+    s.push_str(&cmp_bar("                ", "t - beg", "t", "OpenBars", 1));
+    s.push_str(&peek_cmp("                ", 5));
     s.push_str("            }\n");
     s.push_str("        }\n        catch (Exception) { r.Ok = false; r.Leg = 1; }\n\n");
 
@@ -323,12 +370,12 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("            try\n            {\n");
     let _ = writeln!(
         s,
-        "                var st2 = core.{pas}OpenAndFill({args_m}{opt_args}{});",
+        "                var st2 = core.{pas}OpenAndFill({args_fill}{opt_args}{});",
         fill_args.trim_start_matches(", ")
     );
-    s.push_str("                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }\n");
+    s.push_str("                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != fh - lb) { r.Ok = false; r.Leg = 2; }\n");
     s.push_str("                if (r.Ok)\n                {\n");
-    s.push_str("                    for (int k = 0; k < nb; k++)\n                    {\n");
+    s.push_str("                    for (int k = 0; k < fh - lb; k++)\n                    {\n");
     s.push_str("                        bool cmp = true;\n");
     for (k, (is_int, slot)) in slot_of.iter().enumerate() {
         if *is_int {
@@ -346,10 +393,18 @@ fn emit_csharp_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("                        if (cmp) r.FillBars++;\n");
     s.push_str("                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }\n");
     s.push_str("                    }\n                }\n");
+    s.push_str("                var pv = st2.Value;\n");
+    s.push_str("                for (int t = fh; r.Ok && t < m; t++)\n                {\n");
+    s.push_str("                    bool cmp;\n");
+    s.push_str(&peek_call("                    ", "st2", 6));
+    let _ = writeln!(s, "                    var uv = st2.Update({});", upd_args.trim_end().trim_end_matches(','));
+    s.push_str(&cmp_bar("                    ", "t - beg", "t", "FillBars", 2));
+    s.push_str(&peek_cmp("                    ", 6));
+    s.push_str("                }\n");
     s.push_str("            }\n            catch (Exception) { r.Ok = false; r.Leg = 2; }\n");
     s.push_str("        }\n\n");
 
-    s.push_str("        if (r.Ok)\n        {\n");
+    s.push_str("        if (r.Ok && !peek)\n        {\n");
     s.push_str("            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;\n");
     s.push_str("            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;\n");
     s.push_str("        }\n");

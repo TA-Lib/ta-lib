@@ -668,6 +668,45 @@ typedef enum
   TA_SPIKE_BOUND               = 1746,
   TA_SPIKE_VACUOUS             = 1747,
   TA_SPIKE_SETUP               = 1748,
+  /* test_rebuild.c: a row that no longer reaches its second re-anchor, and a
+   * re-anchor bar that differs from a call re-anchoring on it. */
+  TA_REBUILD_REACH             = 1749,
+  TA_REBUILD_FIRE              = 1750,
+  /* (#690) An SMA output before a re-sum already met the fresh-sum bound. */
+  TA_SMA_RESUM_VACUOUS         = 1751,
+  /* (#690) MAVP's SMA re-sum leg compared too few values. */
+  TA_MAVP_RESUM_VACUOUS        = 1752,
+  /* (#690) test_rebuild.c, the copies of TA_SMA's total: the batch ends before
+   * a total's second re-sum, the stream replay before it, a TA_SMA leg
+   * of a composition cannot tell a missing re-sum, or a copy differs from its
+   * composition. */
+  TA_REBUILD_RESUM_REACH       = 1753,
+  TA_REBUILD_RESUM_RIDE        = 1754,
+  TA_REBUILD_RESUM_MOVED       = 1755,
+  TA_REBUILD_RESUM_IDENTITY    = 1756,
+  /* (#690) An SMA stream opened on a re-sum count differs from the batch, or
+   * MAVP's bank was replayed by no server or short of a second re-sum. */
+  TA_SMA_RESUM_OPEN            = 1757,
+  TA_MAVP_RESUM_RIDE           = 1758,
+  /* (#690) A server did not open its stream legs on the re-sum count it was
+   * asked for: SMA, AC, MAVP. */
+  TA_SMA_RESUM_OPEN_RIDE       = 1759,
+  TA_AC_RESUM_OPEN_RIDE        = 1760,
+  TA_MAVP_RESUM_OPEN_RIDE      = 1761,
+  /* (#690) An SMA stream that counted two bars by Advance differs from the
+   * batch, or a server did not call Advance where it was asked: SMA, MA, AC,
+   * MAVP. */
+  TA_SMA_RESUM_ADVANCE         = 1762,
+  TA_SMA_RESUM_ADVANCE_RIDE    = 1763,
+  TA_MA_RESUM_ADVANCE_RIDE     = 1764,
+  TA_AC_RESUM_ADVANCE_RIDE     = 1765,
+  TA_MAVP_RESUM_ADVANCE_RIDE   = 1766,
+  /* (#690) test_rebuild.c: a server did not open its stream legs
+   * mid-interval; MAVP's series too short for an open it asks for. */
+  TA_REBUILD_RESUM_MID_RIDE    = 1767,
+  TA_MAVP_RESUM_OPEN_REACH     = 1768,
+  /* (#690) A server did not Peek before each Update it was asked to. */
+  TA_RIDE_PEEK_VACUOUS         = 1769,
 
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,

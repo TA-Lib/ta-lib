@@ -95,6 +95,12 @@ static const TaRefTol TOL[] = {
    { "APO",                 TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "PPO",                 TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "HT_PHASOR",           TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
+   /* #690 SMA's running total in one step per bar, floored at the input scale
+    * like the FMA rows above: a window of tiny values reads its neighbours' rounding. */
+   { "SMA",                 TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
+   { "MA",                  TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
+   { "MAVP",                TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
+   { "ACCBANDS",            TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "*",                   TA_REF_TOL_REL_OUT,         1e-9, 0.0 },
 };
 

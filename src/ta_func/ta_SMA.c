@@ -26,7 +26,15 @@
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121426 MF,CC Fix #690. Faster: one add per bar; batch takes the divide
+ *               off the loop with an exactly rounded quotient.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121526 MF,CC Re-sum the window every 4096 outputs, doubled while under
+ *               32 periods: the running total kept the rounding of values
+ *               long gone.
  */
+
+/* Using sma_ALT1 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_SMA_Lookback( int optInTimePeriod )
 {
@@ -46,6 +54,7 @@ TA_LIB_API int TA_SMA_DisplayShift( int optInTimePeriod, int outputIdx )
    return 0;
 }
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_SMA( int    startIdx,
                               int    endIdx,
                               const double inReal[],
@@ -55,8 +64,20 @@ TA_LIB_API TA_RetCode TA_SMA( int    startIdx,
                               double        outReal[] )
 {
    double periodTotal;
+   double trailingValue;
+   double quotient;
+   double remainder;
+   double invPeriod;
+   double negPeriod;
    double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int i;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
@@ -95,33 +116,116 @@ TA_LIB_API TA_RetCode TA_SMA( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Do the MA calculation using tight loops. */
-   /* Add-up the initial period, except for the last value. */
+   /* The running total below is not a bit copy of the input at period 1. */
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      *outNBElement= endIdx - startIdx + 1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
+      {
+         outReal[outIdx] = inReal[i++];
+      }
+      return TA_SUCCESS;
+   }
+   /* A divide per bar caps the loop. quotient + remainder*invPeriod is the
+    * correctly rounded periodTotal/optInTimePeriod for every finite nonzero
+    * total, and the total is never -0.0: it starts at +0.0. TS and Go keep
+    * the divide: TS's fma is software, and Go's tests the CPU at every call
+    * (GOAMD64=v1) and spills the loop's state around its fallback.
+    */
+   invPeriod = 1.0 / (double)optInTimePeriod;
+   negPeriod = -((double)optInTimePeriod);
+   resumInterval = 4096;
+   while( resumInterval < 32 * (int)optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
    periodTotal = 0.0;
    trailingIdx = startIdx - lookbackTotal;
    i = trailingIdx;
-   if( optInTimePeriod > 1 )
-   {
-      while( i < startIdx )
-      {
-         periodTotal += (double)inReal[i];
-         i = i + 1;
-      }
-   }
-   /* Proceed with the calculation for the requested range.
-    * Note that this algorithm allows the inReal and
-    * outReal to be the same buffer.
-    */
-   outIdx = 0;
-   while( i <= endIdx )
+   while( i <= startIdx )
    {
       periodTotal += (double)inReal[i];
-      i = i + 1;
-      tempReal = periodTotal;
-      periodTotal -= (double)inReal[trailingIdx];
-      trailingIdx = trailingIdx + 1;
-      outReal[outIdx] = tempReal / (double)optInTimePeriod;
-      outIdx = outIdx + 1;
+      i += 1;
+   }
+   /* Read each leaving value before the store: at outReal == inReal it can
+    * be the same slot.
+    */
+   trailingValue = inReal[trailingIdx];
+   trailingIdx += 1;
+   outIdx = 0;
+   quotient = periodTotal * invPeriod;
+   remainder = fma(negPeriod, quotient, periodTotal);
+   outReal[outIdx] = fma(remainder, invPeriod, quotient);
+   outIdx += 1;
+   runEndIdx = startIdx + resumInterval - 1;
+   while( i <= endIdx )
+   {
+      if( runEndIdx > endIdx )
+      {
+         runEndIdx = endIdx;
+      }
+      trailingIdx = i - lookbackTotal;
+      while( i <= runEndIdx )
+      {
+         /* One parenthesised step: an add then a subtract on the total would
+          * be two dependent operations per bar.
+          */
+         periodTotal += (double)inReal[i] - trailingValue;
+         i += 1;
+         trailingValue = inReal[trailingIdx];
+         trailingIdx += 1;
+         quotient = periodTotal * invPeriod;
+         remainder = fma(negPeriod, quotient, periodTotal);
+         outReal[outIdx] = fma(remainder, invPeriod, quotient);
+         outIdx += 1;
+      }
+      /* Every resumInterval outputs, re-sum the previous window and step
+       * from it: the running total keeps the rounding of values long gone,
+       * which grows the relative error when prices fall. The stream re-sums
+       * on the same bars in the same order, so both give the same bits: keep
+       * every body's re-sum identical. The oldest bar comes from
+       * trailingValue, since at outReal == inReal its slot is overwritten.
+       */
+      if( i <= endIdx )
+      {
+         t0 = trailingValue;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            t1 += (double)inReal[j];
+            t2 += (double)inReal[j + 1];
+            t3 += (double)inReal[j + 2];
+            t0 += (double)inReal[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            t1 += (double)inReal[j];
+         }
+         if( j + 1 < i )
+         {
+            t2 += (double)inReal[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            t3 += (double)inReal[j + 2];
+         }
+         for( j = (int)(optInTimePeriod & 3); j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         periodTotal = t0 + t1 + (t2 + t3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    /* All done. Indicate the output limits and return. */
    *outNBElement= outIdx;
@@ -129,6 +233,7 @@ TA_LIB_API TA_RetCode TA_SMA( int    startIdx,
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
 TA_RetCode TA_S_SMA( int    startIdx,
                      int    endIdx,
                      const float inReal[],
@@ -138,8 +243,20 @@ TA_RetCode TA_S_SMA( int    startIdx,
                      double        outReal[] )
 {
    double periodTotal;
+   double trailingValue;
+   double quotient;
+   double remainder;
+   double invPeriod;
+   double negPeriod;
    double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
    int i;
+   int j;
+   int runEndIdx;
+   int resumInterval;
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
@@ -171,27 +288,96 @@ TA_RetCode TA_S_SMA( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      *outNBElement= endIdx - startIdx + 1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
+      {
+         outReal[outIdx] = (double)inReal[i++];
+      }
+      return TA_SUCCESS;
+   }
+   invPeriod = 1.0 / (double)optInTimePeriod;
+   negPeriod = -((double)optInTimePeriod);
+   resumInterval = 4096;
+   while( resumInterval < 32 * (int)optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
    periodTotal = 0.0;
    trailingIdx = startIdx - lookbackTotal;
    i = trailingIdx;
-   if( optInTimePeriod > 1 )
-   {
-      while( i < startIdx )
-      {
-         periodTotal += (double)inReal[i];
-         i = i + 1;
-      }
-   }
-   outIdx = 0;
-   while( i <= endIdx )
+   while( i <= startIdx )
    {
       periodTotal += (double)inReal[i];
-      i = i + 1;
-      tempReal = periodTotal;
-      periodTotal -= (double)inReal[trailingIdx];
-      trailingIdx = trailingIdx + 1;
-      outReal[outIdx] = tempReal / (double)optInTimePeriod;
-      outIdx = outIdx + 1;
+      i += 1;
+   }
+   trailingValue = (double)inReal[trailingIdx];
+   trailingIdx += 1;
+   outIdx = 0;
+   quotient = periodTotal * invPeriod;
+   remainder = fma(negPeriod, quotient, periodTotal);
+   outReal[outIdx] = fma(remainder, invPeriod, quotient);
+   outIdx += 1;
+   runEndIdx = startIdx + resumInterval - 1;
+   while( i <= endIdx )
+   {
+      if( runEndIdx > endIdx )
+      {
+         runEndIdx = endIdx;
+      }
+      trailingIdx = i - lookbackTotal;
+      while( i <= runEndIdx )
+      {
+         periodTotal += (double)inReal[i] - trailingValue;
+         i += 1;
+         trailingValue = (double)inReal[trailingIdx];
+         trailingIdx += 1;
+         quotient = periodTotal * invPeriod;
+         remainder = fma(negPeriod, quotient, periodTotal);
+         outReal[outIdx] = fma(remainder, invPeriod, quotient);
+         outIdx += 1;
+      }
+      if( i <= endIdx )
+      {
+         t0 = trailingValue;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            t1 += (double)inReal[j];
+            t2 += (double)inReal[j + 1];
+            t3 += (double)inReal[j + 2];
+            t0 += (double)inReal[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            t1 += (double)inReal[j];
+         }
+         if( j + 1 < i )
+         {
+            t2 += (double)inReal[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            t3 += (double)inReal[j + 2];
+         }
+         for( j = (int)(optInTimePeriod & 3); j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         periodTotal = t0 + t1 + (t2 + t3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -199,6 +385,8 @@ TA_RetCode TA_S_SMA( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using sma_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_SMA_Stream {
    /* The bars this handle has an output for (see TA_SMA_OutRange). */
@@ -208,9 +396,15 @@ struct TA_SMA_Stream {
    double cur_outReal;
    int optInTimePeriod;
    double periodTotal;
+   int lookbackTotal;
+   int resumIntervalMask;
+   int advancedCount;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;
+   /* The first outRangeCount Update cannot take its fast path at: the step
+      to it lands on a re-sum, or it is the ceiling. */
+   int nextEvent;
 };
 
 /* Private function, not in public API. */
@@ -222,24 +416,69 @@ static void TA_SMA_ReleaseImpl( struct TA_SMA_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_SMA_StepImpl( struct TA_SMA_Stream *sp, double inReal, double *outReal )
+static TA_COLD double TA_SMA_Refresh( const struct TA_SMA_Stream *sp )
 {
    double tempReal;
-   int ringPosL_trailingIdx;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
 
-   if( sp->ringCap_trailingIdx == 0 )
+   t0 = 0.0;
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = (double)sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
+   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
    {
-      sp->ring_trailingIdx_inReal[0] = inReal;
+      tempReal = t0 + (double)sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
    }
-   sp->periodTotal += (double)inReal;
-   tempReal = sp->periodTotal;
-   sp->periodTotal -= (double)sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   return t0 + t1 + (t2 + t3);
+}
+
+/* Private function, not in public API. */
+static TA_COLD void TA_SMA_RunEvents( struct TA_SMA_Stream *sp )
+{
+   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;
+   int next;
+
+   if( sp->optInTimePeriod != 1 )
+   {
+      if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+         sp->periodTotal = TA_SMA_Refresh( sp );
+      next = sp->outRangeCount + ((sp->advancedCount - sp->outRangeCount - 1) & sp->resumIntervalMask);
+      if( next < nextEvent )
+         nextEvent = next;
+   }
+   sp->nextEvent = nextEvent;
+}
+
+/* Private function, not in public API. */
+static void TA_SMA_StepImpl( struct TA_SMA_Stream *sp, double inReal, double *outReal )
+{
+   double sum;
+   int ringPosL_trailingIdx;
+   int ringCapL_trailingIdx;
+
+   if( sp->optInTimePeriod == 1 )
+   {
+      *outReal= inReal;
+      sp->cur_outReal = *outReal;
+      return;
+   }
+   sum = sp->periodTotal + ((double)inReal - (double)sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx]);
+   sp->periodTotal = sum;
+   *outReal= sum / (double)sp->optInTimePeriod;
    sp->cur_outReal = *outReal;
+   ringCapL_trailingIdx = sp->ringCap_trailingIdx;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
    sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
    ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-   if( ringPosL_trailingIdx >= sp->ringCap_trailingIdx )
+   if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
    {
       ringPosL_trailingIdx = 0;
    }
@@ -253,60 +492,125 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
 
    endIdx = historyLen - 1;
 
+   if( optInTimePeriod == 1 )
+   {
+      int fillLb = TA_SMA_Lookback( optInTimePeriod );
+      if( startIdx > fillLb ) fillLb = startIdx;
+      if( historyLen < fillLb + 1 )
+      {
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return TA_INSUFFICIENT_HISTORY;
+      }
+      sp = (struct TA_SMA_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->optInTimePeriod = optInTimePeriod;
+      sp->ringCap_trailingIdx = 0;
+      { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+        sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
+        if( !sp->ring_trailingIdx_inReal ) { TA_SMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        memset( sp->ring_trailingIdx_inReal, 0, sizeof(double) * allocN );
+      }
+      sp->ringPos_trailingIdx = 0;
+      {
+         int fillIdx;
+         *outBegIdx = fillLb;
+         *outNBElement = historyLen - fillLb;
+         if( outStride )
+         {
+            for( fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ )
+            {
+               outReal[fillIdx] = inReal[fillLb + fillIdx];
+            }
+         }
+         else
+         {
+            outReal[0] = inReal[historyLen - 1];
+         }
+      }
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      TA_SMA_RunEvents( sp );
+      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
+
    {
       double periodTotal = 0.0;
+      double sum;
       double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
+      int resumInterval;
+      int barsUntilResum;
       int outIdx;
       int trailingIdx;
-      int lookbackTotal;
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
+      int lookbackTotal = 0;
       lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal )
       {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Do the MA calculation using tight loops. */
-      /* Add-up the initial period, except for the last value. */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
       trailingIdx = startIdx - lookbackTotal;
       i = trailingIdx;
-      if( optInTimePeriod > 1 )
-      {
-         while( i < startIdx )
-         {
-            periodTotal += (double)inReal[i];
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the inReal and
-       * outReal to be the same buffer.
-       */
-      outIdx = 0;
-      while( i <= endIdx )
+      while( i <= startIdx )
       {
          periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outReal[outIdx * outStride] = tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         i += 1;
       }
-      /* All done. Indicate the output limits and return. */
+      outIdx = 0;
+      outReal[outIdx * outStride] = periodTotal / (double)optInTimePeriod;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* A stream never runs in place: read the leaving value at its step. The
+       * re-sum reads only bars before i, which the ring of leaving values
+       * already holds: a window that includes i costs the stream a second ring.
+       */
+      while( i <= endIdx )
+      {
+         barsUntilResum -= 1;
+         if( TA_UNLIKELY(barsUntilResum <= 0) )
+         {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = (double)inReal[trailingIdx];
+            for( j = i - lookbackTotal; j < i; j += 1 )
+            {
+               tempReal = t0 + (double)inReal[j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         sum = periodTotal + ((double)inReal[i] - (double)inReal[trailingIdx]);
+         periodTotal = sum;
+         i += 1;
+         trailingIdx += 1;
+         outReal[outIdx * outStride] = sum / (double)optInTimePeriod;
+         outIdx += 1;
+      }
       *outNBElement= outIdx;
       *outBegIdx= startIdx;
 
@@ -316,8 +620,12 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->periodTotal = periodTotal;
+      sp->lookbackTotal = lookbackTotal;
+      sp->resumIntervalMask = resumInterval - 1;
+      sp->advancedCount = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
-      if( sp->ringCap_trailingIdx < 0 || sp->ringCap_trailingIdx > historyLen ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(383); }
+      if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(383); }
+      if( sp->ringCap_trailingIdx < (int)(lookbackTotal) ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(578); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_SMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -326,6 +634,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_SMA_RunEvents( sp );
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -408,11 +717,24 @@ TA_RetCode TA_SMA_OpenAndFillInternal( struct TA_SMA_Stream **stream, const doub
    return TA_SMA_OpenImpl( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_SMA_UpdateEvent( struct TA_SMA_Stream *sp, double inReal, double *outReal )
+{
+   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   TA_SMA_StepImpl( sp, inReal, outReal );
+   sp->outRangeCount++;
+   TA_SMA_RunEvents( sp );
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_SMA_Update( TA_SMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )
+      return TA_SMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_SMA_StepImpl( stream, inReal, outReal );
@@ -423,25 +745,22 @@ TA_LIB_API TA_RetCode TA_SMA_Update( TA_SMA_Stream *stream, double inReal, doubl
 TA_LIB_API TA_RetCode TA_SMA_Peek( const TA_SMA_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_SMA_Stream *sp = stream;
-   double tempReal;
+   double sum;
    double periodTotal;
    double *ring_trailingIdx_inReal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    periodTotal = sp->periodTotal;
    ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
-   if( sp->ringCap_trailingIdx == 0 )
+   if( sp->optInTimePeriod == 1 )
    {
-      pkSlot0 = 0;
-      pkVal0 = inReal;
+      *outReal= inReal;
+      return TA_SUCCESS;
    }
-   periodTotal += (double)inReal;
-   tempReal = periodTotal;
-   periodTotal -= (double)((sp->ringPos_trailingIdx != pkSlot0) ? ring_trailingIdx_inReal[sp->ringPos_trailingIdx] : pkVal0);
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   sum = periodTotal + ((double)inReal - (double)ring_trailingIdx_inReal[sp->ringPos_trailingIdx]);
+   periodTotal = sum;
+   *outReal= sum / (double)sp->optInTimePeriod;
    return TA_SUCCESS;
 }
 
@@ -452,14 +771,44 @@ TA_LIB_API TA_RetCode TA_SMA_Close( TA_SMA_Stream *stream )
 }
 
 /* Private function, not in public API. */
-void TA_SMA_StepTape( struct TA_SMA_Stream *sp, const double tape[], int tapeBase, int tapeMask, double inReal, double *outReal )
+TA_COLD int TA_SMA_TapeEvent( struct TA_SMA_Stream *sp, const double tape[], int tapeBase, int tapeMask )
 {
    double tempReal;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   int j;
+   int next;
 
-   sp->periodTotal += (double)inReal;
-   tempReal = sp->periodTotal;
-   sp->periodTotal -= (double)tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+   {
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (double)tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
+      for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+      {
+         tempReal = t0 + (double)tape[(tapeBase - j) & tapeMask];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      sp->periodTotal = t0 + t1 + (t2 + t3);
+   }
+   next = sp->outRangeCount + 1;
+   return (sp->advancedCount - next) & sp->resumIntervalMask;
+}
+
+/* Private function, not in public API. */
+void TA_SMA_StepTape( struct TA_SMA_Stream *sp, const double tape[], int tapeBase, int tapeMask, double inReal, double *outReal )
+{
+   double sum;
+
+   sum = sp->periodTotal + ((double)inReal - (double)tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask]);
+   sp->periodTotal = sum;
+   *outReal= sum / (double)sp->optInTimePeriod;
    sp->cur_outReal = *outReal;
    sp->outRangeCount++;
 }
@@ -467,18 +816,13 @@ void TA_SMA_StepTape( struct TA_SMA_Stream *sp, const double tape[], int tapeBas
 /* Private function, not in public API. */
 void TA_SMA_PeekTape( const struct TA_SMA_Stream *sp, const double tape[], int tapeBase, int tapeMask, double inReal, double *outReal )
 {
-   double tempReal;
+   double sum;
    double periodTotal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
 
    periodTotal = sp->periodTotal;
-   pkSlot0 = tapeBase & tapeMask;
-   pkVal0 = inReal;
-   periodTotal += (double)inReal;
-   tempReal = periodTotal;
-   periodTotal -= (double)((((tapeBase - sp->ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask] : pkVal0);
-   *outReal= tempReal / (double)sp->optInTimePeriod;
+   sum = periodTotal + ((double)inReal - (double)tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask]);
+   periodTotal = sum;
+   *outReal= sum / (double)sp->optInTimePeriod;
 }
 
 /* Private function, not in public API. */
@@ -511,6 +855,9 @@ TA_LIB_API TA_RetCode TA_SMA_Advance( TA_SMA_Stream *stream )
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    stream->outRangeCount++;
+   stream->advancedCount++;
+   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )
+      stream->nextEvent++;
    return TA_SUCCESS;
 }
 

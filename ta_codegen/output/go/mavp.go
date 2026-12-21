@@ -317,18 +317,19 @@ func (c *Core) MAVP(startIdx, endIdx int, inReal, inPeriods []float64, optInMinP
 //
 // A stream belongs to one goroutine; [MAVPStream.Clone] forks it.
 type MAVPStream struct {
-	core           *Core
-	optInMinPeriod int32
-	optInMaxPeriod int32
-	optInMAType    int32
-	cur_outReal    float64
-	tapeMask       int32
-	tapePos        int32
-	tape           []float64
-	bank           []*MAStream
-	window         []float64
-	outRangeBegIdx int
-	outRangeCount  int
+	core               *Core
+	optInMinPeriod     int32
+	optInMaxPeriod     int32
+	optInMAType        int32
+	cur_outReal        float64
+	tapeMask           int32
+	tapePos            int32
+	tape               []float64
+	bank               []*MAStream
+	bankEventCountdown int
+	window             []float64
+	outRangeBegIdx     int
+	outRangeCount      int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MAVP] reports
@@ -447,7 +448,23 @@ func mavpStepImpl(sp *MAVPStream, inReal, inPeriods float64) error {
 			sp.cur_outReal = subValue
 		}
 	}
+	if sp.bankEventCountdown == 0 {
+		sp.bankEventCountdown = mavpBankEvent(sp, tapeBase+1)
+	} else {
+		sp.bankEventCountdown--
+	}
 	return nil
+}
+
+//go:noinline
+func mavpBankEvent(sp *MAVPStream, tapeBase int32) int {
+	next := IntegerMax
+	for _, s := range sp.bank {
+		if n := maTapeEvent(s, sp.tape, tapeBase, sp.tapeMask); n < next {
+			next = n
+		}
+	}
+	return next
 }
 
 func mavpTapeOpen(sp *MAVPStream, inReal []float64, historyLen, reach int32) {

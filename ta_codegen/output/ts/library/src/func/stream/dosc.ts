@@ -16,6 +16,8 @@ import type { dosc } from '../batch/dosc.ts';
 
 /**** Streaming API *****/
 
+/* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live DOSC stream: one value per closed bar, bit-identical to {@link dosc} over
  * the same series. Open it with {@link doscOpen} or {@link doscOpenAndFill}; there
@@ -58,13 +60,23 @@ export class DoscStream {
   /** @internal */
   sumSignal: number = 0;
   /** @internal */
+  trailingDS: number = 0;
+  /** @internal */
   dsBuffer_Idx: number = 0;
   /** @internal */
   maxIdx_dsBuffer: number = 0;
   /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   cb_dsBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -100,6 +112,10 @@ export class DoscStream {
       throw streamFailure('DOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -112,8 +128,8 @@ export class DoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +doscUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('DOSC update', 'real');
@@ -141,6 +157,7 @@ export class DoscStream {
     let tempValue1 = 0;
     let tempValue2 = 0;
     let rsiValue = 0;
+    let signalSum = 0;
     let cur_outReal = 0;
     let ema1 = sp.ema1;
     let ema2 = sp.ema2;
@@ -165,8 +182,8 @@ export class DoscStream {
     }
     ema1 = fma(sp.beta1, ema1, sp.k1 * rsiValue);
     ema2 = fma(sp.beta2, ema2, sp.k2 * ema1);
-    sumSignal = sumSignal + ema2;
-    cur_outReal = ema2 - sumSignal / sp.optInSignalPeriod;
+    signalSum = sumSignal + (ema2 - sp.trailingDS);
+    cur_outReal = ema2 - signalSum / sp.optInSignalPeriod;
     return cur_outReal;
   }
 
@@ -198,14 +215,105 @@ export class DoscStream {
     c.ema1 = this.ema1;
     c.ema2 = this.ema2;
     c.sumSignal = this.sumSignal;
+    c.trailingDS = this.trailingDS;
     c.dsBuffer_Idx = this.dsBuffer_Idx;
     c.maxIdx_dsBuffer = this.maxIdx_dsBuffer;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.cb_dsBuffer = this.cb_dsBuffer.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
+}
+
+function doscRunEvents(sp: DoscStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.sumSignal = doscRefresh(sp);
+  }
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function doscUpdateEvent(sp: DoscStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('DOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('DOSC update', 'real');
+  }
+  doscStepImpl(sp, real);
+  sp.outRangeCount++;
+  doscRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function doscRefresh(sp: DoscStream): number {
+  let tempValue1 = 0;
+  let i = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = 0.0;
+  i = sp.dsBuffer_Idx + 1;
+  while (i + 3 < sp.optInSignalPeriod) {
+    t1 += sp.cb_dsBuffer[i];
+    t2 += sp.cb_dsBuffer[i + 1];
+    t3 += sp.cb_dsBuffer[i + 2];
+    t0 += sp.cb_dsBuffer[i + 3];
+    i += 4;
+  }
+  if (i < sp.optInSignalPeriod) {
+    t1 += sp.cb_dsBuffer[i];
+  }
+  if (i + 1 < sp.optInSignalPeriod) {
+    t2 += sp.cb_dsBuffer[i + 1];
+  }
+  if (i + 2 < sp.optInSignalPeriod) {
+    t3 += sp.cb_dsBuffer[i + 2];
+  }
+  for (i = (sp.optInSignalPeriod - sp.dsBuffer_Idx) & 3; i > 0; i -= 1) {
+    tempValue1 = t0;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempValue1;
+  }
+  i = 0;
+  while (i + 3 < sp.dsBuffer_Idx) {
+    t0 += sp.cb_dsBuffer[i];
+    t1 += sp.cb_dsBuffer[i + 1];
+    t2 += sp.cb_dsBuffer[i + 2];
+    t3 += sp.cb_dsBuffer[i + 3];
+    i += 4;
+  }
+  if (i < sp.dsBuffer_Idx) {
+    t0 += sp.cb_dsBuffer[i];
+  }
+  if (i + 1 < sp.dsBuffer_Idx) {
+    t1 += sp.cb_dsBuffer[i + 1];
+  }
+  if (i + 2 < sp.dsBuffer_Idx) {
+    t2 += sp.cb_dsBuffer[i + 2];
+  }
+  for (i = sp.dsBuffer_Idx & 3; i > 0; i -= 1) {
+    tempValue1 = t0;
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempValue1;
+  }
+  return t0 + t1 + (t2 + t3);
 }
 
 function doscStepImpl(sp: DoscStream, inReal: number): void {
@@ -213,6 +321,7 @@ function doscStepImpl(sp: DoscStream, inReal: number): void {
   let tempValue1 = 0;
   let tempValue2 = 0;
   let rsiValue = 0;
+  let signalSum = 0;
   tempValue1 = inReal;
   tempValue2 = tempValue1 - sp.prevValue;
   sp.prevValue = tempValue1;
@@ -232,13 +341,14 @@ function doscStepImpl(sp: DoscStream, inReal: number): void {
   sp.ema1 = fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
   sp.ema2 = fma(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
   sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
-  sp.sumSignal = sp.sumSignal + sp.ema2;
-  sp.cur_outReal = sp.ema2 - sp.sumSignal / sp.optInSignalPeriod;
+  signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
+  sp.sumSignal = signalSum;
+  sp.cur_outReal = sp.ema2 - signalSum / sp.optInSignalPeriod;
   sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
   if (sp.dsBuffer_Idx > sp.maxIdx_dsBuffer) {
     sp.dsBuffer_Idx = 0;
   }
-  sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx];
+  sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
 }
 
 function doscOpenImpl(
@@ -272,6 +382,8 @@ function doscOpenImpl(
   let sum1 = 0;
   let sum2 = 0;
   let sumSignal = 0;
+  let signalSum = 0;
+  let trailingDS = 0;
   let lookbackTotal = 0;
   let lookbackRSI = 0;
   let lookbackEMA1 = 0;
@@ -284,6 +396,12 @@ function doscOpenImpl(
   let nRsi = 0;
   let n1 = 0;
   let n2 = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
   let maxIdx_dsBuffer = 0;
@@ -317,33 +435,10 @@ function doscOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Constance Brown's "triple smoothed derivative of RSI plotted as a
-   * histogram" (MTA Journal, 1994): MACD's histogram construction applied to
-   * a double-smoothed RSI.
-   *
-   *    S1_t   = EMA(RSI(x, t), f)_t
-   *    DS_t   = EMA(S1, s)_t
-   *    DOSC_t = DS_t - SMA(DS, g)_t
-   *
-   * The output must stay bit-identical to
-   * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-   * callee's operation order, and every stage boundary is the callee's
-   * LOOKBACK, not (period-1): a warm unstable period then folds in.
-   *
-   * Compare the counters BEFORE subtracting them: the Rust backend renders
-   * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
-   */
-  /* This ptr will point on a circular buffer of at least
-   * "optInSignalPeriod" element.
-   */
   lookbackTotal = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, core);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
@@ -358,17 +453,7 @@ function doscOpenImpl(
   lookbackRSI = rsiLookbackPositional(optInTimePeriod, core);
   lookbackEMA1 = emaLookbackPositional(optInFirstPeriod, core);
   lookbackEMA2 = emaLookbackPositional(optInSecondPeriod, core);
-  /* The RSI values the composed chain never publishes. Derive the count
-   * from the lookback, never from TA_GetUnstablePeriod: under the Auto
-   * levels it is a function of the period.
-   */
   skipRSI = lookbackRSI - optInTimePeriod;
-  /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-   * level. Each subtraction is exact only from an operand in [0.5,1): at a
-   * period of 2 that is k, above it beta. Above it beta stays as the divide
-   * wrote it: a register last written by a subtraction costs each FMA
-   * reading it one more cycle on Intel P-cores.
-   */
   beta1 = (optInFirstPeriod - 1) / (optInFirstPeriod + 1);
   k1 = 1.0 - beta1;
   if (beta1 < 0.5) {
@@ -409,9 +494,6 @@ function doscOpenImpl(
   } else {
     rsiValue = 50.0;
   }
-  /* The first-bar seed: each EMA starts on its feeder's first value where
-   * the default seeds it. The RSI keeps its own seed and window.
-   */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     while (rsiBar < startIdx) {
       if (nRsi >= skipRSI) {
@@ -487,11 +569,6 @@ function doscOpenImpl(
       rsiBar = rsiBar + 1;
     }
   } else {
-    /* Warm-up. Feeds every RSI value before startIdx through the chain and
-     * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-     * first bar whose signal window is full is startIdx, by construction of
-     * the lookback.
-     */
     while (rsiBar < startIdx) {
       if (nRsi >= skipRSI) {
         n1 = nRsi - skipRSI;
@@ -572,11 +649,6 @@ function doscOpenImpl(
       rsiBar = rsiBar + 1;
     }
   }
-  /* The first output. Every stage is past its seed here, even at periods
-   * 2/2/2/2, so the store below and the one in the stable loop are
-   * unconditional. Keep them so: under a guard, the managed peek frames
-   * seed a dead output local.
-   */
   ema1 = fma(beta1, ema1, k1 * rsiValue);
   ema2 = fma(beta2, ema2, k2 * ema1);
   dsBuffer[dsBuffer_Idx] = ema2;
@@ -587,9 +659,70 @@ function doscOpenImpl(
   if (dsBuffer_Idx > maxIdx_dsBuffer) {
     dsBuffer_Idx = 0;
   }
-  sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
-  /* Stable zone. */
+  trailingDS = dsBuffer[dsBuffer_Idx];
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInSignalPeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  barsUntilResum = resumInterval;
   while (today <= endIdx) {
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = dsBuffer[dsBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      i = dsBuffer_Idx + 1;
+      while (i + 3 < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+        t2 += dsBuffer[i + 1];
+        t3 += dsBuffer[i + 2];
+        t0 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+      }
+      if (i + 1 < optInSignalPeriod) {
+        t2 += dsBuffer[i + 1];
+      }
+      if (i + 2 < optInSignalPeriod) {
+        t3 += dsBuffer[i + 2];
+      }
+      for (i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      i = 0;
+      while (i + 3 < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+        t1 += dsBuffer[i + 1];
+        t2 += dsBuffer[i + 2];
+        t3 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+      }
+      if (i + 1 < dsBuffer_Idx) {
+        t1 += dsBuffer[i + 1];
+      }
+      if (i + 2 < dsBuffer_Idx) {
+        t2 += dsBuffer[i + 2];
+      }
+      for (i = dsBuffer_Idx & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      sumSignal = t0 + t1 + (t2 + t3);
+    }
     tempValue1 = inReal[today];
     today = today + 1;
     tempValue2 = tempValue1 - prevValue;
@@ -638,14 +771,15 @@ function doscOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     dsBuffer[dsBuffer_Idx] = ema2;
-    sumSignal = sumSignal + ema2;
-    outReal[((outIdx * outStride) | 0)] = ema2 - sumSignal / optInSignalPeriod;
+    signalSum = sumSignal + (ema2 - trailingDS);
+    sumSignal = signalSum;
+    outReal[((outIdx * outStride) | 0)] = ema2 - signalSum / optInSignalPeriod;
     outIdx = outIdx + 1;
     dsBuffer_Idx++;
     if (dsBuffer_Idx > maxIdx_dsBuffer) {
       dsBuffer_Idx = 0;
     }
-    sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+    trailingDS = dsBuffer[dsBuffer_Idx];
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
@@ -668,8 +802,11 @@ function doscOpenImpl(
   sp.ema1 = ema1;
   sp.ema2 = ema2;
   sp.sumSignal = sumSignal;
+  sp.trailingDS = trailingDS;
   sp.dsBuffer_Idx = dsBuffer_Idx;
   sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.cb_dsBuffer = dsBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
@@ -693,6 +830,7 @@ export function doscOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    doscRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -722,6 +860,7 @@ export function doscOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    doscRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

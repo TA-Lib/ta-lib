@@ -13,6 +13,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::candle_settings::detect_candle_settings;
 use crate::ir::{BinOp, CircBuf, Expr, FuncDef, Lang, ParamType, Statement, Tier, VarType};
+use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common;
@@ -355,6 +356,12 @@ fn state_fields_from(
     for out in &func.outputs {
         fields.push(field(format!("cur_{}", out.name), out_ctype(func, &out.name), "0"));
     }
+    // The mask and the residue meet the count, an `int`.
+    for name in periodic::state_fields(&model.periodic) {
+        if let Some(f) = fields.iter_mut().find(|f| f.name == name) {
+            f.go_ty = "int".to_string();
+        }
+    }
     fields
 }
 
@@ -471,6 +478,9 @@ impl<'a> Em<'a> {
         if let Some(m) = model {
             for (n, t) in &m.temps {
                 ctx.env.declare(n, CType::of_var_type(t));
+            }
+            if !m.periodic.is_empty() {
+                ctx.env.declare(&streaming::NameMap::out_count(&GoNames), CType::Int32);
             }
         }
         if tape {
@@ -671,13 +681,31 @@ enum OutMode {
 fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Statement]) {
     let step_settings = detect_candle_settings(&model.steady_stmts);
     let fields = state_fields(em.func, model, &step_settings);
-    let frame = peek_frame(em, model, &GoNames, &fields, &step_settings, &BTreeSet::new()).map(PeekFrame::falls_through);
-    let step = with_core(step_body(em, model, &fields, &step_settings, None));
+    let event = go_event_cut(model);
+    assert!(
+        model.periodic.is_empty() || event.is_some(),
+        "{}: Update counts the bar before its inline step, which would read the count one ahead",
+        em.func.name
+    );
+    let ev_frame = if event.is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    let frame = peek_frame_with(em, model, &GoNames, &fields, &step_settings, &BTreeSet::new(), None, ev_frame)
+        .map(PeekFrame::falls_through);
+    let step = with_core(step_body(em, model, &fields, &step_settings, None, ev_frame));
     let lead = handle_layout::lead_fields(em.func, &[model]);
-    emit_handle(o, em, &fields, &lead, &Members::default(), frame.as_ref(), Step::Inline(&step));
+    let members = match &event {
+        Some(_) => Members { decls: vec![("nextEvent".to_string(), "int".to_string())], copy: Vec::new() },
+        None => Members::default(),
+    };
+    let handle_at = o.len();
+    emit_handle(o, em, &fields, &lead, &members, frame.as_ref(), Step::Inline(&step));
+    if let Some(ev) = &event {
+        let handle = o.split_off(handle_at);
+        o.push_str(&go_event_methods(em, model, ev, &handle, &fields, &step_settings));
+    }
     if step_called_by_tape(em, &[model]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));
     }
+    let open_at = o.len();
     emit_open_body(o, em, model, body, &fields, &step_settings);
     let sink = sink_frame_body(em, model, body);
     if let Some(sink) = &sink {
@@ -685,10 +713,122 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
     }
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, model.open_needs_last_bar_only(), sink.is_some());
+    if event.is_some() {
+        let opened = o.split_off(open_at);
+        o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}sp.runEvents()\n")));
+    }
     if em.svc.registry.in_tape_set(&em.func.name.to_lowercase()) {
         let tier = TapeTier { models: &[model], dual: None, fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
     }
+}
+
+/// The periodic event a loop model's step and peek leave out.
+fn go_event_cut(model: &StreamModel) -> Option<periodic::EventCut> {
+    if model.periodic.is_empty() {
+        return None;
+    }
+    let transition = streaming::build_transition(model, &GoNames).ok()?;
+    periodic::cut(model, &transition, &GoNames)
+}
+
+/// The handle's text with `Update` taking its fast path only below
+/// `nextEvent` and `Advance` moving no schedule, then the methods behind them:
+/// `runEvents`, the cold update and the event's values.
+fn go_event_methods(
+    em: &Em,
+    model: &StreamModel,
+    ev: &periodic::EventCut,
+    handle: &str,
+    fields: &[Field],
+    step_settings: &BTreeSet<String>,
+) -> String {
+    let func = em.func;
+    let st = &em.names.stream;
+    let guard = periodic::live_guard(model, &GoNames);
+    let all_bodies: Vec<Statement> = ev.events.iter().flat_map(|e| e.body.clone()).collect();
+    let ctx = em.frame_ctx(&all_bodies, fields, Some(model), step_settings, false, Ret::Value(CType::Real));
+    let ceiling = format!("\tif sp.outRangeBegIdx+sp.outRangeCount > IndexMax {{\n\t\t{}\n\t}}\n", fail_return(func, "OutOfRangeEndIndex"));
+    let sig = format!("func (sp *{st}) Update({}) {} {{\n", bar_sig(func), results(&value_types(func), true));
+    let at = handle.find(&sig).expect("the handle's Update") + sig.len();
+    let end = handle[at..].find("\n}\n").expect("Update's end") + at + 1;
+    let body = &handle[at..end];
+    assert!(body.starts_with(&ceiling), "{}: Update opens with the ceiling it hands to the event", func.name);
+    let hot = format!(
+        "\tif sp.outRangeCount >= sp.nextEvent {{\n\t\treturn sp.updateEvent({})\n\t}}\n{}",
+        bar_args(func),
+        &body[ceiling.len()..]
+    );
+    let count = "\tsp.outRangeCount++\n";
+    let counted = body.find(count).expect("Update counts the bar") + count.len();
+    // The step runs inline after the count, so the events follow every exit.
+    let mut cold_body = body[..counted].to_string();
+    for line in body[counted..].split_inclusive('\n') {
+        let code = line.trim_start();
+        if code.starts_with("return") {
+            cold_body.push_str(&line[..line.len() - code.len()]);
+            cold_body.push_str("sp.runEvents()\n");
+        }
+        cold_body.push_str(line);
+    }
+
+    let mut o = String::new();
+    o.push_str(&handle[..at]);
+    o.push_str(&hot);
+    o.push_str(&handle[end..]);
+    let adv = format!("func (sp *{st}) Advance() error {{\n");
+    let adv = o.find(&adv).expect("the handle's Advance");
+    let after = o[adv..].find(count).expect("Advance counts the bar") + adv + count.len();
+    o.insert_str(
+        after,
+        &format!("\tsp.{}++\n\tif sp.outRangeBegIdx+sp.nextEvent <= IndexMax {{\n\t\tsp.nextEvent++\n\t}}\n", periodic::ADVANCED),
+    );
+    let mut b = B::default();
+    b.line("nextEvent := IndexMax + 1 - sp.outRangeBegIdx");
+    let run = |b: &mut B| {
+        for ((due, targets), p) in ev.calls(model, &GoNames).into_iter().zip(&model.periodic) {
+            let due = crate::backends::builtins::strip_unlikely(&due).0.clone();
+            b.open(format!("if {} {{", cond_text(&ctx, &due)));
+            for (t, k) in &targets {
+                b.line(format!(
+                    "{} = {}Refresh{}(sp)",
+                    go::strip_paren(ctx.pure(t, Some(CType::Real))).render(),
+                    em.camel,
+                    periodic::refresh_suffix(*k)
+                ));
+            }
+            b.close("}");
+            let mask = format!("sp.{}", p.mask);
+            let residue = p.residue.as_ref().map(|r| format!("sp.{r}"));
+            let at = periodic::due_residue_text(&format!("sp.{}", periodic::ADVANCED), residue.as_deref());
+            let next = periodic::next_event_text("sp.outRangeCount", &mask, &at);
+            b.guard(format!("next := {next}; next < nextEvent"), "nextEvent = next");
+        }
+    };
+    match &guard {
+        Some(g) => {
+            b.open(format!("if {} {{", cond_text(&ctx, g)));
+            run(&mut b);
+            b.close("}");
+        }
+        None => run(&mut b),
+    }
+    b.line("sp.nextEvent = nextEvent");
+    o.push_str(&format!("\n//go:noinline{}", go::func_text(&format!("func (sp *{st}) runEvents()"), &b.lines)));
+    o.push_str(&format!("\n//go:noinline\nfunc (sp *{st}) updateEvent({}) {} {{\n{cold_body}}}\n", bar_sig(func), results(&value_types(func), true)));
+    for (k, event, value) in ev.refreshes() {
+        let mut lines = Vec::new();
+        for (name, ty) in &streaming::temps_used(&model.temps, &event.body) {
+            lines.push(local_decl(name, ty));
+        }
+        let body_ir = localized_step(func, event.body.clone(), fields, &mut lines);
+        let ctx = em.frame_ctx(&body_ir, fields, Some(model), step_settings, false, Ret::Value(CType::Real));
+        lines.extend(render(&ctx, &body_ir));
+        lines.push(format!("return {}", go::strip_paren(ctx.pure(value, Some(CType::Real))).render()));
+        let name = format!("{}Refresh{}", em.camel, periodic::refresh_suffix(k));
+        o.push_str(&format!("\n//go:noinline{}", go::func_text(&format!("func {name}(sp *{st}) float64"), &lines)));
+    }
+    o
 }
 
 fn params_on_state(func: &FuncDef, e: &Expr) -> Expr {
@@ -936,7 +1076,7 @@ fn peek_frame(
     step_settings: &BTreeSet<String>,
     predeclared: &BTreeSet<String>,
 ) -> Option<Vec<String>> {
-    peek_frame_with(em, model, names, fields, step_settings, predeclared, None)
+    peek_frame_with(em, model, names, fields, step_settings, predeclared, None, EventFrame::Whole)
 }
 
 /// [`peek_frame`] with the caller's own locals declared to the type pass.
@@ -949,9 +1089,11 @@ fn peek_frame_with(
     step_settings: &BTreeSet<String>,
     predeclared: &BTreeSet<String>,
     declare: Option<&dyn Fn(&Ctx)>,
+    ev: EventFrame,
 ) -> Option<Vec<String>> {
     let func = em.func;
     let transition = streaming::build_transition(model, names).ok()?;
+    let transition = periodic::frame_transition(model, transition, names, ev);
     let pt = if names.tape().is_some() {
         streaming::tape_peek_transition(model, names, &transition, None)
     } else {
@@ -1093,18 +1235,24 @@ fn step_body(
     fields: &[Field],
     step_settings: &BTreeSet<String>,
     tape: Option<&streaming::TapeNames>,
+    ev: EventFrame,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    for (name, ty) in &streaming::step_temps(model, tape) {
-        out.push(local_decl(name, ty));
-    }
-    out.extend(settings_snapshot(step_settings));
     let tape_names = tape.map(|t| GoTapeNames(t.clone()));
     let names: &dyn streaming::NameMap = match &tape_names {
         Some(t) => t,
         None => &GoNames,
     };
     let transition = streaming::build_transition(model, names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let transition = periodic::frame_transition(model, transition, names, ev);
+    let mut temps = streaming::step_temps(model, tape);
+    if ev == EventFrame::Hot {
+        temps = streaming::temps_used(&temps, &transition);
+    }
+    for (name, ty) in &temps {
+        out.push(local_decl(name, ty));
+    }
+    out.extend(settings_snapshot(step_settings));
     assert!(tape.is_none() || !has_return(&transition), "{}: a tape step cannot render an early exit", model.func.name);
     let transition = localized_step(em.func, transition, fields, &mut out);
     let ctx = em.frame_ctx(&transition, fields, Some(model), step_settings, tape.is_some(), Ret::Code);
@@ -1345,18 +1493,20 @@ fn emit_tape_entries(o: &mut String, em: &Em, tier: &TapeTier) {
     let in_sig = format!("{} float64", go_ident(&input));
     let in_arg = go_ident(&input);
     let single = !multi(func);
+    let event = em.svc.registry.tape_event(&func.name.to_lowercase());
+    let ev_frame = if event { EventFrame::Hot } else { EventFrame::Whole };
 
     let mut b = B::default();
     if detach.is_empty() {
         b.line(format!("{}(sp, {in_arg})", em.names.step_impl));
     } else if let Some(pred) = &pred {
         b.open(format!("if {pred} {{"));
-        b.extend(step_body(em, tier.models[0], tier.fields, tier.step_settings, Some(&tape)));
+        b.extend(step_body(em, tier.models[0], tier.fields, tier.step_settings, Some(&tape), EventFrame::Whole));
         b.mid("} else {");
-        b.extend(step_body(em, tier.models[1], tier.fields, tier.step_settings, Some(&tape)));
+        b.extend(step_body(em, tier.models[1], tier.fields, tier.step_settings, Some(&tape), EventFrame::Whole));
         b.close("}");
     } else {
-        b.extend(step_body(em, tier.models[0], tier.fields, tier.step_settings, Some(&tape)));
+        b.extend(step_body(em, tier.models[0], tier.fields, tier.step_settings, Some(&tape), ev_frame));
     }
     b.line("sp.outRangeCount++");
     let ret = if single {
@@ -1366,6 +1516,10 @@ fn emit_tape_entries(o: &mut String, em: &Em, tier: &TapeTier) {
         String::new()
     };
     o.push_str(&go::func_text(&format!("func {step_tape}(sp *{st}, {TAPE_PARAMS}, {in_sig}){ret}"), &with_core(b.lines)));
+    let peek_sig = |name: &str| format!("func {name}(sp *{st}, {TAPE_PARAMS}, {in_sig}) {}", results(&value_types(func), true));
+    if event {
+        emit_tape_event(o, em, tier, &tape);
+    }
 
     let mut b = B::default();
     if detach.is_empty() {
@@ -1373,7 +1527,7 @@ fn emit_tape_entries(o: &mut String, em: &Em, tier: &TapeTier) {
     } else {
         let names = GoTapeNames(tape.clone());
         let frame = |model: &StreamModel, predeclared: &BTreeSet<String>| {
-            peek_frame(em, model, &names, tier.fields, tier.step_settings, predeclared)
+            peek_frame_with(em, model, &names, tier.fields, tier.step_settings, predeclared, None, ev_frame)
                 .unwrap_or_else(|| panic!("{}: no tape peek frame", func.name))
         };
         if let Some(pred) = &pred {
@@ -1391,10 +1545,7 @@ fn emit_tape_entries(o: &mut String, em: &Em, tier: &TapeTier) {
         }
         b.line(format!("return {}, nil", cur_list(func, "")));
     }
-    o.push_str(&go::func_text(
-        &format!("func {peek_tape}(sp *{st}, {TAPE_PARAMS}, {in_sig}) {}", results(&value_types(func), true)),
-        &with_core(b.lines),
-    ));
+    o.push_str(&go::func_text(&peek_sig(&peek_tape), &with_core(b.lines)));
 
     let mut b = B::default();
     if detach.is_empty() {
@@ -1415,6 +1566,35 @@ fn emit_tape_entries(o: &mut String, em: &Em, tier: &TapeTier) {
         b.line("return reach");
     }
     o.push_str(&go::func_text(&format!("func {detach_fn}(sp *{st}) int32"), &b.lines));
+}
+
+/// `<n>TapeEvent`: the event a bank runs after `<n>StepTape` when its
+/// countdown runs out, with `tapeBase` where the next bar goes; returns how
+/// many later steps may skip it.
+fn emit_tape_event(o: &mut String, em: &Em, tier: &TapeTier, tape: &streaming::TapeNames) {
+    let model = tier.models[0];
+    let names = GoTapeNames(tape.clone());
+    let transition = streaming::build_transition(model, &names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let ev = periodic::cut(model, &transition, &names).expect("a tape event is cut");
+    let (ev_body, target, value) = ev.single();
+    let p = &model.periodic[0];
+    let mask = streaming::NameMap::state(&names, &p.mask);
+    let count = streaming::NameMap::out_count(&names);
+    let mut then_body = ev_body.to_vec();
+    then_body.push(Statement::Assign { target: target.clone(), value: value.clone(), compound: false });
+    let due = periodic::due(model, &names).expect("a tape event is periodic");
+    let event = Statement::If { condition: due, then_body, else_body: Vec::new(), cond_comments: Vec::new() };
+    let mut lines = Vec::new();
+    for (name, ty) in &streaming::temps_used(&model.temps, ev_body) {
+        lines.push(local_decl(name, ty));
+    }
+    let body_ir = localized_step(em.func, vec![event], tier.fields, &mut lines);
+    let ctx = em.frame_ctx(&body_ir, tier.fields, Some(model), tier.step_settings, true, Ret::Code);
+    lines.extend(render(&ctx, &body_ir));
+    lines.push(format!("next := {count} + 1"));
+    let advanced = streaming::NameMap::state(&names, periodic::ADVANCED);
+    lines.push(format!("return {}", periodic::steps_to_due_text("next", &mask, &advanced)));
+    o.push_str(&go::func_text(&format!("func {}TapeEvent(sp *{}, {TAPE_PARAMS}) int", em.camel, em.names.stream), &with_core(lines)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1787,17 +1967,18 @@ fn emit_capture_buffers(b: &mut B, model: &StreamModel, ctx: &Ctx) {
         let v = &ring.var;
         let gv = go_ident(v);
         let back = ring.back;
+        let mut served = String::new();
+        for w in &ring.served {
+            let floor = streaming::served_cap_floor(ring, w);
+            served.push_str(&format!(" || cap_{v} < {}", int_g(ctx, &floor).render_at(2)));
+        }
         if back > 0 {
             b.line(format!("capLag_{v} := {c} - {gv}"));
             b.line(format!("cap_{v} := capLag_{v} + {}", back + 1));
-            let mut served = String::new();
-            for w in &ring.served {
-                served.push_str(&format!(" || cap_{v} < {}", int_g(ctx, &w.cap).render_at(2)));
-            }
             b.open(format!("if capLag_{v} < {} || cap_{v} > historyLen{served} {{", ring.fwd));
         } else {
             b.line(format!("cap_{v} := {c} - {gv}"));
-            b.open(format!("if cap_{v} < {} || cap_{v} > historyLen {{", i32::from(ring.lag_ge1)));
+            b.open(format!("if cap_{v} < {} || cap_{v} > historyLen{served} {{", i32::from(ring.lag_ge1)));
         }
         b.line("return InternalError");
         b.close("}");
@@ -1872,6 +2053,17 @@ fn emit_capture_stores(b: &mut B, em: &Em, model: &StreamModel, scalars: &[(Stri
     for (name, _) in scalars {
         if model.parity.as_ref().is_some_and(|p| &p.field == name) {
             b.line(format!("sp.{name} = historyLen % 2"));
+        } else if name == periodic::ADVANCED {
+            b.line(format!("sp.{name} = 0"));
+        } else if let Some(p) = model.periodic.iter().find(|p| &p.mask == name) {
+            b.line(format!("sp.{name} = int({} - 1)", go_ident(&p.period)));
+        } else if let Some(p) = model.periodic.iter().find(|p| p.residue.as_ref() == Some(name)) {
+            b.line(format!(
+                "sp.{name} = (int({}) + int({}) - 1) & int({}-1)",
+                go_ident(&p.out_idx),
+                go_ident(&p.counter),
+                go_ident(&p.period)
+            ));
         } else {
             b.line(format!("sp.{name} = {}", go_ident(name)));
         }
@@ -2228,9 +2420,9 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
         let pred = cond_text(&ctx, &params_on_state(func, &dmp.predicate));
         b.open(format!("if {pred} {{"));
     }
-    b.extend(step_body(em, ma, &fields, &step_settings, None));
+    b.extend(step_body(em, ma, &fields, &step_settings, None, EventFrame::Whole));
     b.mid("} else {");
-    b.extend(step_body(em, mb, &fields, &step_settings, None));
+    b.extend(step_body(em, mb, &fields, &step_settings, None, EventFrame::Whole));
     b.close("}");
     let step = with_core(b.lines);
     let lead = handle_layout::lead_fields(func, &[ma, mb]);
@@ -2666,6 +2858,20 @@ fn emit_dispatch_tape(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
     b.line("}");
     b.line("return 0");
     o.push_str(&go::func_text(&format!("func {detach_fn}(sp *{st}) int32"), &b.lines));
+
+    if em.svc.registry.tape_event(&func.name.to_lowercase()) {
+        let mut b = B::default();
+        b.line("switch sp.arm {");
+        for arm in arms.iter().filter(|a| em.svc.registry.tape_event(&a.callee)) {
+            let cc = callee_camel(em, &arm.callee);
+            let cls = callee_names(em, &arm.callee).stream;
+            b.line(format!("case {}:", arm_tag(dp, arm)));
+            b.line(format!("\treturn {cc}TapeEvent(sp.sub.(*{cls}), tape, tapeBase, tapeMask)"));
+        }
+        b.line("}");
+        b.line("return IntegerMax");
+        o.push_str(&go::func_text(&format!("func {}TapeEvent(sp *{st}, {TAPE_PARAMS}) int", em.camel), &b.lines));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2770,7 +2976,11 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     fields.push(field("tapeMask", CType::Int32, "0"));
     fields.push(field("tapePos", CType::Int32, "0"));
     fields.push(field("tape", CType::RealPtr, "nil"));
+    let event = registry.tape_event(callee);
     let mut members = Members { decls: vec![("bank".to_string(), format!("[]*{subty}"))], copy: Vec::new() };
+    if event {
+        members.decls.push(("bankEventCountdown".to_string(), "int".to_string()));
+    }
     members.copy.push(format!("cl.bank = make([]*{subty}, len(sp.bank))"));
     members.copy.push("for bankIdx, s := range sp.bank {".to_string());
     members.copy.push("\tcl.bank[bankIdx] = s.Clone()".to_string());
@@ -2826,8 +3036,24 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     b.line(format!("subValue := {cc}StepTape(s, sp.tape, tapeBase, sp.tapeMask, {price})"));
     b.guard("int32(bankIdx) == slot", format!("sp.cur_{out} = subValue"));
     b.close("}");
+    if event {
+        b.open("if sp.bankEventCountdown == 0 {");
+        b.line(format!("sp.bankEventCountdown = {base}BankEvent(sp, tapeBase+1)"));
+        b.mid("} else {");
+        b.line("sp.bankEventCountdown--");
+        b.close("}");
+    }
     b.line("return nil");
     o.push_str(&go::func_text(&step_sig(em, true), &b.lines));
+    if event {
+        let mut b = B::default();
+        b.line("next := IntegerMax");
+        b.open("for _, s := range sp.bank {");
+        b.guard(format!("n := {cc}TapeEvent(s, sp.tape, tapeBase, sp.tapeMask); n < next"), "next = n");
+        b.close("}");
+        b.line("return next");
+        o.push_str(&format!("\n//go:noinline{}", go::func_text(&format!("func {base}BankEvent(sp *{st}, tapeBase int32) int"), &b.lines)));
+    }
 
     // Strictly above: at size == reach the deepest read lands on the current
     // bar's slot and returns the wrong bar with no other symptom.
@@ -3051,7 +3277,7 @@ fn composed_step(
                 .chain(cp.map_temps.iter().map(|(n, _)| n.clone()))
                 .chain(cp.map_state.iter().map(|st| st.name.clone()))
                 .collect();
-            b.extend(peek_frame_with(em, model, &names, fields, step_settings, &declared, Some(&declare_composed))?);
+            b.extend(peek_frame_with(em, model, &names, fields, step_settings, &declared, Some(&declare_composed), EventFrame::Whole)?);
         } else {
             b.extend(settings_snapshot(step_settings));
             let transition = streaming::build_transition(model, &names).unwrap_or_else(|e| panic!("streaming transition: {e}"));

@@ -29,6 +29,9 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
  *                normal double (#633).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
  */
 
 // Import types from parent module
@@ -209,6 +212,7 @@ impl Core {
         let mut sum1: f64 = 0.0_f64;
         let mut sum2: f64 = 0.0_f64;
         let mut sumSignal: f64 = 0.0_f64;
+        let mut trailingDS: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut lookbackRSI: usize = 0_usize;
         let mut lookbackEMA1: usize = 0_usize;
@@ -221,6 +225,12 @@ impl Core {
         let mut nRsi: usize = 0_usize;
         let mut n1: usize = 0_usize;
         let mut n2: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut local_dsBuffer: [f64; 32] = [0.0_f64; 32];
         let mut heap_dsBuffer: Vec<f64> = Vec::new();
         let mut dsBuffer: &mut [f64] = &mut [];
@@ -312,6 +322,7 @@ impl Core {
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
                 prevGain += gainDelta;
                 prevLoss += gainDelta - tempValue2;
+                i -= 1;
             }
         }
         prevLoss *= invPeriod;
@@ -443,37 +454,119 @@ impl Core {
         outIdx = 1;
         dsBuffer_Idx += 1;
         if dsBuffer_Idx >= dsBuffer.len() { dsBuffer_Idx = 0; }
-        sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+        trailingDS = dsBuffer[dsBuffer_Idx];
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInSignalPeriod) as usize) {
+            resumInterval <<= 1;
+        }
+        runEndIdx = startIdx + resumInterval - 1;
         // Stable zone.
-        carry!(let ema1_c = ema1);
-        carry!(let ema2_c = ema2);
         while today <= endIdx {
-            tempValue1 = inReal[today];
-            today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (optInTimePeriod - 1) as f64;
-            prevGain *= (optInTimePeriod - 1) as f64;
-            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
-            tempValue1 = prevGain + prevLoss;
-            if tempValue1 >= 2.2250738585072014e-308 {
-                rsiValue = 100.0 * (prevGain / tempValue1);
-            } else {
-                rsiValue = 50.0;
+            if runEndIdx > endIdx {
+                runEndIdx = endIdx;
             }
-            ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
-            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
-            dsBuffer[dsBuffer_Idx] = ema2;
-            sumSignal = sumSignal + ema2;
-            outReal[outIdx] = ema2 - sumSignal / (optInSignalPeriod as f64);
-            outIdx = outIdx + 1;
-            dsBuffer_Idx += 1;
-            if dsBuffer_Idx >= dsBuffer.len() { dsBuffer_Idx = 0; }
-            sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
+            if today <= runEndIdx {
+                let _wn: usize = runEndIdx - today + 1;
+                let _w0 = &inReal[today..][.._wn];
+                let _w1 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    tempValue1 = _w0[_wk];
+                    today = today + 1;
+                    tempValue2 = tempValue1 - prevValue;
+                    prevValue = tempValue1;
+                    prevLoss *= (optInTimePeriod - 1) as f64;
+                    prevGain *= (optInTimePeriod - 1) as f64;
+                    gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                    prevGain += gainDelta;
+                    prevLoss += gainDelta - tempValue2;
+                    prevLoss *= invPeriod;
+                    prevGain *= invPeriod;
+                    tempValue1 = prevGain + prevLoss;
+                    if tempValue1 >= 2.2250738585072014e-308 {
+                        rsiValue = 100.0 * (prevGain / tempValue1);
+                    } else {
+                        rsiValue = 50.0;
+                    }
+                    ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
+                    ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
+                    dsBuffer[dsBuffer_Idx] = ema2;
+                    sumSignal = sumSignal + (ema2 - trailingDS);
+                    _w1[_wk] = ema2 - sumSignal / (optInSignalPeriod as f64);
+                    outIdx = outIdx + 1;
+                    dsBuffer_Idx += 1;
+                    if dsBuffer_Idx >= dsBuffer.len() { dsBuffer_Idx = 0; }
+                    trailingDS = dsBuffer[dsBuffer_Idx];
+                }
+            }
+            // sma.c's re-sum of the previous window, in its order: the ring's
+            // current slot holds the oldest value.
+            if today <= endIdx {
+                t0 = dsBuffer[dsBuffer_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                i = dsBuffer_Idx + 1;
+                while i + 3 < (optInSignalPeriod as usize) {
+                    t1 += dsBuffer[i];
+                    t2 += dsBuffer[i + 1];
+                    t3 += dsBuffer[i + 2];
+                    t0 += dsBuffer[i + 3];
+                    i += 4;
+                }
+                if i < (optInSignalPeriod as usize) {
+                    t1 += dsBuffer[i];
+                }
+                if i + 1 < (optInSignalPeriod as usize) {
+                    t2 += dsBuffer[i + 1];
+                }
+                if i + 2 < (optInSignalPeriod as usize) {
+                    t3 += dsBuffer[i + 2];
+                }
+                // for( i = ((optInSignalPeriod) as usize) - dsBuffer_Idx & 3; i > 0; i -= 1 )
+                i = (optInSignalPeriod as usize) - dsBuffer_Idx & 3;
+                while i > 0 {
+                    tempValue1 = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempValue1;
+                    i -= 1;
+                }
+                i = 0;
+                if i + 3 < dsBuffer_Idx {
+                    let _rn = (dsBuffer_Idx - i) / 4 * 4;
+                    for _rq in dsBuffer[i..i + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    i += _rn;
+                }
+                if i < dsBuffer_Idx {
+                    t0 += dsBuffer[i];
+                }
+                if i + 1 < dsBuffer_Idx {
+                    t1 += dsBuffer[i + 1];
+                }
+                if i + 2 < dsBuffer_Idx {
+                    t2 += dsBuffer[i + 2];
+                }
+                // for( i = dsBuffer_Idx & 3; i > 0; i -= 1 )
+                i = dsBuffer_Idx & 3;
+                while i > 0 {
+                    tempValue1 = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempValue1;
+                    i -= 1;
+                }
+                sumSignal = t0 + t1 + (t2 + t3);
+                runEndIdx = today + resumInterval - 1;
+            }
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -604,6 +697,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live DOSC stream: one value per closed bar, bit-identical to [`Core::dosc`]
 /// over the same series. Open with [`Core::dosc_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -616,6 +711,9 @@ pub struct DoscStream {
     state: DoscStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -631,15 +729,17 @@ struct DoscStreamState {
     prevGain: f64,
     maxIdx_dsBuffer: usize,
     prevLoss: f64,
-    cb_dsBuffer: Vec<f64>,
+    resumIntervalMask: usize,
     prevValue: f64,
-    _pad0: u64,
+    advancedCount: usize,
     ema1: f64,
-    _pad1: u64,
+    cb_dsBuffer: Vec<f64>,
     ema2: f64,
-    _pad2: u64,
+    _pad0: u64,
     sumSignal: f64,
-    _pad3: u64,
+    _pad1: u64,
+    trailingDS: f64,
+    _pad2: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
     optInSignalPeriod: i32,
@@ -661,13 +761,89 @@ struct DoscStreamState {
     ema1: f64,
     ema2: f64,
     sumSignal: f64,
+    trailingDS: f64,
     dsBuffer_Idx: usize,
     maxIdx_dsBuffer: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     cb_dsBuffer: Vec<f64>,
     cur_outReal: f64,
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn dosc_refresh(sp: &DoscStreamState) -> f64 {
+        let mut tempValue1: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        i = sp.dsBuffer_Idx + 1;
+        while i + 3 < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_dsBuffer[i];
+            t2 += sp.cb_dsBuffer[i + 1];
+            t3 += sp.cb_dsBuffer[i + 2];
+            t0 += sp.cb_dsBuffer[i + 3];
+            i += 4;
+        }
+        if i < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_dsBuffer[i];
+        }
+        if i + 1 < (sp.optInSignalPeriod as usize) {
+            t2 += sp.cb_dsBuffer[i + 1];
+        }
+        if i + 2 < (sp.optInSignalPeriod as usize) {
+            t3 += sp.cb_dsBuffer[i + 2];
+        }
+        // for( i = ((sp.optInSignalPeriod) as usize) - sp.dsBuffer_Idx & 3; i > 0; i -= 1 )
+        i = (sp.optInSignalPeriod as usize) - sp.dsBuffer_Idx & 3;
+        while i > 0 {
+            tempValue1 = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempValue1;
+            i -= 1;
+        }
+        i = 0;
+        if i + 3 < sp.dsBuffer_Idx {
+            let _rn = (sp.dsBuffer_Idx - i) / 4 * 4;
+            for _rq in sp.cb_dsBuffer[i..i + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            i += _rn;
+        }
+        if i < sp.dsBuffer_Idx {
+            t0 += sp.cb_dsBuffer[i];
+        }
+        if i + 1 < sp.dsBuffer_Idx {
+            t1 += sp.cb_dsBuffer[i + 1];
+        }
+        if i + 2 < sp.dsBuffer_Idx {
+            t2 += sp.cb_dsBuffer[i + 2];
+        }
+        // for( i = sp.dsBuffer_Idx & 3; i > 0; i -= 1 )
+        i = sp.dsBuffer_Idx & 3;
+        while i > 0 {
+            tempValue1 = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempValue1;
+            i -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn dosc_step_impl(sp: &mut DoscStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
@@ -675,6 +851,7 @@ impl Core {
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
         let mut rsiValue: f64 = 0.0_f64;
+        let mut signalSum: f64 = 0.0_f64;
         tempValue1 = inReal;
         tempValue2 = tempValue1 - sp.prevValue;
         sp.prevValue = tempValue1;
@@ -694,13 +871,14 @@ impl Core {
         sp.ema1 = fmadd!(sp.beta1, sp.ema1, sp.k1 * rsiValue);
         sp.ema2 = fmadd!(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
         sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
-        sp.sumSignal = sp.sumSignal + sp.ema2;
-        *outReal = sp.ema2 - sp.sumSignal / (sp.optInSignalPeriod as f64);
+        signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
+        sp.sumSignal = signalSum;
+        *outReal = sp.ema2 - signalSum / (sp.optInSignalPeriod as f64);
         sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
         if sp.dsBuffer_Idx > sp.maxIdx_dsBuffer {
             sp.dsBuffer_Idx = 0;
         }
-        sp.sumSignal = sp.sumSignal - sp.cb_dsBuffer[sp.dsBuffer_Idx];
+        sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -776,6 +954,8 @@ impl Core {
         let mut sum1: f64 = 0.0_f64;
         let mut sum2: f64 = 0.0_f64;
         let mut sumSignal: f64 = 0.0_f64;
+        let mut signalSum: f64 = 0.0_f64;
+        let mut trailingDS: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
         let mut lookbackRSI: usize = 0_usize;
         let mut lookbackEMA1: usize = 0_usize;
@@ -788,33 +968,19 @@ impl Core {
         let mut nRsi: usize = 0_usize;
         let mut n1: usize = 0_usize;
         let mut n2: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut dsBuffer: Vec<f64> = Vec::new();
         let mut dsBuffer_Idx: usize = 0;
         let mut maxIdx_dsBuffer: usize = 31;
-        // Constance Brown's "triple smoothed derivative of RSI plotted as a
-        // histogram" (MTA Journal, 1994): MACD's histogram construction applied to
-        // a double-smoothed RSI.
-        //
-        //    S1_t   = EMA(RSI(x, t), f)_t
-        //    DS_t   = EMA(S1, s)_t
-        //    DOSC_t = DS_t - SMA(DS, g)_t
-        //
-        // The output must stay bit-identical to
-        // TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-        // callee's operation order, and every stage boundary is the callee's
-        // LOOKBACK, not (period-1): a warm unstable period then folds in.
-        //
-        // Compare the counters BEFORE subtracting them: the Rust backend renders
-        // them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
-        // This ptr will point on a circular buffer of at least
-        // "optInSignalPeriod" element.
         lookbackTotal = self.dosc_lookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod)?;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -827,15 +993,7 @@ impl Core {
         lookbackRSI = self.rsi_lookback(optInTimePeriod)?;
         lookbackEMA1 = self.ema_lookback(optInFirstPeriod)?;
         lookbackEMA2 = self.ema_lookback(optInSecondPeriod)?;
-        // The RSI values the composed chain never publishes. Derive the count
-        // from the lookback, never from TA_GetUnstablePeriod: under the Auto
-        // levels it is a function of the period.
         skipRSI = lookbackRSI - (optInTimePeriod as usize);
-        // k and beta must sum to exactly 1.0, or a flat input drifts off its
-        // level. Each subtraction is exact only from an operand in [0.5,1): at a
-        // period of 2 that is k, above it beta. Above it beta stays as the divide
-        // wrote it: a register last written by a subtraction costs each FMA
-        // reading it one more cycle on Intel P-cores.
         beta1 = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
@@ -881,8 +1039,6 @@ impl Core {
         } else {
             rsiValue = 50.0;
         }
-        // The first-bar seed: each EMA starts on its feeder's first value where
-        // the default seeds it. The RSI keeps its own seed and window.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             carry!(let ema1_c = ema1);
             carry!(let ema2_c = ema2);
@@ -932,10 +1088,6 @@ impl Core {
                 rsiBar = rsiBar + 1;
             }
         } else {
-            // Warm-up. Feeds every RSI value before startIdx through the chain and
-            // leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-            // first bar whose signal window is full is startIdx, by construction of
-            // the lookback.
             carry!(let ema1_c = ema1);
             carry!(let ema2_c = ema2);
             while rsiBar < startIdx {
@@ -990,10 +1142,6 @@ impl Core {
                 rsiBar = rsiBar + 1;
             }
         }
-        // The first output. Every stage is past its seed here, even at periods
-        // 2/2/2/2, so the store below and the one in the stable loop are
-        // unconditional. Keep them so: under a guard, the managed peek frames
-        // seed a dead output local.
         ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
         ema2 = fmadd!(beta2, ema2, k2 * ema1);
         dsBuffer[dsBuffer_Idx] = ema2;
@@ -1002,11 +1150,82 @@ impl Core {
         outIdx = 1;
         dsBuffer_Idx += 1;
         if dsBuffer_Idx > maxIdx_dsBuffer { dsBuffer_Idx = 0; }
-        sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
-        // Stable zone.
+        trailingDS = dsBuffer[dsBuffer_Idx];
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInSignalPeriod) as usize) {
+            resumInterval <<= 1;
+        }
+        barsUntilResum = resumInterval;
         carry!(let ema1_c = ema1);
         carry!(let ema2_c = ema2);
         while today <= endIdx {
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = dsBuffer[dsBuffer_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                i = dsBuffer_Idx + 1;
+                while i + 3 < (optInSignalPeriod as usize) {
+                    t1 += dsBuffer[i];
+                    t2 += dsBuffer[i + 1];
+                    t3 += dsBuffer[i + 2];
+                    t0 += dsBuffer[i + 3];
+                    i += 4;
+                }
+                if i < (optInSignalPeriod as usize) {
+                    t1 += dsBuffer[i];
+                }
+                if i + 1 < (optInSignalPeriod as usize) {
+                    t2 += dsBuffer[i + 1];
+                }
+                if i + 2 < (optInSignalPeriod as usize) {
+                    t3 += dsBuffer[i + 2];
+                }
+                // for( i = ((optInSignalPeriod) as usize) - dsBuffer_Idx & 3; i > 0; i -= 1 )
+                i = (optInSignalPeriod as usize) - dsBuffer_Idx & 3;
+                while i > 0 {
+                    tempValue1 = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempValue1;
+                    i -= 1;
+                }
+                i = 0;
+                if i + 3 < dsBuffer_Idx {
+                    let _rn = (dsBuffer_Idx - i) / 4 * 4;
+                    for _rq in dsBuffer[i..i + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    i += _rn;
+                }
+                if i < dsBuffer_Idx {
+                    t0 += dsBuffer[i];
+                }
+                if i + 1 < dsBuffer_Idx {
+                    t1 += dsBuffer[i + 1];
+                }
+                if i + 2 < dsBuffer_Idx {
+                    t2 += dsBuffer[i + 2];
+                }
+                // for( i = dsBuffer_Idx & 3; i > 0; i -= 1 )
+                i = dsBuffer_Idx & 3;
+                while i > 0 {
+                    tempValue1 = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempValue1;
+                    i -= 1;
+                }
+                sumSignal = t0 + t1 + (t2 + t3);
+            }
             tempValue1 = inReal[today];
             today = today + 1;
             tempValue2 = tempValue1 - prevValue;
@@ -1027,12 +1246,13 @@ impl Core {
             ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
             ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
             dsBuffer[dsBuffer_Idx] = ema2;
-            sumSignal = sumSignal + ema2;
-            outReal[outIdx * outStride] = ema2 - sumSignal / (optInSignalPeriod as f64);
+            signalSum = sumSignal + (ema2 - trailingDS);
+            sumSignal = signalSum;
+            outReal[outIdx * outStride] = ema2 - signalSum / (optInSignalPeriod as f64);
             outIdx = outIdx + 1;
             dsBuffer_Idx += 1;
             if dsBuffer_Idx > maxIdx_dsBuffer { dsBuffer_Idx = 0; }
-            sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+            trailingDS = dsBuffer[dsBuffer_Idx];
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -1056,8 +1276,11 @@ impl Core {
             ema1,
             ema2,
             sumSignal,
+            trailingDS,
             dsBuffer_Idx,
             maxIdx_dsBuffer,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_dsBuffer: dsBuffer,
             #[cfg(target_arch = "aarch64")]
@@ -1066,10 +1289,8 @@ impl Core {
             _pad1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(DoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(DoscStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::dosc_open`] (composition seam).
@@ -1195,8 +1416,12 @@ impl DoscStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_DOSC_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inReal);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -1231,12 +1456,13 @@ impl DoscStream {
             let mut tempValue1: f64 = 0.0_f64;
             let mut tempValue2: f64 = 0.0_f64;
             let mut rsiValue: f64 = 0.0_f64;
+            let mut signalSum: f64 = 0.0_f64;
             let mut ema1 = sp.ema1;
             let mut ema2 = sp.ema2;
             let mut prevGain = sp.prevGain;
             let mut prevLoss = sp.prevLoss;
             let prevValue = sp.prevValue;
-            let mut sumSignal = sp.sumSignal;
+            let sumSignal = sp.sumSignal;
             tempValue1 = inReal;
             tempValue2 = tempValue1 - prevValue;
             prevLoss *= (sp.optInTimePeriod - 1) as f64;
@@ -1254,8 +1480,8 @@ impl DoscStream {
             }
             ema1 = fmadd!(sp.beta1, ema1, sp.k1 * rsiValue);
             ema2 = fmadd!(sp.beta2, ema2, sp.k2 * ema1);
-            sumSignal = sumSignal + ema2;
-            *outReal = ema2 - sumSignal / (sp.optInSignalPeriod as f64);
+            signalSum = sumSignal + (ema2 - sp.trailingDS);
+            *outReal = ema2 - signalSum / (sp.optInSignalPeriod as f64);
         }
         Ok(outReal)
     }
@@ -1309,7 +1535,46 @@ impl DoscStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: DoscStreamState, out: OutRange) -> DoscStream {
+        let mut s = DoscStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.sumSignal = Core::dosc_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inReal: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inReal.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::dosc_step_impl(&mut self.state, inReal);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 

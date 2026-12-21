@@ -61,6 +61,13 @@ fn test_java_sma_ring_stream_section() {
     assert!(s.contains("private Core core;"));
     assert!(s.contains("private double[] ring_trailingIdx_inReal;"));
     assert!(s.contains("private int ringPos_trailingIdx;"));
+    // The re-sum window reads offsets the leaving-value ring holds: no second buffer.
+    assert!(!s.contains("win_j_"), "one ring, no window buffer");
+    assert!(s.contains(
+        "sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? \
+         sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]"
+    ));
+    assert!(s.contains("if( cap_trailingIdx < (int)(lookbackTotal) ) {"), "Open re-checks the window fits");
     assert!(!s.contains("public SmaStream("), "handle ctors stay non-public");
     // Deep-copy constructor clones the ring array.
     assert!(s.contains("this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();"));
@@ -379,18 +386,28 @@ fn test_java_mavp_period_bank() {
 }
 
 /// The arms' tape entries (#445): the step reads the history from the tape and
-/// keeps no copy of it, the peek only reads the tape, and an arm with no history
-/// of its input delegates to its ordinary step.
+/// keeps no copy of it, the peek only reads the tape, shadowing the bar where
+/// its read can reach it (ZLEMA at lag 0) and not where it lags (SMA), and an
+/// arm with no history of its input delegates to its ordinary step.
 #[test]
 fn test_java_tape_entries() {
     let sma = java_stream_section("sma");
     let step = &sma[sma.find("private double smaStepTape(").unwrap()..];
     let step = &step[..step.find("private double smaPeekTape(").unwrap()];
     assert!(step.contains("tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]"));
+    // The re-sum window the ring serves reads the tape at its own offset.
+    assert!(step.contains("tape[(tapeBase - j) & tapeMask]"));
     assert!(!step.contains("sp.ring_trailingIdx_inReal") && !step.contains("sp.ringPos_trailingIdx"));
+    assert!(!step.contains("win_"), "no window buffer under the tape either");
     assert!(step.contains("sp.outRangeCount++;"));
     let peek = &sma[sma.find("private double smaPeekTape(").unwrap()..];
     let peek = &peek[..peek.find("private int smaTapeDetach(").unwrap()];
+    assert!(!peek.contains("tape[tapeBase & tapeMask] ="), "the peek never stores the bar");
+    assert!(!peek.contains("pkSlot"), "SMA's reads all lag a bar or more: nothing to shadow");
+    assert!(!peek.contains("tape[(tapeBase - j) & tapeMask]"), "the step that lands on a re-sum ran it");
+    let zlema = java_stream_section("zlema");
+    let peek = &zlema[zlema.find("private double zlemaPeekTape(").unwrap()..];
+    let peek = &peek[..peek.find("private int zlemaTapeDetach(").unwrap()];
     assert!(!peek.contains("tape[tapeBase & tapeMask] ="), "the peek shadows the bar instead of storing it");
     assert!(peek.contains("pkSlot0 = tapeBase & tapeMask;"));
     // Zero-length, never null: the copy constructor clones every array field.

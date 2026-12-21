@@ -23,6 +23,9 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (#472).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 // Import types from parent module
@@ -313,6 +316,23 @@ impl Core {
         let mut rcma2: f64 = 0.0_f64;
         let mut rcma3: f64 = 0.0_f64;
         let mut rcma4: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut interval1: usize = 0_usize;
+        let mut interval2: usize = 0_usize;
+        let mut interval3: usize = 0_usize;
+        let mut interval4: usize = 0_usize;
+        let mut sigInterval: usize = 0_usize;
+        let mut next1: usize = 0_usize;
+        let mut next2: usize = 0_usize;
+        let mut next3: usize = 0_usize;
+        let mut next4: usize = 0_usize;
+        let mut sigNext: usize = 0_usize;
         let mut local_ring1: [f64; 30] = [0.0_f64; 30];
         let mut heap_ring1: Vec<f64> = Vec::new();
         let mut ring1: &mut [f64] = &mut [];
@@ -334,12 +354,13 @@ impl Core {
         let mut sigRing: &mut [f64] = &mut [];
         let mut sigRing_Idx: usize = 0;
         // Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-        // its consumer needs: keep every running sum's add/subtract order and the
-        // left-to-right weighted sum, or the composite differential stops being
-        // exact. Each ring holds its stage's last SMA-period values, so the only
-        // inputs read are the current bar and each leg's lagged denominator,
-        // both at or after the slot the outputs write: outKST or outKSTSignal
-        // may alias inReal.
+        // its consumer needs: keep sma.c's running-sum order in every sum, its
+        // copy at period 1, and the left-to-right weighted sum, or the composite
+        // differential stops being exact. The slot each sum's first step reads
+        // holds 0.0, so that step is the exact add that ends sma.c's seed. Each
+        // ring holds its stage's last SMA-period values, so the only inputs read
+        // are the current bar and each leg's lagged denominator, both at or after
+        // the slot the outputs write: outKST or outKSTSignal may alias inReal.
         lookbackTotal = self.kst_lookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -425,6 +446,7 @@ impl Core {
                 }
             }
         }
+        ring1[ring1_Idx] = 0.0;
         inIdx = sigStart - ((optInSMA2Period - 1) as usize);
         den2 = inIdx - (optInROC2Period as usize);
         if inIdx < sigStart {
@@ -454,6 +476,7 @@ impl Core {
                 }
             }
         }
+        ring2[ring2_Idx] = 0.0;
         inIdx = sigStart - ((optInSMA3Period - 1) as usize);
         den3 = inIdx - (optInROC3Period as usize);
         if inIdx < sigStart {
@@ -483,6 +506,7 @@ impl Core {
                 }
             }
         }
+        ring3[ring3_Idx] = 0.0;
         inIdx = sigStart - ((optInSMA4Period - 1) as usize);
         den4 = inIdx - (optInROC4Period as usize);
         if inIdx < sigStart {
@@ -512,210 +536,1291 @@ impl Core {
                 }
             }
         }
+        ring4[ring4_Idx] = 0.0;
+        interval1 = 4096;
+        while interval1 < ((32 * optInSMA1Period) as usize) {
+            interval1 <<= 1;
+        }
+        interval2 = 4096;
+        while interval2 < ((32 * optInSMA2Period) as usize) {
+            interval2 <<= 1;
+        }
+        interval3 = 4096;
+        while interval3 < ((32 * optInSMA3Period) as usize) {
+            interval3 <<= 1;
+        }
+        interval4 = 4096;
+        while interval4 < ((32 * optInSMA4Period) as usize) {
+            interval4 <<= 1;
+        }
+        sigInterval = 4096;
+        while sigInterval < ((32 * optInSignalPeriod) as usize) {
+            sigInterval <<= 1;
+        }
+        next1 = sigStart + interval1;
+        next2 = sigStart + interval2;
+        next3 = sigStart + interval3;
+        next4 = sigStart + interval4;
+        sigNext = startIdx + sigInterval;
+        // Each sum re-sums as sma.c does, counting from its own first output:
+        // the legs' from sigStart, the signal's from startIdx.
         inIdx = sigStart;
-        if inIdx < startIdx {
-            let _wn: usize = startIdx - inIdx;
-            if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4)) = (inReal.get(den1..).and_then(|w| w.get(.._wn)), inReal.get(den2..).and_then(|w| w.get(.._wn)), inReal.get(den3..).and_then(|w| w.get(.._wn)), inReal.get(den4..).and_then(|w| w.get(.._wn)), inReal.get(inIdx..).and_then(|w| w.get(.._wn))) {
-                let _w0 = &_w0[.._wn];
-                let _w1 = &_w1[.._wn];
-                let _w2 = &_w2[.._wn];
-                let _w3 = &_w3[.._wn];
-                let _w4 = &_w4[.._wn];
-                for _wk in 0.._wn {
-                    prior = _w0[_wk];
-                    den1 += 1;
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total1 += roc;
-                    rcma1 = total1 / (optInSMA1Period as f64);
-                    ring1[ring1_Idx] = roc;
-                    ring1_Idx += 1;
-                    if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
-                    total1 -= ring1[ring1_Idx];
-                    prior = _w1[_wk];
-                    den2 += 1;
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total2 += roc;
-                    rcma2 = total2 / (optInSMA2Period as f64);
-                    ring2[ring2_Idx] = roc;
-                    ring2_Idx += 1;
-                    if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
-                    total2 -= ring2[ring2_Idx];
-                    prior = _w2[_wk];
-                    den3 += 1;
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total3 += roc;
-                    rcma3 = total3 / (optInSMA3Period as f64);
-                    ring3[ring3_Idx] = roc;
-                    ring3_Idx += 1;
-                    if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
-                    total3 -= ring3[ring3_Idx];
-                    prior = _w3[_wk];
-                    den4 += 1;
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total4 += roc;
-                    rcma4 = total4 / (optInSMA4Period as f64);
-                    ring4[ring4_Idx] = roc;
-                    ring4_Idx += 1;
-                    if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
-                    total4 -= ring4[ring4_Idx];
-                    kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
-                    sigTotal += kst;
-                    sigRing[sigRing_Idx] = kst;
-                    sigRing_Idx += 1;
-                    if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
-                    inIdx += 1;
-                }
-            } else {
-                while inIdx < startIdx {
-                    prior = inReal[den1];
-                    den1 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total1 += roc;
-                    rcma1 = total1 / (optInSMA1Period as f64);
-                    ring1[ring1_Idx] = roc;
-                    ring1_Idx += 1;
-                    if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
-                    total1 -= ring1[ring1_Idx];
-                    prior = inReal[den2];
-                    den2 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total2 += roc;
-                    rcma2 = total2 / (optInSMA2Period as f64);
-                    ring2[ring2_Idx] = roc;
-                    ring2_Idx += 1;
-                    if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
-                    total2 -= ring2[ring2_Idx];
-                    prior = inReal[den3];
-                    den3 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total3 += roc;
-                    rcma3 = total3 / (optInSMA3Period as f64);
-                    ring3[ring3_Idx] = roc;
-                    ring3_Idx += 1;
-                    if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
-                    total3 -= ring3[ring3_Idx];
-                    prior = inReal[den4];
-                    den4 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total4 += roc;
-                    rcma4 = total4 / (optInSMA4Period as f64);
-                    ring4[ring4_Idx] = roc;
-                    ring4_Idx += 1;
-                    if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
-                    total4 -= ring4[ring4_Idx];
-                    kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
-                    sigTotal += kst;
-                    sigRing[sigRing_Idx] = kst;
-                    sigRing_Idx += 1;
-                    if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
-                    inIdx += 1;
+        while inIdx < startIdx {
+            runEndIdx = startIdx - 1;
+            if next1 <= runEndIdx {
+                runEndIdx = next1 - 1;
+            }
+            if next2 <= runEndIdx {
+                runEndIdx = next2 - 1;
+            }
+            if next3 <= runEndIdx {
+                runEndIdx = next3 - 1;
+            }
+            if next4 <= runEndIdx {
+                runEndIdx = next4 - 1;
+            }
+            if inIdx <= runEndIdx {
+                let _wn: usize = runEndIdx - inIdx + 1;
+                if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4)) = (inReal.get(den1..).and_then(|w| w.get(.._wn)), inReal.get(den2..).and_then(|w| w.get(.._wn)), inReal.get(den3..).and_then(|w| w.get(.._wn)), inReal.get(den4..).and_then(|w| w.get(.._wn)), inReal.get(inIdx..).and_then(|w| w.get(.._wn))) {
+                    let _w0 = &_w0[.._wn];
+                    let _w1 = &_w1[.._wn];
+                    let _w2 = &_w2[.._wn];
+                    let _w3 = &_w3[.._wn];
+                    let _w4 = &_w4[.._wn];
+                    for _wk in 0.._wn {
+                        prior = _w0[_wk];
+                        den1 += 1;
+                        roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total1 += roc - ring1[ring1_Idx];
+                        rcma1 = if optInSMA1Period == 1 { roc } else { total1 / (optInSMA1Period as f64) };
+                        ring1[ring1_Idx] = roc;
+                        ring1_Idx += 1;
+                        if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                        prior = _w1[_wk];
+                        den2 += 1;
+                        roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total2 += roc - ring2[ring2_Idx];
+                        rcma2 = if optInSMA2Period == 1 { roc } else { total2 / (optInSMA2Period as f64) };
+                        ring2[ring2_Idx] = roc;
+                        ring2_Idx += 1;
+                        if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                        prior = _w2[_wk];
+                        den3 += 1;
+                        roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total3 += roc - ring3[ring3_Idx];
+                        rcma3 = if optInSMA3Period == 1 { roc } else { total3 / (optInSMA3Period as f64) };
+                        ring3[ring3_Idx] = roc;
+                        ring3_Idx += 1;
+                        if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                        prior = _w3[_wk];
+                        den4 += 1;
+                        roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total4 += roc - ring4[ring4_Idx];
+                        rcma4 = if optInSMA4Period == 1 { roc } else { total4 / (optInSMA4Period as f64) };
+                        ring4[ring4_Idx] = roc;
+                        ring4_Idx += 1;
+                        if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                        kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                        sigTotal += kst;
+                        sigRing[sigRing_Idx] = kst;
+                        sigRing_Idx += 1;
+                        if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                        inIdx += 1;
+                    }
+                } else {
+                    while inIdx <= runEndIdx {
+                        prior = inReal[den1];
+                        den1 += 1;
+                        roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total1 += roc - ring1[ring1_Idx];
+                        rcma1 = if optInSMA1Period == 1 { roc } else { total1 / (optInSMA1Period as f64) };
+                        ring1[ring1_Idx] = roc;
+                        ring1_Idx += 1;
+                        if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                        prior = inReal[den2];
+                        den2 += 1;
+                        roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total2 += roc - ring2[ring2_Idx];
+                        rcma2 = if optInSMA2Period == 1 { roc } else { total2 / (optInSMA2Period as f64) };
+                        ring2[ring2_Idx] = roc;
+                        ring2_Idx += 1;
+                        if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                        prior = inReal[den3];
+                        den3 += 1;
+                        roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total3 += roc - ring3[ring3_Idx];
+                        rcma3 = if optInSMA3Period == 1 { roc } else { total3 / (optInSMA3Period as f64) };
+                        ring3[ring3_Idx] = roc;
+                        ring3_Idx += 1;
+                        if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                        prior = inReal[den4];
+                        den4 += 1;
+                        roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                        total4 += roc - ring4[ring4_Idx];
+                        rcma4 = if optInSMA4Period == 1 { roc } else { total4 / (optInSMA4Period as f64) };
+                        ring4[ring4_Idx] = roc;
+                        ring4_Idx += 1;
+                        if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                        kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                        sigTotal += kst;
+                        sigRing[sigRing_Idx] = kst;
+                        sigRing_Idx += 1;
+                        if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                        inIdx += 1;
+                    }
                 }
             }
-        }
-        outIdx = 0;
-        if inIdx <= endIdx {
-            let _wn: usize = endIdx - inIdx + 1;
-            if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6)) = (inReal.get(den1..).and_then(|w| w.get(.._wn)), inReal.get(den2..).and_then(|w| w.get(.._wn)), inReal.get(den3..).and_then(|w| w.get(.._wn)), inReal.get(den4..).and_then(|w| w.get(.._wn)), inReal.get(inIdx..).and_then(|w| w.get(.._wn)), outKST.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn)), outKSTSignal.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn))) {
-                let _w0 = &_w0[.._wn];
-                let _w1 = &_w1[.._wn];
-                let _w2 = &_w2[.._wn];
-                let _w3 = &_w3[.._wn];
-                let _w4 = &_w4[.._wn];
-                let _w5 = &mut _w5[.._wn];
-                let _w6 = &mut _w6[.._wn];
-                for _wk in 0.._wn {
-                    prior = _w0[_wk];
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total1 += roc;
-                    rcma1 = total1 / (optInSMA1Period as f64);
-                    ring1[ring1_Idx] = roc;
-                    ring1_Idx += 1;
-                    if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
-                    total1 -= ring1[ring1_Idx];
-                    prior = _w1[_wk];
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total2 += roc;
-                    rcma2 = total2 / (optInSMA2Period as f64);
-                    ring2[ring2_Idx] = roc;
-                    ring2_Idx += 1;
-                    if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
-                    total2 -= ring2[ring2_Idx];
-                    prior = _w2[_wk];
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total3 += roc;
-                    rcma3 = total3 / (optInSMA3Period as f64);
-                    ring3[ring3_Idx] = roc;
-                    ring3_Idx += 1;
-                    if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
-                    total3 -= ring3[ring3_Idx];
-                    prior = _w3[_wk];
-                    roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total4 += roc;
-                    rcma4 = total4 / (optInSMA4Period as f64);
-                    ring4[ring4_Idx] = roc;
-                    ring4_Idx += 1;
-                    if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
-                    total4 -= ring4[ring4_Idx];
-                    kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
-                    sigTotal += kst;
-                    sig = sigTotal / (optInSignalPeriod as f64);
-                    sigRing[sigRing_Idx] = kst;
-                    sigRing_Idx += 1;
-                    if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
-                    sigTotal -= sigRing[sigRing_Idx];
-                    _w5[_wk] = kst;
-                    _w6[_wk] = sig;
-                    outIdx += 1;
+            if inIdx <= endIdx && inIdx == next1 {
+                t0 = ring1[ring1_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring1_Idx + 1;
+                while j + 3 < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                    t2 += ring1[j + 1];
+                    t3 += ring1[j + 2];
+                    t0 += ring1[j + 3];
+                    j += 4;
                 }
-            } else {
-                while inIdx <= endIdx {
-                    prior = inReal[den1];
-                    den1 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total1 += roc;
-                    rcma1 = total1 / (optInSMA1Period as f64);
-                    ring1[ring1_Idx] = roc;
-                    ring1_Idx += 1;
-                    if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
-                    total1 -= ring1[ring1_Idx];
-                    prior = inReal[den2];
-                    den2 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total2 += roc;
-                    rcma2 = total2 / (optInSMA2Period as f64);
-                    ring2[ring2_Idx] = roc;
-                    ring2_Idx += 1;
-                    if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
-                    total2 -= ring2[ring2_Idx];
-                    prior = inReal[den3];
-                    den3 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total3 += roc;
-                    rcma3 = total3 / (optInSMA3Period as f64);
-                    ring3[ring3_Idx] = roc;
-                    ring3_Idx += 1;
-                    if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
-                    total3 -= ring3[ring3_Idx];
-                    prior = inReal[den4];
-                    den4 += 1;
-                    roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-                    total4 += roc;
-                    rcma4 = total4 / (optInSMA4Period as f64);
-                    ring4[ring4_Idx] = roc;
-                    ring4_Idx += 1;
-                    if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
-                    total4 -= ring4[ring4_Idx];
-                    kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
-                    sigTotal += kst;
-                    sig = sigTotal / (optInSignalPeriod as f64);
-                    sigRing[sigRing_Idx] = kst;
-                    sigRing_Idx += 1;
-                    if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
-                    sigTotal -= sigRing[sigRing_Idx];
-                    outKST[outIdx] = kst;
-                    outKSTSignal[outIdx] = sig;
-                    outIdx += 1;
-                    inIdx += 1;
+                if j < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                }
+                if j + 1 < (optInSMA1Period as usize) {
+                    t2 += ring1[j + 1];
+                }
+                if j + 2 < (optInSMA1Period as usize) {
+                    t3 += ring1[j + 2];
+                }
+                // for( j = ((optInSMA1Period) as usize) - ring1_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA1Period as usize) - ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring1_Idx {
+                    let _rn = (ring1_Idx - j) / 4 * 4;
+                    for _rq in ring1[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring1_Idx {
+                    t0 += ring1[j];
+                }
+                if j + 1 < ring1_Idx {
+                    t1 += ring1[j + 1];
+                }
+                if j + 2 < ring1_Idx {
+                    t2 += ring1[j + 2];
+                }
+                // for( j = ring1_Idx & 3; j > 0; j -= 1 )
+                j = ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total1 = t0 + t1 + (t2 + t3);
+                next1 += interval1;
+            }
+            if inIdx <= endIdx && inIdx == next2 {
+                t0 = ring2[ring2_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring2_Idx + 1;
+                while j + 3 < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                    t2 += ring2[j + 1];
+                    t3 += ring2[j + 2];
+                    t0 += ring2[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                }
+                if j + 1 < (optInSMA2Period as usize) {
+                    t2 += ring2[j + 1];
+                }
+                if j + 2 < (optInSMA2Period as usize) {
+                    t3 += ring2[j + 2];
+                }
+                // for( j = ((optInSMA2Period) as usize) - ring2_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA2Period as usize) - ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring2_Idx {
+                    let _rn = (ring2_Idx - j) / 4 * 4;
+                    for _rq in ring2[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring2_Idx {
+                    t0 += ring2[j];
+                }
+                if j + 1 < ring2_Idx {
+                    t1 += ring2[j + 1];
+                }
+                if j + 2 < ring2_Idx {
+                    t2 += ring2[j + 2];
+                }
+                // for( j = ring2_Idx & 3; j > 0; j -= 1 )
+                j = ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total2 = t0 + t1 + (t2 + t3);
+                next2 += interval2;
+            }
+            if inIdx <= endIdx && inIdx == next3 {
+                t0 = ring3[ring3_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring3_Idx + 1;
+                while j + 3 < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                    t2 += ring3[j + 1];
+                    t3 += ring3[j + 2];
+                    t0 += ring3[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                }
+                if j + 1 < (optInSMA3Period as usize) {
+                    t2 += ring3[j + 1];
+                }
+                if j + 2 < (optInSMA3Period as usize) {
+                    t3 += ring3[j + 2];
+                }
+                // for( j = ((optInSMA3Period) as usize) - ring3_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA3Period as usize) - ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring3_Idx {
+                    let _rn = (ring3_Idx - j) / 4 * 4;
+                    for _rq in ring3[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring3_Idx {
+                    t0 += ring3[j];
+                }
+                if j + 1 < ring3_Idx {
+                    t1 += ring3[j + 1];
+                }
+                if j + 2 < ring3_Idx {
+                    t2 += ring3[j + 2];
+                }
+                // for( j = ring3_Idx & 3; j > 0; j -= 1 )
+                j = ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total3 = t0 + t1 + (t2 + t3);
+                next3 += interval3;
+            }
+            if inIdx <= endIdx && inIdx == next4 {
+                t0 = ring4[ring4_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring4_Idx + 1;
+                while j + 3 < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                    t2 += ring4[j + 1];
+                    t3 += ring4[j + 2];
+                    t0 += ring4[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                }
+                if j + 1 < (optInSMA4Period as usize) {
+                    t2 += ring4[j + 1];
+                }
+                if j + 2 < (optInSMA4Period as usize) {
+                    t3 += ring4[j + 2];
+                }
+                // for( j = ((optInSMA4Period) as usize) - ring4_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA4Period as usize) - ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring4_Idx {
+                    let _rn = (ring4_Idx - j) / 4 * 4;
+                    for _rq in ring4[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring4_Idx {
+                    t0 += ring4[j];
+                }
+                if j + 1 < ring4_Idx {
+                    t1 += ring4[j + 1];
+                }
+                if j + 2 < ring4_Idx {
+                    t2 += ring4[j + 2];
+                }
+                // for( j = ring4_Idx & 3; j > 0; j -= 1 )
+                j = ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total4 = t0 + t1 + (t2 + t3);
+                next4 += interval4;
+            }
+        }
+        sigRing[sigRing_Idx] = 0.0;
+        outIdx = 0;
+        if optInSMA1Period == 1 || optInSMA2Period == 1 || optInSMA3Period == 1 || optInSMA4Period == 1 || optInSignalPeriod == 1 {
+            while inIdx <= endIdx {
+                runEndIdx = endIdx;
+                if next1 <= runEndIdx {
+                    runEndIdx = next1 - 1;
+                }
+                if next2 <= runEndIdx {
+                    runEndIdx = next2 - 1;
+                }
+                if next3 <= runEndIdx {
+                    runEndIdx = next3 - 1;
+                }
+                if next4 <= runEndIdx {
+                    runEndIdx = next4 - 1;
+                }
+                if sigNext <= runEndIdx {
+                    runEndIdx = sigNext - 1;
+                }
+                if inIdx <= runEndIdx {
+                    let _wn: usize = runEndIdx - inIdx + 1;
+                    if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6)) = (inReal.get(den1..).and_then(|w| w.get(.._wn)), inReal.get(den2..).and_then(|w| w.get(.._wn)), inReal.get(den3..).and_then(|w| w.get(.._wn)), inReal.get(den4..).and_then(|w| w.get(.._wn)), inReal.get(inIdx..).and_then(|w| w.get(.._wn)), outKST.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn)), outKSTSignal.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn))) {
+                        let _w0 = &_w0[.._wn];
+                        let _w1 = &_w1[.._wn];
+                        let _w2 = &_w2[.._wn];
+                        let _w3 = &_w3[.._wn];
+                        let _w4 = &_w4[.._wn];
+                        let _w5 = &mut _w5[.._wn];
+                        let _w6 = &mut _w6[.._wn];
+                        for _wk in 0.._wn {
+                            prior = _w0[_wk];
+                            den1 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total1 += roc - ring1[ring1_Idx];
+                            rcma1 = if optInSMA1Period == 1 { roc } else { total1 / (optInSMA1Period as f64) };
+                            ring1[ring1_Idx] = roc;
+                            ring1_Idx += 1;
+                            if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                            prior = _w1[_wk];
+                            den2 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total2 += roc - ring2[ring2_Idx];
+                            rcma2 = if optInSMA2Period == 1 { roc } else { total2 / (optInSMA2Period as f64) };
+                            ring2[ring2_Idx] = roc;
+                            ring2_Idx += 1;
+                            if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                            prior = _w2[_wk];
+                            den3 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total3 += roc - ring3[ring3_Idx];
+                            rcma3 = if optInSMA3Period == 1 { roc } else { total3 / (optInSMA3Period as f64) };
+                            ring3[ring3_Idx] = roc;
+                            ring3_Idx += 1;
+                            if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                            prior = _w3[_wk];
+                            den4 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total4 += roc - ring4[ring4_Idx];
+                            rcma4 = if optInSMA4Period == 1 { roc } else { total4 / (optInSMA4Period as f64) };
+                            ring4[ring4_Idx] = roc;
+                            ring4_Idx += 1;
+                            if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                            kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                            sigTotal += kst - sigRing[sigRing_Idx];
+                            sig = if optInSignalPeriod == 1 { kst } else { sigTotal / (optInSignalPeriod as f64) };
+                            sigRing[sigRing_Idx] = kst;
+                            sigRing_Idx += 1;
+                            if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                            _w5[_wk] = kst;
+                            _w6[_wk] = sig;
+                            outIdx += 1;
+                            inIdx += 1;
+                        }
+                    } else {
+                        while inIdx <= runEndIdx {
+                            prior = inReal[den1];
+                            den1 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total1 += roc - ring1[ring1_Idx];
+                            rcma1 = if optInSMA1Period == 1 { roc } else { total1 / (optInSMA1Period as f64) };
+                            ring1[ring1_Idx] = roc;
+                            ring1_Idx += 1;
+                            if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                            prior = inReal[den2];
+                            den2 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total2 += roc - ring2[ring2_Idx];
+                            rcma2 = if optInSMA2Period == 1 { roc } else { total2 / (optInSMA2Period as f64) };
+                            ring2[ring2_Idx] = roc;
+                            ring2_Idx += 1;
+                            if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                            prior = inReal[den3];
+                            den3 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total3 += roc - ring3[ring3_Idx];
+                            rcma3 = if optInSMA3Period == 1 { roc } else { total3 / (optInSMA3Period as f64) };
+                            ring3[ring3_Idx] = roc;
+                            ring3_Idx += 1;
+                            if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                            prior = inReal[den4];
+                            den4 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total4 += roc - ring4[ring4_Idx];
+                            rcma4 = if optInSMA4Period == 1 { roc } else { total4 / (optInSMA4Period as f64) };
+                            ring4[ring4_Idx] = roc;
+                            ring4_Idx += 1;
+                            if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                            kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                            sigTotal += kst - sigRing[sigRing_Idx];
+                            sig = if optInSignalPeriod == 1 { kst } else { sigTotal / (optInSignalPeriod as f64) };
+                            sigRing[sigRing_Idx] = kst;
+                            sigRing_Idx += 1;
+                            if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                            outKST[outIdx] = kst;
+                            outKSTSignal[outIdx] = sig;
+                            outIdx += 1;
+                            inIdx += 1;
+                        }
+                    }
+                }
+                if inIdx <= endIdx && inIdx == next1 {
+                    t0 = ring1[ring1_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring1_Idx + 1;
+                    while j + 3 < (optInSMA1Period as usize) {
+                        t1 += ring1[j];
+                        t2 += ring1[j + 1];
+                        t3 += ring1[j + 2];
+                        t0 += ring1[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA1Period as usize) {
+                        t1 += ring1[j];
+                    }
+                    if j + 1 < (optInSMA1Period as usize) {
+                        t2 += ring1[j + 1];
+                    }
+                    if j + 2 < (optInSMA1Period as usize) {
+                        t3 += ring1[j + 2];
+                    }
+                    // for( j = ((optInSMA1Period) as usize) - ring1_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA1Period as usize) - ring1_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring1_Idx {
+                        let _rn = (ring1_Idx - j) / 4 * 4;
+                        for _rq in ring1[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring1_Idx {
+                        t0 += ring1[j];
+                    }
+                    if j + 1 < ring1_Idx {
+                        t1 += ring1[j + 1];
+                    }
+                    if j + 2 < ring1_Idx {
+                        t2 += ring1[j + 2];
+                    }
+                    // for( j = ring1_Idx & 3; j > 0; j -= 1 )
+                    j = ring1_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total1 = t0 + t1 + (t2 + t3);
+                    next1 += interval1;
+                }
+                if inIdx <= endIdx && inIdx == next2 {
+                    t0 = ring2[ring2_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring2_Idx + 1;
+                    while j + 3 < (optInSMA2Period as usize) {
+                        t1 += ring2[j];
+                        t2 += ring2[j + 1];
+                        t3 += ring2[j + 2];
+                        t0 += ring2[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA2Period as usize) {
+                        t1 += ring2[j];
+                    }
+                    if j + 1 < (optInSMA2Period as usize) {
+                        t2 += ring2[j + 1];
+                    }
+                    if j + 2 < (optInSMA2Period as usize) {
+                        t3 += ring2[j + 2];
+                    }
+                    // for( j = ((optInSMA2Period) as usize) - ring2_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA2Period as usize) - ring2_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring2_Idx {
+                        let _rn = (ring2_Idx - j) / 4 * 4;
+                        for _rq in ring2[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring2_Idx {
+                        t0 += ring2[j];
+                    }
+                    if j + 1 < ring2_Idx {
+                        t1 += ring2[j + 1];
+                    }
+                    if j + 2 < ring2_Idx {
+                        t2 += ring2[j + 2];
+                    }
+                    // for( j = ring2_Idx & 3; j > 0; j -= 1 )
+                    j = ring2_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total2 = t0 + t1 + (t2 + t3);
+                    next2 += interval2;
+                }
+                if inIdx <= endIdx && inIdx == next3 {
+                    t0 = ring3[ring3_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring3_Idx + 1;
+                    while j + 3 < (optInSMA3Period as usize) {
+                        t1 += ring3[j];
+                        t2 += ring3[j + 1];
+                        t3 += ring3[j + 2];
+                        t0 += ring3[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA3Period as usize) {
+                        t1 += ring3[j];
+                    }
+                    if j + 1 < (optInSMA3Period as usize) {
+                        t2 += ring3[j + 1];
+                    }
+                    if j + 2 < (optInSMA3Period as usize) {
+                        t3 += ring3[j + 2];
+                    }
+                    // for( j = ((optInSMA3Period) as usize) - ring3_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA3Period as usize) - ring3_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring3_Idx {
+                        let _rn = (ring3_Idx - j) / 4 * 4;
+                        for _rq in ring3[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring3_Idx {
+                        t0 += ring3[j];
+                    }
+                    if j + 1 < ring3_Idx {
+                        t1 += ring3[j + 1];
+                    }
+                    if j + 2 < ring3_Idx {
+                        t2 += ring3[j + 2];
+                    }
+                    // for( j = ring3_Idx & 3; j > 0; j -= 1 )
+                    j = ring3_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total3 = t0 + t1 + (t2 + t3);
+                    next3 += interval3;
+                }
+                if inIdx <= endIdx && inIdx == next4 {
+                    t0 = ring4[ring4_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring4_Idx + 1;
+                    while j + 3 < (optInSMA4Period as usize) {
+                        t1 += ring4[j];
+                        t2 += ring4[j + 1];
+                        t3 += ring4[j + 2];
+                        t0 += ring4[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA4Period as usize) {
+                        t1 += ring4[j];
+                    }
+                    if j + 1 < (optInSMA4Period as usize) {
+                        t2 += ring4[j + 1];
+                    }
+                    if j + 2 < (optInSMA4Period as usize) {
+                        t3 += ring4[j + 2];
+                    }
+                    // for( j = ((optInSMA4Period) as usize) - ring4_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA4Period as usize) - ring4_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring4_Idx {
+                        let _rn = (ring4_Idx - j) / 4 * 4;
+                        for _rq in ring4[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring4_Idx {
+                        t0 += ring4[j];
+                    }
+                    if j + 1 < ring4_Idx {
+                        t1 += ring4[j + 1];
+                    }
+                    if j + 2 < ring4_Idx {
+                        t2 += ring4[j + 2];
+                    }
+                    // for( j = ring4_Idx & 3; j > 0; j -= 1 )
+                    j = ring4_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total4 = t0 + t1 + (t2 + t3);
+                    next4 += interval4;
+                }
+                if inIdx <= endIdx && inIdx == sigNext {
+                    t0 = sigRing[sigRing_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = sigRing_Idx + 1;
+                    while j + 3 < (optInSignalPeriod as usize) {
+                        t1 += sigRing[j];
+                        t2 += sigRing[j + 1];
+                        t3 += sigRing[j + 2];
+                        t0 += sigRing[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSignalPeriod as usize) {
+                        t1 += sigRing[j];
+                    }
+                    if j + 1 < (optInSignalPeriod as usize) {
+                        t2 += sigRing[j + 1];
+                    }
+                    if j + 2 < (optInSignalPeriod as usize) {
+                        t3 += sigRing[j + 2];
+                    }
+                    // for( j = ((optInSignalPeriod) as usize) - sigRing_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSignalPeriod as usize) - sigRing_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < sigRing_Idx {
+                        let _rn = (sigRing_Idx - j) / 4 * 4;
+                        for _rq in sigRing[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < sigRing_Idx {
+                        t0 += sigRing[j];
+                    }
+                    if j + 1 < sigRing_Idx {
+                        t1 += sigRing[j + 1];
+                    }
+                    if j + 2 < sigRing_Idx {
+                        t2 += sigRing[j + 2];
+                    }
+                    // for( j = sigRing_Idx & 3; j > 0; j -= 1 )
+                    j = sigRing_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    sigTotal = t0 + t1 + (t2 + t3);
+                    sigNext += sigInterval;
+                }
+            }
+        } else {
+            while inIdx <= endIdx {
+                runEndIdx = endIdx;
+                if next1 <= runEndIdx {
+                    runEndIdx = next1 - 1;
+                }
+                if next2 <= runEndIdx {
+                    runEndIdx = next2 - 1;
+                }
+                if next3 <= runEndIdx {
+                    runEndIdx = next3 - 1;
+                }
+                if next4 <= runEndIdx {
+                    runEndIdx = next4 - 1;
+                }
+                if sigNext <= runEndIdx {
+                    runEndIdx = sigNext - 1;
+                }
+                if inIdx <= runEndIdx {
+                    let _wn: usize = runEndIdx - inIdx + 1;
+                    if let (Some(_w0), Some(_w1), Some(_w2), Some(_w3), Some(_w4), Some(_w5), Some(_w6)) = (inReal.get(den1..).and_then(|w| w.get(.._wn)), inReal.get(den2..).and_then(|w| w.get(.._wn)), inReal.get(den3..).and_then(|w| w.get(.._wn)), inReal.get(den4..).and_then(|w| w.get(.._wn)), inReal.get(inIdx..).and_then(|w| w.get(.._wn)), outKST.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn)), outKSTSignal.get_mut(outIdx..).and_then(|w| w.get_mut(.._wn))) {
+                        let _w0 = &_w0[.._wn];
+                        let _w1 = &_w1[.._wn];
+                        let _w2 = &_w2[.._wn];
+                        let _w3 = &_w3[.._wn];
+                        let _w4 = &_w4[.._wn];
+                        let _w5 = &mut _w5[.._wn];
+                        let _w6 = &mut _w6[.._wn];
+                        for _wk in 0.._wn {
+                            prior = _w0[_wk];
+                            den1 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total1 += roc - ring1[ring1_Idx];
+                            rcma1 = total1 / (optInSMA1Period as f64);
+                            ring1[ring1_Idx] = roc;
+                            ring1_Idx += 1;
+                            if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                            prior = _w1[_wk];
+                            den2 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total2 += roc - ring2[ring2_Idx];
+                            rcma2 = total2 / (optInSMA2Period as f64);
+                            ring2[ring2_Idx] = roc;
+                            ring2_Idx += 1;
+                            if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                            prior = _w2[_wk];
+                            den3 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total3 += roc - ring3[ring3_Idx];
+                            rcma3 = total3 / (optInSMA3Period as f64);
+                            ring3[ring3_Idx] = roc;
+                            ring3_Idx += 1;
+                            if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                            prior = _w3[_wk];
+                            den4 += 1;
+                            roc = if prior != 0.0 { (_w4[_wk] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total4 += roc - ring4[ring4_Idx];
+                            rcma4 = total4 / (optInSMA4Period as f64);
+                            ring4[ring4_Idx] = roc;
+                            ring4_Idx += 1;
+                            if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                            kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                            sigTotal += kst - sigRing[sigRing_Idx];
+                            sig = sigTotal / (optInSignalPeriod as f64);
+                            sigRing[sigRing_Idx] = kst;
+                            sigRing_Idx += 1;
+                            if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                            _w5[_wk] = kst;
+                            _w6[_wk] = sig;
+                            outIdx += 1;
+                            inIdx += 1;
+                        }
+                    } else {
+                        while inIdx <= runEndIdx {
+                            prior = inReal[den1];
+                            den1 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total1 += roc - ring1[ring1_Idx];
+                            rcma1 = total1 / (optInSMA1Period as f64);
+                            ring1[ring1_Idx] = roc;
+                            ring1_Idx += 1;
+                            if ring1_Idx >= ring1.len() { ring1_Idx = 0; }
+                            prior = inReal[den2];
+                            den2 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total2 += roc - ring2[ring2_Idx];
+                            rcma2 = total2 / (optInSMA2Period as f64);
+                            ring2[ring2_Idx] = roc;
+                            ring2_Idx += 1;
+                            if ring2_Idx >= ring2.len() { ring2_Idx = 0; }
+                            prior = inReal[den3];
+                            den3 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total3 += roc - ring3[ring3_Idx];
+                            rcma3 = total3 / (optInSMA3Period as f64);
+                            ring3[ring3_Idx] = roc;
+                            ring3_Idx += 1;
+                            if ring3_Idx >= ring3.len() { ring3_Idx = 0; }
+                            prior = inReal[den4];
+                            den4 += 1;
+                            roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
+                            total4 += roc - ring4[ring4_Idx];
+                            rcma4 = total4 / (optInSMA4Period as f64);
+                            ring4[ring4_Idx] = roc;
+                            ring4_Idx += 1;
+                            if ring4_Idx >= ring4.len() { ring4_Idx = 0; }
+                            kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+                            sigTotal += kst - sigRing[sigRing_Idx];
+                            sig = sigTotal / (optInSignalPeriod as f64);
+                            sigRing[sigRing_Idx] = kst;
+                            sigRing_Idx += 1;
+                            if sigRing_Idx >= sigRing.len() { sigRing_Idx = 0; }
+                            outKST[outIdx] = kst;
+                            outKSTSignal[outIdx] = sig;
+                            outIdx += 1;
+                            inIdx += 1;
+                        }
+                    }
+                }
+                if inIdx <= endIdx && inIdx == next1 {
+                    t0 = ring1[ring1_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring1_Idx + 1;
+                    while j + 3 < (optInSMA1Period as usize) {
+                        t1 += ring1[j];
+                        t2 += ring1[j + 1];
+                        t3 += ring1[j + 2];
+                        t0 += ring1[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA1Period as usize) {
+                        t1 += ring1[j];
+                    }
+                    if j + 1 < (optInSMA1Period as usize) {
+                        t2 += ring1[j + 1];
+                    }
+                    if j + 2 < (optInSMA1Period as usize) {
+                        t3 += ring1[j + 2];
+                    }
+                    // for( j = ((optInSMA1Period) as usize) - ring1_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA1Period as usize) - ring1_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring1_Idx {
+                        let _rn = (ring1_Idx - j) / 4 * 4;
+                        for _rq in ring1[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring1_Idx {
+                        t0 += ring1[j];
+                    }
+                    if j + 1 < ring1_Idx {
+                        t1 += ring1[j + 1];
+                    }
+                    if j + 2 < ring1_Idx {
+                        t2 += ring1[j + 2];
+                    }
+                    // for( j = ring1_Idx & 3; j > 0; j -= 1 )
+                    j = ring1_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total1 = t0 + t1 + (t2 + t3);
+                    next1 += interval1;
+                }
+                if inIdx <= endIdx && inIdx == next2 {
+                    t0 = ring2[ring2_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring2_Idx + 1;
+                    while j + 3 < (optInSMA2Period as usize) {
+                        t1 += ring2[j];
+                        t2 += ring2[j + 1];
+                        t3 += ring2[j + 2];
+                        t0 += ring2[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA2Period as usize) {
+                        t1 += ring2[j];
+                    }
+                    if j + 1 < (optInSMA2Period as usize) {
+                        t2 += ring2[j + 1];
+                    }
+                    if j + 2 < (optInSMA2Period as usize) {
+                        t3 += ring2[j + 2];
+                    }
+                    // for( j = ((optInSMA2Period) as usize) - ring2_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA2Period as usize) - ring2_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring2_Idx {
+                        let _rn = (ring2_Idx - j) / 4 * 4;
+                        for _rq in ring2[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring2_Idx {
+                        t0 += ring2[j];
+                    }
+                    if j + 1 < ring2_Idx {
+                        t1 += ring2[j + 1];
+                    }
+                    if j + 2 < ring2_Idx {
+                        t2 += ring2[j + 2];
+                    }
+                    // for( j = ring2_Idx & 3; j > 0; j -= 1 )
+                    j = ring2_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total2 = t0 + t1 + (t2 + t3);
+                    next2 += interval2;
+                }
+                if inIdx <= endIdx && inIdx == next3 {
+                    t0 = ring3[ring3_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring3_Idx + 1;
+                    while j + 3 < (optInSMA3Period as usize) {
+                        t1 += ring3[j];
+                        t2 += ring3[j + 1];
+                        t3 += ring3[j + 2];
+                        t0 += ring3[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA3Period as usize) {
+                        t1 += ring3[j];
+                    }
+                    if j + 1 < (optInSMA3Period as usize) {
+                        t2 += ring3[j + 1];
+                    }
+                    if j + 2 < (optInSMA3Period as usize) {
+                        t3 += ring3[j + 2];
+                    }
+                    // for( j = ((optInSMA3Period) as usize) - ring3_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA3Period as usize) - ring3_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring3_Idx {
+                        let _rn = (ring3_Idx - j) / 4 * 4;
+                        for _rq in ring3[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring3_Idx {
+                        t0 += ring3[j];
+                    }
+                    if j + 1 < ring3_Idx {
+                        t1 += ring3[j + 1];
+                    }
+                    if j + 2 < ring3_Idx {
+                        t2 += ring3[j + 2];
+                    }
+                    // for( j = ring3_Idx & 3; j > 0; j -= 1 )
+                    j = ring3_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total3 = t0 + t1 + (t2 + t3);
+                    next3 += interval3;
+                }
+                if inIdx <= endIdx && inIdx == next4 {
+                    t0 = ring4[ring4_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = ring4_Idx + 1;
+                    while j + 3 < (optInSMA4Period as usize) {
+                        t1 += ring4[j];
+                        t2 += ring4[j + 1];
+                        t3 += ring4[j + 2];
+                        t0 += ring4[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSMA4Period as usize) {
+                        t1 += ring4[j];
+                    }
+                    if j + 1 < (optInSMA4Period as usize) {
+                        t2 += ring4[j + 1];
+                    }
+                    if j + 2 < (optInSMA4Period as usize) {
+                        t3 += ring4[j + 2];
+                    }
+                    // for( j = ((optInSMA4Period) as usize) - ring4_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSMA4Period as usize) - ring4_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < ring4_Idx {
+                        let _rn = (ring4_Idx - j) / 4 * 4;
+                        for _rq in ring4[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < ring4_Idx {
+                        t0 += ring4[j];
+                    }
+                    if j + 1 < ring4_Idx {
+                        t1 += ring4[j + 1];
+                    }
+                    if j + 2 < ring4_Idx {
+                        t2 += ring4[j + 2];
+                    }
+                    // for( j = ring4_Idx & 3; j > 0; j -= 1 )
+                    j = ring4_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    total4 = t0 + t1 + (t2 + t3);
+                    next4 += interval4;
+                }
+                if inIdx <= endIdx && inIdx == sigNext {
+                    t0 = sigRing[sigRing_Idx];
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    j = sigRing_Idx + 1;
+                    while j + 3 < (optInSignalPeriod as usize) {
+                        t1 += sigRing[j];
+                        t2 += sigRing[j + 1];
+                        t3 += sigRing[j + 2];
+                        t0 += sigRing[j + 3];
+                        j += 4;
+                    }
+                    if j < (optInSignalPeriod as usize) {
+                        t1 += sigRing[j];
+                    }
+                    if j + 1 < (optInSignalPeriod as usize) {
+                        t2 += sigRing[j + 1];
+                    }
+                    if j + 2 < (optInSignalPeriod as usize) {
+                        t3 += sigRing[j + 2];
+                    }
+                    // for( j = ((optInSignalPeriod) as usize) - sigRing_Idx & 3; j > 0; j -= 1 )
+                    j = (optInSignalPeriod as usize) - sigRing_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    j = 0;
+                    if j + 3 < sigRing_Idx {
+                        let _rn = (sigRing_Idx - j) / 4 * 4;
+                        for _rq in sigRing[j..j + _rn].chunks_exact(4) {
+                            t0 += _rq[0];
+                            t1 += _rq[1];
+                            t2 += _rq[2];
+                            t3 += _rq[3];
+                        }
+                        j += _rn;
+                    }
+                    if j < sigRing_Idx {
+                        t0 += sigRing[j];
+                    }
+                    if j + 1 < sigRing_Idx {
+                        t1 += sigRing[j + 1];
+                    }
+                    if j + 2 < sigRing_Idx {
+                        t2 += sigRing[j + 2];
+                    }
+                    // for( j = sigRing_Idx & 3; j > 0; j -= 1 )
+                    j = sigRing_Idx & 3;
+                    while j > 0 {
+                        tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = tempReal;
+                        j -= 1;
+                    }
+                    sigTotal = t0 + t1 + (t2 + t3);
+                    sigNext += sigInterval;
                 }
             }
         }
@@ -886,6 +1991,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using kst_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live KST stream: one value per closed bar, bit-identical to [`Core::kst`]
 /// over the same series. Open with [`Core::kst_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -898,6 +2005,9 @@ pub struct KstStream {
     state: KstStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -921,6 +2031,16 @@ struct KstStreamState {
     maxIdx_ring3: usize,
     maxIdx_ring4: usize,
     maxIdx_sigRing: usize,
+    interval1Mask: usize,
+    barsUntil1Residue: usize,
+    interval2Mask: usize,
+    barsUntil2Residue: usize,
+    interval3Mask: usize,
+    barsUntil3Residue: usize,
+    interval4Mask: usize,
+    barsUntil4Residue: usize,
+    sigIntervalMask: usize,
+    advancedCount: usize,
     ringPos_den1: usize,
     ringCap_den1: usize,
     ring_den1_inReal: Vec<f64>,
@@ -968,6 +2088,16 @@ struct KstStreamState {
     maxIdx_ring3: usize,
     maxIdx_ring4: usize,
     maxIdx_sigRing: usize,
+    interval1Mask: usize,
+    barsUntil1Residue: usize,
+    interval2Mask: usize,
+    barsUntil2Residue: usize,
+    interval3Mask: usize,
+    barsUntil3Residue: usize,
+    interval4Mask: usize,
+    barsUntil4Residue: usize,
+    sigIntervalMask: usize,
+    advancedCount: usize,
     ringPos_den1: usize,
     ringCap_den1: usize,
     ring_den1_inReal: Vec<f64>,
@@ -990,6 +2120,371 @@ struct KstStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn kst_refresh(sp: &KstStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_ring1[sp.ring1_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.ring1_Idx + 1;
+        while j + 3 < (sp.optInSMA1Period as usize) {
+            t1 += sp.cb_ring1[j];
+            t2 += sp.cb_ring1[j + 1];
+            t3 += sp.cb_ring1[j + 2];
+            t0 += sp.cb_ring1[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSMA1Period as usize) {
+            t1 += sp.cb_ring1[j];
+        }
+        if j + 1 < (sp.optInSMA1Period as usize) {
+            t2 += sp.cb_ring1[j + 1];
+        }
+        if j + 2 < (sp.optInSMA1Period as usize) {
+            t3 += sp.cb_ring1[j + 2];
+        }
+        // for( j = ((sp.optInSMA1Period) as usize) - sp.ring1_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSMA1Period as usize) - sp.ring1_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.ring1_Idx {
+            let _rn = (sp.ring1_Idx - j) / 4 * 4;
+            for _rq in sp.cb_ring1[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.ring1_Idx {
+            t0 += sp.cb_ring1[j];
+        }
+        if j + 1 < sp.ring1_Idx {
+            t1 += sp.cb_ring1[j + 1];
+        }
+        if j + 2 < sp.ring1_Idx {
+            t2 += sp.cb_ring1[j + 2];
+        }
+        // for( j = sp.ring1_Idx & 3; j > 0; j -= 1 )
+        j = sp.ring1_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn kst_refresh2(sp: &KstStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_ring2[sp.ring2_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.ring2_Idx + 1;
+        while j + 3 < (sp.optInSMA2Period as usize) {
+            t1 += sp.cb_ring2[j];
+            t2 += sp.cb_ring2[j + 1];
+            t3 += sp.cb_ring2[j + 2];
+            t0 += sp.cb_ring2[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSMA2Period as usize) {
+            t1 += sp.cb_ring2[j];
+        }
+        if j + 1 < (sp.optInSMA2Period as usize) {
+            t2 += sp.cb_ring2[j + 1];
+        }
+        if j + 2 < (sp.optInSMA2Period as usize) {
+            t3 += sp.cb_ring2[j + 2];
+        }
+        // for( j = ((sp.optInSMA2Period) as usize) - sp.ring2_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSMA2Period as usize) - sp.ring2_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.ring2_Idx {
+            let _rn = (sp.ring2_Idx - j) / 4 * 4;
+            for _rq in sp.cb_ring2[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.ring2_Idx {
+            t0 += sp.cb_ring2[j];
+        }
+        if j + 1 < sp.ring2_Idx {
+            t1 += sp.cb_ring2[j + 1];
+        }
+        if j + 2 < sp.ring2_Idx {
+            t2 += sp.cb_ring2[j + 2];
+        }
+        // for( j = sp.ring2_Idx & 3; j > 0; j -= 1 )
+        j = sp.ring2_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn kst_refresh3(sp: &KstStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_ring3[sp.ring3_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.ring3_Idx + 1;
+        while j + 3 < (sp.optInSMA3Period as usize) {
+            t1 += sp.cb_ring3[j];
+            t2 += sp.cb_ring3[j + 1];
+            t3 += sp.cb_ring3[j + 2];
+            t0 += sp.cb_ring3[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSMA3Period as usize) {
+            t1 += sp.cb_ring3[j];
+        }
+        if j + 1 < (sp.optInSMA3Period as usize) {
+            t2 += sp.cb_ring3[j + 1];
+        }
+        if j + 2 < (sp.optInSMA3Period as usize) {
+            t3 += sp.cb_ring3[j + 2];
+        }
+        // for( j = ((sp.optInSMA3Period) as usize) - sp.ring3_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSMA3Period as usize) - sp.ring3_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.ring3_Idx {
+            let _rn = (sp.ring3_Idx - j) / 4 * 4;
+            for _rq in sp.cb_ring3[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.ring3_Idx {
+            t0 += sp.cb_ring3[j];
+        }
+        if j + 1 < sp.ring3_Idx {
+            t1 += sp.cb_ring3[j + 1];
+        }
+        if j + 2 < sp.ring3_Idx {
+            t2 += sp.cb_ring3[j + 2];
+        }
+        // for( j = sp.ring3_Idx & 3; j > 0; j -= 1 )
+        j = sp.ring3_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn kst_refresh4(sp: &KstStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_ring4[sp.ring4_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.ring4_Idx + 1;
+        while j + 3 < (sp.optInSMA4Period as usize) {
+            t1 += sp.cb_ring4[j];
+            t2 += sp.cb_ring4[j + 1];
+            t3 += sp.cb_ring4[j + 2];
+            t0 += sp.cb_ring4[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSMA4Period as usize) {
+            t1 += sp.cb_ring4[j];
+        }
+        if j + 1 < (sp.optInSMA4Period as usize) {
+            t2 += sp.cb_ring4[j + 1];
+        }
+        if j + 2 < (sp.optInSMA4Period as usize) {
+            t3 += sp.cb_ring4[j + 2];
+        }
+        // for( j = ((sp.optInSMA4Period) as usize) - sp.ring4_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSMA4Period as usize) - sp.ring4_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.ring4_Idx {
+            let _rn = (sp.ring4_Idx - j) / 4 * 4;
+            for _rq in sp.cb_ring4[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.ring4_Idx {
+            t0 += sp.cb_ring4[j];
+        }
+        if j + 1 < sp.ring4_Idx {
+            t1 += sp.cb_ring4[j + 1];
+        }
+        if j + 2 < sp.ring4_Idx {
+            t2 += sp.cb_ring4[j + 2];
+        }
+        // for( j = sp.ring4_Idx & 3; j > 0; j -= 1 )
+        j = sp.ring4_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn kst_refresh5(sp: &KstStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = sp.cb_sigRing[sp.sigRing_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = sp.sigRing_Idx + 1;
+        while j + 3 < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_sigRing[j];
+            t2 += sp.cb_sigRing[j + 1];
+            t3 += sp.cb_sigRing[j + 2];
+            t0 += sp.cb_sigRing[j + 3];
+            j += 4;
+        }
+        if j < (sp.optInSignalPeriod as usize) {
+            t1 += sp.cb_sigRing[j];
+        }
+        if j + 1 < (sp.optInSignalPeriod as usize) {
+            t2 += sp.cb_sigRing[j + 1];
+        }
+        if j + 2 < (sp.optInSignalPeriod as usize) {
+            t3 += sp.cb_sigRing[j + 2];
+        }
+        // for( j = ((sp.optInSignalPeriod) as usize) - sp.sigRing_Idx & 3; j > 0; j -= 1 )
+        j = (sp.optInSignalPeriod as usize) - sp.sigRing_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        j = 0;
+        if j + 3 < sp.sigRing_Idx {
+            let _rn = (sp.sigRing_Idx - j) / 4 * 4;
+            for _rq in sp.cb_sigRing[j..j + _rn].chunks_exact(4) {
+                t0 += _rq[0];
+                t1 += _rq[1];
+                t2 += _rq[2];
+                t3 += _rq[3];
+            }
+            j += _rn;
+        }
+        if j < sp.sigRing_Idx {
+            t0 += sp.cb_sigRing[j];
+        }
+        if j + 1 < sp.sigRing_Idx {
+            t1 += sp.cb_sigRing[j + 1];
+        }
+        if j + 2 < sp.sigRing_Idx {
+            t2 += sp.cb_sigRing[j + 2];
+        }
+        // for( j = sp.sigRing_Idx & 3; j > 0; j -= 1 )
+        j = sp.sigRing_Idx & 3;
+        while j > 0 {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+            j -= 1;
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn kst_step_impl(sp: &mut KstStreamState, inReal: f64) -> (f64, f64) {
         let mut outKST: f64 = 0.0_f64;
         let outKST = &mut outKST;
@@ -999,6 +2494,7 @@ impl Core {
         let mut roc: f64 = 0.0_f64;
         let mut kst: f64 = 0.0_f64;
         let mut sig: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut rcma1: f64 = 0.0_f64;
         let mut rcma2: f64 = 0.0_f64;
         let mut rcma3: f64 = 0.0_f64;
@@ -1021,53 +2517,53 @@ impl Core {
         }
         prior = sp.ring_den1_inReal[sp.ringPos_den1];
         roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-        sp.total1 += roc;
-        rcma1 = sp.total1 / (sp.optInSMA1Period as f64);
+        sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx]);
+        sp.total1 = sum;
+        rcma1 = if sp.optInSMA1Period == 1 { roc } else { sum / (sp.optInSMA1Period as f64) };
         sp.cb_ring1[sp.ring1_Idx] = roc;
         sp.ring1_Idx = sp.ring1_Idx + 1;
         if sp.ring1_Idx > sp.maxIdx_ring1 {
             sp.ring1_Idx = 0;
         }
-        sp.total1 -= sp.cb_ring1[sp.ring1_Idx];
         prior = sp.ring_den2_inReal[sp.ringPos_den2];
         roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-        sp.total2 += roc;
-        rcma2 = sp.total2 / (sp.optInSMA2Period as f64);
+        sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx]);
+        sp.total2 = sum;
+        rcma2 = if sp.optInSMA2Period == 1 { roc } else { sum / (sp.optInSMA2Period as f64) };
         sp.cb_ring2[sp.ring2_Idx] = roc;
         sp.ring2_Idx = sp.ring2_Idx + 1;
         if sp.ring2_Idx > sp.maxIdx_ring2 {
             sp.ring2_Idx = 0;
         }
-        sp.total2 -= sp.cb_ring2[sp.ring2_Idx];
         prior = sp.ring_den3_inReal[sp.ringPos_den3];
         roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-        sp.total3 += roc;
-        rcma3 = sp.total3 / (sp.optInSMA3Period as f64);
+        sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx]);
+        sp.total3 = sum;
+        rcma3 = if sp.optInSMA3Period == 1 { roc } else { sum / (sp.optInSMA3Period as f64) };
         sp.cb_ring3[sp.ring3_Idx] = roc;
         sp.ring3_Idx = sp.ring3_Idx + 1;
         if sp.ring3_Idx > sp.maxIdx_ring3 {
             sp.ring3_Idx = 0;
         }
-        sp.total3 -= sp.cb_ring3[sp.ring3_Idx];
         prior = sp.ring_den4_inReal[sp.ringPos_den4];
         roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-        sp.total4 += roc;
-        rcma4 = sp.total4 / (sp.optInSMA4Period as f64);
+        sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx]);
+        sp.total4 = sum;
+        rcma4 = if sp.optInSMA4Period == 1 { roc } else { sum / (sp.optInSMA4Period as f64) };
         sp.cb_ring4[sp.ring4_Idx] = roc;
         sp.ring4_Idx = sp.ring4_Idx + 1;
         if sp.ring4_Idx > sp.maxIdx_ring4 {
             sp.ring4_Idx = 0;
         }
-        sp.total4 -= sp.cb_ring4[sp.ring4_Idx];
         kst = fmadd!(3.0 as f64, rcma3, rcma1 + 2.0 * rcma2) + 4.0 * rcma4;
-        sp.sigTotal += kst;
-        sig = sp.sigTotal / (sp.optInSignalPeriod as f64);
+        sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx]);
+        sp.sigTotal = sum;
+        sig = if sp.optInSignalPeriod == 1 { kst } else { sum / (sp.optInSignalPeriod as f64) };
         sp.cb_sigRing[sp.sigRing_Idx] = kst;
         sp.sigRing_Idx = sp.sigRing_Idx + 1;
         if sp.sigRing_Idx > sp.maxIdx_sigRing {
             sp.sigRing_Idx = 0;
         }
-        sp.sigTotal -= sp.cb_sigRing[sp.sigRing_Idx];
         *outKST = kst;
         *outKSTSignal = sig;
         sp.cur_outKST = *outKST;
@@ -1194,6 +2690,7 @@ impl Core {
         let mut roc: f64 = 0.0_f64;
         let mut kst: f64 = 0.0_f64;
         let mut sig: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut total1: f64 = 0.0_f64;
         let mut total2: f64 = 0.0_f64;
         let mut total3: f64 = 0.0_f64;
@@ -1203,6 +2700,22 @@ impl Core {
         let mut rcma2: f64 = 0.0_f64;
         let mut rcma3: f64 = 0.0_f64;
         let mut rcma4: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        let mut interval1: usize = 0_usize;
+        let mut interval2: usize = 0_usize;
+        let mut interval3: usize = 0_usize;
+        let mut interval4: usize = 0_usize;
+        let mut sigInterval: usize = 0_usize;
+        let mut barsUntil1: usize = 0_usize;
+        let mut barsUntil2: usize = 0_usize;
+        let mut barsUntil3: usize = 0_usize;
+        let mut barsUntil4: usize = 0_usize;
+        let mut barsUntilSig: usize = 0_usize;
         let mut ring1: Vec<f64> = Vec::new();
         let mut ring1_Idx: usize = 0;
         let mut maxIdx_ring1: usize = 29;
@@ -1218,13 +2731,6 @@ impl Core {
         let mut sigRing: Vec<f64> = Vec::new();
         let mut sigRing_Idx: usize = 0;
         let mut maxIdx_sigRing: usize = 29;
-        // Bit-exact with TA_ROC per leg into TA_SMA, each SMA called at the start
-        // its consumer needs: keep every running sum's add/subtract order and the
-        // left-to-right weighted sum, or the composite differential stops being
-        // exact. Each ring holds its stage's last SMA-period values, so the only
-        // inputs read are the current bar and each leg's lagged denominator,
-        // both at or after the slot the outputs write: outKST or outKSTSignal
-        // may alias inReal.
         lookbackTotal = self.kst_lookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod)?;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -1262,7 +2768,7 @@ impl Core {
         total1 = total2;
         inIdx = sigStart - ((optInSMA1Period - 1) as usize);
         den1 = inIdx - (optInROC1Period as usize);
-        while inIdx < sigStart {
+        while inIdx <= sigStart {
             prior = inReal[den1];
             den1 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
@@ -1274,7 +2780,7 @@ impl Core {
         }
         inIdx = sigStart - ((optInSMA2Period - 1) as usize);
         den2 = inIdx - (optInROC2Period as usize);
-        while inIdx < sigStart {
+        while inIdx <= sigStart {
             prior = inReal[den2];
             den2 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
@@ -1286,7 +2792,7 @@ impl Core {
         }
         inIdx = sigStart - ((optInSMA3Period - 1) as usize);
         den3 = inIdx - (optInROC3Period as usize);
-        while inIdx < sigStart {
+        while inIdx <= sigStart {
             prior = inReal[den3];
             den3 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
@@ -1298,7 +2804,7 @@ impl Core {
         }
         inIdx = sigStart - ((optInSMA4Period - 1) as usize);
         den4 = inIdx - (optInROC4Period as usize);
-        while inIdx < sigStart {
+        while inIdx <= sigStart {
             prior = inReal[den4];
             den4 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
@@ -1308,44 +2814,349 @@ impl Core {
             if ring4_Idx > maxIdx_ring4 { ring4_Idx = 0; }
             inIdx += 1;
         }
+        interval1 = 4096;
+        while interval1 < ((32 * optInSMA1Period) as usize) {
+            interval1 <<= 1;
+        }
+        interval2 = 4096;
+        while interval2 < ((32 * optInSMA2Period) as usize) {
+            interval2 <<= 1;
+        }
+        interval3 = 4096;
+        while interval3 < ((32 * optInSMA3Period) as usize) {
+            interval3 <<= 1;
+        }
+        interval4 = 4096;
+        while interval4 < ((32 * optInSMA4Period) as usize) {
+            interval4 <<= 1;
+        }
+        sigInterval = 4096;
+        while sigInterval < ((32 * optInSignalPeriod) as usize) {
+            sigInterval <<= 1;
+        }
+        // sigStart's bar ends each leg's seed, as in sma.c's stream.
+        rcma1 = total1 / (optInSMA1Period as f64);
+        rcma2 = total2 / (optInSMA2Period as f64);
+        rcma3 = total3 / (optInSMA3Period as f64);
+        rcma4 = total4 / (optInSMA4Period as f64);
         inIdx = sigStart;
-        while inIdx < startIdx {
+        kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
+        sigTotal += kst;
+        sigRing[sigRing_Idx] = kst;
+        sigRing_Idx += 1;
+        if sigRing_Idx > maxIdx_sigRing { sigRing_Idx = 0; }
+        inIdx += 1;
+        barsUntil1 = interval1;
+        barsUntil2 = interval2;
+        barsUntil3 = interval3;
+        barsUntil4 = interval4;
+        // The legs' re-sums count from sigStart, so they run through the bars
+        // before the first output too.
+        while inIdx <= startIdx {
+            barsUntil1 -= 1;
+            if barsUntil1 <= 0 {
+                unlikely_arm();
+                barsUntil1 = interval1;
+                t0 = ring1[ring1_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring1_Idx + 1;
+                while j + 3 < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                    t2 += ring1[j + 1];
+                    t3 += ring1[j + 2];
+                    t0 += ring1[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                }
+                if j + 1 < (optInSMA1Period as usize) {
+                    t2 += ring1[j + 1];
+                }
+                if j + 2 < (optInSMA1Period as usize) {
+                    t3 += ring1[j + 2];
+                }
+                // for( j = ((optInSMA1Period) as usize) - ring1_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA1Period as usize) - ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring1_Idx {
+                    let _rn = (ring1_Idx - j) / 4 * 4;
+                    for _rq in ring1[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring1_Idx {
+                    t0 += ring1[j];
+                }
+                if j + 1 < ring1_Idx {
+                    t1 += ring1[j + 1];
+                }
+                if j + 2 < ring1_Idx {
+                    t2 += ring1[j + 2];
+                }
+                // for( j = ring1_Idx & 3; j > 0; j -= 1 )
+                j = ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total1 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil2 -= 1;
+            if barsUntil2 <= 0 {
+                unlikely_arm();
+                barsUntil2 = interval2;
+                t0 = ring2[ring2_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring2_Idx + 1;
+                while j + 3 < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                    t2 += ring2[j + 1];
+                    t3 += ring2[j + 2];
+                    t0 += ring2[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                }
+                if j + 1 < (optInSMA2Period as usize) {
+                    t2 += ring2[j + 1];
+                }
+                if j + 2 < (optInSMA2Period as usize) {
+                    t3 += ring2[j + 2];
+                }
+                // for( j = ((optInSMA2Period) as usize) - ring2_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA2Period as usize) - ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring2_Idx {
+                    let _rn = (ring2_Idx - j) / 4 * 4;
+                    for _rq in ring2[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring2_Idx {
+                    t0 += ring2[j];
+                }
+                if j + 1 < ring2_Idx {
+                    t1 += ring2[j + 1];
+                }
+                if j + 2 < ring2_Idx {
+                    t2 += ring2[j + 2];
+                }
+                // for( j = ring2_Idx & 3; j > 0; j -= 1 )
+                j = ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total2 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil3 -= 1;
+            if barsUntil3 <= 0 {
+                unlikely_arm();
+                barsUntil3 = interval3;
+                t0 = ring3[ring3_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring3_Idx + 1;
+                while j + 3 < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                    t2 += ring3[j + 1];
+                    t3 += ring3[j + 2];
+                    t0 += ring3[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                }
+                if j + 1 < (optInSMA3Period as usize) {
+                    t2 += ring3[j + 1];
+                }
+                if j + 2 < (optInSMA3Period as usize) {
+                    t3 += ring3[j + 2];
+                }
+                // for( j = ((optInSMA3Period) as usize) - ring3_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA3Period as usize) - ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring3_Idx {
+                    let _rn = (ring3_Idx - j) / 4 * 4;
+                    for _rq in ring3[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring3_Idx {
+                    t0 += ring3[j];
+                }
+                if j + 1 < ring3_Idx {
+                    t1 += ring3[j + 1];
+                }
+                if j + 2 < ring3_Idx {
+                    t2 += ring3[j + 2];
+                }
+                // for( j = ring3_Idx & 3; j > 0; j -= 1 )
+                j = ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total3 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil4 -= 1;
+            if barsUntil4 <= 0 {
+                unlikely_arm();
+                barsUntil4 = interval4;
+                t0 = ring4[ring4_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring4_Idx + 1;
+                while j + 3 < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                    t2 += ring4[j + 1];
+                    t3 += ring4[j + 2];
+                    t0 += ring4[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                }
+                if j + 1 < (optInSMA4Period as usize) {
+                    t2 += ring4[j + 1];
+                }
+                if j + 2 < (optInSMA4Period as usize) {
+                    t3 += ring4[j + 2];
+                }
+                // for( j = ((optInSMA4Period) as usize) - ring4_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA4Period as usize) - ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring4_Idx {
+                    let _rn = (ring4_Idx - j) / 4 * 4;
+                    for _rq in ring4[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring4_Idx {
+                    t0 += ring4[j];
+                }
+                if j + 1 < ring4_Idx {
+                    t1 += ring4[j + 1];
+                }
+                if j + 2 < ring4_Idx {
+                    t2 += ring4[j + 2];
+                }
+                // for( j = ring4_Idx & 3; j > 0; j -= 1 )
+                j = ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total4 = t0 + t1 + (t2 + t3);
+            }
             prior = inReal[den1];
             den1 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total1 += roc;
-            rcma1 = total1 / (optInSMA1Period as f64);
+            sum = total1 + (roc - ring1[ring1_Idx]);
+            total1 = sum;
+            rcma1 = if optInSMA1Period == 1 { roc } else { sum / (optInSMA1Period as f64) };
             ring1[ring1_Idx] = roc;
             ring1_Idx += 1;
             if ring1_Idx > maxIdx_ring1 { ring1_Idx = 0; }
-            total1 -= ring1[ring1_Idx];
             prior = inReal[den2];
             den2 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total2 += roc;
-            rcma2 = total2 / (optInSMA2Period as f64);
+            sum = total2 + (roc - ring2[ring2_Idx]);
+            total2 = sum;
+            rcma2 = if optInSMA2Period == 1 { roc } else { sum / (optInSMA2Period as f64) };
             ring2[ring2_Idx] = roc;
             ring2_Idx += 1;
             if ring2_Idx > maxIdx_ring2 { ring2_Idx = 0; }
-            total2 -= ring2[ring2_Idx];
             prior = inReal[den3];
             den3 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total3 += roc;
-            rcma3 = total3 / (optInSMA3Period as f64);
+            sum = total3 + (roc - ring3[ring3_Idx]);
+            total3 = sum;
+            rcma3 = if optInSMA3Period == 1 { roc } else { sum / (optInSMA3Period as f64) };
             ring3[ring3_Idx] = roc;
             ring3_Idx += 1;
             if ring3_Idx > maxIdx_ring3 { ring3_Idx = 0; }
-            total3 -= ring3[ring3_Idx];
             prior = inReal[den4];
             den4 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total4 += roc;
-            rcma4 = total4 / (optInSMA4Period as f64);
+            sum = total4 + (roc - ring4[ring4_Idx]);
+            total4 = sum;
+            rcma4 = if optInSMA4Period == 1 { roc } else { sum / (optInSMA4Period as f64) };
             ring4[ring4_Idx] = roc;
             ring4_Idx += 1;
             if ring4_Idx > maxIdx_ring4 { ring4_Idx = 0; }
-            total4 -= ring4[ring4_Idx];
             kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
             sigTotal += kst;
             sigRing[sigRing_Idx] = kst;
@@ -1354,50 +3165,389 @@ impl Core {
             inIdx += 1;
         }
         outIdx = 0;
+        outKST[outIdx * outStride] = kst;
+        outKSTSignal[outIdx * outStride] = if optInSignalPeriod == 1 { kst } else { sigTotal / (optInSignalPeriod as f64) };
+        outIdx += 1;
+        barsUntilSig = sigInterval;
         while inIdx <= endIdx {
+            barsUntil1 -= 1;
+            if barsUntil1 <= 0 {
+                unlikely_arm();
+                barsUntil1 = interval1;
+                t0 = ring1[ring1_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring1_Idx + 1;
+                while j + 3 < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                    t2 += ring1[j + 1];
+                    t3 += ring1[j + 2];
+                    t0 += ring1[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA1Period as usize) {
+                    t1 += ring1[j];
+                }
+                if j + 1 < (optInSMA1Period as usize) {
+                    t2 += ring1[j + 1];
+                }
+                if j + 2 < (optInSMA1Period as usize) {
+                    t3 += ring1[j + 2];
+                }
+                // for( j = ((optInSMA1Period) as usize) - ring1_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA1Period as usize) - ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring1_Idx {
+                    let _rn = (ring1_Idx - j) / 4 * 4;
+                    for _rq in ring1[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring1_Idx {
+                    t0 += ring1[j];
+                }
+                if j + 1 < ring1_Idx {
+                    t1 += ring1[j + 1];
+                }
+                if j + 2 < ring1_Idx {
+                    t2 += ring1[j + 2];
+                }
+                // for( j = ring1_Idx & 3; j > 0; j -= 1 )
+                j = ring1_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total1 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil2 -= 1;
+            if barsUntil2 <= 0 {
+                unlikely_arm();
+                barsUntil2 = interval2;
+                t0 = ring2[ring2_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring2_Idx + 1;
+                while j + 3 < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                    t2 += ring2[j + 1];
+                    t3 += ring2[j + 2];
+                    t0 += ring2[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA2Period as usize) {
+                    t1 += ring2[j];
+                }
+                if j + 1 < (optInSMA2Period as usize) {
+                    t2 += ring2[j + 1];
+                }
+                if j + 2 < (optInSMA2Period as usize) {
+                    t3 += ring2[j + 2];
+                }
+                // for( j = ((optInSMA2Period) as usize) - ring2_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA2Period as usize) - ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring2_Idx {
+                    let _rn = (ring2_Idx - j) / 4 * 4;
+                    for _rq in ring2[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring2_Idx {
+                    t0 += ring2[j];
+                }
+                if j + 1 < ring2_Idx {
+                    t1 += ring2[j + 1];
+                }
+                if j + 2 < ring2_Idx {
+                    t2 += ring2[j + 2];
+                }
+                // for( j = ring2_Idx & 3; j > 0; j -= 1 )
+                j = ring2_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total2 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil3 -= 1;
+            if barsUntil3 <= 0 {
+                unlikely_arm();
+                barsUntil3 = interval3;
+                t0 = ring3[ring3_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring3_Idx + 1;
+                while j + 3 < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                    t2 += ring3[j + 1];
+                    t3 += ring3[j + 2];
+                    t0 += ring3[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA3Period as usize) {
+                    t1 += ring3[j];
+                }
+                if j + 1 < (optInSMA3Period as usize) {
+                    t2 += ring3[j + 1];
+                }
+                if j + 2 < (optInSMA3Period as usize) {
+                    t3 += ring3[j + 2];
+                }
+                // for( j = ((optInSMA3Period) as usize) - ring3_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA3Period as usize) - ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring3_Idx {
+                    let _rn = (ring3_Idx - j) / 4 * 4;
+                    for _rq in ring3[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring3_Idx {
+                    t0 += ring3[j];
+                }
+                if j + 1 < ring3_Idx {
+                    t1 += ring3[j + 1];
+                }
+                if j + 2 < ring3_Idx {
+                    t2 += ring3[j + 2];
+                }
+                // for( j = ring3_Idx & 3; j > 0; j -= 1 )
+                j = ring3_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total3 = t0 + t1 + (t2 + t3);
+            }
+            barsUntil4 -= 1;
+            if barsUntil4 <= 0 {
+                unlikely_arm();
+                barsUntil4 = interval4;
+                t0 = ring4[ring4_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = ring4_Idx + 1;
+                while j + 3 < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                    t2 += ring4[j + 1];
+                    t3 += ring4[j + 2];
+                    t0 += ring4[j + 3];
+                    j += 4;
+                }
+                if j < (optInSMA4Period as usize) {
+                    t1 += ring4[j];
+                }
+                if j + 1 < (optInSMA4Period as usize) {
+                    t2 += ring4[j + 1];
+                }
+                if j + 2 < (optInSMA4Period as usize) {
+                    t3 += ring4[j + 2];
+                }
+                // for( j = ((optInSMA4Period) as usize) - ring4_Idx & 3; j > 0; j -= 1 )
+                j = (optInSMA4Period as usize) - ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < ring4_Idx {
+                    let _rn = (ring4_Idx - j) / 4 * 4;
+                    for _rq in ring4[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < ring4_Idx {
+                    t0 += ring4[j];
+                }
+                if j + 1 < ring4_Idx {
+                    t1 += ring4[j + 1];
+                }
+                if j + 2 < ring4_Idx {
+                    t2 += ring4[j + 2];
+                }
+                // for( j = ring4_Idx & 3; j > 0; j -= 1 )
+                j = ring4_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                total4 = t0 + t1 + (t2 + t3);
+            }
+            barsUntilSig -= 1;
+            if barsUntilSig <= 0 {
+                unlikely_arm();
+                barsUntilSig = sigInterval;
+                t0 = sigRing[sigRing_Idx];
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = sigRing_Idx + 1;
+                while j + 3 < (optInSignalPeriod as usize) {
+                    t1 += sigRing[j];
+                    t2 += sigRing[j + 1];
+                    t3 += sigRing[j + 2];
+                    t0 += sigRing[j + 3];
+                    j += 4;
+                }
+                if j < (optInSignalPeriod as usize) {
+                    t1 += sigRing[j];
+                }
+                if j + 1 < (optInSignalPeriod as usize) {
+                    t2 += sigRing[j + 1];
+                }
+                if j + 2 < (optInSignalPeriod as usize) {
+                    t3 += sigRing[j + 2];
+                }
+                // for( j = ((optInSignalPeriod) as usize) - sigRing_Idx & 3; j > 0; j -= 1 )
+                j = (optInSignalPeriod as usize) - sigRing_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                j = 0;
+                if j + 3 < sigRing_Idx {
+                    let _rn = (sigRing_Idx - j) / 4 * 4;
+                    for _rq in sigRing[j..j + _rn].chunks_exact(4) {
+                        t0 += _rq[0];
+                        t1 += _rq[1];
+                        t2 += _rq[2];
+                        t3 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < sigRing_Idx {
+                    t0 += sigRing[j];
+                }
+                if j + 1 < sigRing_Idx {
+                    t1 += sigRing[j + 1];
+                }
+                if j + 2 < sigRing_Idx {
+                    t2 += sigRing[j + 2];
+                }
+                // for( j = sigRing_Idx & 3; j > 0; j -= 1 )
+                j = sigRing_Idx & 3;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                sigTotal = t0 + t1 + (t2 + t3);
+            }
             prior = inReal[den1];
             den1 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total1 += roc;
-            rcma1 = total1 / (optInSMA1Period as f64);
+            sum = total1 + (roc - ring1[ring1_Idx]);
+            total1 = sum;
+            rcma1 = if optInSMA1Period == 1 { roc } else { sum / (optInSMA1Period as f64) };
             ring1[ring1_Idx] = roc;
             ring1_Idx += 1;
             if ring1_Idx > maxIdx_ring1 { ring1_Idx = 0; }
-            total1 -= ring1[ring1_Idx];
             prior = inReal[den2];
             den2 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total2 += roc;
-            rcma2 = total2 / (optInSMA2Period as f64);
+            sum = total2 + (roc - ring2[ring2_Idx]);
+            total2 = sum;
+            rcma2 = if optInSMA2Period == 1 { roc } else { sum / (optInSMA2Period as f64) };
             ring2[ring2_Idx] = roc;
             ring2_Idx += 1;
             if ring2_Idx > maxIdx_ring2 { ring2_Idx = 0; }
-            total2 -= ring2[ring2_Idx];
             prior = inReal[den3];
             den3 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total3 += roc;
-            rcma3 = total3 / (optInSMA3Period as f64);
+            sum = total3 + (roc - ring3[ring3_Idx]);
+            total3 = sum;
+            rcma3 = if optInSMA3Period == 1 { roc } else { sum / (optInSMA3Period as f64) };
             ring3[ring3_Idx] = roc;
             ring3_Idx += 1;
             if ring3_Idx > maxIdx_ring3 { ring3_Idx = 0; }
-            total3 -= ring3[ring3_Idx];
             prior = inReal[den4];
             den4 += 1;
             roc = if prior != 0.0 { (inReal[inIdx] / prior - 1.0) * 100.0 } else { 0.0 };
-            total4 += roc;
-            rcma4 = total4 / (optInSMA4Period as f64);
+            sum = total4 + (roc - ring4[ring4_Idx]);
+            total4 = sum;
+            rcma4 = if optInSMA4Period == 1 { roc } else { sum / (optInSMA4Period as f64) };
             ring4[ring4_Idx] = roc;
             ring4_Idx += 1;
             if ring4_Idx > maxIdx_ring4 { ring4_Idx = 0; }
-            total4 -= ring4[ring4_Idx];
             kst = fmadd!(4.0 as f64, rcma4, fmadd!(3.0 as f64, rcma3, fmadd!(2.0 as f64, rcma2, rcma1)));
-            sigTotal += kst;
-            sig = sigTotal / (optInSignalPeriod as f64);
+            sum = sigTotal + (kst - sigRing[sigRing_Idx]);
+            sigTotal = sum;
+            sig = if optInSignalPeriod == 1 { kst } else { sum / (optInSignalPeriod as f64) };
             sigRing[sigRing_Idx] = kst;
             sigRing_Idx += 1;
             if sigRing_Idx > maxIdx_sigRing { sigRing_Idx = 0; }
-            sigTotal -= sigRing[sigRing_Idx];
             outKST[outIdx * outStride] = kst;
             outKSTSignal[outIdx * outStride] = sig;
             outIdx += 1;
@@ -1480,6 +3630,16 @@ impl Core {
             maxIdx_ring3,
             maxIdx_ring4,
             maxIdx_sigRing,
+            interval1Mask: interval1 - 1,
+            barsUntil1Residue: (outIdx + barsUntil1 - 1) & (interval1 - 1),
+            interval2Mask: interval2 - 1,
+            barsUntil2Residue: (outIdx + barsUntil2 - 1) & (interval2 - 1),
+            interval3Mask: interval3 - 1,
+            barsUntil3Residue: (outIdx + barsUntil3 - 1) & (interval3 - 1),
+            interval4Mask: interval4 - 1,
+            barsUntil4Residue: (outIdx + barsUntil4 - 1) & (interval4 - 1),
+            sigIntervalMask: sigInterval - 1,
+            advancedCount: 0,
             cur_outKST: outKST[(*outNBElement - 1) * outStride],
             cur_outKSTSignal: outKSTSignal[(*outNBElement - 1) * outStride],
             ringPos_den1: 0_usize,
@@ -1500,7 +3660,7 @@ impl Core {
             cb_ring4: ring4,
             cb_sigRing: sigRing,
         };
-        Ok(KstStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(KstStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::kst_open`] (composition seam).
@@ -1635,8 +3795,12 @@ impl KstStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_KST_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let ((outKST, outKSTSignal), retCode) = self.update_event(inReal);
+            return match retCode {
+                RetCode::Success => Ok((outKST, outKSTSignal)),
+                e => Err(e),
+            };
         }
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -1673,15 +3837,21 @@ impl KstStream {
             let mut roc: f64 = 0.0_f64;
             let mut kst: f64 = 0.0_f64;
             let mut sig: f64 = 0.0_f64;
+            let mut sum: f64 = 0.0_f64;
             let mut rcma1: f64 = 0.0_f64;
             let mut rcma2: f64 = 0.0_f64;
             let mut rcma3: f64 = 0.0_f64;
             let mut rcma4: f64 = 0.0_f64;
-            let mut sigTotal = sp.sigTotal;
-            let mut total1 = sp.total1;
-            let mut total2 = sp.total2;
-            let mut total3 = sp.total3;
-            let mut total4 = sp.total4;
+            let ring1_Idx = sp.ring1_Idx;
+            let ring2_Idx = sp.ring2_Idx;
+            let ring3_Idx = sp.ring3_Idx;
+            let ring4_Idx = sp.ring4_Idx;
+            let sigRing_Idx = sp.sigRing_Idx;
+            let sigTotal = sp.sigTotal;
+            let total1 = sp.total1;
+            let total2 = sp.total2;
+            let total3 = sp.total3;
+            let total4 = sp.total4;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkSlot1: usize = usize::MAX;
@@ -1708,23 +3878,23 @@ impl KstStream {
             }
             prior = if (sp.ringPos_den1 as usize) != pkSlot0 { sp.ring_den1_inReal[sp.ringPos_den1] } else { pkVal0 };
             roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-            total1 += roc;
-            rcma1 = total1 / (sp.optInSMA1Period as f64);
+            sum = total1 + (roc - sp.cb_ring1[ring1_Idx]);
+            rcma1 = if sp.optInSMA1Period == 1 { roc } else { sum / (sp.optInSMA1Period as f64) };
             prior = if (sp.ringPos_den2 as usize) != pkSlot1 { sp.ring_den2_inReal[sp.ringPos_den2] } else { pkVal1 };
             roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-            total2 += roc;
-            rcma2 = total2 / (sp.optInSMA2Period as f64);
+            sum = total2 + (roc - sp.cb_ring2[ring2_Idx]);
+            rcma2 = if sp.optInSMA2Period == 1 { roc } else { sum / (sp.optInSMA2Period as f64) };
             prior = if (sp.ringPos_den3 as usize) != pkSlot2 { sp.ring_den3_inReal[sp.ringPos_den3] } else { pkVal2 };
             roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-            total3 += roc;
-            rcma3 = total3 / (sp.optInSMA3Period as f64);
+            sum = total3 + (roc - sp.cb_ring3[ring3_Idx]);
+            rcma3 = if sp.optInSMA3Period == 1 { roc } else { sum / (sp.optInSMA3Period as f64) };
             prior = if (sp.ringPos_den4 as usize) != pkSlot3 { sp.ring_den4_inReal[sp.ringPos_den4] } else { pkVal3 };
             roc = if prior != 0.0 { (inReal / prior - 1.0) * 100.0 } else { 0.0 };
-            total4 += roc;
-            rcma4 = total4 / (sp.optInSMA4Period as f64);
+            sum = total4 + (roc - sp.cb_ring4[ring4_Idx]);
+            rcma4 = if sp.optInSMA4Period == 1 { roc } else { sum / (sp.optInSMA4Period as f64) };
             kst = fmadd!(3.0 as f64, rcma3, rcma1 + 2.0 * rcma2) + 4.0 * rcma4;
-            sigTotal += kst;
-            sig = sigTotal / (sp.optInSignalPeriod as f64);
+            sum = sigTotal + (kst - sp.cb_sigRing[sigRing_Idx]);
+            sig = if sp.optInSignalPeriod == 1 { kst } else { sum / (sp.optInSignalPeriod as f64) };
             *outKST = kst;
             *outKSTSignal = sig;
         }
@@ -1780,7 +3950,74 @@ impl KstStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: KstStreamState, out: OutRange) -> KstStream {
+        let mut s = KstStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.interval1Mask == self.state.barsUntil1Residue {
+            self.state.total1 = Core::kst_refresh(&self.state);
+        }
+        let next = self.out.count + ((self.state.barsUntil1Residue + self.state.advancedCount).wrapping_sub(self.out.count + 1) & self.state.interval1Mask);
+        if next < next_event {
+            next_event = next;
+        }
+        if self.out.count - self.state.advancedCount & self.state.interval2Mask == self.state.barsUntil2Residue {
+            self.state.total2 = Core::kst_refresh2(&self.state);
+        }
+        let next = self.out.count + ((self.state.barsUntil2Residue + self.state.advancedCount).wrapping_sub(self.out.count + 1) & self.state.interval2Mask);
+        if next < next_event {
+            next_event = next;
+        }
+        if self.out.count - self.state.advancedCount & self.state.interval3Mask == self.state.barsUntil3Residue {
+            self.state.total3 = Core::kst_refresh3(&self.state);
+        }
+        let next = self.out.count + ((self.state.barsUntil3Residue + self.state.advancedCount).wrapping_sub(self.out.count + 1) & self.state.interval3Mask);
+        if next < next_event {
+            next_event = next;
+        }
+        if self.out.count - self.state.advancedCount & self.state.interval4Mask == self.state.barsUntil4Residue {
+            self.state.total4 = Core::kst_refresh4(&self.state);
+        }
+        let next = self.out.count + ((self.state.barsUntil4Residue + self.state.advancedCount).wrapping_sub(self.out.count + 1) & self.state.interval4Mask);
+        if next < next_event {
+            next_event = next;
+        }
+        if self.out.count - self.state.advancedCount & self.state.sigIntervalMask == 0 {
+            self.state.sigTotal = Core::kst_refresh5(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.sigIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inReal: f64) -> ((f64, f64), RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return ((0.0, 0.0), RetCode::OutOfRangeEndIndex);
+        }
+        if !inReal.is_finite() {
+            return ((0.0, 0.0), RetCode::BadParam);
+        }
+        let (outKST, outKSTSignal) = Core::kst_step_impl(&mut self.state, inReal);
+        self.out.count += 1;
+        self.run_events();
+        ((outKST, outKSTSignal), RetCode::Success)
     }
 }
 

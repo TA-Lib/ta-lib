@@ -142,6 +142,14 @@ pub(crate) struct CsWindows {
     /// Which copy of an unrolled pass is being rendered: its accesses sit that
     /// many elements past the counter.
     copy: Cell<usize>,
+    /// The `double` locals and parameters.
+    reals: HashSet<String>,
+    /// The body the windows are planned in, for what a loop leaves live.
+    body: Vec<Statement>,
+    /// The function's name as its methods spell it.
+    base: String,
+    /// The run kernels ([`CsStmt::run_kernel`]) the body calls, as members.
+    kernels: std::cell::RefCell<Vec<String>>,
 }
 
 /// RyuJIT keeps a check on an input read at the counter, and the C# renderer
@@ -358,9 +366,6 @@ fn generate_unpruned(
         func.name.to_lowercase()
     );
     out.push_str("using System;\n");
-    if lookback_reads_candle_settings(func) {
-        out.push_str("using System.Runtime.CompilerServices;\n");
-    }
     out.push('\n');
     // Name the alternate that won the batch cell, if one did.
     if let Some(m) = func.alt_marker(crate::ir::Tier::Batch, crate::ir::Lang::CSharp) {
@@ -391,6 +396,9 @@ fn generate_unpruned(
         out.push_str(&super::csharp_stream::generate(func, enums, registry, helpers));
     }
     out.push_str("}\n");
+    if out.contains("[MethodImpl(") {
+        out = out.replacen("using System;\n", "using System;\nusing System.Runtime.CompilerServices;\n", 1);
+    }
     if out.contains("Vector256.") {
         out = out.replacen("using System;\n", "using System;\nusing System.Runtime.Intrinsics;\n", 1);
     }
@@ -1189,7 +1197,8 @@ fn gen_func_inner(
     // Closing brace — return statement comes from IR body
     out.push_str("   }\n");
 
-    out
+    let kernels: String = windows.kernels.borrow().concat();
+    kernels + &out
 }
 
 fn range_type_code(t: super::range_type_copy::RangeType) -> i64 {
@@ -1552,6 +1561,211 @@ impl CsStmt<'_> {
         }
         let width = super::window::unroll_width(&pass, &steps);
         out.push_str(&self.window_passes(body, &pass, w, width, &first, indent + 3));
+        for (v, d) in &moved {
+            let op = if *d > 0 { "+=" } else { "-=" };
+            let _ = writeln!(out, "{pad}   {v} {op} {TRIP};");
+        }
+        let _ = writeln!(out, "{pad}}}");
+        Some(out)
+    }
+
+    /// A `while` nested in another loop that stores a run of outputs over
+    /// windows ([`super::window`]) and carries a scalar between passes, as a
+    /// call to a static member over spans. Out of line, the loop keeps its
+    /// offset from an aligned entry whatever the caller's code does.
+    #[allow(clippy::too_many_lines)]
+    fn run_kernel(&self, condition: &Expr, body: &[Statement], indent: usize) -> Option<String> {
+        use super::lockstep::{as_step, inline, reads_before_store, reads_loop_value, Facts, Names};
+        use super::window::{marker_of, TRIP};
+        fn plain(list: &[Statement]) -> bool {
+            list.iter().all(|s| match s {
+                Statement::Assign { .. } | Statement::Comment(_) => true,
+                Statement::If { then_body, else_body, .. } => plain(then_body) && plain(else_body),
+                _ => false,
+            })
+        }
+        let w = self.ctx.windows.filter(|w| w.depth.get() > 0)?;
+        let mut pass = Vec::new();
+        for s in body {
+            inline(s, &mut pass);
+        }
+        let index = |n: &str| w.ints.contains(n);
+        let usize_expr = |e: &Expr| cs_int_expr(e, &w.ints);
+        let never = |_: &Expr| false;
+        let sliceable = |a: &str| w.real_inputs.contains(a) || w.real_outputs.contains(a);
+        let same_len = |_: &str| false;
+        let ring_storage = |_: &str| None;
+        let names = Names {
+            index: &index,
+            usize_expr: &usize_expr,
+            castable: &never,
+            sliceable: &sliceable,
+            same_len: &same_len,
+            ring_storage: &ring_storage,
+        };
+        let plan = super::window::plan(condition, &pass, None, &names, &CS_WINDOWS)?;
+        if plan.reverse || plan.cond_step.is_some() || plan.checked || plan.floor.is_some() || plan.may_pass_unguarded {
+            return None;
+        }
+        if !plain(&plan.body) {
+            return None;
+        }
+        let mut lanes: Vec<(usize, i64)> = Vec::new();
+        let mut mentioned: Vec<String> = Vec::new();
+        let mut ok = true;
+        for s in &plan.body {
+            streaming::walk_stmt_exprs(s, &mut |top| {
+                streaming::walk_expr(top, &mut |e| match e {
+                    Expr::ArrayAccess(_, i) => match marker_of(i) {
+                        Some(m) if !lanes.contains(&m) => lanes.push(m),
+                        Some(_) => {}
+                        None => ok = false,
+                    },
+                    Expr::FuncCall(f, _) => ok &= MathFn::from_name(f).is_some(),
+                    Expr::Var(n) if marker_of(e).is_none() && !mentioned.contains(n) => mentioned.push(n.clone()),
+                    _ => {}
+                });
+            });
+        }
+        // A run of outputs: a reduction is the windowed loop's to render.
+        if !ok || !lanes.iter().any(|(j, _)| plan.windows[*j].mutable) {
+            return None;
+        }
+        let facts = Facts::of(&plan.body);
+        let steps = facts.induction();
+        let own_step = |s: &Statement, v: &str| as_step(s).is_some_and(|(x, _)| x == v);
+        let moved: Vec<(String, i64)> = steps
+            .iter()
+            .filter(|(v, _)| index(v))
+            .filter(|(v, _)| {
+                let mut read = false;
+                for s in plan.body.iter().filter(|s| !own_step(s, v)) {
+                    streaming::walk_stmt_exprs(s, &mut |top| {
+                        streaming::walk_expr(top, &mut |e| read |= matches!(e, Expr::Var(n) if n == *v));
+                    });
+                }
+                !read
+            })
+            .map(|(v, d)| (v.clone(), *d))
+            .collect();
+        let kept: Vec<Statement> =
+            plan.body.iter().filter(|s| !moved.iter().any(|(v, _)| own_step(s, v))).cloned().collect();
+
+        let mut by_value: Vec<(String, &str)> = Vec::new();
+        let mut by_ref: Vec<(String, &str)> = Vec::new();
+        let mut locals: Vec<(String, &str)> = Vec::new();
+        for n in mentioned.iter().filter(|n| !moved.iter().any(|(v, _)| v == *n)) {
+            let ty = if w.ints.contains(n) {
+                "int"
+            } else if w.reals.contains(n) {
+                "double"
+            } else {
+                return None;
+            };
+            if !facts.assigned.contains(n) {
+                by_value.push((n.clone(), ty));
+            } else if reads_before_store(&kept, n) || reads_loop_value(&w.body, n, condition) {
+                by_ref.push((n.clone(), ty));
+            } else {
+                locals.push((n.clone(), ty));
+            }
+        }
+        // A loop that carries nothing is the windowed loop's to render.
+        if by_ref.is_empty() {
+            return None;
+        }
+        let ret = by_ref.iter().position(|(_, t)| *t == "double").map(|k| by_ref.remove(k));
+
+        let first = lane_name(lanes[0].0, lanes[0].1);
+        let elem_in = if self.ctx.single_precision { "float" } else { "double" };
+        let mut params: Vec<String> = Vec::new();
+        let mut args: Vec<String> = Vec::new();
+        let render = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
+        for (j, d) in &lanes {
+            let window = &plan.windows[*j];
+            let span = if window.mutable {
+                if !w.real_outputs.contains(&window.array) {
+                    return None;
+                }
+                "Span<double>".to_string()
+            } else if w.real_inputs.contains(&window.array) {
+                format!("ReadOnlySpan<{elem_in}>")
+            } else {
+                "ReadOnlySpan<double>".to_string()
+            };
+            let start = match d {
+                0 => window.start.clone(),
+                d => Expr::BinOp(Box::new(window.start.clone()), BinOp::Add, Box::new(Expr::IntLiteral(*d))),
+            };
+            params.push(format!("{span} {}", lane_name(*j, *d)));
+            args.push(format!("{}.Slice({}, {TRIP})", window.array, render(&start)));
+        }
+        if let Some((n, t)) = &ret {
+            params.push(format!("{t} {n}"));
+            args.push(n.clone());
+        }
+        for (n, t) in &by_value {
+            params.push(format!("{t} {n}"));
+            args.push(n.clone());
+        }
+        // Pass copies by ref, never the caller's own locals: RyuJIT keeps a
+        // local whose address is taken in memory throughout the method, so a
+        // total another loop accumulates in it costs a store and a load a bar.
+        let carried: Vec<String> = (0..by_ref.len()).map(|k| format!("_wc{k}")).collect();
+        for ((n, t), c) in by_ref.iter().zip(&carried) {
+            params.push(format!("ref {t} {n}Ref"));
+            args.push(format!("ref {c}"));
+        }
+        let mut kernels = w.kernels.borrow_mut();
+        let name = match kernels.len() {
+            0 => format!("{}Run", w.base),
+            k => format!("{}Run{}", w.base, k + 1),
+        };
+        let rt = ret.as_ref().map_or("void", |(_, t)| t);
+        let mut k = String::new();
+        let _ = writeln!(k, "   [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]");
+        let _ = writeln!(k, "   private static {rt} {name}( {} )\n   {{", params.join(", "));
+        for (n, t) in &by_ref {
+            let _ = writeln!(k, "      {t} {n} = {n}Ref;");
+        }
+        for (n, t) in &locals {
+            let _ = writeln!(k, "      {t} {n};");
+        }
+        for (j, d) in lanes.iter().skip(1) {
+            let l = lane_name(*j, *d);
+            let _ = writeln!(k, "      {l} = {l}.Slice(0, {first}.Length);");
+        }
+        let kept_refs: Vec<&Statement> = kept.iter().collect();
+        k.push_str(&self.window_passes(body, &kept_refs, w, None, &first, 6));
+        for (n, _) in &by_ref {
+            let _ = writeln!(k, "      {n}Ref = {n};");
+        }
+        if let Some((n, _)) = &ret {
+            let _ = writeln!(k, "      return {n};");
+        }
+        let _ = writeln!(k, "   }}");
+        kernels.push(k);
+        drop(kernels);
+
+        let pad = " ".repeat(indent);
+        let mut out = String::new();
+        let _ = writeln!(out, "{pad}if( {} ) {{", render(&plan.guard));
+        let _ = writeln!(out, "{pad}   int {TRIP} = {};", render(&plan.trip));
+        for ((n, t), c) in by_ref.iter().zip(&carried) {
+            let _ = writeln!(out, "{pad}   {t} {c} = {n};");
+        }
+        let call = format!("{name}({})", args.join(", "));
+        match &ret {
+            Some((n, _)) => {
+                let _ = writeln!(out, "{pad}   {n} = {call};");
+            }
+            None => {
+                let _ = writeln!(out, "{pad}   {call};");
+            }
+        }
+        for ((n, _), c) in by_ref.iter().zip(&carried) {
+            let _ = writeln!(out, "{pad}   {n} = {c};");
+        }
         for (v, d) in &moved {
             let op = if *d > 0 { "+=" } else { "-=" };
             let _ = writeln!(out, "{pad}   {v} {op} {TRIP};");
@@ -2041,6 +2255,9 @@ impl StatementEmitter for CsStmt<'_> {
     }
 
     fn while_loop(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.run_kernel(condition, body, indent) {
+            return out;
+        }
         let Some((helper, j, bound)) = shift_run(condition, body).filter(|_| self.ctx.batch) else {
             if let Some(lanes) = self.wide_run(condition, body, None, indent) {
                 let rest = self.windowed(None, condition, body, None, indent);
@@ -2497,7 +2714,23 @@ fn batch_windows(func: &FuncDef, body: &[Statement], matype_vars: &HashSet<Strin
     let real = |t: &ParamType| *t != ParamType::Integer;
     let real_inputs = func.inputs.iter().filter(|p| real(&p.param_type)).map(|p| p.name.clone()).collect();
     let real_outputs = func.outputs.iter().filter(|p| real(&p.param_type)).map(|p| p.name.clone()).collect();
-    CsWindows { ints, spans, real_inputs, real_outputs, depth: Cell::new(0), copy: Cell::new(0) }
+    let mut reals: HashSet<String> = func.optional_inputs.iter().filter(|o| o.param_type == ParamType::Real).map(|o| o.name.clone()).collect();
+    reals.extend(body.iter().filter_map(|s| match s {
+        Statement::VarDecl { var_type: VarType::Real, name, .. } => Some(name.clone()),
+        _ => None,
+    }));
+    CsWindows {
+        ints,
+        spans,
+        real_inputs,
+        real_outputs,
+        depth: Cell::new(0),
+        copy: Cell::new(0),
+        reals,
+        body: body.to_vec(),
+        base: super::common::pascal_words(&func.name),
+        kernels: std::cell::RefCell::new(Vec::new()),
+    }
 }
 
 /// Render a return expression, mapping known enum values to C# constants.

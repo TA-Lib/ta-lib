@@ -12,6 +12,8 @@ import type { qstick } from '../batch/qstick.ts';
 
 /**** Streaming API *****/
 
+/* Using qstick_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live QSTICK stream: one value per closed bar, bit-identical to {@link qstick}
  * over the same series. Open it with {@link qstickOpen} or
@@ -28,6 +30,14 @@ export class QstickStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
+  periodReal: number = 0;
+  /** @internal */
+  lookbackTotal: number = 0;
+  /** @internal */
+  resumIntervalMask: number = 0;
+  /** @internal */
+  advancedCount: number = 0;
+  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -35,6 +45,10 @@ export class QstickStream {
   ring_trailingIdx_derived: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: the step
+  // to it lands on a re-sum, or it is the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -70,6 +84,10 @@ export class QstickStream {
       throw streamFailure('QSTICK advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
     this.outRangeCount++;
+    this.advancedCount++;
+    if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
+      this.nextEvent++;
+    }
   }
 
   /**
@@ -83,8 +101,8 @@ export class QstickStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('QSTICK update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +qstickUpdateEvent(this, open, close);
     }
     if (!Number.isFinite(open) || !Number.isFinite(close)) {
       throw nonFiniteBar('QSTICK update', !Number.isFinite(open) ? 'open' : 'close');
@@ -110,19 +128,13 @@ export class QstickStream {
     const sp = this;
     const inOpen = open;
     const inClose = close;
-    let tempReal = 0;
+    let sum = 0;
+    let body = 0;
     let cur_outReal = 0;
     let periodTotal = sp.periodTotal;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    if (sp.ringCap_trailingIdx === 0) {
-      pkSlot0 = 0;
-      pkVal0 = (inClose - inOpen);
-    }
-    periodTotal += (inClose - inOpen);
-    tempReal = periodTotal;
-    periodTotal -= (sp.ringPos_trailingIdx !== pkSlot0) ? sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx] : pkVal0;
-    cur_outReal = tempReal / sp.optInTimePeriod;
+    body = (inClose - inOpen);
+    sum = periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+    cur_outReal = (sp.optInTimePeriod === 1) ? body : sum / sp.periodReal;
     return cur_outReal;
   }
 
@@ -141,30 +153,81 @@ export class QstickStream {
     const c = new QstickStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
+    c.periodReal = this.periodReal;
+    c.lookbackTotal = this.lookbackTotal;
+    c.resumIntervalMask = this.resumIntervalMask;
+    c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_derived = this.ring_trailingIdx_derived.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function qstickStepImpl(sp: QstickStream, inOpen: number, inClose: number): void {
-  let tempReal = 0;
-  let ringPosL_trailingIdx = 0;
-  if (sp.ringCap_trailingIdx === 0) {
-    sp.ring_trailingIdx_derived[0] = (inClose - inOpen);
+function qstickRunEvents(sp: QstickStream): void {
+  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    sp.periodTotal = qstickRefresh(sp);
   }
-  sp.periodTotal += (inClose - inOpen);
-  tempReal = sp.periodTotal;
-  sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
-  sp.cur_outReal = tempReal / sp.optInTimePeriod;
+  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  if (next < nextEvent) {
+    nextEvent = next;
+  }
+  sp.nextEvent = nextEvent;
+}
+
+function qstickUpdateEvent(sp: QstickStream, open: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('QSTICK update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(close)) {
+    throw nonFiniteBar('QSTICK update', !Number.isFinite(open) ? 'open' : 'close');
+  }
+  qstickStepImpl(sp, open, close);
+  sp.outRangeCount++;
+  qstickRunEvents(sp);
+  return sp.cur_outReal;
+}
+
+function qstickRefresh(sp: QstickStream): number {
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
+  let j = 0;
+  t0 = 0.0;
+  t1 = 0.0;
+  t2 = 0.0;
+  t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    tempReal = t0 + sp.ring_trailingIdx_derived[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+    t0 = t1;
+    t1 = t2;
+    t2 = t3;
+    t3 = tempReal;
+  }
+  return t0 + t1 + (t2 + t3);
+}
+
+function qstickStepImpl(sp: QstickStream, inOpen: number, inClose: number): void {
+  let sum = 0;
+  let body = 0;
+  let ringPosL_trailingIdx = 0;
+  let ringCapL_trailingIdx = 0;
+  body = (inClose - inOpen);
+  sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+  sp.periodTotal = sum;
+  sp.cur_outReal = (sp.optInTimePeriod === 1) ? body : sum / sp.periodReal;
+  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = (inClose - inOpen);
+  sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
   ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
   sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
@@ -180,11 +243,21 @@ function qstickOpenImpl(
   outStride: number,
 ): RetCode {
   let periodTotal = 0;
+  let sum = 0;
+  let body = 0;
   let tempReal = 0;
+  let periodReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let resumInterval = 0;
+  let barsUntilResum = 0;
   const historyLen = inOpen.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -203,70 +276,64 @@ function qstickOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Qstick (Chande & Kroll, The New Technical Trader, 1994): a simple moving
-   * average of the candle body, close minus open. Above zero means bodies
-   * were predominantly bullish over the window; the zero crossings are the
-   * signal.
-   *
-   * This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-   * (inClose[x] - inOpen[x]), and deliberately nothing else: the same
-   * running-sum order, the same read-before-write of the trailing term, and
-   * the same divide by the period. Keeping the arithmetic identical is what
-   * makes the composed reference in test_composite.c -- TA_SUB followed by
-   * TA_SMA -- bit-exact rather than merely close, so any future drift in
-   * either path is a hard failure instead of a tolerance argument.
-   *
-   * In particular the last statement divides; it does NOT multiply by a
-   * precomputed 1/period. Tulip's qstick.c multiplies, which costs it up to
-   * one ULP against TA_SMA. Dividing buys the memcmp differential, which is
-   * the stronger of the two gates.
-   */
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
-  lookbackTotal = (optInTimePeriod - 1);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
+  lookbackTotal = optInTimePeriod - 1;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
+  periodReal = optInTimePeriod;
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      periodTotal += (inClose[i] - inOpen[i]);
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     periodTotal += (inClose[i] - inOpen[i]);
     i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= (inClose[trailingIdx] - inOpen[trailingIdx]);
-    trailingIdx = trailingIdx + 1;
-    outReal[((outIdx * outStride) | 0)] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
   }
-  /* All done. Indicate the output limits and return. */
+  outIdx = 0;
+  body = (inClose[startIdx] - inOpen[startIdx]);
+  outReal[((outIdx * outStride) | 0)] = (optInTimePeriod === 1) ? body : periodTotal / periodReal;
+  outIdx += 1;
+  barsUntilResum = resumInterval;
+  /* A stream never runs in place: read the leaving value at its step, and
+   * re-sum from the bars before i.
+   */
+  while (i <= endIdx) {
+    barsUntilResum -= 1;
+    if (barsUntilResum <= 0) {
+      barsUntilResum = resumInterval;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = (inClose[trailingIdx] - inOpen[trailingIdx]);
+      for (j = i - lookbackTotal; j < i; j += 1) {
+        tempReal = t0 + (inClose[j] - inOpen[j]);
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+    }
+    body = (inClose[i] - inOpen[i]);
+    sum = periodTotal + (body - (inClose[trailingIdx] - inOpen[trailingIdx]));
+    periodTotal = sum;
+    i = i + 1;
+    trailingIdx = trailingIdx + 1;
+    outReal[((outIdx * outStride) | 0)] = (optInTimePeriod === 1) ? body : sum / periodReal;
+    outIdx += 1;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 0 || cap_trailingIdx > historyLen) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -276,6 +343,10 @@ function qstickOpenImpl(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
+  sp.periodReal = periodReal;
+  sp.lookbackTotal = lookbackTotal;
+  sp.resumIntervalMask = (resumInterval - 1) | 0;
+  sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_derived = capRing_trailingIdx_derived;
@@ -299,6 +370,7 @@ export function qstickOpenAndFillInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    qstickRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {
@@ -326,6 +398,7 @@ export function qstickOpenInternal(
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
+    qstickRunEvents(sp);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

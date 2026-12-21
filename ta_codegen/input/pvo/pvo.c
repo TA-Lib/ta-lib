@@ -18,6 +18,8 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  In place, the windowed MA types count zero bars before the
  *                input is overwritten (#633).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 int pvo_lookback(int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType)
@@ -76,8 +78,8 @@ TA_RetCode pvo(int startIdx, int endIdx,
        * output bar - which is why the fast sum is walked alone over the bars the
        * slow MA does not reach (its running total is path-dependent, so arriving
        * at the first output bar by a shorter route would change the low bits) -
-       * and each quotient is formed as sma.c forms it: the total AFTER adding the
-       * new bar and BEFORE dropping the trailing one, divided by the period.
+       * and each quotient is the total divided by the period. Each leaving value
+       * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
        *
        * SMA is one of the windowed types, so the dead-window rule of #454 applies
        * here too: _zeroRun is the same counter the general path keeps, warmed over
@@ -95,8 +97,10 @@ TA_RetCode pvo(int startIdx, int endIdx,
        * one bar below it. There is nothing left for an empty-output arm to
        * catch, which is why this path has none.
        */
-      double _fastTotal, _slowTotal, _fastValue, _slowValue, _slowMA;
+      double _fastTotal, _slowTotal, _fastLeaving, _slowLeaving, _slowMA;
       int _i, _j, _outIdx, _fastStart, _slowStart, _fastTrailing, _slowTrailing;
+      int _fastInterval, _slowInterval, _fastNext, _slowNext, _runEndIdx;
+      double t0, t1, t2, t3, _tempReal;
       int _slowLookback, _zeroRun;
 
       /* Make sure slow is really slower than the fast period! if not, swap... */
@@ -116,6 +120,7 @@ TA_RetCode pvo(int startIdx, int endIdx,
 
       _fastTrailing = _fastStart - (optInFastPeriod - 1);
       _fastTotal = 0.0;
+      _fastLeaving = 0.0;
       for( _j=_fastTrailing; _j < _fastStart; _j++ )
          _fastTotal += inVolume[_j];
 
@@ -127,50 +132,143 @@ TA_RetCode pvo(int startIdx, int endIdx,
       _zeroRun = 0;
       _slowTrailing = _slowStart - _slowLookback;
       _slowTotal = 0.0;
+      _slowLeaving = 0.0;
       for( _j=_slowTrailing; _j < _slowStart; _j++ )
       {
          _slowTotal += inVolume[_j];
          _zeroRun = fabs(inVolume[_j]) <= 0.0 ? _zeroRun + 1 : 0;
       }
 
-      /* The bars the fast MA has and the slow one does not: advance the fast sum
-       * alone. No output, but the sum must arrive at _slowStart along the same
-       * path TA_SMA would have taken.
-       */
-      for( _i=_fastStart; _i < _slowStart; _i++ )
-      {
-         _fastTotal += inVolume[_i];
-         _fastTotal -= inVolume[_fastTrailing];
-         _fastTrailing++;
-      }
+      _fastInterval = 4096;
+      while( _fastInterval < 32 * optInFastPeriod )
+         _fastInterval <<= 1;
+      _slowInterval = 4096;
+      while( _slowInterval < 32 * optInSlowPeriod )
+         _slowInterval <<= 1;
+      _fastNext = _fastStart + _fastInterval;
+      _slowNext = _slowStart + _slowInterval;
 
       _outIdx = 0;
-      for( _i=_slowStart; _i <= endIdx; _i++ )
+      _i = _fastStart;
+      while( _i <= endIdx )
       {
-         _zeroRun = fabs(inVolume[_i]) <= 0.0 ? _zeroRun + 1 : 0;
-
-         _fastTotal += inVolume[_i];
-         _fastValue = _fastTotal;
-         _fastTotal -= inVolume[_fastTrailing];
-         _fastTrailing++;
-
-         _slowTotal += inVolume[_i];
-         _slowValue = _slowTotal;
-         _slowTotal -= inVolume[_slowTrailing];
-         _slowTrailing++;
-
-         _slowMA = _slowValue / (double)optInSlowPeriod;
-         if( _zeroRun > _slowLookback )
+         _runEndIdx = endIdx;
+         if( _fastNext <= _runEndIdx )
+            _runEndIdx = _fastNext - 1;
+         if( _slowNext <= _runEndIdx )
+            _runEndIdx = _slowNext - 1;
+         if( _i < _slowStart )
          {
-            _zeroRun = _slowLookback;
-            outReal[_outIdx] = 0.0;
+            /* The bars the fast MA has and the slow one does not: advance the fast sum
+             * alone. No output, but the sum must arrive at _slowStart along the same
+             * path TA_SMA would have taken.
+             */
+            if( _slowStart <= _runEndIdx )
+               _runEndIdx = _slowStart - 1;
+            while( _i <= _runEndIdx )
+            {
+               _fastTotal += (inVolume[_i] - _fastLeaving);
+               _fastLeaving = inVolume[_fastTrailing];
+               _fastTrailing++;
+               _i++;
+            }
          }
-         else if( !TA_IS_ZERO(_slowMA) )
-            outReal[_outIdx] = ((_fastValue / (double)optInFastPeriod - _slowMA)
-            / _slowMA) * 100.0;
          else
-            outReal[_outIdx] = 0.0;
-         _outIdx++;
+         {
+            while( _i <= _runEndIdx )
+            {
+               _zeroRun = fabs(inVolume[_i]) <= 0.0 ? _zeroRun + 1 : 0;
+
+               _fastTotal += (inVolume[_i] - _fastLeaving);
+               _fastLeaving = inVolume[_fastTrailing];
+               _fastTrailing++;
+
+               _slowTotal += (inVolume[_i] - _slowLeaving);
+               _slowLeaving = inVolume[_slowTrailing];
+               _slowTrailing++;
+
+               _slowMA = _slowTotal / (double)optInSlowPeriod;
+               if( _zeroRun > _slowLookback )
+               {
+                  _zeroRun = _slowLookback;
+                  outReal[_outIdx] = 0.0;
+               }
+               else if( !TA_IS_ZERO(_slowMA) )
+                  outReal[_outIdx] = ((_fastTotal / (double)optInFastPeriod - _slowMA)
+                  / _slowMA) * 100.0;
+               else
+                  outReal[_outIdx] = 0.0;
+               _outIdx++;
+               _i++;
+            }
+         }
+
+         /* sma.c's re-sum of the previous window, in its order, on each
+          * sum's own bars. */
+         if( _i <= endIdx && _i == _fastNext )
+         {
+            t0 = _fastLeaving;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            _j = _i - (optInFastPeriod - 1);
+            while( _j + 3 < _i )
+            {
+               t1 += inVolume[_j];
+               t2 += inVolume[_j + 1];
+               t3 += inVolume[_j + 2];
+               t0 += inVolume[_j + 3];
+               _j += 4;
+            }
+            if( _j < _i )
+               t1 += inVolume[_j];
+            if( _j + 1 < _i )
+               t2 += inVolume[_j + 1];
+            if( _j + 2 < _i )
+               t3 += inVolume[_j + 2];
+            for( _j = optInFastPeriod & 3; _j > 0; _j-- )
+            {
+               _tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = _tempReal;
+            }
+            _fastTotal = (t0+t1)+(t2+t3);
+            _fastNext += _fastInterval;
+         }
+         if( _i <= endIdx && _i == _slowNext )
+         {
+            t0 = _slowLeaving;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            _j = _i - (optInSlowPeriod - 1);
+            while( _j + 3 < _i )
+            {
+               t1 += inVolume[_j];
+               t2 += inVolume[_j + 1];
+               t3 += inVolume[_j + 2];
+               t0 += inVolume[_j + 3];
+               _j += 4;
+            }
+            if( _j < _i )
+               t1 += inVolume[_j];
+            if( _j + 1 < _i )
+               t2 += inVolume[_j + 1];
+            if( _j + 2 < _i )
+               t3 += inVolume[_j + 2];
+            for( _j = optInSlowPeriod & 3; _j > 0; _j-- )
+            {
+               _tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = _tempReal;
+            }
+            _slowTotal = (t0+t1)+(t2+t3);
+            _slowNext += _slowInterval;
+         }
       }
 
       *outBegIdx = _slowStart;

@@ -29,7 +29,7 @@ use crate::streaming::{expr_var_names, walk_expr, walk_stmt_exprs};
 
 use super::builtins::{strip_unlikely, MathFn};
 use super::select_rule::{arounds, bare, definition, nested, Around};
-pub(super) use super::select_rule::{accrual, addr, data_driven, loop_body, stores_output};
+pub(super) use super::select_rule::{accrual, addr, data_driven, loop_body, far_names, run_floor, run_loop, stores_output};
 
 /// `if c { v = a } [else { v = b }]`: `v`, `a`, and `b` when there is an else.
 fn if_pick<'s>(then_body: &'s [Statement], else_body: &'s [Statement]) -> Option<(&'s str, &'s Expr, Option<&'s Expr>)> {

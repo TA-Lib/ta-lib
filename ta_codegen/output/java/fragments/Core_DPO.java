@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#363).
  *  100126 MF,CC  Display shift (#489).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
    /**
@@ -80,13 +82,22 @@
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       double dispVal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -98,12 +109,11 @@
       } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* The running sum is accumulated, snapshot and divided in exactly the order
-       * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-       * to a TA_SMA anchored at the same startIdx. That equality is what makes
-       * the composite differential in test_dpo.c a memcmp instead of a tolerance
-       * argument, and it is lost by dividing once into a reciprocal or by
-       * reordering the add/snapshot/subtract.
+      /* The running sum, its re-sum and the divide follow
+       * ta_codegen/input/sma/sma.c, so every output is bit-for-bit a TA_SMA
+       * anchored at the same startIdx: the composite differential in test_dpo.c
+       * is a memcmp. The leaving value starts at 0.0, so the first step is the
+       * exact add that ends sma.c's seed.
        */
       lookbackTotal = dpoLookback(optInTimePeriod);
       if( startIdx < lookbackTotal ) {
@@ -115,31 +125,76 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
       while( i < startIdx ) {
          periodTotal += inReal[i];
          i = i + 1;
       }
+      trailingValue = 0.0;
       outIdx = 0;
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         periodTotal += inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - smaLookback;
+         while( i <= runEndIdx ) {
+            periodTotal += inReal[i] - trailingValue;
+            i = i + 1;
+            trailingValue = inReal[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+             * displaced one whenever startIdx equals the displacement, the trailing
+             * one whenever startIdx sits at the lookback -- so a store hoisted above
+             * them would read back what it had just overwritten when the caller
+             * aliases outReal over inReal.
+             */
+            dispVal = inReal[dispIdx];
+            dispIdx = dispIdx + 1;
+            outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
+         }
+         /* sma.c's re-sum of the previous window, in its order. */
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - smaLookback;
+            while( j + 3 < i ) {
+               t1 += inReal[j];
+               t2 += inReal[j + 1];
+               t3 += inReal[j + 2];
+               t0 += inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += inReal[j + 2];
+            }
+            for( j = optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -154,13 +209,22 @@
                     double outReal[] )
    {
       double periodTotal;
-      double tempReal;
+      double trailingValue;
       double dispVal;
+      double tempReal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int runEndIdx;
+      int resumInterval;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -181,25 +245,69 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
       while( i < startIdx ) {
          periodTotal += (double)inReal[i];
          i = i + 1;
       }
+      trailingValue = 0.0;
       outIdx = 0;
+      runEndIdx = startIdx + resumInterval - 1;
       while( i <= endIdx ) {
-         periodTotal += (double)inReal[i];
-         i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= (double)inReal[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         dispVal = (double)inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         if( runEndIdx > endIdx ) {
+            runEndIdx = endIdx;
+         }
+         trailingIdx = i - smaLookback;
+         while( i <= runEndIdx ) {
+            periodTotal += (double)inReal[i] - trailingValue;
+            i = i + 1;
+            trailingValue = (double)inReal[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            dispVal = (double)inReal[dispIdx];
+            dispIdx = dispIdx + 1;
+            outReal[outIdx] = dispVal - periodTotal / (double)optInTimePeriod;
+            outIdx = outIdx + 1;
+         }
+         if( i <= endIdx ) {
+            t0 = trailingValue;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = 0.0;
+            j = i - smaLookback;
+            while( j + 3 < i ) {
+               t1 += (double)inReal[j];
+               t2 += (double)inReal[j + 1];
+               t3 += (double)inReal[j + 2];
+               t0 += (double)inReal[j + 3];
+               j += 4;
+            }
+            if( j < i ) {
+               t1 += (double)inReal[j];
+            }
+            if( j + 1 < i ) {
+               t2 += (double)inReal[j + 1];
+            }
+            if( j + 2 < i ) {
+               t3 += (double)inReal[j + 2];
+            }
+            for( j = optInTimePeriod & 3; j > 0; j -= 1 ) {
+               tempReal = t0;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+            runEndIdx = i + resumInterval - 1;
+         }
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -346,6 +454,8 @@
    }
 /**** Streaming API *****/
 
+/* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live DPO stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#dpo} over the same series.
@@ -364,6 +474,9 @@
       private Core core;
       private int optInTimePeriod;
       private double periodTotal;
+      private int smaLookback;
+      private int resumIntervalMask;
+      private int advancedCount;
       private int ringPos_dispIdx;
       private int ringCap_dispIdx;
       private double[] ring_dispIdx_inReal;
@@ -373,6 +486,9 @@
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
+      /* The first outRangeCount at which update leaves its fast path: the step
+         to it lands on a re-sum, or it is the ceiling. */
+      private int nextEvent;
 
       private DpoStream( Core core ) { this.core = core; }
 
@@ -408,12 +524,18 @@
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DPO advance", RetCode.OUT_OF_RANGE_END_INDEX);
          this.outRangeCount++;
+         this.advancedCount++;
+         if( this.outRangeBegIdx + this.nextEvent <= INDEX_MAX )
+            this.nextEvent++;
       }
 
       private DpoStream( DpoStream other ) {
          this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
+         this.smaLookback = other.smaLookback;
+         this.resumIntervalMask = other.resumIntervalMask;
+         this.advancedCount = other.advancedCount;
          this.ringPos_dispIdx = other.ringPos_dispIdx;
          this.ringCap_dispIdx = other.ringCap_dispIdx;
          this.ring_dispIdx_inReal = other.ring_dispIdx_inReal.clone();
@@ -421,6 +543,7 @@
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.cur_outReal = other.cur_outReal;
+         this.nextEvent = other.nextEvent;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -444,13 +567,33 @@
        * start a new one.
        */
       public double update( double inReal ) {
+         if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
+            core.dpoStepImpl(this, inReal);
+            this.outRangeCount++;
+         } else {
+            updateEvent(inReal);
+         }
+         return this.cur_outReal;
+      }
+
+      private void runEvents() {
+         int nextEvent = INDEX_MAX + 1 - this.outRangeBegIdx;
+         if( ((this.outRangeCount - this.advancedCount) & this.resumIntervalMask) == 0 )
+            this.periodTotal = dpoRefresh(this);
+         int next = this.outRangeCount + ((this.advancedCount - this.outRangeCount - 1) & this.resumIntervalMask);
+         if( next < nextEvent )
+            nextEvent = next;
+         this.nextEvent = nextEvent;
+      }
+
+      private void updateEvent( double inReal ) {
          if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
             throw failure("DPO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO update", "inReal");
          core.dpoStepImpl(this, inReal);
          this.outRangeCount++;
-         return this.cur_outReal;
+         runEvents();
       }
 
       /**
@@ -465,21 +608,11 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO peek", "inReal");
          DpoStream sp = this;
-         double tempReal;
-         double dispVal;
+         double sum;
          double cur_outReal;
          double periodTotal = sp.periodTotal;
-         periodTotal += inReal;
-         tempReal = periodTotal;
-         periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-         cur_outReal = dispVal - tempReal / (double)sp.optInTimePeriod;
+         sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+         cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
          return cur_outReal;
       }
 
@@ -509,25 +642,38 @@
          return new DpoStream(this);
       }
    }
-   private void dpoStepImpl( DpoStream sp, double inReal )
+   private static double dpoRefresh( DpoStream sp )
    {
       double tempReal;
-      double dispVal;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      int j;
+      t0 = 0.0;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+      for( j = sp.smaLookback; j >= 1; j -= 1 ) {
+         tempReal = t0 + sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
+         t0 = t1;
+         t1 = t2;
+         t2 = t3;
+         t3 = tempReal;
+      }
+      return t0 + t1 + (t2 + t3);
+   }
+
+   private void dpoStepImpl( DpoStream sp, double inReal )
+   {
+      double sum;
       int ringPosL_dispIdx;
       int ringPosL_trailingIdx;
       int ringCapL_dispIdx;
       int ringCapL_trailingIdx;
-      sp.periodTotal += inReal;
-      tempReal = sp.periodTotal;
-      sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-       * displaced one whenever startIdx equals the displacement, the trailing
-       * one whenever startIdx sits at the lookback -- so a store hoisted above
-       * them would read back what it had just overwritten when the caller
-       * aliases outReal over inReal.
-       */
-      dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-      sp.cur_outReal = dispVal - tempReal / (double)sp.optInTimePeriod;
+      sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+      sp.periodTotal = sum;
+      sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
       ringCapL_dispIdx = sp.ringCap_dispIdx;
       ringPosL_dispIdx = sp.ringPos_dispIdx;
       sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
@@ -544,13 +690,21 @@
    private RetCode dpoOpenImpl( DpoStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double periodTotal;
+      double sum = 0;
       double tempReal = 0;
-      double dispVal = 0;
+      double t0 = 0;
+      double t1 = 0;
+      double t2 = 0;
+      double t3 = 0;
       int i;
+      int j = 0;
       int outIdx;
       int trailingIdx;
       int dispIdx;
       int lookbackTotal;
+      int smaLookback;
+      int resumInterval;
+      int barsUntilResum;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -566,48 +720,60 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* The running sum is accumulated, snapshot and divided in exactly the order
-       * ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-       * to a TA_SMA anchored at the same startIdx. That equality is what makes
-       * the composite differential in test_dpo.c a memcmp instead of a tolerance
-       * argument, and it is lost by dividing once into a reciprocal or by
-       * reordering the add/snapshot/subtract.
-       */
       lookbackTotal = dpoLookback(optInTimePeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
+      smaLookback = optInTimePeriod - 1;
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod ) {
+         resumInterval <<= 1;
+      }
       periodTotal = 0.0;
-      trailingIdx = startIdx - (optInTimePeriod - 1);
+      trailingIdx = startIdx - smaLookback;
       dispIdx = startIdx - (optInTimePeriod / 2 + 1);
       i = trailingIdx;
-      while( i < startIdx ) {
+      while( i <= startIdx ) {
          periodTotal += inReal[i];
          i = i + 1;
       }
       outIdx = 0;
+      outReal[outIdx * outStride] = inReal[dispIdx] - periodTotal / (double)optInTimePeriod;
+      dispIdx += 1;
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* sma.c's stream: the leaving value read at its step, the re-sum from the
+       * bars before i.
+       */
       while( i <= endIdx ) {
-         periodTotal += inReal[i];
+         barsUntilResum -= 1;
+         if( barsUntilResum <= 0 ) {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = inReal[trailingIdx];
+            for( j = i - smaLookback; j < i; j += 1 ) {
+               tempReal = t0 + inReal[j];
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+            }
+            periodTotal = t0 + t1 + (t2 + t3);
+         }
+         sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+         periodTotal = sum;
          i = i + 1;
-         tempReal = periodTotal;
-         periodTotal -= inReal[trailingIdx];
          trailingIdx = trailingIdx + 1;
-         /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
-          * displaced one whenever startIdx equals the displacement, the trailing
-          * one whenever startIdx sits at the lookback -- so a store hoisted above
-          * them would read back what it had just overwritten when the caller
-          * aliases outReal over inReal.
-          */
-         dispVal = inReal[dispIdx];
-         dispIdx = dispIdx + 1;
-         outReal[outIdx * outStride] = dispVal - tempReal / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         outReal[outIdx * outStride] = inReal[dispIdx] - sum / (double)optInTimePeriod;
+         dispIdx += 1;
+         outIdx += 1;
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -623,11 +789,17 @@
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
+      if( cap_trailingIdx < (int)(smaLookback) ) {
+         return RetCode.INTERNAL_ERROR;
+      }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
+      sp.smaLookback = smaLookback;
+      sp.resumIntervalMask = resumInterval - 1;
+      sp.advancedCount = 0;
       sp.ringPos_dispIdx = 0;
       sp.ringCap_dispIdx = cap_dispIdx;
       sp.ring_dispIdx_inReal = capRing_dispIdx_inReal;
@@ -645,6 +817,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
@@ -663,6 +836,7 @@
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
+         sp.runEvents();
          return sp;
       }
       if( retCode == RetCode.INSUFFICIENT_HISTORY ) {

@@ -98,9 +98,8 @@ fn test_rust_sma_ring_stream_section() {
     // step returns.
     assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {"));
     assert!(s.contains("let outReal = Core::sma_step_impl(&mut self.state, inReal);"));
-    // `tempReal` is step-local scratch, not a handle field (#252).
-    assert!(s.contains("*outReal = tempReal / (sp.optInTimePeriod as f64);"));
-    assert!(!s.contains("tempReal: f64,"), "no scratch field on the state struct");
+    assert!(s.contains("sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));\n        sp.periodTotal = sum;\n        *outReal = sum / (sp.optInTimePeriod as f64);"));
+    assert!(!s.contains("trailingValue: f64,"), "the leaving value is read at its step, not carried");
     assert!(s.contains("ringPosL_trailingIdx = sp.ringPos_trailingIdx;\n        sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;"));
     // Open family: internal seam + thin wrapper + fill in batch param order.
     assert!(s.contains("pub(crate) fn sma_open_internal("));
@@ -123,6 +122,15 @@ fn test_rust_sma_ring_stream_section() {
     assert!(s.contains("_assert_auto::<SmaStream>();"));
     // Short history is an error, not batch's empty success.
     assert!(s.contains("return Err(RetCode::BadParam);"));
+}
+
+/// `tempReal` is step-local scratch, not a handle field (#252).
+#[test]
+fn test_rust_step_scratch_is_no_state_field() {
+    let s = rust_stream_section("ac");
+    assert!(s.contains("        tempReal = osc - signalSum / (sp.optInSignalPeriod as f64);"));
+    assert!(s.contains("let mut tempReal: f64 = 0.0_f64;"));
+    assert!(!s.contains("tempReal: f64,"), "no scratch field on the state struct");
 }
 
 #[test]

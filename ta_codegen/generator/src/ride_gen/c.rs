@@ -20,7 +20,7 @@ pub(crate) fn generate_c_ridealong(funcs: &[FuncDef]) -> String {
     let mut s = String::new();
     s.push_str("#ifndef TA_REF_SERVE\n");
     s.push_str("/* ---- ride-along: batch-vs-stream on caller-supplied data ---- */\n");
-    s.push_str("#define SR_MAX_BARS 4096\n");
+    s.push_str("#define SR_MAX_BARS 32768\n");
     s.push_str("#define SR_SEEN_N 2048\n");
     for k in 0..n_out_real {
         let _ = writeln!(s, "static double sr_b{k}[SR_MAX_BARS], sr_f{k}[SR_MAX_BARS];");
@@ -207,6 +207,25 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
         c
     };
 
+    let peek_decls = scalar_decls.replace("srO", "srP");
+    let peek_addrs = scalar_addrs.replace("&srO", "&srP");
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |indent: &str, leg: i32| -> String {
+        let mut c = String::new();
+        let _ = writeln!(c, "{indent}if( srOk && srPeek )\n{indent}{{");
+        let _ = writeln!(c, "{indent}   srCmp = 1;");
+        for k in 0..slot_of.len() {
+            let _ = writeln!(
+                c,
+                "{indent}   if( srCmp && memcmp(&srP{k}, &srO{k}, sizeof(srO{k})) != 0 ) {{ srCmp = 0; srOut = {k}; srA = (double)srO{k}; srB = (double)srP{k}; }}"
+            );
+        }
+        let _ = writeln!(c, "{indent}   if( srCmp ) srPeekBars++;");
+        let _ = writeln!(c, "{indent}   if( !srCmp ) {{ srOk = 0; srLeg = {leg}; srBar = srT; }}");
+        let _ = writeln!(c, "{indent}}}");
+        c
+    };
+
     let _ = writeln!(
         s,
         "static void sr_{n}( const char *json, int endIdx{opt_decls}, char *resp, int resp_size, int *pos )\n{{"
@@ -217,6 +236,8 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("    int srLeg = 0, srBar = -1, srOut = -1;\n");
     s.push_str("    double srA = 0.0, srB = 0.0;\n");
     s.push_str("    int srBeg = 0, srNb = 0, srSlot = 0, srRej = 0;\n");
+    s.push_str("    int srAt = 0, srOpenH = 0, srFillH = 0, srAdv = 0, srAdvDone = 0;\n");
+    s.push_str("    int srPeek = 0, srPeekBars = 0;\n");
     s.push_str("    unsigned long long srKey;\n");
     s.push_str("    TA_RetCode srRc, srRcB = TA_SUCCESS, srRcO = TA_SUCCESS, srRcF = TA_SUCCESS;\n\n");
     s.push_str("    if( !sr_gate(json) ) return;\n\n");
@@ -228,10 +249,11 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = writeln!(s, "    {{ int _c = sr_count_array(json, \"{name}\"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }}");
     }
-    // The success path shortens the replay to keep the ride cheap. A rejection
-    // fails before it reads a bar, so there is nothing to shorten and every
-    // entry point is handed the caller's own range.
-    s.push_str("    srM = srLb >= 0 ? 2 * srLb + 10 : srAvail;\n");
+    // The success path shortens the replay to keep the ride cheap, unless the
+    // request sends ride_whole. A rejection fails before it reads a bar, so
+    // there is nothing to shorten and every entry point is handed the caller's
+    // own range.
+    s.push_str("    srM = srLb >= 0 && !json_find_int(json, \"ride_whole\") ? 2 * srLb + 10 : srAvail;\n");
     s.push_str("    if( srM > srAvail ) srM = srAvail;\n");
     s.push_str("    if( srM > SR_MAX_BARS ) { srSkip = 1; goto sr_out; }\n");
     s.push_str("    if( srM < 1 ) { srSkip = 2; goto sr_out; }\n");
@@ -240,7 +262,20 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     for j in 0..input_names.len() {
         let _ = write!(s, "!sr_finite(g_inBuf{j}, srM) || ");
     }
-    s.push_str("0 ) { srSkip = 4; goto sr_out; }\n\n");
+    s.push_str("0 ) { srSkip = 4; goto sr_out; }\n");
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    s.push_str("    srAt = json_find_int(json, \"ride_open_at\");\n");
+    s.push_str("    if( srLb < 0 || srAt < srLb + 1 || srAt > srM ) srAt = 0;\n");
+    s.push_str("    srOpenH = srAt ? srAt : srLb + 1;\n");
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    s.push_str("    srAdv = json_find_int(json, \"ride_advance_at\");\n");
+    s.push_str("    if( srAdv < srOpenH || srAdv >= srM ) srAdv = 0;\n");
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    s.push_str("    srPeek = json_find_int(json, \"ride_peek\") != 0;\n\n");
 
     s.push_str("    srKey = sr_ambient(fuzz_hash_init());\n");
     let _ = writeln!(
@@ -249,6 +284,8 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
         n.len() + 3
     );
     s.push_str("    srKey = fuzz_hash_bytes(srKey, &srM, sizeof(srM));\n");
+    s.push_str("    srKey = fuzz_hash_bytes(srKey, &srAt, sizeof(srAt));\n");
+    s.push_str("    srKey = fuzz_hash_bytes(srKey, &srAdv, sizeof(srAdv));\n");
     for opt in &func.optional_inputs {
         let _ = writeln!(
             s,
@@ -266,10 +303,11 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("    srSlot = (int)(srKey % (unsigned long long)SR_SEEN_N);\n");
     // Only a replay that PASSED is cached, so a divergence re-runs and re-reports
     // at every site instead of being answered once and then hidden.
-    s.push_str("    if( g_srKeyUsed[srSlot] && g_srKey[srSlot] == srKey )\n    {\n");
+    s.push_str("    if( !srPeek && g_srKeyUsed[srSlot] && g_srKey[srSlot] == srKey )\n    {\n");
     s.push_str("        srDedup = 1;\n");
     s.push_str("        srOpenBars = g_srOpenBars[srSlot];\n");
     s.push_str("        srFillBars = g_srFillBars[srSlot];\n");
+    s.push_str("        srAdvDone = srAdv;\n");
     s.push_str("        goto sr_out;\n    }\n\n");
 
     let _ = writeln!(
@@ -317,24 +355,29 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
 
     s.push_str("    {\n");
     let _ = writeln!(s, "        TA_{n}_Stream *srH = NULL;");
-    for l in scalar_decls.lines() {
+    for l in scalar_decls.lines().chain(peek_decls.lines()) {
         let _ = writeln!(s, "    {l}");
     }
     let _ = writeln!(
         s,
-        "        srRc = TA_{n}_Open( &srH, {in_args}srLb + 1, {opt_list}{} );",
+        "        srRc = TA_{n}_Open( &srH, {in_args}srOpenH, {opt_list}{} );",
         scalar_addrs.trim_start_matches(", ")
     );
-    s.push_str("        if( srRc != TA_SUCCESS || !srH ) { srOk = 0; srLeg = 1; srBar = srLb; }\n");
+    s.push_str("        if( srRc != TA_SUCCESS || !srH ) { srOk = 0; srLeg = 1; srBar = srOpenH - 1; }\n");
     // No `else` anywhere in this function, deliberately: a statement inserted
     // between an `if` and its `else` re-binds the `else` to it and kills the
     // block silently. That shape left the real OpenAndFill compare dead across
     // 178 functions for four releases.
     s.push_str("        if( srOk )\n        {\n");
-    s.push_str(&cmp_bar("srLb - srBeg", "            ", "sv_xtier_ne"));
+    s.push_str(&cmp_bar("srOpenH - 1 - srBeg", "            ", "sv_xtier_ne"));
     s.push_str("            if( srCmp ) srOpenBars++;\n");
-    s.push_str("            if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srLb; }\n");
-    s.push_str("            for( srT = srLb + 1; srOk && srT < srM; srT++ )\n            {\n");
+    s.push_str("            if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srOpenH - 1; }\n");
+    s.push_str("            for( srT = srOpenH; srOk && srT < srM; srT++ )\n            {\n");
+    let _ = writeln!(
+        s,
+        "                if( srT == srAdv && (TA_{n}_Advance( srH ) != TA_SUCCESS || TA_{n}_Advance( srH ) != TA_SUCCESS) ) {{ srOk = 0; srLeg = 1; srBar = srT; break; }}"
+    );
+    s.push_str("                if( srT == srAdv ) srAdvDone = srT;\n");
     let mut upd_args = String::new();
     for j in 0..input_names.len() {
         let _ = write!(upd_args, "g_inBuf{j}[srT], ");
@@ -348,6 +391,11 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     };
     let _ = writeln!(
         s,
+        "                if( srPeek && TA_{n}_Peek( srH, {upd_args}{} ) != TA_SUCCESS ) {{ srOk = 0; srLeg = 5; srBar = srT; break; }}",
+        peek_addrs.trim_start_matches(", ")
+    );
+    let _ = writeln!(
+        s,
         "                srRc = TA_{n}_Update( srH, {upd_args}{} );",
         scalar_addrs.trim_start_matches(", ")
     );
@@ -355,6 +403,7 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     s.push_str(&cmp_bar("srT - srBeg", "                ", step_ne));
     s.push_str("                if( srCmp ) srOpenBars++;\n");
     s.push_str("                if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srT; }\n");
+    s.push_str(&peek_cmp("                ", 5));
     s.push_str("            }\n        }\n");
     let _ = writeln!(s, "        if( srH ) TA_{n}_Close( srH );");
     s.push_str("    }\n\n");
@@ -362,13 +411,17 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("    if( srOk )\n    {\n");
     let _ = writeln!(s, "        TA_{n}_Stream *srH2 = NULL;");
     s.push_str("        int srFBeg = 0, srFNb = 0;\n");
+    for l in scalar_decls.lines().chain(peek_decls.lines()) {
+        let _ = writeln!(s, "    {l}");
+    }
+    s.push_str("        srFillH = srAt ? srAt : srM;\n");
     let _ = writeln!(
         s,
-        "        srRc = TA_{n}_OpenAndFill( &srH2, {in_args}srM, {opt_list}&srFBeg, &srFNb{fill_bufs} );"
+        "        srRc = TA_{n}_OpenAndFill( &srH2, {in_args}srFillH, {opt_list}&srFBeg, &srFNb{fill_bufs} );"
     );
-    s.push_str("        if( srRc != TA_SUCCESS || !srH2 || srFBeg != srBeg || srFNb != srNb ) { srOk = 0; srLeg = 2; srBar = -1; }\n");
+    s.push_str("        if( srRc != TA_SUCCESS || !srH2 || srFBeg != srBeg || srFNb != srFillH - srLb ) { srOk = 0; srLeg = 2; srBar = -1; }\n");
     s.push_str("        if( srOk )\n        {\n");
-    s.push_str("            for( srK = 0; srOk && srK < srNb; srK++ )\n            {\n");
+    s.push_str("            for( srK = 0; srOk && srK < srFNb; srK++ )\n            {\n");
     {
         let mut c = String::new();
         let _ = writeln!(c, "                srCmp = 1;");
@@ -389,11 +442,28 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
     }
     s.push_str("                if( srCmp ) srFillBars++;\n");
     s.push_str("                if( !srCmp ) { srOk = 0; srLeg = 2; srBar = srBeg + srK; }\n");
+    s.push_str("            }\n");
+    s.push_str("            for( srT = srFillH; srOk && srT < srM; srT++ )\n            {\n");
+    let _ = writeln!(
+        s,
+        "                if( srPeek && TA_{n}_Peek( srH2, {upd_args}{} ) != TA_SUCCESS ) {{ srOk = 0; srLeg = 6; srBar = srT; break; }}",
+        peek_addrs.trim_start_matches(", ")
+    );
+    let _ = writeln!(
+        s,
+        "                srRc = TA_{n}_Update( srH2, {upd_args}{} );",
+        scalar_addrs.trim_start_matches(", ")
+    );
+    s.push_str("                if( srRc != TA_SUCCESS ) { srOk = 0; srLeg = 2; srBar = srT; break; }\n");
+    s.push_str(&cmp_bar("srT - srBeg", "                ", step_ne));
+    s.push_str("                if( srCmp ) srFillBars++;\n");
+    s.push_str("                if( !srCmp ) { srOk = 0; srLeg = 2; srBar = srT; }\n");
+    s.push_str(&peek_cmp("                ", 6));
     s.push_str("            }\n        }\n");
     let _ = writeln!(s, "        if( srH2 ) TA_{n}_Close( srH2 );");
     s.push_str("    }\n\n");
 
-    s.push_str("    if( srOk )\n    {\n");
+    s.push_str("    if( srOk && !srPeek )\n    {\n");
     s.push_str("        g_srKeyUsed[srSlot] = 1;\n");
     s.push_str("        g_srKey[srSlot] = srKey;\n");
     s.push_str("        g_srOpenBars[srSlot] = srOpenBars;\n");
@@ -402,10 +472,10 @@ fn emit_c_ridealong_fn(func: &FuncDef) -> String {
 
     s.push_str("sr_out:\n");
     s.push_str("    *pos = json_appendf(resp, resp_size, *pos,\n");
-    s.push_str("        \",\\\"ride_ok\\\":%d,\\\"ride_skip\\\":%d,\\\"ride_dedup\\\":%d,\\\"ride_open_bars\\\":%d,\\\"ride_fill_bars\\\":%d,\\\"ride_benign\\\":%d,\\\"ride_m\\\":%d,\\\"ride_lb\\\":%d\"\n");
-    s.push_str("        \",\\\"ride_rej\\\":%d,\\\"ride_rc_batch\\\":%d,\\\"ride_rc_open\\\":%d,\\\"ride_rc_fill\\\":%d\",\n");
-    s.push_str("        srOk, srSkip, srDedup, srOpenBars, srFillBars, srBenign, srM, srLb,\n");
-    s.push_str("        srRej, (int)srRcB, (int)srRcO, (int)srRcF);\n");
+    s.push_str("        \",\\\"ride_ok\\\":%d,\\\"ride_skip\\\":%d,\\\"ride_dedup\\\":%d,\\\"ride_open_bars\\\":%d,\\\"ride_fill_bars\\\":%d,\\\"ride_benign\\\":%d,\\\"ride_m\\\":%d,\\\"ride_lb\\\":%d,\\\"ride_at\\\":%d,\\\"ride_adv\\\":%d\"\n");
+    s.push_str("        \",\\\"ride_rej\\\":%d,\\\"ride_rc_batch\\\":%d,\\\"ride_rc_open\\\":%d,\\\"ride_rc_fill\\\":%d,\\\"ride_peek\\\":%d\",\n");
+    s.push_str("        srOk, srSkip, srDedup, srOpenBars, srFillBars, srBenign, srM, srLb, srOpenH, srAdvDone,\n");
+    s.push_str("        srRej, (int)srRcB, (int)srRcO, (int)srRcF, srPeekBars);\n");
     s.push_str("    if( !srOk )\n");
     s.push_str("        *pos = json_appendf(resp, resp_size, *pos,\n");
     s.push_str("            \",\\\"ride_leg\\\":%d,\\\"ride_bar\\\":%d,\\\"ride_out\\\":%d,\\\"ride_batch\\\":\\\"%016llx\\\",\\\"ride_stream\\\":\\\"%016llx\\\"\",\n");

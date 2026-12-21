@@ -664,3 +664,117 @@ pub(crate) fn carries_scalar(pass: &[Statement], stored: &std::collections::BTre
     let stored: BTreeSet<String> = stored.iter().filter(|n| !steps.contains_key(*n)).cloned().collect();
     walk(pass, &stored, steps, &mut BTreeSet::new())
 }
+
+/// Whether some read of `v` in `body` can see the value it holds when the
+/// `while( cond )` inside `body` exits: a read not preceded on its path by a
+/// plain store. A loop around such a `while` carries the value round its back
+/// edge. True when `body` holds no such `while`.
+pub(crate) fn reads_loop_value(body: &[Statement], v: &str, cond: &Expr) -> bool {
+    !holds(body, cond) || scan(body, v, cond, false)
+}
+
+/// Whether a read of `v` in `list` comes before any plain store to it: in a
+/// loop's pass, the value the pass before left.
+pub(crate) fn reads_before_store(list: &[Statement], v: &str) -> bool {
+    scan(list, v, &Expr::Var(String::new()), false)
+}
+
+fn mentions(e: &Expr, v: &str) -> bool {
+    let mut hit = false;
+    crate::streaming::walk_expr(e, &mut |x| hit |= matches!(x, Expr::Var(n) if n == v));
+    hit
+}
+fn stmt_mentions(s: &Statement, v: &str) -> bool {
+    let mut hit = false;
+    crate::streaming::walk_stmt_exprs(s, &mut |e| hit |= mentions(e, v));
+    hit
+}
+fn holds(list: &[Statement], cond: &Expr) -> bool {
+    list.iter().any(|s| match s {
+        Statement::While { condition, .. } if condition == cond => true,
+        Statement::While { body, .. }
+        | Statement::DoWhile { body, .. }
+        | Statement::For { body, .. }
+        | Statement::ForC { body, .. }
+        | Statement::Block { body } => holds(body, cond),
+        Statement::If { then_body, else_body, .. } => holds(then_body, cond) || holds(else_body, cond),
+        Statement::Switch { cases, default, .. } => cases.iter().any(|(_, b)| holds(b, cond)) || holds(default, cond),
+        _ => false,
+    })
+}
+fn scan(list: &[Statement], v: &str, cond: &Expr, mut defined: bool) -> bool {
+    for s in list {
+        match s {
+            Statement::Assign { target: Expr::Var(t), value, compound: false } if t == v => {
+                if !defined && mentions(value, v) {
+                    return true;
+                }
+                defined = true;
+            }
+            Statement::If { condition, then_body, else_body, .. } => {
+                if (!defined && mentions(condition, v)) || scan(then_body, v, cond, defined) || scan(else_body, v, cond, defined) {
+                    return true;
+                }
+                if holds(then_body, cond) || holds(else_body, cond) {
+                    defined = false;
+                }
+            }
+            Statement::While { condition, body } | Statement::DoWhile { condition, body } => {
+                let inner = defined && !holds(body, cond);
+                if (!inner && mentions(condition, v)) || scan(body, v, cond, inner) {
+                    return true;
+                }
+                if condition == cond || holds(body, cond) {
+                    defined = false;
+                }
+            }
+            Statement::ForC { init, condition, update, body } => {
+                let init = std::slice::from_ref(init.as_ref());
+                if scan(init, v, cond, defined) {
+                    return true;
+                }
+                let stored = defined || matches!(&init[0], Statement::Assign { target: Expr::Var(t), compound: false, .. } if t == v);
+                let inner = stored && !holds(body, cond);
+                if (!inner && mentions(condition, v)) || scan(body, v, cond, inner) || scan(std::slice::from_ref(update.as_ref()), v, cond, inner) {
+                    return true;
+                }
+                defined = stored;
+                if holds(body, cond) {
+                    defined = false;
+                }
+            }
+            Statement::For { count, body, .. } => {
+                let inner = defined && !holds(body, cond);
+                if (!defined && mentions(count, v)) || scan(body, v, cond, inner) {
+                    return true;
+                }
+                if holds(body, cond) {
+                    defined = false;
+                }
+            }
+            Statement::Block { body } => {
+                if scan(body, v, cond, defined) {
+                    return true;
+                }
+                if holds(body, cond) {
+                    defined = false;
+                }
+            }
+            Statement::Switch { expr, cases, default } => {
+                if (!defined && mentions(expr, v)) || cases.iter().any(|(_, b)| scan(b, v, cond, defined)) || scan(default, v, cond, defined) {
+                    return true;
+                }
+                if holds(default, cond) || cases.iter().any(|(_, b)| holds(b, cond)) {
+                    defined = false;
+                }
+            }
+            other => {
+                if !defined && stmt_mentions(other, v) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+

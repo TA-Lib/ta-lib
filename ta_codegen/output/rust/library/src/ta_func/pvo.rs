@@ -31,6 +31,8 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  In place, the windowed MA types count zero bars before the
  *                input is overwritten (#633).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 // Import types from parent module
@@ -208,8 +210,8 @@ impl Core {
             // output bar - which is why the fast sum is walked alone over the bars the
             // slow MA does not reach (its running total is path-dependent, so arriving
             // at the first output bar by a shorter route would change the low bits) -
-            // and each quotient is formed as sma.c forms it: the total AFTER adding the
-            // new bar and BEFORE dropping the trailing one, divided by the period.
+            // and each quotient is the total divided by the period. Each leaving value
+            // starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
             //
             // SMA is one of the windowed types, so the dead-window rule of #454 applies
             // here too: _zeroRun is the same counter the general path keeps, warmed over
@@ -228,8 +230,8 @@ impl Core {
             // catch, which is why this path has none.
             let mut _fastTotal: f64 = 0.0_f64;
             let mut _slowTotal: f64 = 0.0_f64;
-            let mut _fastValue: f64 = 0.0_f64;
-            let mut _slowValue: f64 = 0.0_f64;
+            let mut _fastLeaving: f64 = 0.0_f64;
+            let mut _slowLeaving: f64 = 0.0_f64;
             let mut _slowMA: f64 = 0.0_f64;
             let mut _i: usize = 0_usize;
             let mut _j: usize = 0_usize;
@@ -238,6 +240,16 @@ impl Core {
             let mut _slowStart: usize = 0_usize;
             let mut _fastTrailing: usize = 0_usize;
             let mut _slowTrailing: usize = 0_usize;
+            let mut _fastInterval: usize = 0_usize;
+            let mut _slowInterval: usize = 0_usize;
+            let mut _fastNext: usize = 0_usize;
+            let mut _slowNext: usize = 0_usize;
+            let mut _runEndIdx: usize = 0_usize;
+            let mut t0: f64 = 0.0_f64;
+            let mut t1: f64 = 0.0_f64;
+            let mut t2: f64 = 0.0_f64;
+            let mut t3: f64 = 0.0_f64;
+            let mut _tempReal: f64 = 0.0_f64;
             let mut _slowLookback: usize = 0_usize;
             let mut _zeroRun: usize = 0_usize;
             // Make sure slow is really slower than the fast period! if not, swap...
@@ -256,6 +268,7 @@ impl Core {
             }
             _fastTrailing = _fastStart - ((optInFastPeriod - 1) as usize);
             _fastTotal = 0.0;
+            _fastLeaving = 0.0;
             _j = _fastTrailing;
             if _j < _fastStart {
                 let _wn: usize = _fastStart - _j;
@@ -271,6 +284,7 @@ impl Core {
             _zeroRun = 0;
             _slowTrailing = _slowStart - _slowLookback;
             _slowTotal = 0.0;
+            _slowLeaving = 0.0;
             _j = _slowTrailing;
             if _j < _slowStart {
                 let _wn: usize = _slowStart - _j;
@@ -278,43 +292,147 @@ impl Core {
                 for _wk in 0.._wn {
                     _slowTotal += _w0[_wk];
                     _zeroRun = if _w0[_wk].abs() <= 0.0 { _zeroRun + 1 } else { 0 };
+                    _j += 1;
                 }
             }
-            // The bars the fast MA has and the slow one does not: advance the fast sum
-            // alone. No output, but the sum must arrive at _slowStart along the same
-            // path TA_SMA would have taken.
-            _i = _fastStart;
-            if _i < _slowStart {
-                let _wn: usize = _slowStart - _i;
-                let _w0 = &inVolume[_fastTrailing..][.._wn];
-                let _w1 = &inVolume[_i..][.._wn];
-                for _wk in 0.._wn {
-                    _fastTotal += _w1[_wk];
-                    _fastTotal -= _w0[_wk];
-                    _fastTrailing += 1;
-                }
+            _fastInterval = 4096;
+            while _fastInterval < ((32 * optInFastPeriod) as usize) {
+                _fastInterval <<= 1;
             }
+            _slowInterval = 4096;
+            while _slowInterval < ((32 * optInSlowPeriod) as usize) {
+                _slowInterval <<= 1;
+            }
+            _fastNext = _fastStart + _fastInterval;
+            _slowNext = _slowStart + _slowInterval;
             _outIdx = 0;
-            for _i in _slowStart..endIdx + 1 {
-                _zeroRun = if inVolume[_i].abs() <= 0.0 { _zeroRun + 1 } else { 0 };
-                _fastTotal += inVolume[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= inVolume[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += inVolume[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= inVolume[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (optInSlowPeriod as f64);
-                if _zeroRun > _slowLookback {
-                    _zeroRun = _slowLookback;
-                    outReal[_outIdx] = 0.0;
-                } else if !(_slowMA.abs() < 1e-14) {
-                    outReal[_outIdx] = (_fastValue / (optInFastPeriod as f64) - _slowMA) / _slowMA * 100.0;
-                } else {
-                    outReal[_outIdx] = 0.0;
+            _i = _fastStart;
+            while _i <= endIdx {
+                _runEndIdx = endIdx;
+                if _fastNext <= _runEndIdx {
+                    _runEndIdx = _fastNext - 1;
                 }
-                _outIdx += 1;
+                if _slowNext <= _runEndIdx {
+                    _runEndIdx = _slowNext - 1;
+                }
+                if _i < _slowStart {
+                    // The bars the fast MA has and the slow one does not: advance the fast sum
+                    // alone. No output, but the sum must arrive at _slowStart along the same
+                    // path TA_SMA would have taken.
+                    if _slowStart <= _runEndIdx {
+                        _runEndIdx = _slowStart - 1;
+                    }
+                    if _i <= _runEndIdx {
+                        let _wn: usize = _runEndIdx - _i + 1;
+                        let _w0 = &inVolume[_fastTrailing..][.._wn];
+                        let _w1 = &inVolume[_i..][.._wn];
+                        for _wk in 0.._wn {
+                            _fastTotal += _w1[_wk] - _fastLeaving;
+                            _fastLeaving = _w0[_wk];
+                            _fastTrailing += 1;
+                            _i += 1;
+                        }
+                    }
+                } else {
+                    while _i <= _runEndIdx {
+                        _zeroRun = if inVolume[_i].abs() <= 0.0 { _zeroRun + 1 } else { 0 };
+                        _fastTotal += inVolume[_i] - _fastLeaving;
+                        _fastLeaving = inVolume[_fastTrailing];
+                        _fastTrailing += 1;
+                        _slowTotal += inVolume[_i] - _slowLeaving;
+                        _slowLeaving = inVolume[_slowTrailing];
+                        _slowTrailing += 1;
+                        _slowMA = _slowTotal / (optInSlowPeriod as f64);
+                        if _zeroRun > _slowLookback {
+                            _zeroRun = _slowLookback;
+                            outReal[_outIdx] = 0.0;
+                        } else if !(_slowMA.abs() < 1e-14) {
+                            outReal[_outIdx] = (_fastTotal / (optInFastPeriod as f64) - _slowMA) / _slowMA * 100.0;
+                        } else {
+                            outReal[_outIdx] = 0.0;
+                        }
+                        _outIdx += 1;
+                        _i += 1;
+                    }
+                }
+                // sma.c's re-sum of the previous window, in its order, on each
+                // sum's own bars.
+                if _i <= endIdx && _i == _fastNext {
+                    t0 = _fastLeaving;
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    _j = _i - ((optInFastPeriod - 1) as usize);
+                    if _j + 3 < _i {
+                        let _rn = (_i - _j) / 4 * 4;
+                        for _rq in inVolume[_j.._j + _rn].chunks_exact(4) {
+                            t1 += _rq[0];
+                            t2 += _rq[1];
+                            t3 += _rq[2];
+                            t0 += _rq[3];
+                        }
+                        _j += _rn;
+                    }
+                    if _j < _i {
+                        t1 += inVolume[_j];
+                    }
+                    if _j + 1 < _i {
+                        t2 += inVolume[_j + 1];
+                    }
+                    if _j + 2 < _i {
+                        t3 += inVolume[_j + 2];
+                    }
+                    // for( _j = (optInFastPeriod & 3) as usize; _j > 0; _j -= 1 )
+                    _j = (optInFastPeriod & 3) as usize;
+                    while _j > 0 {
+                        _tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = _tempReal;
+                        _j -= 1;
+                    }
+                    _fastTotal = t0 + t1 + (t2 + t3);
+                    _fastNext += _fastInterval;
+                }
+                if _i <= endIdx && _i == _slowNext {
+                    t0 = _slowLeaving;
+                    t1 = 0.0;
+                    t2 = 0.0;
+                    t3 = 0.0;
+                    _j = _i - ((optInSlowPeriod - 1) as usize);
+                    if _j + 3 < _i {
+                        let _rn = (_i - _j) / 4 * 4;
+                        for _rq in inVolume[_j.._j + _rn].chunks_exact(4) {
+                            t1 += _rq[0];
+                            t2 += _rq[1];
+                            t3 += _rq[2];
+                            t0 += _rq[3];
+                        }
+                        _j += _rn;
+                    }
+                    if _j < _i {
+                        t1 += inVolume[_j];
+                    }
+                    if _j + 1 < _i {
+                        t2 += inVolume[_j + 1];
+                    }
+                    if _j + 2 < _i {
+                        t3 += inVolume[_j + 2];
+                    }
+                    // for( _j = (optInSlowPeriod & 3) as usize; _j > 0; _j -= 1 )
+                    _j = (optInSlowPeriod & 3) as usize;
+                    while _j > 0 {
+                        _tempReal = t0;
+                        t0 = t1;
+                        t1 = t2;
+                        t2 = t3;
+                        t3 = _tempReal;
+                        _j -= 1;
+                    }
+                    _slowTotal = t0 + t1 + (t2 + t3);
+                    _slowNext += _slowInterval;
+                }
             }
             *outBegIdx = _slowStart;
             *outNBElement = _outIdx;

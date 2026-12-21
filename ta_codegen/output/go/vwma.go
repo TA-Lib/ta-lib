@@ -24,14 +24,24 @@ func (c *Core) vwmaLookback(optInTimePeriod int32) int32 {
 func (c *Core) vwmaImpl(startIdx, endIdx int32, inReal, inVolume []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var sumPV float64
 	var sumV float64
-	var tempPV float64
-	var tempV float64
 	var tempReal float64
+	var trailingPV float64
 	var trailingVolume float64
 	var i int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var j int32
+	var runEndIdx int32
+	var resumInterval int32
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
 	var zeroCount int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
@@ -101,40 +111,128 @@ func (c *Core) vwmaImpl(startIdx, endIdx int32, inReal, inVolume []float64, optI
 			i += int32(_n9)
 		}
 	}
+	trailingPV = 0.0
+	trailingVolume = 0.0
 	outIdx = 0
-	if _n13 := int(endIdx) - int(i) + 1; _n13 > 0 {
-		_r15 := inReal[i:][:_n13]
-		_r16 := inVolume[i:][:_n13]
-		_r17 := inVolume[trailingIdx:][:_n13]
-		_r18 := inReal[trailingIdx:][:_n13]
-		_r19 := outReal[outIdx:][:_n13]
-		for _k14 := range _r15 {
-			tempReal = float64(_r15[_k14] * _r16[_k14])
-			sumPV += tempReal
-			sumV += _r16[_k14]
-			zeroCount += b2i(math.Abs(_r16[_k14]) <= 0.0)
-			trailingVolume = _r17[_k14]
-			tempReal = float64(_r18[_k14] * trailingVolume)
-			if zeroCount >= optInTimePeriod {
-				tempPV = 0.0
-				tempV = 0.0
-				sumPV = 0.0 - tempReal
-				sumV = 0.0 - trailingVolume
-				_r19[_k14] = tempPV / float64(optInTimePeriod) / (tempV / float64(optInTimePeriod))
-			} else {
-				tempPV = sumPV
-				tempV = sumV
-				sumPV -= tempReal
-				sumV -= trailingVolume
-				_r19[_k14] = tempPV / float64(optInTimePeriod) / (tempV / float64(optInTimePeriod))
-			}
-			zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
+	runEndIdx = startIdx + resumInterval - 1
+	for i <= endIdx {
+		if runEndIdx > endIdx {
+			runEndIdx = endIdx
 		}
-		outIdx += int32(_n13)
+		if _n13 := int(runEndIdx) - int(i) + 1; _n13 > 0 {
+			_r15 := inReal[i:][:_n13]
+			_r16 := inVolume[i:][:_n13]
+			_r17 := inVolume[trailingIdx:][:_n13]
+			_r18 := inReal[trailingIdx:][:_n13]
+			_r19 := outReal[outIdx:][:_n13]
+			sumPV, trailingPV, sumV, trailingVolume, zeroCount = vwmaImplRun1(_r15, _r16, _r17, _r18, optInTimePeriod, _r19, sumPV, trailingPV, sumV, trailingVolume, zeroCount)
+			i += int32(_n13)
+			outIdx += int32(_n13)
+			trailingIdx += int32(_n13)
+		}
+		if i <= endIdx {
+			t0 = trailingPV
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = i - lookbackTotal
+			for j+3 < i {
+				tempReal = float64(inReal[j] * inVolume[j])
+				t1 += tempReal
+				tempReal = float64(inReal[j+1] * inVolume[j+1])
+				t2 += tempReal
+				tempReal = float64(inReal[j+2] * inVolume[j+2])
+				t3 += tempReal
+				tempReal = float64(inReal[j+3] * inVolume[j+3])
+				t0 += tempReal
+				j += 4
+			}
+			if j < i {
+				tempReal = float64(inReal[j] * inVolume[j])
+				t1 += tempReal
+			}
+			if j+1 < i {
+				tempReal = float64(inReal[j+1] * inVolume[j+1])
+				t2 += tempReal
+			}
+			if j+2 < i {
+				tempReal = float64(inReal[j+2] * inVolume[j+2])
+				t3 += tempReal
+			}
+			for j = optInTimePeriod & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumPV = t0 + t1 + (t2 + t3)
+			u0 = trailingVolume
+			u1 = 0.0
+			u2 = 0.0
+			u3 = 0.0
+			j = i - lookbackTotal
+			for j+3 < i {
+				u1 += inVolume[j]
+				u2 += inVolume[j+1]
+				u3 += inVolume[j+2]
+				u0 += inVolume[j+3]
+				j += 4
+			}
+			if j < i {
+				u1 += inVolume[j]
+			}
+			if j+1 < i {
+				u2 += inVolume[j+1]
+			}
+			if j+2 < i {
+				u3 += inVolume[j+2]
+			}
+			for j = optInTimePeriod & 3; j > 0; j -= 1 {
+				tempReal = u0
+				u0 = u1
+				u1 = u2
+				u2 = u3
+				u3 = tempReal
+			}
+			sumV = u0 + u1 + (u2 + u3)
+			runEndIdx = i + resumInterval - 1
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func vwmaImplRun1(_r15, _r16, _r17, _r18 []float64, optInTimePeriod int32, _r19 []float64, sumPV, trailingPV, sumV, trailingVolume float64, zeroCount int32) (float64, float64, float64, float64, int32) {
+	var tempReal float64
+	_cvt1 := float64(optInTimePeriod)
+	_r16 = _r16[:len(_r15)]
+	_r17 = _r17[:len(_r15)]
+	_r18 = _r18[:len(_r15)]
+	_r19 = _r19[:len(_r15)]
+	for _k14 := range _r15 {
+		tempReal = float64(_r15[_k14] * _r16[_k14])
+		sumPV += tempReal - trailingPV
+		sumV += _r16[_k14] - trailingVolume
+		zeroCount += b2i(math.Abs(_r16[_k14]) <= 0.0)
+		trailingVolume = _r17[_k14]
+		trailingPV = float64(_r18[_k14] * trailingVolume)
+		if zeroCount >= optInTimePeriod {
+			sumPV = 0.0
+			sumV = 0.0
+			_r19[_k14] = sumPV / _cvt1 / (sumV / _cvt1)
+		} else {
+			_r19[_k14] = sumPV / _cvt1 / (sumV / _cvt1)
+		}
+		zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+	}
+	return sumPV, trailingPV, sumV, trailingVolume, zeroCount
 }
 
 // VWMALookback returns how many leading bars [Core.VWMA] consumes before its
@@ -239,6 +337,8 @@ func (c *Core) VWMA(startIdx, endIdx int, inReal, inVolume []float64, optInTimeP
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using vwma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // VWMAStream is a live VWMA over a growing series: [VWMAStream.Update] takes
 // each new closed bar and returns the value [Core.VWMA] computes at that bar
 // over the same series. Open one with [Core.VWMAOpen] or
@@ -250,12 +350,16 @@ type VWMAStream struct {
 	optInTimePeriod           int32
 	sumPV                     float64
 	sumV                      float64
+	lookbackTotal             int32
 	zeroCount                 int32
+	resumIntervalMask         int
+	advancedCount             int
 	ringPos_trailingIdx       int32
 	ringCap_trailingIdx       int32
 	ring_trailingIdx_inReal   []float64
 	ring_trailingIdx_inVolume []float64
 	cur_outReal               float64
+	nextEvent                 int
 	outRangeBegIdx            int
 	outRangeCount             int
 }
@@ -274,6 +378,10 @@ func (sp *VWMAStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -282,16 +390,17 @@ func (sp *VWMAStream) Advance() error {
 // [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both before
 // anything changes.
 func (sp *VWMAStream) Update(inReal, inVolume float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inReal, inVolume)
 	}
 	if (inReal-inReal)+(inVolume-inVolume) != 0 {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tempPV float64
-	var tempV float64
 	var tempReal float64
+	var pvSum float64
+	var vSum float64
+	var trailingPV float64
 	var trailingVolume float64
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
@@ -299,26 +408,24 @@ func (sp *VWMAStream) Update(inReal, inVolume float64) (float64, error) {
 		sp.cur_outReal = inReal
 		return sp.cur_outReal, nil
 	}
-	tempReal = float64(inReal * inVolume)
-	sp.sumPV += tempReal
-	sp.sumV += inVolume
-	sp.zeroCount += b2i(math.Abs(inVolume) <= 0.0)
 	trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
-	tempReal = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume)
-	if sp.zeroCount >= sp.optInTimePeriod {
-		tempPV = 0.0
-		tempV = 0.0
-		sp.sumPV = 0.0 - tempReal
-		sp.sumV = 0.0 - trailingVolume
-		sp.cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
-	} else {
-		tempPV = sp.sumPV
-		tempV = sp.sumV
-		sp.sumPV -= tempReal
-		sp.sumV -= trailingVolume
-		sp.cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
-	}
+	trailingPV = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume)
+	tempReal = float64(inReal * inVolume)
+	pvSum = sp.sumPV + (tempReal - trailingPV)
+	vSum = sp.sumV + (inVolume - trailingVolume)
+	sp.sumPV = pvSum
+	sp.sumV = vSum
+	sp.zeroCount += b2i(math.Abs(inVolume) <= 0.0)
 	sp.zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+	if sp.zeroCount >= sp.optInTimePeriod {
+		sp.sumPV = 0.0
+		sp.sumV = 0.0
+		pvSum = 0.0
+		vSum = 0.0
+		sp.cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
+	} else {
+		sp.cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
+	}
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
@@ -337,9 +444,10 @@ func (sp *VWMAStream) Peek(inReal, inVolume float64) (float64, error) {
 	if (inReal-inReal)+(inVolume-inVolume) != 0 {
 		return 0, BadParam
 	}
-	var tempPV float64
-	var tempV float64
 	var tempReal float64
+	var pvSum float64
+	var vSum float64
+	var trailingPV float64
 	var trailingVolume float64
 	var cur_outReal float64
 	sumPV := sp.sumPV
@@ -349,22 +457,19 @@ func (sp *VWMAStream) Peek(inReal, inVolume float64) (float64, error) {
 		cur_outReal = inReal
 		return cur_outReal, nil
 	}
-	tempReal = float64(inReal * inVolume)
-	sumPV += tempReal
-	sumV += inVolume
-	zeroCount += b2i(math.Abs(inVolume) <= 0.0)
 	trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
-	tempReal = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume)
+	trailingPV = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume)
+	tempReal = float64(inReal * inVolume)
+	pvSum = sumPV + (tempReal - trailingPV)
+	vSum = sumV + (inVolume - trailingVolume)
+	zeroCount += b2i(math.Abs(inVolume) <= 0.0)
+	zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
 	if zeroCount >= sp.optInTimePeriod {
-		tempPV = 0.0
-		tempV = 0.0
-		cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
+		pvSum = 0.0
+		vSum = 0.0
+		cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
 	} else {
-		tempPV = sumPV
-		tempV = sumV
-		sumPV -= tempReal
-		sumV -= trailingVolume
-		cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
+		cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
 	}
 	return cur_outReal, nil
 }
@@ -383,18 +488,228 @@ func (sp *VWMAStream) Clone() *VWMAStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *VWMAStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if sp.optInTimePeriod != 1 {
+		if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+			sp.sumPV = vwmaRefresh(sp)
+			sp.sumV = vwmaRefresh2(sp)
+		}
+		if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+			nextEvent = next
+		}
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *VWMAStream) updateEvent(inReal, inVolume float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if (inReal-inReal)+(inVolume-inVolume) != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var tempReal float64
+	var pvSum float64
+	var vSum float64
+	var trailingPV float64
+	var trailingVolume float64
+	var ringPosL_trailingIdx int32
+	var ringCapL_trailingIdx int32
+	if sp.optInTimePeriod == 1 {
+		sp.cur_outReal = inReal
+		sp.runEvents()
+		return sp.cur_outReal, nil
+	}
+	trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	trailingPV = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume)
+	tempReal = float64(inReal * inVolume)
+	pvSum = sp.sumPV + (tempReal - trailingPV)
+	vSum = sp.sumV + (inVolume - trailingVolume)
+	sp.sumPV = pvSum
+	sp.sumV = vSum
+	sp.zeroCount += b2i(math.Abs(inVolume) <= 0.0)
+	sp.zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+	if sp.zeroCount >= sp.optInTimePeriod {
+		sp.sumPV = 0.0
+		sp.sumV = 0.0
+		pvSum = 0.0
+		vSum = 0.0
+		sp.cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
+	} else {
+		sp.cur_outReal = pvSum / float64(sp.optInTimePeriod) / (vSum / float64(sp.optInTimePeriod))
+	}
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
+	ringPosL_trailingIdx = sp.ringPos_trailingIdx
+	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
+	sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume
+	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+		ringPosL_trailingIdx = 0
+	}
+	sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func vwmaRefresh(sp *VWMAStream) float64 {
+	var tempReal float64
+	var pv float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inReal []float64
+	var ring_trailingIdx_inVolume []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx])
+	u0 = 0.0
+	u1 = 0.0
+	u2 = 0.0
+	u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
+	ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T0 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T1 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T1 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T1 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		pv = float64(ring_trailingIdx_inReal[_T0] * ring_trailingIdx_inVolume[_T1])
+		tempReal = t0 + pv
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+		var _T2 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = u0 + ring_trailingIdx_inVolume[_T2]
+		u0 = u1
+		u1 = u2
+		u2 = u3
+		u3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
+//go:noinline
+func vwmaRefresh2(sp *VWMAStream) float64 {
+	var tempReal float64
+	var pv float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inReal []float64
+	var ring_trailingIdx_inVolume []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = float64(sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx])
+	u0 = 0.0
+	u1 = 0.0
+	u2 = 0.0
+	u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
+	ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T3 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T3 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T3 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		var _T4 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T4 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T4 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		pv = float64(ring_trailingIdx_inReal[_T3] * ring_trailingIdx_inVolume[_T4])
+		tempReal = t0 + pv
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+		var _T5 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T5 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T5 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = u0 + ring_trailingIdx_inVolume[_T5]
+		u0 = u1
+		u1 = u2
+		u2 = u3
+		u3 = tempReal
+	}
+	return u0 + u1 + (u2 + u3)
+}
+
 func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var sumPV float64
 	var sumV float64
-	var tempPV float64
-	var tempV float64
 	var tempReal float64
+	var pv float64
+	var pvSum float64
+	var vSum float64
+	var trailingPV float64
 	var trailingVolume float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var u0 float64
+	var u1 float64
+	var u2 float64
+	var u3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
 	var zeroCount int32
+	var resumInterval int32
+	var barsUntilResum int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -424,7 +739,10 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 		sp.optInTimePeriod = optInTimePeriod
 		sp.sumPV = 0
 		sp.sumV = 0
+		sp.lookbackTotal = 0
 		sp.zeroCount = 0
+		sp.resumIntervalMask = 0
+		sp.advancedCount = 0
 		sp.ringPos_trailingIdx = 0
 		sp.ringCap_trailingIdx = 0
 		sp.ring_trailingIdx_inReal = make([]float64, 1)
@@ -450,50 +768,84 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
 	sumPV = 0.0
 	sumV = 0.0
 	trailingIdx = startIdx - lookbackTotal
 	zeroCount = 0
 	i = trailingIdx
-	if optInTimePeriod > 1 {
-		for i < startIdx {
-			tempReal = float64(inReal[i] * inVolume[i])
-			sumPV += tempReal
-			sumV += inVolume[i]
-			zeroCount += b2i(math.Abs(inVolume[i]) <= 0.0)
-			i = i + 1
-		}
-	}
-	outIdx = 0
-	for i <= endIdx {
+	for i <= startIdx {
 		tempReal = float64(inReal[i] * inVolume[i])
 		sumPV += tempReal
 		sumV += inVolume[i]
 		zeroCount += b2i(math.Abs(inVolume[i]) <= 0.0)
 		i = i + 1
-		trailingVolume = inVolume[trailingIdx]
-		tempReal = float64(inReal[trailingIdx] * trailingVolume)
-		if zeroCount >= optInTimePeriod {
-			tempPV = 0.0
-			tempV = 0.0
-			sumPV = 0.0 - tempReal
-			sumV = 0.0 - trailingVolume
-			outReal[outIdx*outStride] = tempPV / float64(optInTimePeriod) / (tempV / float64(optInTimePeriod))
-		} else {
-			tempPV = sumPV
-			tempV = sumV
-			sumPV -= tempReal
-			sumV -= trailingVolume
-			outReal[outIdx*outStride] = tempPV / float64(optInTimePeriod) / (tempV / float64(optInTimePeriod))
+	}
+	outIdx = 0
+	if zeroCount >= optInTimePeriod {
+		sumPV = 0.0
+		sumV = 0.0
+	}
+	outReal[outIdx*outStride] = sumPV / float64(optInTimePeriod) / (sumV / float64(optInTimePeriod))
+	outIdx += 1
+	barsUntilResum = resumInterval
+	for i <= endIdx {
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = float64(inReal[trailingIdx] * inVolume[trailingIdx])
+			u0 = 0.0
+			u1 = 0.0
+			u2 = 0.0
+			u3 = inVolume[trailingIdx]
+			for j = i - lookbackTotal; j < i; j += 1 {
+				pv = float64(inReal[j] * inVolume[j])
+				tempReal = t0 + pv
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+				tempReal = u0 + inVolume[j]
+				u0 = u1
+				u1 = u2
+				u2 = u3
+				u3 = tempReal
+			}
+			sumPV = t0 + t1 + (t2 + t3)
+			sumV = u0 + u1 + (u2 + u3)
 		}
-		zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+		trailingVolume = inVolume[trailingIdx]
+		trailingPV = float64(inReal[trailingIdx] * trailingVolume)
 		trailingIdx = trailingIdx + 1
-		outIdx = outIdx + 1
+		tempReal = float64(inReal[i] * inVolume[i])
+		pvSum = sumPV + (tempReal - trailingPV)
+		vSum = sumV + (inVolume[i] - trailingVolume)
+		sumPV = pvSum
+		sumV = vSum
+		zeroCount += b2i(math.Abs(inVolume[i]) <= 0.0)
+		zeroCount -= b2i(math.Abs(trailingVolume) <= 0.0)
+		i = i + 1
+		if zeroCount >= optInTimePeriod {
+			sumPV = 0.0
+			sumV = 0.0
+			pvSum = 0.0
+			vSum = 0.0
+			outReal[outIdx*outStride] = pvSum / float64(optInTimePeriod) / (vSum / float64(optInTimePeriod))
+		} else {
+			outReal[outIdx*outStride] = pvSum / float64(optInTimePeriod) / (vSum / float64(optInTimePeriod))
+		}
+		outIdx += 1
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal {
 		return InternalError
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
@@ -503,7 +855,10 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 	sp.optInTimePeriod = optInTimePeriod
 	sp.sumPV = sumPV
 	sp.sumV = sumV
+	sp.lookbackTotal = lookbackTotal
 	sp.zeroCount = zeroCount
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal
@@ -519,6 +874,7 @@ func (c *Core) vwmaOpenAndFillInternal(inReal, inVolume []float64, startIdx, opt
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -531,6 +887,7 @@ func (c *Core) vwmaOpenInternal(inReal, inVolume []float64, startIdx, optInTimeP
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

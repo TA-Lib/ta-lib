@@ -9,7 +9,7 @@ import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
-import { MaStream, maOpenInternal, maPeekTape, maStepTape, maTapeDetach } from '../stream/ma.ts';
+import { MaStream, maOpenInternal, maPeekTape, maStepTape, maTapeDetach, maTapeEvent } from '../stream/ma.ts';
 import { PARAM_RANGES, mavpLookbackPositional, mavpOptionsOf } from '../shared/mavp.ts';
 import type { MavpOptions, MavpResult } from '../shared/mavp.ts';
 import type { mavp } from '../batch/mavp.ts';
@@ -43,6 +43,9 @@ export class MavpStream {
   tape: Float64Array = new Float64Array(0);
   /** @internal */
   bank: MaStream[] = [];
+  // Bank steps left before one lands on a maTapeEvent; 0 is always safe.
+  /** @internal */
+  bankEventCountdown: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -153,6 +156,7 @@ export class MavpStream {
     for (let bankIdx = 0; bankIdx < this.bank.length; bankIdx++) {
       c.bank.push(this.bank[bankIdx].clone());
     }
+    c.bankEventCountdown = this.bankEventCountdown;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -189,6 +193,22 @@ function mavpStepImpl(sp: MavpStream, inReal: number, inPeriods: number): void {
       sp.cur_outReal = subValue;
     }
   }
+  if (sp.bankEventCountdown === 0) {
+    sp.bankEventCountdown = mavpBankEvent(sp, tapeBase + 1);
+  } else {
+    sp.bankEventCountdown--;
+  }
+}
+
+function mavpBankEvent(sp: MavpStream, tapeBase: number): number {
+  let next = 2147483647;
+  for (let bankIdx = 0; bankIdx < sp.bank.length; bankIdx++) {
+    const n = maTapeEvent(sp.bank[bankIdx], sp.tape, tapeBase, sp.tapeMask);
+    if (n < next) {
+      next = n;
+    }
+  }
+  return next;
 }
 
 function mavpTapeOpen(sp: MavpStream, inReal: Float64Array, historyLen: number, reach: number): void {

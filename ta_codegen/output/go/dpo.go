@@ -17,13 +17,21 @@ func (c *Core) dpoLookback(optInTimePeriod int32) int32 {
 
 func (c *Core) dpoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var periodTotal float64
+	var trailingValue float64
 	var tempReal float64
-	var dispVal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var dispIdx int32
 	var lookbackTotal int32
+	var smaLookback int32
+	var runEndIdx int32
+	var resumInterval int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -44,8 +52,13 @@ func (c *Core) dpoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		*outNBElement = 0
 		return Success
 	}
+	smaLookback = optInTimePeriod - 1
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
 	periodTotal = 0.0
-	trailingIdx = startIdx - (optInTimePeriod - 1)
+	trailingIdx = startIdx - smaLookback
 	dispIdx = startIdx - (optInTimePeriod/2 + 1)
 	i = trailingIdx
 	if _n0 := int(startIdx) - int(i); _n0 > 0 {
@@ -55,24 +68,76 @@ func (c *Core) dpoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		}
 		i += int32(_n0)
 	}
+	trailingValue = 0.0
 	outIdx = 0
-	if _n3 := int(endIdx) - int(i) + 1; _n3 > 0 {
-		_r5 := inReal[i:][:_n3]
-		_r6 := inReal[trailingIdx:][:_n3]
-		_r7 := inReal[dispIdx:][:_n3]
-		_r8 := outReal[outIdx:][:_n3]
-		for _k4 := range _r5 {
-			periodTotal += _r5[_k4]
-			tempReal = periodTotal
-			periodTotal -= _r6[_k4]
-			dispVal = _r7[_k4]
-			_r8[_k4] = dispVal - tempReal/float64(optInTimePeriod)
+	runEndIdx = startIdx + resumInterval - 1
+	for i <= endIdx {
+		if runEndIdx > endIdx {
+			runEndIdx = endIdx
 		}
-		outIdx += int32(_n3)
+		trailingIdx = i - smaLookback
+		if _n3 := int(runEndIdx) - int(i) + 1; _n3 > 0 {
+			_r5 := inReal[i:][:_n3]
+			_r6 := inReal[trailingIdx:][:_n3]
+			_r7 := inReal[dispIdx:][:_n3]
+			_r8 := outReal[outIdx:][:_n3]
+			periodTotal, trailingValue = dpoImplRun1(_r5, _r6, _r7, _r8, optInTimePeriod, periodTotal, trailingValue)
+			dispIdx += int32(_n3)
+			i += int32(_n3)
+			outIdx += int32(_n3)
+		}
+		if i <= endIdx {
+			t0 = trailingValue
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = i - smaLookback
+			for j+3 < i {
+				t1 += inReal[j]
+				t2 += inReal[j+1]
+				t3 += inReal[j+2]
+				t0 += inReal[j+3]
+				j += 4
+			}
+			if j < i {
+				t1 += inReal[j]
+			}
+			if j+1 < i {
+				t2 += inReal[j+1]
+			}
+			if j+2 < i {
+				t3 += inReal[j+2]
+			}
+			for j = optInTimePeriod & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			periodTotal = t0 + t1 + (t2 + t3)
+			runEndIdx = i + resumInterval - 1
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func dpoImplRun1(_r5, _r6, _r7, _r8 []float64, optInTimePeriod int32, periodTotal, trailingValue float64) (float64, float64) {
+	var dispVal float64
+	_cvt1 := float64(optInTimePeriod)
+	_r6 = _r6[:len(_r5)]
+	_r7 = _r7[:len(_r5)]
+	_r8 = _r8[:len(_r5)]
+	for _k4 := range _r5 {
+		periodTotal += _r5[_k4] - trailingValue
+		trailingValue = _r6[_k4]
+		dispVal = _r7[_k4]
+		_r8[_k4] = dispVal - periodTotal/_cvt1
+	}
+	return periodTotal, trailingValue
 }
 
 // DPOLookback returns how many leading bars [Core.DPO] consumes before its
@@ -181,6 +246,8 @@ func (c *Core) DPO(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // DPOStream is a live DPO over a growing series: [DPOStream.Update] takes each
 // new closed bar and returns the value [Core.DPO] computes at that bar over the
 // same series. Open one with [Core.DPOOpen] or [Core.DPOOpenAndFill].
@@ -190,6 +257,9 @@ type DPOStream struct {
 	core                    *Core
 	optInTimePeriod         int32
 	periodTotal             float64
+	smaLookback             int32
+	resumIntervalMask       int
+	advancedCount           int
 	ringPos_dispIdx         int32
 	ringCap_dispIdx         int32
 	ring_dispIdx_inReal     []float64
@@ -197,6 +267,7 @@ type DPOStream struct {
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
 	cur_outReal             float64
+	nextEvent               int
 	outRangeBegIdx          int
 	outRangeCount           int
 }
@@ -215,6 +286,10 @@ func (sp *DPOStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -222,24 +297,21 @@ func (sp *DPOStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *DPOStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inReal)
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tempReal float64
-	var dispVal float64
+	var sum float64
 	var ringPosL_dispIdx int32
 	var ringPosL_trailingIdx int32
 	var ringCapL_dispIdx int32
 	var ringCapL_trailingIdx int32
-	sp.periodTotal += inReal
-	tempReal = sp.periodTotal
-	sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-	dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx]
-	sp.cur_outReal = dispVal - tempReal/float64(sp.optInTimePeriod)
+	sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx])
+	sp.periodTotal = sum
+	sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum/float64(sp.optInTimePeriod)
 	ringCapL_dispIdx = sp.ringCap_dispIdx
 	ringPosL_dispIdx = sp.ringPos_dispIdx
 	sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal
@@ -265,15 +337,11 @@ func (sp *DPOStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var tempReal float64
-	var dispVal float64
+	var sum float64
 	var cur_outReal float64
 	periodTotal := sp.periodTotal
-	periodTotal += inReal
-	tempReal = periodTotal
-	periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-	dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx]
-	cur_outReal = dispVal - tempReal/float64(sp.optInTimePeriod)
+	sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx])
+	cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum/float64(sp.optInTimePeriod)
 	return cur_outReal, nil
 }
 
@@ -291,15 +359,108 @@ func (sp *DPOStream) Clone() *DPOStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *DPOStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.periodTotal = dpoRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *DPOStream) updateEvent(inReal float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if inReal-inReal != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var sum float64
+	var ringPosL_dispIdx int32
+	var ringPosL_trailingIdx int32
+	var ringCapL_dispIdx int32
+	var ringCapL_trailingIdx int32
+	sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx])
+	sp.periodTotal = sum
+	sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum/float64(sp.optInTimePeriod)
+	ringCapL_dispIdx = sp.ringCap_dispIdx
+	ringPosL_dispIdx = sp.ringPos_dispIdx
+	sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal
+	ringPosL_dispIdx = ringPosL_dispIdx + 1
+	if ringPosL_dispIdx >= ringCapL_dispIdx {
+		ringPosL_dispIdx = 0
+	}
+	sp.ringPos_dispIdx = ringPosL_dispIdx
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
+	ringPosL_trailingIdx = sp.ringPos_trailingIdx
+	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
+	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+		ringPosL_trailingIdx = 0
+	}
+	sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func dpoRefresh(sp *DPOStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_inReal []float64
+	var smaLookback int32
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
+	smaLookback = sp.smaLookback
+	for j = smaLookback; j >= 1; j -= 1 {
+		var _T0 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = t0 + ring_trailingIdx_inReal[_T0]
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
 func (c *Core) dpoOpenImpl(sp *DPOStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var periodTotal float64
+	var sum float64
 	var tempReal float64
-	var dispVal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var dispIdx int32
 	var lookbackTotal int32
+	var smaLookback int32
+	var resumInterval int32
+	var barsUntilResum int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -324,25 +485,48 @@ func (c *Core) dpoOpenImpl(sp *DPOStream, inReal []float64, startIdx, optInTimeP
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	smaLookback = optInTimePeriod - 1
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
 	periodTotal = 0.0
-	trailingIdx = startIdx - (optInTimePeriod - 1)
+	trailingIdx = startIdx - smaLookback
 	dispIdx = startIdx - (optInTimePeriod/2 + 1)
 	i = trailingIdx
-	for i < startIdx {
+	for i <= startIdx {
 		periodTotal += inReal[i]
 		i = i + 1
 	}
 	outIdx = 0
+	outReal[outIdx*outStride] = inReal[dispIdx] - periodTotal/float64(optInTimePeriod)
+	dispIdx += 1
+	outIdx += 1
+	barsUntilResum = resumInterval
 	for i <= endIdx {
-		periodTotal += inReal[i]
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = inReal[trailingIdx]
+			for j = i - smaLookback; j < i; j += 1 {
+				tempReal = t0 + inReal[j]
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			periodTotal = t0 + t1 + (t2 + t3)
+		}
+		sum = periodTotal + (inReal[i] - inReal[trailingIdx])
+		periodTotal = sum
 		i = i + 1
-		tempReal = periodTotal
-		periodTotal -= inReal[trailingIdx]
 		trailingIdx = trailingIdx + 1
-		dispVal = inReal[dispIdx]
-		dispIdx = dispIdx + 1
-		outReal[outIdx*outStride] = dispVal - tempReal/float64(optInTimePeriod)
-		outIdx = outIdx + 1
+		outReal[outIdx*outStride] = inReal[dispIdx] - sum/float64(optInTimePeriod)
+		dispIdx += 1
+		outIdx += 1
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
@@ -353,13 +537,16 @@ func (c *Core) dpoOpenImpl(sp *DPOStream, inReal []float64, startIdx, optInTimeP
 	capRing_dispIdx_inReal := make([]float64, max(cap_dispIdx, 1))
 	copy(capRing_dispIdx_inReal, inReal[historyLen-cap_dispIdx:historyLen])
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < smaLookback {
 		return InternalError
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.periodTotal = periodTotal
+	sp.smaLookback = smaLookback
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_dispIdx = 0
 	sp.ringCap_dispIdx = cap_dispIdx
 	sp.ring_dispIdx_inReal = capRing_dispIdx_inReal
@@ -377,6 +564,7 @@ func (c *Core) dpoOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -389,6 +577,7 @@ func (c *Core) dpoOpenInternal(inReal []float64, startIdx, optInTimePeriod int32
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

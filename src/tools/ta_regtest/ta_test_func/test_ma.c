@@ -16,6 +16,14 @@
  *  112400 MF    First version.
  *  031707 MF    Add TA_MAVP tests.
  *  082326 MF,CC KAMA's flat-window efficiency ratio, pinned (#253).
+ *  121526 MF,CC SMA's window re-sum every 1024 outputs, against the exact
+ *               mean (#690).
+ *  121726 MF,CC An SMA stream opened on a re-sum count, in every language
+ *               (#690).
+ *  121926 MF,CC The re-sum interval's 4096-output floor; every period
+ *               replayed whole (#690).
+ *  122026 MF,CC SMA opened between two re-sums; every server Peeks before
+ *               each Update (#690).
  */
 
 /* Description:
@@ -27,6 +35,7 @@
 #include <string.h>
 
 #include <math.h>
+#include <float.h>
 
 #include "ta_test_priv.h"
 #include "ta_test_func.h"
@@ -431,6 +440,336 @@ static ErrorNumber test_kama_flat_window( void )
    return TA_TEST_PASS;
 }
 
+#define SMA_RESUM_OFFSET 140
+#define SMA_RESUM_MAX    (200 - 1 + SMA_RESUM_OFFSET + 2*8192 + 40)
+
+/* Keep in step with the library's interval. */
+int sma_resum_every( int period )
+{
+   int every = 4096;
+   while( every < 32*period )
+      every <<= 1;
+   return every;
+}
+
+static long long smaResumUnits[SMA_RESUM_MAX];
+static TA_Real   smaResumIn[SMA_RESUM_MAX];
+
+static double sma_resum_rel_err( double y, int bar, int period )
+{
+   long long sum = 0;
+   double d, q, r;
+   int j;
+
+   for( j = bar - period + 1; j <= bar; j++ )
+      sum += smaResumUnits[j];
+   if( sum >= (1LL << 53) )
+      return HUGE_VAL;
+   d = 1e8 * (double)period;
+   q = (double)sum / d;
+   r = fma( -q, d, (double)sum );   /* exact: sum = q*d + r */
+   return fabs( (y - q) - r/d ) / (q + r/d);
+}
+
+/* Checks outputs 0..2, the one before each of the first two re-sums, and the
+ * three from each re-sum on. */
+static ErrorNumber sma_resum_check( const char *leg, const TA_Real *out,
+                                    int begIdx, int period )
+{
+   int every = sma_resum_every( period );
+   int at[] = { 0, 1, 2,
+                every-1, every, every+1, every+2,
+                2*every-1, 2*every, 2*every+1, 2*every+2 };
+   /* The first output sums its window in one chain: p roundings, then up to
+    * two steps of two roundings each and the divide. A re-sum keeps 4 partial
+    * sums of ceil(p/4) positive terms and joins them with two adds; then up
+    * to three steps and the divide. Each input rounds once too, and the window
+    * total moves a few percent over those bars. */
+   double seedBound = (double)(period + 7) * (DBL_EPSILON/2) * 1.1;
+   double bound     = (double)((period + 3)/4 + 10) * (DBL_EPSILON/2) * 1.1;
+   double err;
+   int k, before;
+
+   for( k = 0; k < (int)(sizeof(at)/sizeof(at[0])); k++ )
+   {
+      err    = sma_resum_rel_err( out[at[k]], begIdx + at[k], period );
+      if( k < 3 )
+      {
+         if( !(err <= seedBound) )
+         {
+            printf( "SMA re-sum %s Fail [N=%d] output %d (bar %d): relative error "
+                    "%.3g beyond the one-chain bound %.3g\n", leg, period, at[k],
+                    begIdx + at[k], err, seedBound );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+         continue;
+      }
+      before = (at[k] % every) == every-1;
+      if( before && period < 20 )
+         continue;
+      if( before ? !(err > bound) : !(err <= bound) )
+      {
+         printf( "SMA re-sum %s Fail [N=%d] output %d (bar %d): relative error "
+                 "%.3g %s the fresh-sum bound %.3g\n", leg, period, at[k],
+                 begIdx + at[k], err, before ? "within" : "beyond", bound );
+         return before ? TA_SMA_RESUM_VACUOUS : TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber sma_resum_batch( int startIdx, int nbBars, int period,
+                                    TA_Real *out )
+{
+   TA_Integer begIdx, nbElement;
+   TA_RetCode retCode;
+   ErrorNumber err;
+   int svCmp, svVal, svRide, rides, firstOut, peeked;
+   long long svBars;
+
+   firstOut = startIdx > period-1 ? startIdx : period-1;
+   retCode = TA_SMA( startIdx, nbBars-1, smaResumIn, period, &begIdx, &nbElement, out );
+   if( retCode != TA_SUCCESS || begIdx != firstOut || nbElement != nbBars - firstOut )
+   {
+      printf( "SMA re-sum Fail [N=%d] start %d: rc=%d (%d,%d)\n", period, startIdx,
+              (int)retCode, begIdx, nbElement );
+      return TA_TESTUTIL_TFRR_BAD_BEGIDX;
+   }
+   if( server_verify_active() )
+   {
+      /* Each server replays the whole series through its stream, so its
+       * re-sums are compared too: every output from bar period-1, twice. */
+      svCmp  = server_verify_comparisons();
+      svVal  = server_verify_value_comparisons();
+      svRide = server_verify_ride_cases();
+      svBars = server_verify_ride_bars();
+      server_verify_set_ride_whole( 1 );
+      server_verify_set_ride_peek( 1 );
+      err = server_verify( "SMA", startIdx, nbBars-1, nbBars, retCode, begIdx, nbElement,
+                           (const TA_Real*[]){ smaResumIn, NULL },
+                           (double[]){ (double)period }, 1,
+                           (const TA_Real*[]){ out, NULL }, NULL );
+      peeked = server_verify_ride_honored_min();
+      server_verify_set_ride_peek( 0 );
+      server_verify_set_ride_whole( 0 );
+      if( err != TA_TEST_PASS )
+         return err;
+      if( peeked < 1 )
+      {
+         printf( "SMA re-sum [N=%d]: a server did not Peek before each Update\n", period );
+         return TA_RIDE_PEEK_VACUOUS;
+      }
+      rides = server_verify_ride_cases() - svRide;
+      if( server_verify_value_comparisons() == svVal
+          || rides != server_verify_comparisons() - svCmp
+          || server_verify_ride_bars() - svBars != 2LL * (nbBars-period+1) * rides )
+      {
+         printf( "SMA re-sum [N=%d]: %d server(s) compared, %d replayed, %lld bars"
+                 " replayed of %lld\n", period, server_verify_comparisons() - svCmp,
+                 rides, server_verify_ride_bars() - svBars, 2LL * (nbBars-period+1) * rides );
+         return TA_SV_ROUTED_VACUOUS;
+      }
+   }
+   return sma_resum_check( startIdx == 0 ? "batch" : "batch offset",
+                           out, begIdx, period );
+}
+
+/* A handle opened on a count of outputs, then fed to the end: every Peek and
+ * Update against the batch, bit for bit. The counts land on a re-sum and between
+ * two, so the countdown an open restores is checked at a phase other than 0.
+ * Each server does the same with Open and with OpenAndFill. */
+static ErrorNumber sma_resum_open( int period, int every, int nbBars, const TA_Real *out )
+{
+   static TA_Real fill[SMA_RESUM_MAX];
+   const int opens[3] = { every, 2*every, every/2 + 37 };
+   TA_SMA_Stream *st;
+   TA_Real v, pk;
+   ErrorNumber err;
+   int k, i, h, beg, nb, leg;
+
+   for( k = 0; k < 3; k++ )
+   {
+      h = period - 1 + opens[k];
+      if( server_verify_active() )
+      {
+         server_verify_set_ride_whole( 1 );
+         server_verify_set_ride_open_at( h );
+         server_verify_set_ride_peek( 1 );
+         err = server_verify( "SMA", 0, nbBars-1, nbBars, TA_SUCCESS, period-1, nbBars-period+1,
+                              (const TA_Real*[]){ smaResumIn, NULL },
+                              (double[]){ (double)period }, 1,
+                              (const TA_Real*[]){ out, NULL }, NULL );
+         i = server_verify_ride_honored_min();
+         server_verify_set_ride_peek( 0 );
+         server_verify_set_ride_open_at( 0 );
+         server_verify_set_ride_whole( 0 );
+         if( err != TA_TEST_PASS )
+            return err;
+         if( i < 1 )
+         {
+            printf( "SMA re-sum open Fail [N=%d]: a server did not open on output %d"
+                    " and Peek before each Update\n", period, opens[k] );
+            return TA_SMA_RESUM_OPEN_RIDE;
+         }
+      }
+      for( leg = 0; leg < 2; leg++ )
+      {
+         if( leg == 0 ? TA_SMA_Open( &st, smaResumIn, h, period, &v ) != TA_SUCCESS
+                      : TA_SMA_OpenAndFill( &st, smaResumIn, h, period, &beg, &nb, fill ) != TA_SUCCESS
+                        || beg != period-1 || nb != opens[k]
+                        || memcmp( fill, out, (size_t)nb * sizeof(double) ) != 0 )
+         {
+            printf( "SMA re-sum open Fail [N=%d]: %s at output %d\n", period,
+                    leg == 0 ? "Open" : "OpenAndFill", opens[k] );
+            return TA_SMA_RESUM_OPEN;
+         }
+         for( i = h; i < nbBars; i++ )
+         {
+            if( TA_SMA_Peek( st, smaResumIn[i], &pk ) != TA_SUCCESS
+                || TA_SMA_Update( st, smaResumIn[i], &v ) != TA_SUCCESS
+                || memcmp( &pk, &v, sizeof(double) ) != 0
+                || memcmp( &v, &out[i-period+1], sizeof(double) ) != 0 )
+            {
+               printf( "SMA re-sum open Fail [N=%d] %s at output %d, output %d: "
+                       "%.17g (peek %.17g), batch %.17g\n",
+                       period, leg == 0 ? "Open" : "OpenAndFill", opens[k],
+                       i-period+1, v, pk, out[i-period+1] );
+               TA_SMA_Close( st );
+               return TA_SMA_RESUM_OPEN;
+            }
+         }
+         TA_SMA_Close( st );
+      }
+   }
+   return TA_TEST_PASS;
+}
+
+/* Advance counts a bar the handle is not fed and moves no re-sum: a handle that
+ * counts two such bars before its first re-sum matches the batch on every bar
+ * after, bit for bit. Each server does the same in its Open leg, for SMA and
+ * for MA with the SMA type. */
+static ErrorNumber sma_resum_advance( int period, int nbBars, const TA_Real *out )
+{
+   static const char *const funcs[2] = { "SMA", "MA" };
+   static const ErrorNumber vacuous[2] = { TA_SMA_RESUM_ADVANCE_RIDE, TA_MA_RESUM_ADVANCE_RIDE };
+   TA_SMA_Stream *st;
+   TA_Real v;
+   ErrorNumber err;
+   int adv = period + 3, f, i, honored;
+
+   for( f = 0; f < 2 && server_verify_active(); f++ )
+   {
+      server_verify_set_ride_whole( 1 );
+      server_verify_set_ride_advance_at( adv );
+      server_verify_set_ride_peek( 1 );
+      err = server_verify( funcs[f], 0, nbBars-1, nbBars, TA_SUCCESS, period-1, nbBars-period+1,
+                           (const TA_Real*[]){ smaResumIn, NULL },
+                           (double[]){ (double)period, (double)TA_MAType_SMA }, f + 1,
+                           (const TA_Real*[]){ out, NULL }, NULL );
+      honored = server_verify_ride_honored_min();
+      server_verify_set_ride_peek( 0 );
+      server_verify_set_ride_advance_at( 0 );
+      server_verify_set_ride_whole( 0 );
+      if( err != TA_TEST_PASS )
+         return err;
+      if( honored < 1 )
+      {
+         printf( "%s re-sum advance Fail [N=%d]: a server did not advance before bar %d"
+                 " and Peek before each Update\n",
+                 funcs[f], period, adv );
+         return vacuous[f];
+      }
+   }
+   if( TA_SMA_Open( &st, smaResumIn, period, period, &v ) != TA_SUCCESS )
+   {
+      printf( "SMA re-sum advance Fail [N=%d]: Open\n", period );
+      return TA_SMA_RESUM_ADVANCE;
+   }
+   for( i = period; i < nbBars; i++ )
+   {
+      if( (i == adv && (TA_SMA_Advance( st ) != TA_SUCCESS || TA_SMA_Advance( st ) != TA_SUCCESS))
+          || TA_SMA_Update( st, smaResumIn[i], &v ) != TA_SUCCESS
+          || memcmp( &v, &out[i-period+1], sizeof(double) ) != 0 )
+      {
+         printf( "SMA re-sum advance Fail [N=%d] output %d: %.17g, batch %.17g\n",
+                 period, i-period+1, v, out[i-period+1] );
+         TA_SMA_Close( st );
+         return TA_SMA_RESUM_ADVANCE;
+      }
+   }
+   TA_SMA_Close( st );
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber test_sma_resum( void )
+{
+   static const int periods[] = { 2, 20, 32, 64, 128, 200 };
+   static TA_Real out[SMA_RESUM_MAX], streamOut[SMA_RESUM_MAX];
+   TA_SMA_Stream *st;
+   TA_RetCode retCode;
+   ErrorNumber err;
+   unsigned int seed;
+   long long u;
+   int pr, period, nbBars, i, every;
+
+   for( pr = 0; pr < (int)(sizeof(periods)/sizeof(periods[0])); pr++ )
+   {
+      period = periods[pr];
+      every  = sma_resum_every( period );
+      nbBars = period - 1 + SMA_RESUM_OFFSET + 2*every + 40;
+
+      /* From period 20 on, the price falls 98% or more between two re-sums. */
+      seed = 0x5A3A1u;
+      u    = 6000000000000LL;   /* 60000.00000000 in units of 1e-8 */
+      for( i = 0; i < nbBars; i++ )
+      {
+         seed = seed*1664525u + 1013904223u;
+         u = u * (100000 + 5*((long long)(seed >> 22) - 512) - 1000000/(every+300)) / 100000;
+         smaResumUnits[i] = u;
+         smaResumIn[i]    = (double)u / 1e8;
+      }
+
+      err = sma_resum_batch( period - 1 + SMA_RESUM_OFFSET, nbBars, period, out );
+      if( err != TA_TEST_PASS )
+         return err;
+      err = sma_resum_batch( 0, nbBars, period, out );
+      if( err != TA_TEST_PASS )
+         return err;
+
+      retCode = TA_SMA_Open( &st, smaResumIn, period, period, &streamOut[0] );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "SMA re-sum stream Fail [N=%d]: Open rc=%d\n", period, (int)retCode );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = period; i < nbBars && retCode == TA_SUCCESS; i++ )
+         retCode = TA_SMA_Update( st, smaResumIn[i], &streamOut[i-period+1] );
+      TA_SMA_Close( st );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "SMA re-sum stream Fail [N=%d]: Update rc=%d\n", period, (int)retCode );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = 0; i < nbBars - period + 1; i++ )
+         if( memcmp( &streamOut[i], &out[i], sizeof(double) ) != 0 )
+         {
+            printf( "SMA re-sum stream Fail [N=%d] output %d: %.17g, batch %.17g\n",
+                    period, i, streamOut[i], out[i] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      err = sma_resum_check( "stream", streamOut, period - 1, period );
+      if( err != TA_TEST_PASS )
+         return err;
+      err = sma_resum_open( period, every, nbBars, out );
+      if( err != TA_TEST_PASS )
+         return err;
+      err = sma_resum_advance( period, nbBars, out );
+      if( err != TA_TEST_PASS )
+         return err;
+   }
+   return TA_TEST_PASS;
+}
+
 ErrorNumber test_func_ma( TA_History *history )
 {
    unsigned int i;
@@ -487,6 +826,10 @@ ErrorNumber test_func_ma( TA_History *history )
    }
 
    retValue = test_kama_flat_window();
+   if( retValue != TA_TEST_PASS )
+      return retValue;
+
+   retValue = test_sma_resum();
    if( retValue != TA_TEST_PASS )
       return retValue;
 

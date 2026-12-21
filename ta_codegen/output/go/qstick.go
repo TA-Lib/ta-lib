@@ -17,11 +17,19 @@ func (c *Core) qstickLookback(optInTimePeriod int32) int32 {
 
 func (c *Core) qstickImpl(startIdx, endIdx int32, inOpen, inClose []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var periodTotal float64
-	var tempReal float64
+	var trailingValue float64
 	var i int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var j int32
+	var runEndIdx int32
+	var resumInterval int32
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -42,37 +50,121 @@ func (c *Core) qstickImpl(startIdx, endIdx int32, inOpen, inClose []float64, opt
 		*outNBElement = 0
 		return Success
 	}
-	periodTotal = 0.0
-	trailingIdx = startIdx - lookbackTotal
-	i = trailingIdx
-	if optInTimePeriod > 1 {
-		if _n0 := int(startIdx) - int(i); _n0 > 0 {
-			_r2 := inClose[i:][:_n0]
-			_r3 := inOpen[i:][:_n0]
-			for _k1 := range _r2 {
-				periodTotal += _r2[_k1] - _r3[_k1]
+	if optInTimePeriod == 1 {
+		i = startIdx
+		outIdx = 0
+		if _n0 := int(endIdx) - int(i) + 1; _n0 > 0 {
+			_r2 := inClose[i:][:_n0:_n0]
+			_r3 := inOpen[i:][:_n0:_n0]
+			_r4 := outReal[outIdx:][:_n0:_n0]
+			_k1 := 0
+			for ; _k1+8 <= _n0; _k1 += 8 {
+				_g5 := _r2[_k1 : _k1+8 : _k1+8]
+				_g6 := _r3[_k1 : _k1+8 : _k1+8]
+				_g7 := _r4[_k1 : _k1+8 : _k1+8]
+				_g7[0] = _g5[0] - _g6[0]
+				_g7[1] = _g5[1] - _g6[1]
+				_g7[2] = _g5[2] - _g6[2]
+				_g7[3] = _g5[3] - _g6[3]
+				_g7[4] = _g5[4] - _g6[4]
+				_g7[5] = _g5[5] - _g6[5]
+				_g7[6] = _g5[6] - _g6[6]
+				_g7[7] = _g5[7] - _g6[7]
 			}
-			i += int32(_n0)
+			_t8 := _r2[_k1:]
+			_t9 := _r3[_k1:][:len(_t8)]
+			_t10 := _r4[_k1:][:len(_t8)]
+			for _j11 := range _t8 {
+				_t10[_j11] = _t8[_j11] - _t9[_j11]
+			}
+			outIdx += int32(_n0)
 		}
-	}
-	outIdx = 0
-	if _n4 := int(endIdx) - int(i) + 1; _n4 > 0 {
-		_r6 := inClose[i:][:_n4]
-		_r7 := inOpen[i:][:_n4]
-		_r8 := inClose[trailingIdx:][:_n4]
-		_r9 := inOpen[trailingIdx:][:_n4]
-		_r10 := outReal[outIdx:][:_n4]
-		for _k5 := range _r6 {
-			periodTotal += _r6[_k5] - _r7[_k5]
-			tempReal = periodTotal
-			periodTotal -= _r8[_k5] - _r9[_k5]
-			_r10[_k5] = tempReal / float64(optInTimePeriod)
+	} else {
+		periodTotal = 0.0
+		trailingIdx = startIdx - lookbackTotal
+		i = trailingIdx
+		if _n12 := int(startIdx) - int(i); _n12 > 0 {
+			_r14 := inClose[i:][:_n12]
+			_r15 := inOpen[i:][:_n12]
+			for _k13 := range _r14 {
+				periodTotal += _r14[_k13] - _r15[_k13]
+			}
+			i += int32(_n12)
 		}
-		outIdx += int32(_n4)
+		trailingValue = 0.0
+		outIdx = 0
+		resumInterval = 4096
+		for resumInterval < 32*optInTimePeriod {
+			resumInterval <<= 1
+		}
+		runEndIdx = startIdx + resumInterval - 1
+		for i <= endIdx {
+			if runEndIdx > endIdx {
+				runEndIdx = endIdx
+			}
+			if _n16 := int(runEndIdx) - int(i) + 1; _n16 > 0 {
+				_r18 := inClose[i:][:_n16]
+				_r19 := inOpen[i:][:_n16]
+				_r20 := inClose[trailingIdx:][:_n16]
+				_r21 := inOpen[trailingIdx:][:_n16]
+				_r22 := outReal[outIdx:][:_n16]
+				periodTotal, trailingValue = qstickImplRun1(_r18, _r19, _r20, _r21, _r22, optInTimePeriod, periodTotal, trailingValue)
+				i += int32(_n16)
+				outIdx += int32(_n16)
+				trailingIdx += int32(_n16)
+			}
+			if i <= endIdx {
+				t0 = trailingValue
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = i - lookbackTotal
+				for j+3 < i {
+					t1 += inClose[j] - inOpen[j]
+					t2 += inClose[j+1] - inOpen[j+1]
+					t3 += inClose[j+2] - inOpen[j+2]
+					t0 += inClose[j+3] - inOpen[j+3]
+					j += 4
+				}
+				if j < i {
+					t1 += inClose[j] - inOpen[j]
+				}
+				if j+1 < i {
+					t2 += inClose[j+1] - inOpen[j+1]
+				}
+				if j+2 < i {
+					t3 += inClose[j+2] - inOpen[j+2]
+				}
+				for j = optInTimePeriod & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				periodTotal = t0 + t1 + (t2 + t3)
+				runEndIdx = i + resumInterval - 1
+			}
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func qstickImplRun1(_r18, _r19, _r20, _r21, _r22 []float64, optInTimePeriod int32, periodTotal, trailingValue float64) (float64, float64) {
+	_cvt1 := float64(optInTimePeriod)
+	_r19 = _r19[:len(_r18)]
+	_r20 = _r20[:len(_r18)]
+	_r21 = _r21[:len(_r18)]
+	_r22 = _r22[:len(_r18)]
+	for _k17 := range _r18 {
+		periodTotal += _r18[_k17] - _r19[_k17] - trailingValue
+		trailingValue = _r20[_k17] - _r21[_k17]
+		_r22[_k17] = periodTotal / _cvt1
+	}
+	return periodTotal, trailingValue
 }
 
 // QSTICKLookback returns how many leading bars [Core.QSTICK] consumes before
@@ -180,6 +272,8 @@ func (c *Core) QSTICK(startIdx, endIdx int, inOpen, inClose []float64, optInTime
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using qstick_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // QSTICKStream is a live QSTICK over a growing series: [QSTICKStream.Update]
 // takes each new closed bar and returns the value [Core.QSTICK] computes at
 // that bar over the same series. Open one with [Core.QSTICKOpen] or
@@ -190,10 +284,15 @@ type QSTICKStream struct {
 	core                     *Core
 	optInTimePeriod          int32
 	periodTotal              float64
+	periodReal               float64
+	lookbackTotal            int32
+	resumIntervalMask        int
+	advancedCount            int
 	ringPos_trailingIdx      int32
 	ringCap_trailingIdx      int32
 	ring_trailingIdx_derived []float64
 	cur_outReal              float64
+	nextEvent                int
 	outRangeBegIdx           int
 	outRangeCount            int
 }
@@ -213,6 +312,10 @@ func (sp *QSTICKStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -221,26 +324,32 @@ func (sp *QSTICKStream) Advance() error {
 // [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both before
 // anything changes.
 func (sp *QSTICKStream) Update(inOpen, inClose float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inOpen, inClose)
 	}
 	if (inOpen-inOpen)+(inClose-inClose) != 0 {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tempReal float64
+	var sum float64
+	var body float64
 	var ringPosL_trailingIdx int32
-	if sp.ringCap_trailingIdx == 0 {
-		sp.ring_trailingIdx_derived[0] = inClose - inOpen
+	var ringCapL_trailingIdx int32
+	body = inClose - inOpen
+	sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx])
+	sp.periodTotal = sum
+	var _T1 float64
+	if sp.optInTimePeriod == 1 {
+		_T1 = body
+	} else {
+		_T1 = sum / sp.periodReal
 	}
-	sp.periodTotal += inClose - inOpen
-	tempReal = sp.periodTotal
-	sp.periodTotal -= sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]
-	sp.cur_outReal = tempReal / float64(sp.optInTimePeriod)
+	sp.cur_outReal = _T1
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
-	sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = inClose - inOpen
+	sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body
 	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
-	if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
 		ringPosL_trailingIdx = 0
 	}
 	sp.ringPos_trailingIdx = ringPosL_trailingIdx
@@ -253,25 +362,19 @@ func (sp *QSTICKStream) Peek(inOpen, inClose float64) (float64, error) {
 	if (inOpen-inOpen)+(inClose-inClose) != 0 {
 		return 0, BadParam
 	}
-	var tempReal float64
+	var sum float64
+	var body float64
 	var cur_outReal float64
 	periodTotal := sp.periodTotal
-	pkSlot0 := int32(-1)
-	var pkVal0 float64
-	if sp.ringCap_trailingIdx == 0 {
-		pkSlot0 = 0
-		pkVal0 = inClose - inOpen
-	}
-	periodTotal += inClose - inOpen
-	tempReal = periodTotal
+	body = inClose - inOpen
+	sum = periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx])
 	var _T0 float64
-	if sp.ringPos_trailingIdx != pkSlot0 {
-		_T0 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]
+	if sp.optInTimePeriod == 1 {
+		_T0 = body
 	} else {
-		_T0 = pkVal0
+		_T0 = sum / sp.periodReal
 	}
-	periodTotal -= _T0
-	cur_outReal = tempReal / float64(sp.optInTimePeriod)
+	cur_outReal = _T0
 	return cur_outReal, nil
 }
 
@@ -288,13 +391,106 @@ func (sp *QSTICKStream) Clone() *QSTICKStream {
 	return &cl
 }
 
+//go:noinline
+func (sp *QSTICKStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.periodTotal = qstickRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *QSTICKStream) updateEvent(inOpen, inClose float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if (inOpen-inOpen)+(inClose-inClose) != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var sum float64
+	var body float64
+	var ringPosL_trailingIdx int32
+	var ringCapL_trailingIdx int32
+	body = inClose - inOpen
+	sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx])
+	sp.periodTotal = sum
+	var _T1 float64
+	if sp.optInTimePeriod == 1 {
+		_T1 = body
+	} else {
+		_T1 = sum / sp.periodReal
+	}
+	sp.cur_outReal = _T1
+	ringCapL_trailingIdx = sp.ringCap_trailingIdx
+	ringPosL_trailingIdx = sp.ringPos_trailingIdx
+	sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body
+	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+	if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+		ringPosL_trailingIdx = 0
+	}
+	sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	sp.runEvents()
+	return sp.cur_outReal, nil
+}
+
+//go:noinline
+func qstickRefresh(sp *QSTICKStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var lookbackTotal int32
+	var ringCap_trailingIdx int32
+	var ringPos_trailingIdx int32
+	var ring_trailingIdx_derived []float64
+	t0 = 0.0
+	t1 = 0.0
+	t2 = 0.0
+	t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]
+	lookbackTotal = sp.lookbackTotal
+	ringCap_trailingIdx = sp.ringCap_trailingIdx
+	ringPos_trailingIdx = sp.ringPos_trailingIdx
+	ring_trailingIdx_derived = sp.ring_trailingIdx_derived
+	for j = lookbackTotal; j >= 1; j -= 1 {
+		var _T2 int32
+		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
+		} else {
+			_T2 = ringPos_trailingIdx + ringCap_trailingIdx - j
+		}
+		tempReal = t0 + ring_trailingIdx_derived[_T2]
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
+}
+
 func (c *Core) qstickOpenImpl(sp *QSTICKStream, inOpen, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var periodTotal float64
+	var sum float64
+	var body float64
 	var tempReal float64
+	var periodReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var i int32
+	var j int32
 	var outIdx int32
 	var trailingIdx int32
 	var lookbackTotal int32
+	var resumInterval int32
+	var barsUntilResum int32
 	if len(inOpen) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -322,29 +518,64 @@ func (c *Core) qstickOpenImpl(sp *QSTICKStream, inOpen, inClose []float64, start
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	periodReal = float64(optInTimePeriod)
+	resumInterval = 4096
+	for resumInterval < 32*optInTimePeriod {
+		resumInterval <<= 1
+	}
 	periodTotal = 0.0
 	trailingIdx = startIdx - lookbackTotal
 	i = trailingIdx
-	if optInTimePeriod > 1 {
-		for i < startIdx {
-			periodTotal += inClose[i] - inOpen[i]
-			i = i + 1
-		}
-	}
-	outIdx = 0
-	for i <= endIdx {
+	for i <= startIdx {
 		periodTotal += inClose[i] - inOpen[i]
 		i = i + 1
-		tempReal = periodTotal
-		periodTotal -= inClose[trailingIdx] - inOpen[trailingIdx]
+	}
+	outIdx = 0
+	body = inClose[startIdx] - inOpen[startIdx]
+	var _T3 float64
+	if optInTimePeriod == 1 {
+		_T3 = body
+	} else {
+		_T3 = periodTotal / periodReal
+	}
+	outReal[outIdx*outStride] = _T3
+	outIdx += 1
+	barsUntilResum = resumInterval
+	for i <= endIdx {
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = 0.0
+			t1 = 0.0
+			t2 = 0.0
+			t3 = inClose[trailingIdx] - inOpen[trailingIdx]
+			for j = i - lookbackTotal; j < i; j += 1 {
+				tempReal = t0 + (inClose[j] - inOpen[j])
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			periodTotal = t0 + t1 + (t2 + t3)
+		}
+		body = inClose[i] - inOpen[i]
+		sum = periodTotal + (body - (inClose[trailingIdx] - inOpen[trailingIdx]))
+		periodTotal = sum
+		i = i + 1
 		trailingIdx = trailingIdx + 1
-		outReal[outIdx*outStride] = tempReal / float64(optInTimePeriod)
-		outIdx = outIdx + 1
+		var _T4 float64
+		if optInTimePeriod == 1 {
+			_T4 = body
+		} else {
+			_T4 = sum / periodReal
+		}
+		outReal[outIdx*outStride] = _T4
+		outIdx += 1
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 0 || cap_trailingIdx > historyLen {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal {
 		return InternalError
 	}
 	capRing_trailingIdx_derived := make([]float64, max(cap_trailingIdx, 1))
@@ -353,6 +584,10 @@ func (c *Core) qstickOpenImpl(sp *QSTICKStream, inOpen, inClose []float64, start
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.periodTotal = periodTotal
+	sp.periodReal = periodReal
+	sp.lookbackTotal = lookbackTotal
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_derived = capRing_trailingIdx_derived
@@ -367,6 +602,7 @@ func (c *Core) qstickOpenAndFillInternal(inOpen, inClose []float64, startIdx, op
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -379,6 +615,7 @@ func (c *Core) qstickOpenInternal(inOpen, inClose []float64, startIdx, optInTime
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

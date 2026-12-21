@@ -105,6 +105,12 @@ impl Registry {
         self.tape_set.members.contains(key)
     }
 
+    /// Whether `key`'s tape step leaves a periodic event to the bank; see
+    /// [`crate::streaming::TapeSet::events`].
+    pub fn tape_event(&self, key: &str) -> bool {
+        self.tape_set.events.contains(key)
+    }
+
     /// Whether `key` (a dir-name) has two or more outputs and a composed stream,
     /// resolved for `lang`, holds it as a sub-stream. Asks the whole corpus,
     /// whatever `generate` was narrowed to.

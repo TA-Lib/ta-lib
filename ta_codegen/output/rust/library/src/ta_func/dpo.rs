@@ -24,6 +24,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#363).
  *  100126 MF,CC  Display shift (#489).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 // Import types from parent module
@@ -115,19 +117,27 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
+        let mut trailingValue: f64 = 0.0_f64;
         let mut dispVal: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut dispIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // The running sum is accumulated, snapshot and divided in exactly the order
-        // ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-        // to a TA_SMA anchored at the same startIdx. That equality is what makes
-        // the composite differential in test_dpo.c a memcmp instead of a tolerance
-        // argument, and it is lost by dividing once into a reciprocal or by
-        // reordering the add/snapshot/subtract.
+        let mut smaLookback: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        // The running sum, its re-sum and the divide follow
+        // ta_codegen/input/sma/sma.c, so every output is bit-for-bit a TA_SMA
+        // anchored at the same startIdx: the composite differential in test_dpo.c
+        // is a memcmp. The leaving value starts at 0.0, so the first step is the
+        // exact add that ends sma.c's seed.
         lookbackTotal = self.dpo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -139,33 +149,87 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
+        smaLookback = (optInTimePeriod - 1) as usize;
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
         periodTotal = 0.0;
-        trailingIdx = startIdx - ((optInTimePeriod - 1) as usize);
+        trailingIdx = startIdx - smaLookback;
         dispIdx = startIdx - ((optInTimePeriod / 2 + 1) as usize);
         i = trailingIdx;
         while i < startIdx {
             periodTotal += inReal[i];
             i = i + 1;
         }
+        trailingValue = 0.0;
         outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            let _w0 = &inReal[dispIdx..][.._wn];
-            let _w1 = &inReal[i..][.._wn];
-            let _w2 = &inReal[trailingIdx..][.._wn];
-            let _w3 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                periodTotal += _w1[_wk];
-                tempReal = periodTotal;
-                periodTotal -= _w2[_wk];
-                // Both reads precede the store. Either cursor can EQUAL outIdx -- the
-                // displaced one whenever startIdx equals the displacement, the trailing
-                // one whenever startIdx sits at the lookback -- so a store hoisted above
-                // them would read back what it had just overwritten when the caller
-                // aliases outReal over inReal.
-                dispVal = _w0[_wk];
-                _w3[_wk] = dispVal - tempReal / (optInTimePeriod as f64);
-                outIdx = outIdx + 1;
+        runEndIdx = startIdx + resumInterval - 1;
+        while i <= endIdx {
+            if runEndIdx > endIdx {
+                runEndIdx = endIdx;
+            }
+            trailingIdx = i - smaLookback;
+            if i <= runEndIdx {
+                let _wn: usize = runEndIdx - i + 1;
+                let _w0 = &inReal[dispIdx..][.._wn];
+                let _w1 = &inReal[i..][.._wn];
+                let _w2 = &inReal[trailingIdx..][.._wn];
+                let _w3 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    periodTotal += _w1[_wk] - trailingValue;
+                    i = i + 1;
+                    trailingValue = _w2[_wk];
+                    trailingIdx = trailingIdx + 1;
+                    // Both reads precede the store. Either cursor can EQUAL outIdx -- the
+                    // displaced one whenever startIdx equals the displacement, the trailing
+                    // one whenever startIdx sits at the lookback -- so a store hoisted above
+                    // them would read back what it had just overwritten when the caller
+                    // aliases outReal over inReal.
+                    dispVal = _w0[_wk];
+                    dispIdx = dispIdx + 1;
+                    _w3[_wk] = dispVal - periodTotal / (optInTimePeriod as f64);
+                    outIdx = outIdx + 1;
+                }
+            }
+            // sma.c's re-sum of the previous window, in its order.
+            if i <= endIdx {
+                t0 = trailingValue;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = i - smaLookback;
+                if j + 3 < i {
+                    let _rn = (i - j) / 4 * 4;
+                    for _rq in inReal[j..j + _rn].chunks_exact(4) {
+                        t1 += _rq[0];
+                        t2 += _rq[1];
+                        t3 += _rq[2];
+                        t0 += _rq[3];
+                    }
+                    j += _rn;
+                }
+                if j < i {
+                    t1 += inReal[j];
+                }
+                if j + 1 < i {
+                    t2 += inReal[j + 1];
+                }
+                if j + 2 < i {
+                    t3 += inReal[j + 2];
+                }
+                // for( j = (optInTimePeriod & 3) as usize; j > 0; j -= 1 )
+                j = (optInTimePeriod & 3) as usize;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+                runEndIdx = i + resumInterval - 1;
             }
         }
         *outNBElement = outIdx;
@@ -284,6 +348,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live DPO stream: one value per closed bar, bit-identical to [`Core::dpo`]
 /// over the same series. Open with [`Core::dpo_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -296,6 +362,9 @@ pub struct DpoStream {
     state: DpoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -303,8 +372,11 @@ pub struct DpoStream {
 #[derive(Debug, Clone)]
 struct DpoStreamState {
     periodTotal: f64,
-    ringPos_dispIdx: usize,
+    smaLookback: usize,
     cur_outReal: f64,
+    resumIntervalMask: usize,
+    advancedCount: usize,
+    ringPos_dispIdx: usize,
     ringCap_dispIdx: usize,
     ring_dispIdx_inReal: Vec<f64>,
     ringPos_trailingIdx: usize,
@@ -318,6 +390,9 @@ struct DpoStreamState {
 struct DpoStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
+    smaLookback: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     ringPos_dispIdx: usize,
     ringCap_dispIdx: usize,
     ring_dispIdx_inReal: Vec<f64>,
@@ -328,25 +403,46 @@ struct DpoStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn dpo_refresh(sp: &DpoStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        // for( j = sp.smaLookback; j >= 1; j -= 1 )
+        j = sp.smaLookback;
+        if j >= 1 {
+            loop {
+                tempReal = t0 + sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                t0 = t1;
+                t1 = t2;
+                t2 = t3;
+                t3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn dpo_step_impl(sp: &mut DpoStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut tempReal: f64 = 0.0_f64;
-        let mut dispVal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut ringPosL_dispIdx: usize = 0_usize;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_dispIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        sp.periodTotal += inReal;
-        tempReal = sp.periodTotal;
-        sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-        // Both reads precede the store. Either cursor can EQUAL outIdx -- the
-        // displaced one whenever startIdx equals the displacement, the trailing
-        // one whenever startIdx sits at the lookback -- so a store hoisted above
-        // them would read back what it had just overwritten when the caller
-        // aliases outReal over inReal.
-        dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-        *outReal = dispVal - tempReal / (sp.optInTimePeriod as f64);
+        sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+        sp.periodTotal = sum;
+        *outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
         ringCapL_dispIdx = sp.ringCap_dispIdx;
         ringPosL_dispIdx = sp.ringPos_dispIdx;
@@ -389,53 +485,78 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        let mut dispVal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut dispIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // The running sum is accumulated, snapshot and divided in exactly the order
-        // ta_codegen/input/sma/sma.c uses, so this fused loop is bit-for-bit equal
-        // to a TA_SMA anchored at the same startIdx. That equality is what makes
-        // the composite differential in test_dpo.c a memcmp instead of a tolerance
-        // argument, and it is lost by dividing once into a reciprocal or by
-        // reordering the add/snapshot/subtract.
+        let mut smaLookback: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         lookbackTotal = self.dpo_lookback(optInTimePeriod)?;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        smaLookback = (optInTimePeriod - 1) as usize;
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
         periodTotal = 0.0;
-        trailingIdx = startIdx - ((optInTimePeriod - 1) as usize);
+        trailingIdx = startIdx - smaLookback;
         dispIdx = startIdx - ((optInTimePeriod / 2 + 1) as usize);
         i = trailingIdx;
-        while i < startIdx {
+        while i <= startIdx {
             periodTotal += inReal[i];
             i = i + 1;
         }
         outIdx = 0;
+        outReal[outIdx * outStride] = (inReal[dispIdx] - periodTotal / (optInTimePeriod as f64)) as f64;
+        dispIdx += 1;
+        outIdx += 1;
+        barsUntilResum = resumInterval;
+        // sma.c's stream: the leaving value read at its step, the re-sum from the
+        // bars before i.
         while i <= endIdx {
-            periodTotal += inReal[i];
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = inReal[trailingIdx];
+                // for( j = i - smaLookback; j < i; j += 1 )
+                j = i - smaLookback;
+                while j < i {
+                    tempReal = t0 + inReal[j];
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j += 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+            }
+            sum = periodTotal + (inReal[i] - inReal[trailingIdx]);
+            periodTotal = sum;
             i = i + 1;
-            tempReal = periodTotal;
-            periodTotal -= inReal[trailingIdx];
             trailingIdx = trailingIdx + 1;
-            // Both reads precede the store. Either cursor can EQUAL outIdx -- the
-            // displaced one whenever startIdx equals the displacement, the trailing
-            // one whenever startIdx sits at the lookback -- so a store hoisted above
-            // them would read back what it had just overwritten when the caller
-            // aliases outReal over inReal.
-            dispVal = inReal[dispIdx];
-            dispIdx = dispIdx + 1;
-            outReal[outIdx * outStride] = dispVal - tempReal / (optInTimePeriod as f64);
-            outIdx = outIdx + 1;
+            outReal[outIdx * outStride] = (inReal[dispIdx] - sum / (optInTimePeriod as f64)) as f64;
+            dispIdx += 1;
+            outIdx += 1;
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -453,6 +574,9 @@ impl Core {
         if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
+        if cap_trailingIdx < smaLookback as i64 {
+            return Err(RetCode::InternalError);
+        }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
         let mut ring_trailingIdx_inReal: Vec<f64> = vec![0.0_f64; allocN_trailingIdx];
         ring_trailingIdx_inReal[..cap_trailingIdx as usize]
@@ -460,6 +584,9 @@ impl Core {
         let state = DpoStreamState {
             optInTimePeriod,
             periodTotal,
+            smaLookback,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_dispIdx: 0_usize,
             ringCap_dispIdx: cap_dispIdx as usize,
@@ -468,7 +595,7 @@ impl Core {
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
         };
-        Ok(DpoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(DpoStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::dpo_open`] (composition seam).
@@ -594,8 +721,12 @@ impl DpoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_DPO_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inReal);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -626,18 +757,10 @@ impl DpoStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut tempReal: f64 = 0.0_f64;
-            let mut dispVal: f64 = 0.0_f64;
-            let mut periodTotal = sp.periodTotal;
-            periodTotal += inReal;
-            tempReal = periodTotal;
-            // Both reads precede the store. Either cursor can EQUAL outIdx -- the
-            // displaced one whenever startIdx equals the displacement, the trailing
-            // one whenever startIdx sits at the lookback -- so a store hoisted above
-            // them would read back what it had just overwritten when the caller
-            // aliases outReal over inReal.
-            dispVal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx];
-            *outReal = dispVal - tempReal / (sp.optInTimePeriod as f64);
+            let mut sum: f64 = 0.0_f64;
+            let periodTotal = sp.periodTotal;
+            sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+            *outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
     }
@@ -691,7 +814,46 @@ impl DpoStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: DpoStreamState, out: OutRange) -> DpoStream {
+        let mut s = DpoStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+            self.state.periodTotal = Core::dpo_refresh(&self.state);
+        }
+        let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+        if next < next_event {
+            next_event = next;
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inReal: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inReal.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::dpo_step_impl(&mut self.state, inReal);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 

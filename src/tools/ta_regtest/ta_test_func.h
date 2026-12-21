@@ -119,6 +119,7 @@ ErrorNumber test_func_psy     ( TA_History *history );
 ErrorNumber test_func_zscore  ( TA_History *history );
 ErrorNumber test_func_disparity( TA_History *history );
 ErrorNumber test_func_variants( TA_History *history );
+ErrorNumber test_func_rebuild ( TA_History *history );
 ErrorNumber test_candle_precision( TA_History *history );
 ErrorNumber test_func_rolling_extremum( TA_History *history );
 ErrorNumber test_func_legacy  ( TA_History *history );
@@ -127,5 +128,8 @@ ErrorNumber test_func_open_contract( TA_History *history );
 ErrorNumber test_func_unstable_shift( TA_History *history );
 ErrorNumber test_func_auto_stabilization( TA_History *history );
 ErrorNumber test_func_transcendental_ref( TA_History *history );
+
+/* Outputs between two re-sums of TA_SMA's running total. */
+int sma_resum_every( int period );
 
 #endif

@@ -50,11 +50,19 @@ func (c *Core) wavetrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []fl
 	var sumD float64
 	var sumCi float64
 	var sumSignal float64
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var lookbackTotal int32
 	var lookbackChannel int32
 	var lookbackAverage int32
 	var today int32
 	var outIdx int32
+	var j int32
+	var runEndIdx int32
+	var resumInterval int32
 	var nAp int32
 	var nDev int32
 	var nCi int32
@@ -245,46 +253,158 @@ func (c *Core) wavetrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []fl
 	outWT1[0] = wt1
 	outWT2[0] = sumSignal / float64(optInSignalPeriod)
 	outIdx = 1
-	sumSignal = sumSignal - wtBuffer[wtBuffer_Idx]
-	if _n10 := int(endIdx) - int(today) + 1; _n10 > 0 {
-		_r12 := inHigh[today:][:_n10]
-		_r13 := inLow[today:][:_n10]
-		_r14 := inClose[today:][:_n10]
-		_r15 := outWT1[outIdx:][:_n10]
-		_r16 := outWT2[outIdx:][:_n10]
-		for _k11 := range _r12 {
-			ap = (_r12[_k11] + _r13[_k11] + _r14[_k11]) / 3.0
-			esa = math.FMA(beta1, esa, float64(k1*ap))
-			num = ap - esa
-			if ap == prevAp && esa == prevEsa {
-				num = 0.0
+	if optInSignalPeriod == 1 {
+		if _n10 := int(endIdx) - int(today) + 1; _n10 > 0 {
+			_r12 := inHigh[today:][:_n10]
+			_r13 := inLow[today:][:_n10]
+			_r14 := inClose[today:][:_n10]
+			_r15 := outWT1[outIdx:][:_n10]
+			_r16 := outWT2[outIdx:][:_n10]
+			for _k11 := range _r12 {
+				ap = (_r12[_k11] + _r13[_k11] + _r14[_k11]) / 3.0
+				esa = math.FMA(beta1, esa, float64(k1*ap))
+				num = ap - esa
+				if ap == prevAp && esa == prevEsa {
+					num = 0.0
+				}
+				dev = math.Abs(num)
+				d = math.FMA(beta1, d, float64(k1*dev))
+				scaledDev = float64(0.015 * d)
+				if scaledDev > 0.0 {
+					ci = num / scaledDev
+				} else {
+					ci = 0.0
+				}
+				wt1 = math.FMA(beta2, wt1, float64(k2*ci))
+				_r15[_k11] = wt1
+				_r16[_k11] = wt1
+				prevAp = ap
+				prevEsa = esa
 			}
-			dev = math.Abs(num)
-			d = math.FMA(beta1, d, float64(k1*dev))
-			scaledDev = float64(0.015 * d)
-			if scaledDev > 0.0 {
-				ci = num / scaledDev
-			} else {
-				ci = 0.0
-			}
-			wt1 = math.FMA(beta2, wt1, float64(k2*ci))
-			wtBuffer[wtBuffer_Idx] = wt1
-			sumSignal = sumSignal + wt1
-			_r15[_k11] = wt1
-			_r16[_k11] = sumSignal / float64(optInSignalPeriod)
-			wtBuffer_Idx++
-			if wtBuffer_Idx > maxIdx_wtBuffer {
-				wtBuffer_Idx = 0
-			}
-			sumSignal = sumSignal - wtBuffer[wtBuffer_Idx]
-			prevAp = ap
-			prevEsa = esa
+			outIdx += int32(_n10)
 		}
-		outIdx += int32(_n10)
+	} else {
+		resumInterval = 4096
+		for resumInterval < 32*optInSignalPeriod {
+			resumInterval <<= 1
+		}
+		runEndIdx = startIdx + resumInterval - 1
+		for today <= endIdx {
+			if runEndIdx > endIdx {
+				runEndIdx = endIdx
+			}
+			if _n17 := int(runEndIdx) - int(today) + 1; _n17 > 0 {
+				_r19 := inHigh[today:][:_n17]
+				_r20 := inLow[today:][:_n17]
+				_r21 := inClose[today:][:_n17]
+				_r22 := outWT1[outIdx:][:_n17]
+				_r23 := outWT2[outIdx:][:_n17]
+				esa, prevAp, prevEsa, d, wt1, sumSignal, wtBuffer_Idx = wavetrendImplRun1(_r19, _r20, _r21, beta1, k1, ci, beta2, k2, wtBuffer, _r22, _r23, optInSignalPeriod, maxIdx_wtBuffer, esa, prevAp, prevEsa, d, wt1, sumSignal, wtBuffer_Idx)
+				outIdx += int32(_n17)
+				today += int32(_n17)
+			}
+			if today <= endIdx {
+				t0 = wtBuffer[wtBuffer_Idx]
+				t1 = 0.0
+				t2 = 0.0
+				t3 = 0.0
+				j = wtBuffer_Idx + 1
+				for j+3 < optInSignalPeriod {
+					t1 += wtBuffer[j]
+					t2 += wtBuffer[j+1]
+					t3 += wtBuffer[j+2]
+					t0 += wtBuffer[j+3]
+					j += 4
+				}
+				if j < optInSignalPeriod {
+					t1 += wtBuffer[j]
+				}
+				if j+1 < optInSignalPeriod {
+					t2 += wtBuffer[j+1]
+				}
+				if j+2 < optInSignalPeriod {
+					t3 += wtBuffer[j+2]
+				}
+				for j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				j = 0
+				for j+3 < wtBuffer_Idx {
+					t0 += wtBuffer[j]
+					t1 += wtBuffer[j+1]
+					t2 += wtBuffer[j+2]
+					t3 += wtBuffer[j+3]
+					j += 4
+				}
+				if j < wtBuffer_Idx {
+					t0 += wtBuffer[j]
+				}
+				if j+1 < wtBuffer_Idx {
+					t1 += wtBuffer[j+1]
+				}
+				if j+2 < wtBuffer_Idx {
+					t2 += wtBuffer[j+2]
+				}
+				for j = wtBuffer_Idx & 3; j > 0; j -= 1 {
+					tempReal = t0
+					t0 = t1
+					t1 = t2
+					t2 = t3
+					t3 = tempReal
+				}
+				sumSignal = t0 + t1 + (t2 + t3)
+				runEndIdx = today + resumInterval - 1
+			}
+		}
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	return Success
+}
+
+//go:noinline
+func wavetrendImplRun1(_r19, _r20, _r21 []float64, beta1, k1, ci, beta2, k2 float64, wtBuffer, _r22, _r23 []float64, optInSignalPeriod, maxIdx_wtBuffer int32, esa, prevAp, prevEsa, d, wt1, sumSignal float64, wtBuffer_Idx int32) (float64, float64, float64, float64, float64, float64, int32) {
+	var ap float64
+	var num float64
+	var dev float64
+	var scaledDev float64
+	_cvt1 := float64(optInSignalPeriod)
+	_r20 = _r20[:len(_r19)]
+	_r21 = _r21[:len(_r19)]
+	_r22 = _r22[:len(_r19)]
+	_r23 = _r23[:len(_r19)]
+	for _k18 := range _r19 {
+		ap = (_r19[_k18] + _r20[_k18] + _r21[_k18]) / 3.0
+		esa = math.FMA(beta1, esa, float64(k1*ap))
+		num = ap - esa
+		if ap == prevAp && esa == prevEsa {
+			num = 0.0
+		}
+		dev = math.Abs(num)
+		d = math.FMA(beta1, d, float64(k1*dev))
+		scaledDev = float64(0.015 * d)
+		if scaledDev > 0.0 {
+			ci = num / scaledDev
+		} else {
+			ci = 0.0
+		}
+		wt1 = math.FMA(beta2, wt1, float64(k2*ci))
+		sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx])
+		wtBuffer[wtBuffer_Idx] = wt1
+		_r22[_k18] = wt1
+		_r23[_k18] = sumSignal / _cvt1
+		wtBuffer_Idx++
+		if wtBuffer_Idx > maxIdx_wtBuffer {
+			wtBuffer_Idx = 0
+		}
+		prevAp = ap
+		prevEsa = esa
+	}
+	return esa, prevAp, prevEsa, d, wt1, sumSignal, wtBuffer_Idx
 }
 
 // WAVETRENDLookback returns how many leading bars [Core.WAVETREND] consumes
@@ -421,6 +541,8 @@ func (c *Core) WAVETREND(startIdx, endIdx int, inHigh, inLow, inClose []float64,
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using wavetrend_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // WAVETRENDStream is a live WAVETREND over a growing series:
 // [WAVETRENDStream.Update] takes each new closed bar and returns the values
 // [Core.WAVETREND] computes at that bar over the same series. Open one with
@@ -446,9 +568,12 @@ type WAVETRENDStream struct {
 	sumSignal          float64
 	wtBuffer_Idx       int32
 	maxIdx_wtBuffer    int32
+	resumIntervalMask  int
+	advancedCount      int
 	cb_wtBuffer        []float64
 	cur_outWT1         float64
 	cur_outWT2         float64
+	nextEvent          int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WAVETREND]
@@ -466,6 +591,10 @@ func (sp *WAVETRENDStream) Advance() error {
 		return OutOfRangeEndIndex
 	}
 	sp.outRangeCount++
+	sp.advancedCount++
+	if sp.outRangeBegIdx+sp.nextEvent <= IndexMax {
+		sp.nextEvent++
+	}
 	return nil
 }
 
@@ -474,8 +603,8 @@ func (sp *WAVETRENDStream) Advance() error {
 // finite and [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both
 // before anything changes.
 func (sp *WAVETRENDStream) Update(inHigh, inLow, inClose float64) (float64, float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, 0, OutOfRangeEndIndex
+	if sp.outRangeCount >= sp.nextEvent {
+		return sp.updateEvent(inHigh, inLow, inClose)
 	}
 	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
 		return 0, 0, BadParam
@@ -486,6 +615,7 @@ func (sp *WAVETRENDStream) Update(inHigh, inLow, inClose float64) (float64, floa
 	var ci float64
 	var num float64
 	var scaledDev float64
+	var sum float64
 	ap = (inHigh + inLow + inClose) / 3.0
 	sp.esa = math.FMA(sp.beta1, sp.esa, float64(sp.k1*ap))
 	num = ap - sp.esa
@@ -501,15 +631,21 @@ func (sp *WAVETRENDStream) Update(inHigh, inLow, inClose float64) (float64, floa
 		ci = 0.0
 	}
 	sp.wt1 = math.FMA(sp.beta2, sp.wt1, float64(sp.k2*ci))
+	sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx])
+	sp.sumSignal = sum
 	sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1
-	sp.sumSignal = sp.sumSignal + sp.wt1
 	sp.cur_outWT1 = sp.wt1
-	sp.cur_outWT2 = sp.sumSignal / float64(sp.optInSignalPeriod)
+	var _T1 float64
+	if sp.optInSignalPeriod == 1 {
+		_T1 = sp.wt1
+	} else {
+		_T1 = sum / float64(sp.optInSignalPeriod)
+	}
+	sp.cur_outWT2 = _T1
 	sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1
 	if sp.wtBuffer_Idx > sp.maxIdx_wtBuffer {
 		sp.wtBuffer_Idx = 0
 	}
-	sp.sumSignal = sp.sumSignal - sp.cb_wtBuffer[sp.wtBuffer_Idx]
 	sp.prevAp = ap
 	sp.prevEsa = sp.esa
 	return sp.cur_outWT1, sp.cur_outWT2, nil
@@ -527,6 +663,7 @@ func (sp *WAVETRENDStream) Peek(inHigh, inLow, inClose float64) (float64, float6
 	var ci float64
 	var num float64
 	var scaledDev float64
+	var sum float64
 	var cur_outWT1 float64
 	var cur_outWT2 float64
 	d := sp.d
@@ -548,9 +685,15 @@ func (sp *WAVETRENDStream) Peek(inHigh, inLow, inClose float64) (float64, float6
 		ci = 0.0
 	}
 	wt1 = math.FMA(sp.beta2, wt1, float64(sp.k2*ci))
-	sumSignal = sumSignal + wt1
+	sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx])
 	cur_outWT1 = wt1
-	cur_outWT2 = sumSignal / float64(sp.optInSignalPeriod)
+	var _T0 float64
+	if sp.optInSignalPeriod == 1 {
+		_T0 = wt1
+	} else {
+		_T0 = sum / float64(sp.optInSignalPeriod)
+	}
+	cur_outWT2 = _T0
 	return cur_outWT1, cur_outWT2, nil
 }
 
@@ -566,6 +709,142 @@ func (sp *WAVETRENDStream) Clone() *WAVETRENDStream {
 	cl := *sp
 	cl.cb_wtBuffer = append(sp.cb_wtBuffer[:0:0], sp.cb_wtBuffer...)
 	return &cl
+}
+
+//go:noinline
+func (sp *WAVETRENDStream) runEvents() {
+	nextEvent := IndexMax + 1 - sp.outRangeBegIdx
+	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
+		sp.sumSignal = wavetrendRefresh(sp)
+	}
+	if next := sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask); next < nextEvent {
+		nextEvent = next
+	}
+	sp.nextEvent = nextEvent
+}
+
+//go:noinline
+func (sp *WAVETRENDStream) updateEvent(inHigh, inLow, inClose float64) (float64, float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, 0, OutOfRangeEndIndex
+	}
+	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
+		return 0, 0, BadParam
+	}
+	sp.outRangeCount++
+	var ap float64
+	var dev float64
+	var ci float64
+	var num float64
+	var scaledDev float64
+	var sum float64
+	ap = (inHigh + inLow + inClose) / 3.0
+	sp.esa = math.FMA(sp.beta1, sp.esa, float64(sp.k1*ap))
+	num = ap - sp.esa
+	if ap == sp.prevAp && sp.esa == sp.prevEsa {
+		num = 0.0
+	}
+	dev = math.Abs(num)
+	sp.d = math.FMA(sp.beta1, sp.d, float64(sp.k1*dev))
+	scaledDev = float64(0.015 * sp.d)
+	if scaledDev > 0.0 {
+		ci = num / scaledDev
+	} else {
+		ci = 0.0
+	}
+	sp.wt1 = math.FMA(sp.beta2, sp.wt1, float64(sp.k2*ci))
+	sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx])
+	sp.sumSignal = sum
+	sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1
+	sp.cur_outWT1 = sp.wt1
+	var _T1 float64
+	if sp.optInSignalPeriod == 1 {
+		_T1 = sp.wt1
+	} else {
+		_T1 = sum / float64(sp.optInSignalPeriod)
+	}
+	sp.cur_outWT2 = _T1
+	sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1
+	if sp.wtBuffer_Idx > sp.maxIdx_wtBuffer {
+		sp.wtBuffer_Idx = 0
+	}
+	sp.prevAp = ap
+	sp.prevEsa = sp.esa
+	sp.runEvents()
+	return sp.cur_outWT1, sp.cur_outWT2, nil
+}
+
+//go:noinline
+func wavetrendRefresh(sp *WAVETRENDStream) float64 {
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
+	var j int32
+	var cb_wtBuffer []float64
+	var optInSignalPeriod int32
+	var wtBuffer_Idx int32
+	t0 = sp.cb_wtBuffer[sp.wtBuffer_Idx]
+	t1 = 0.0
+	t2 = 0.0
+	t3 = 0.0
+	j = sp.wtBuffer_Idx + 1
+	cb_wtBuffer = sp.cb_wtBuffer
+	optInSignalPeriod = sp.optInSignalPeriod
+	for j+3 < optInSignalPeriod {
+		t1 += cb_wtBuffer[j]
+		t2 += cb_wtBuffer[j+1]
+		t3 += cb_wtBuffer[j+2]
+		t0 += cb_wtBuffer[j+3]
+		j += 4
+	}
+	if j < sp.optInSignalPeriod {
+		t1 += sp.cb_wtBuffer[j]
+	}
+	if j+1 < sp.optInSignalPeriod {
+		t2 += sp.cb_wtBuffer[j+1]
+	}
+	if j+2 < sp.optInSignalPeriod {
+		t3 += sp.cb_wtBuffer[j+2]
+	}
+	optInSignalPeriod = sp.optInSignalPeriod
+	wtBuffer_Idx = sp.wtBuffer_Idx
+	for j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	j = 0
+	cb_wtBuffer = sp.cb_wtBuffer
+	wtBuffer_Idx = sp.wtBuffer_Idx
+	for j+3 < wtBuffer_Idx {
+		t0 += cb_wtBuffer[j]
+		t1 += cb_wtBuffer[j+1]
+		t2 += cb_wtBuffer[j+2]
+		t3 += cb_wtBuffer[j+3]
+		j += 4
+	}
+	if j < sp.wtBuffer_Idx {
+		t0 += sp.cb_wtBuffer[j]
+	}
+	if j+1 < sp.wtBuffer_Idx {
+		t1 += sp.cb_wtBuffer[j+1]
+	}
+	if j+2 < sp.wtBuffer_Idx {
+		t2 += sp.cb_wtBuffer[j+2]
+	}
+	wtBuffer_Idx = sp.wtBuffer_Idx
+	for j = wtBuffer_Idx & 3; j > 0; j -= 1 {
+		tempReal = t0
+		t0 = t1
+		t1 = t2
+		t2 = t3
+		t3 = tempReal
+	}
+	return t0 + t1 + (t2 + t3)
 }
 
 func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []float64, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outWT1, outWT2 []float64, outStride int32) RetCode {
@@ -587,11 +866,20 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	var sumD float64
 	var sumCi float64
 	var sumSignal float64
+	var sum float64
+	var tempReal float64
+	var t0 float64
+	var t1 float64
+	var t2 float64
+	var t3 float64
 	var lookbackTotal int32
 	var lookbackChannel int32
 	var lookbackAverage int32
 	var today int32
 	var outIdx int32
+	var j int32
+	var resumInterval int32
+	var barsUntilResum int32
 	var nAp int32
 	var nDev int32
 	var nCi int32
@@ -773,8 +1061,69 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	outWT1[0*outStride] = wt1
 	outWT2[0*outStride] = sumSignal / float64(optInSignalPeriod)
 	outIdx = 1
-	sumSignal = sumSignal - wtBuffer[wtBuffer_Idx]
+	resumInterval = 4096
+	for resumInterval < 32*optInSignalPeriod {
+		resumInterval <<= 1
+	}
+	barsUntilResum = resumInterval
 	for today <= endIdx {
+		barsUntilResum -= 1
+		if barsUntilResum <= 0 {
+			barsUntilResum = resumInterval
+			t0 = wtBuffer[wtBuffer_Idx]
+			t1 = 0.0
+			t2 = 0.0
+			t3 = 0.0
+			j = wtBuffer_Idx + 1
+			for j+3 < optInSignalPeriod {
+				t1 += wtBuffer[j]
+				t2 += wtBuffer[j+1]
+				t3 += wtBuffer[j+2]
+				t0 += wtBuffer[j+3]
+				j += 4
+			}
+			if j < optInSignalPeriod {
+				t1 += wtBuffer[j]
+			}
+			if j+1 < optInSignalPeriod {
+				t2 += wtBuffer[j+1]
+			}
+			if j+2 < optInSignalPeriod {
+				t3 += wtBuffer[j+2]
+			}
+			for j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			j = 0
+			for j+3 < wtBuffer_Idx {
+				t0 += wtBuffer[j]
+				t1 += wtBuffer[j+1]
+				t2 += wtBuffer[j+2]
+				t3 += wtBuffer[j+3]
+				j += 4
+			}
+			if j < wtBuffer_Idx {
+				t0 += wtBuffer[j]
+			}
+			if j+1 < wtBuffer_Idx {
+				t1 += wtBuffer[j+1]
+			}
+			if j+2 < wtBuffer_Idx {
+				t2 += wtBuffer[j+2]
+			}
+			for j = wtBuffer_Idx & 3; j > 0; j -= 1 {
+				tempReal = t0
+				t0 = t1
+				t1 = t2
+				t2 = t3
+				t3 = tempReal
+			}
+			sumSignal = t0 + t1 + (t2 + t3)
+		}
 		ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0
 		esa = math.FMA(beta1, esa, float64(k1*ap))
 		num = ap - esa
@@ -790,16 +1139,22 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 			ci = 0.0
 		}
 		wt1 = math.FMA(beta2, wt1, float64(k2*ci))
+		sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx])
+		sumSignal = sum
 		wtBuffer[wtBuffer_Idx] = wt1
-		sumSignal = sumSignal + wt1
 		outWT1[outIdx*outStride] = wt1
-		outWT2[outIdx*outStride] = sumSignal / float64(optInSignalPeriod)
+		var _T2 float64
+		if optInSignalPeriod == 1 {
+			_T2 = wt1
+		} else {
+			_T2 = sum / float64(optInSignalPeriod)
+		}
+		outWT2[outIdx*outStride] = _T2
 		outIdx = outIdx + 1
 		wtBuffer_Idx++
 		if wtBuffer_Idx > maxIdx_wtBuffer {
 			wtBuffer_Idx = 0
 		}
-		sumSignal = sumSignal - wtBuffer[wtBuffer_Idx]
 		prevAp = ap
 		prevEsa = esa
 		today = today + 1
@@ -825,6 +1180,8 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	sp.sumSignal = sumSignal
 	sp.wtBuffer_Idx = wtBuffer_Idx
 	sp.maxIdx_wtBuffer = maxIdx_wtBuffer
+	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.advancedCount = 0
 	sp.cb_wtBuffer = wtBuffer
 	sp.cur_outWT1 = outWT1[(*outNBElement-1)*outStride]
 	sp.cur_outWT2 = outWT2[(*outNBElement-1)*outStride]
@@ -838,6 +1195,7 @@ func (c *Core) wavetrendOpenAndFillInternal(inHigh, inLow, inClose []float64, st
 	}
 	sp.outRangeBegIdx = int(*outBegIdx)
 	sp.outRangeCount = int(*outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 
@@ -851,6 +1209,7 @@ func (c *Core) wavetrendOpenInternal(inHigh, inLow, inClose []float64, startIdx,
 	}
 	sp.outRangeBegIdx = int(outBegIdx)
 	sp.outRangeCount = int(outNBElement)
+	sp.runEvents()
 	return sp, nil
 }
 

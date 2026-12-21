@@ -24,10 +24,18 @@
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121426 MF,CC Fix #690. Faster: one add per bar; batch takes the divide
+ *               off the loop with an exactly rounded quotient.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121526 MF,CC Re-sum the window every 4096 outputs, doubled while under
+ *               32 periods: the running total kept the rounding of values
+ *               long gone.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using sma_ALT1 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::sma`]: the number of leading input values consumed before the
@@ -84,6 +92,36 @@ impl Core {
         startIdx: usize,
         endIdx: usize,
         inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, sma_impl_fma, sma_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.sma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn sma_impl_fma(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        self.sma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
+    #[inline(always)]
+    fn sma_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
         mut optInTimePeriod: i32,
         outBegIdx: &mut usize,
         outNBElement: &mut usize,
@@ -106,8 +144,20 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
         let mut periodTotal: f64 = 0.0_f64;
+        let mut trailingValue: f64 = 0.0_f64;
+        let mut quotient: f64 = 0.0_f64;
+        let mut remainder: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut negPeriod: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
@@ -126,32 +176,116 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        // Do the MA calculation using tight loops.
-        // Add-up the initial period, except for the last value.
+        // The running total below is not a bit copy of the input at period 1.
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            *outNBElement = endIdx - startIdx + 1;
+            i = startIdx;
+            outIdx = 0;
+            if outIdx < *outNBElement {
+                let _wn: usize = *outNBElement - outIdx;
+                let _w0 = &inReal[i..][.._wn];
+                let _w1 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    _w1[_wk] = _w0[_wk] as f64;
+                }
+            }
+            return RetCode::Success;
+        }
+        // A divide per bar caps the loop. quotient + remainder*invPeriod is the
+        // correctly rounded periodTotal/optInTimePeriod for every finite nonzero
+        // total, and the total is never -0.0: it starts at +0.0. TS and Go keep
+        // the divide: TS's fma is software, and Go's tests the CPU at every call
+        // (GOAMD64=v1) and spills the loop's state around its fallback.
+        invPeriod = 1.0 / (optInTimePeriod as f64);
+        negPeriod = -(optInTimePeriod as f64);
+        resumInterval = 4096;
+        while resumInterval < 32 * (optInTimePeriod as usize) {
+            resumInterval <<= 1;
+        }
         periodTotal = 0.0;
         trailingIdx = startIdx - lookbackTotal;
         i = trailingIdx;
-        if optInTimePeriod > 1 {
-            while i < startIdx {
-                periodTotal += inReal[i] as f64;
-                i = i + 1;
-            }
+        while i <= startIdx {
+            periodTotal += inReal[i] as f64;
+            i += 1;
         }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the inReal and
-        // outReal to be the same buffer.
+        // Read each leaving value before the store: at outReal == inReal it can
+        // be the same slot.
+        trailingValue = inReal[trailingIdx];
+        trailingIdx += 1;
         outIdx = 0;
-        if i <= endIdx {
-            let _wn: usize = endIdx - i + 1;
-            let _w0 = &inReal[i..][.._wn];
-            let _w1 = &inReal[trailingIdx..][.._wn];
-            let _w2 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                periodTotal += _w0[_wk] as f64;
-                tempReal = periodTotal;
-                periodTotal -= _w1[_wk] as f64;
-                _w2[_wk] = tempReal / (optInTimePeriod as f64);
-                outIdx = outIdx + 1;
+        quotient = periodTotal * invPeriod;
+        remainder = fmadd!(negPeriod, quotient, periodTotal);
+        outReal[outIdx] = fmadd!(remainder, invPeriod, quotient);
+        outIdx += 1;
+        runEndIdx = startIdx + resumInterval - 1;
+        while i <= endIdx {
+            if runEndIdx > endIdx {
+                runEndIdx = endIdx;
+            }
+            trailingIdx = i - lookbackTotal;
+            if i <= runEndIdx {
+                let _wn: usize = runEndIdx - i + 1;
+                let _w0 = &inReal[i..][.._wn];
+                let _w1 = &inReal[trailingIdx..][.._wn];
+                let _w2 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    // One parenthesised step: an add then a subtract on the total would
+                    // be two dependent operations per bar.
+                    periodTotal += (_w0[_wk] as f64) - trailingValue;
+                    i += 1;
+                    trailingValue = _w1[_wk];
+                    trailingIdx += 1;
+                    quotient = periodTotal * invPeriod;
+                    remainder = fmadd!(negPeriod, quotient, periodTotal);
+                    _w2[_wk] = fmadd!(remainder, invPeriod, quotient);
+                    outIdx += 1;
+                }
+            }
+            // Every resumInterval outputs, re-sum the previous window and step
+            // from it: the running total keeps the rounding of values long gone,
+            // which grows the relative error when prices fall. The stream re-sums
+            // on the same bars in the same order, so both give the same bits: keep
+            // every body's re-sum identical. The oldest bar comes from
+            // trailingValue, since at outReal == inReal its slot is overwritten.
+            if i <= endIdx {
+                t0 = trailingValue;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = i - lookbackTotal;
+                if j + 3 < i {
+                    let _rn = (i - j) / 4 * 4;
+                    for _rq in inReal[j..j + _rn].chunks_exact(4) {
+                        t1 += _rq[0] as f64;
+                        t2 += _rq[1] as f64;
+                        t3 += _rq[2] as f64;
+                        t0 += _rq[3] as f64;
+                    }
+                    j += _rn;
+                }
+                if j < i {
+                    t1 += inReal[j] as f64;
+                }
+                if j + 1 < i {
+                    t2 += inReal[j + 1] as f64;
+                }
+                if j + 2 < i {
+                    t3 += inReal[j + 2] as f64;
+                }
+                // for( j = (optInTimePeriod & 3) as usize; j > 0; j -= 1 )
+                j = (optInTimePeriod & 3) as usize;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+                runEndIdx = i + resumInterval - 1;
             }
         }
         // All done. Indicate the output limits and return.
@@ -262,6 +396,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using sma_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live SMA stream: one value per closed bar, bit-identical to [`Core::sma`]
 /// over the same series. Open with [`Core::sma_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -274,6 +410,9 @@ pub struct SmaStream {
     state: SmaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+    /// The first `out.count` `update` cannot take its fast path at: the step
+    /// to it lands on a re-sum, or it is the ceiling.
+    next_event: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -281,8 +420,11 @@ pub struct SmaStream {
 #[derive(Debug, Clone)]
 struct SmaStreamState {
     periodTotal: f64,
-    ringPos_trailingIdx: usize,
+    lookbackTotal: usize,
     cur_outReal: f64,
+    resumIntervalMask: usize,
+    advancedCount: usize,
+    ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Vec<f64>,
     optInTimePeriod: i32,
@@ -293,6 +435,9 @@ struct SmaStreamState {
 struct SmaStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
+    lookbackTotal: usize,
+    resumIntervalMask: usize,
+    advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Vec<f64>,
@@ -300,23 +445,55 @@ struct SmaStreamState {
 }
 
 impl Core {
+    #[cold]
+    #[inline(never)]
+    fn sma_refresh(sp: &SmaStreamState) -> f64 {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        t0 = 0.0;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64;
+        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+        j = sp.lookbackTotal;
+        if j >= 1 {
+            loop {
+                tempReal = t0 + (sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] as f64);
+                t0 = t1;
+                t1 = t2;
+                t2 = t3;
+                t3 = tempReal;
+                if j == 1 { break; }
+                j -= 1;
+            }
+        }
+        t0 + t1 + (t2 + t3)
+    }
+
     fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut tempReal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
-        if sp.ringCap_trailingIdx == 0 {
-            sp.ring_trailingIdx_inReal[0] = inReal;
+        let mut ringCapL_trailingIdx: usize = 0_usize;
+        if sp.optInTimePeriod == 1 {
+            *outReal = inReal;
+            sp.cur_outReal = *outReal;
+            return *outReal;
         }
-        sp.periodTotal += inReal as f64;
-        tempReal = sp.periodTotal;
-        sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64;
-        *outReal = tempReal / (sp.optInTimePeriod as f64);
+        sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));
+        sp.periodTotal = sum;
+        *outReal = sum / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-        if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+        if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
@@ -326,13 +503,43 @@ impl Core {
     fn sma_step_tape_impl(sp: &mut SmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut tempReal: f64 = 0.0_f64;
-        sp.periodTotal += inReal as f64;
-        tempReal = sp.periodTotal;
-        sp.periodTotal -= tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64;
-        *outReal = tempReal / (sp.optInTimePeriod as f64);
+        let mut sum: f64 = 0.0_f64;
+        sum = sp.periodTotal + ((inReal as f64) - (tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64));
+        sp.periodTotal = sum;
+        *outReal = sum / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
         *outReal
+    }
+
+    fn sma_tape_event(sp: &mut SmaStreamState, n: usize, tape: &[f64], tapeBase: usize, tapeMask: usize) -> usize {
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut j: usize = 0_usize;
+        if n - sp.advancedCount & sp.resumIntervalMask == 0 {
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64;
+            // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
+            j = sp.lookbackTotal;
+            if j >= 1 {
+                loop {
+                    tempReal = t0 + (tape[(tapeBase - j & tapeMask) as usize] as f64);
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    if j == 1 { break; }
+                    j -= 1;
+                }
+            }
+            sp.periodTotal = t0 + t1 + (t2 + t3);
+        }
+        let next = n + 1;
+        sp.advancedCount.wrapping_sub(next) & sp.resumIntervalMask
     }
 
     /// The single whole-history transcription behind [`Core::sma_open_internal`]
@@ -356,57 +563,114 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        if optInTimePeriod == 1 {
+            let fillLb: usize = self.sma_lookback(optInTimePeriod)?;
+            let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
+            if historyLen < fillLb + 1 {
+                return Err(RetCode::InsufficientHistory);
+            }
+            let state = SmaStreamState {
+                cur_outReal: inReal[historyLen - 1],
+                optInTimePeriod: optInTimePeriod,
+                periodTotal: 0.0_f64,
+                lookbackTotal: 0_usize,
+                resumIntervalMask: 0_usize,
+                advancedCount: 0_usize,
+                ringPos_trailingIdx: 0_usize,
+                ringCap_trailingIdx: 0_usize,
+                ring_trailingIdx_inReal: vec![0.0_f64; 1],
+            };
+            *outBegIdx = fillLb;
+            *outNBElement = historyLen - fillLb;
+            if outStride == 0 {
+                outReal[0] = inReal[historyLen - 1];
+            } else {
+                let mut fillIdx: usize = 0;
+                while fillIdx < historyLen - fillLb {
+                    outReal[fillIdx] = inReal[fillLb + fillIdx];
+                    fillIdx += 1;
+                }
+            }
+            return Ok(SmaStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
+        }
         let mut periodTotal: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut barsUntilResum: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
         lookbackTotal = (optInTimePeriod - 1) as usize;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Do the MA calculation using tight loops.
-        // Add-up the initial period, except for the last value.
+        resumInterval = 4096;
+        while resumInterval < ((32 * optInTimePeriod) as usize) {
+            resumInterval <<= 1;
+        }
         periodTotal = 0.0;
         trailingIdx = startIdx - lookbackTotal;
         i = trailingIdx;
-        if optInTimePeriod > 1 {
-            while i < startIdx {
-                periodTotal += inReal[i] as f64;
-                i = i + 1;
-            }
-        }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the inReal and
-        // outReal to be the same buffer.
-        outIdx = 0;
-        while i <= endIdx {
+        while i <= startIdx {
             periodTotal += inReal[i] as f64;
-            i = i + 1;
-            tempReal = periodTotal;
-            periodTotal -= inReal[trailingIdx] as f64;
-            trailingIdx = trailingIdx + 1;
-            outReal[outIdx * outStride] = tempReal / (optInTimePeriod as f64);
-            outIdx = outIdx + 1;
+            i += 1;
         }
-        // All done. Indicate the output limits and return.
+        outIdx = 0;
+        outReal[outIdx * outStride] = periodTotal / (optInTimePeriod as f64);
+        outIdx += 1;
+        barsUntilResum = resumInterval;
+        // A stream never runs in place: read the leaving value at its step. The
+        // re-sum reads only bars before i, which the ring of leaving values
+        // already holds: a window that includes i costs the stream a second ring.
+        while i <= endIdx {
+            barsUntilResum -= 1;
+            if barsUntilResum <= 0 {
+                unlikely_arm();
+                barsUntilResum = resumInterval;
+                t0 = 0.0;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = inReal[trailingIdx] as f64;
+                // for( j = i - lookbackTotal; j < i; j += 1 )
+                j = i - lookbackTotal;
+                while j < i {
+                    tempReal = t0 + (inReal[j] as f64);
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j += 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+            }
+            sum = periodTotal + ((inReal[i] as f64) - (inReal[trailingIdx] as f64));
+            periodTotal = sum;
+            i += 1;
+            trailingIdx += 1;
+            outReal[outIdx * outStride] = sum / (optInTimePeriod as f64);
+            outIdx += 1;
+        }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
         let cap_trailingIdx: i64 = (i as i64) - (trailingIdx as i64);
-        if cap_trailingIdx < 0 || cap_trailingIdx > historyLen as i64 {
+        if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        if cap_trailingIdx < lookbackTotal as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -416,12 +680,15 @@ impl Core {
         let state = SmaStreamState {
             optInTimePeriod,
             periodTotal,
+            lookbackTotal,
+            resumIntervalMask: resumInterval - 1,
+            advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
         };
-        Ok(SmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SmaStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::sma_open`] (composition seam).
@@ -547,8 +814,12 @@ impl SmaStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SMA_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.out.count >= self.next_event {
+            let (outReal, retCode) = self.update_event(inReal);
+            return match retCode {
+                RetCode::Success => Ok(outReal),
+                e => Err(e),
+            };
         }
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -579,11 +850,14 @@ impl SmaStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut tempReal: f64 = 0.0_f64;
-            let mut periodTotal = sp.periodTotal;
-            periodTotal += inReal as f64;
-            tempReal = periodTotal;
-            *outReal = tempReal / (sp.optInTimePeriod as f64);
+            let mut sum: f64 = 0.0_f64;
+            let periodTotal = sp.periodTotal;
+            if sp.optInTimePeriod == 1 {
+                *outReal = inReal;
+                return Ok(*outReal);
+            }
+            sum = periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));
+            *outReal = sum / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
     }
@@ -637,7 +911,48 @@ impl SmaStream {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
+        self.state.advancedCount += 1;
+        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+            self.next_event += 1;
+        }
         Ok(())
+    }
+
+    fn with_next_event(state: SmaStreamState, out: OutRange) -> SmaStream {
+        let mut s = SmaStream { state, out, next_event: 0 };
+        s.run_events();
+        s
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_events(&mut self) {
+        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        if self.state.optInTimePeriod != 1 {
+            if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
+                self.state.periodTotal = Core::sma_refresh(&self.state);
+            }
+            let next = self.out.count + (self.state.advancedCount.wrapping_sub(self.out.count + 1) & self.state.resumIntervalMask);
+            if next < next_event {
+                next_event = next;
+            }
+        }
+        self.next_event = next_event;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn update_event(&mut self, inReal: f64) -> (f64, RetCode) {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return (0.0, RetCode::OutOfRangeEndIndex);
+        }
+        if !inReal.is_finite() {
+            return (0.0, RetCode::BadParam);
+        }
+        let outReal = Core::sma_step_impl(&mut self.state, inReal);
+        self.out.count += 1;
+        self.run_events();
+        (outReal, RetCode::Success)
     }
 }
 
@@ -648,16 +963,19 @@ impl SmaStream {
         outReal
     }
 
-    pub(crate) fn peek_tape(&self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> Result<f64, RetCode> {
+    pub(crate) fn tape_event(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize) -> usize {
+        Core::sma_tape_event(&mut self.state, self.out.count, tape, tapeBase, tapeMask)
+    }
+
+    pub(crate) fn peek_tape(&self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> Result<f64, RetCode> {
         let mut outReal: f64 = 0.0_f64;
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut tempReal: f64 = 0.0_f64;
-            let mut periodTotal = sp.periodTotal;
-            periodTotal += inReal as f64;
-            tempReal = periodTotal;
-            *outReal = tempReal / (sp.optInTimePeriod as f64);
+            let mut sum: f64 = 0.0_f64;
+            let periodTotal = sp.periodTotal;
+            sum = periodTotal + ((inReal as f64) - (tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64));
+            *outReal = sum / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
     }

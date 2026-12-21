@@ -1655,6 +1655,13 @@
          throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
       }
    }
+   private int maTapeEvent( MaStream sp, double[] tape, int tapeBase, int tapeMask )
+   {
+      if( sp.arm == 0 ) {
+         return smaTapeEvent((SmaStream) sp.sub, tape, tapeBase, tapeMask);
+      }
+      return Integer.MAX_VALUE;
+   }
    private int maTapeDetach( MaStream sp )
    {
       switch( sp.arm )

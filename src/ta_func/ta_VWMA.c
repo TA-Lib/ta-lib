@@ -30,6 +30,9 @@
  *  092526 MF,CC  #446 exact zero sums on a dead volume window.
  *  092626 MF,CC  #446 branch-free zero count.
  *  102326 MF,CC  #554 rare reset.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
 TA_LIB_API int TA_VWMA_Lookback( int optInTimePeriod )
@@ -61,14 +64,24 @@ TA_LIB_API TA_RetCode TA_VWMA( int    startIdx,
 {
    double sumPV;
    double sumV;
-   double tempPV;
-   double tempV;
    double tempReal;
+   double trailingPV;
    double trailingVolume;
    int i;
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
+   int j;
+   int runEndIdx;
+   int resumInterval;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   double u0;
+   double u1;
+   double u2;
+   double u3;
    int zeroCount;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -155,49 +168,139 @@ TA_LIB_API TA_RetCode TA_VWMA( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Note that this algorithm allows the inReal and
     * outReal to be the same buffer.
+    *
+    * Up to the first dead window, sma.c's running-sum order is what makes
+    * this bit-identical to SMA(inReal*inVolume)/SMA(inVolume). The leaving
+    * values start at 0.0, so the first step is the exact add that ends
+    * sma.c's seed.
     */
+   trailingPV = 0.0;
+   trailingVolume = 0.0;
    outIdx = 0;
+   resumInterval = 4096;
+   while( resumInterval < 32 * (int)optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
+   runEndIdx = startIdx + resumInterval - 1;
    while( i <= endIdx )
    {
-      tempReal = inReal[i] * inVolume[i];
-      sumPV += tempReal;
-      sumV += inVolume[i];
-      zeroCount += (fabs(inVolume[i]) <= 0.0) ? 1 : 0;
-      i = i + 1;
-      /* Read the trailing values before writing the output, since the caller
-       * may pass the same buffer for an input and the output.
-       */
-      trailingVolume = inVolume[trailingIdx];
-      tempReal = inReal[trailingIdx] * trailingVolume;
-      /* Each branch writes its own output: a branch that only zeroes the sums
-       * is if-converted into a mask on their dependency chain, hint or not.
-       */
-      if( TA_UNLIKELY(zeroCount >= optInTimePeriod) )
+      if( runEndIdx > endIdx )
       {
-         /* Zero, then subtract the departing bar: a non-finite price times its
-          * zero volume is NaN, not zero.
-          */
-         tempPV = 0.0;
-         tempV = 0.0;
-         sumPV = 0.0 - tempReal;
-         sumV = 0.0 - trailingVolume;
-         outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-      } else 
-      {
-         /* Snapshot both sums before removing the trailing bar, mirroring the
-          * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-          * dead window, that order is what makes this bit-identical to
-          * SMA(inReal*inVolume)/SMA(inVolume).
-          */
-         tempPV = sumPV;
-         tempV = sumV;
-         sumPV -= tempReal;
-         sumV -= trailingVolume;
-         outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+         runEndIdx = endIdx;
       }
-      zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
-      trailingIdx = trailingIdx + 1;
-      outIdx = outIdx + 1;
+      while( i <= runEndIdx )
+      {
+         tempReal = inReal[i] * inVolume[i];
+         sumPV += tempReal - trailingPV;
+         sumV += inVolume[i] - trailingVolume;
+         zeroCount += (fabs(inVolume[i]) <= 0.0) ? 1 : 0;
+         i = i + 1;
+         /* Read the trailing values before writing the output, since the caller
+          * may pass the same buffer for an input and the output.
+          */
+         trailingVolume = inVolume[trailingIdx];
+         trailingPV = inReal[trailingIdx] * trailingVolume;
+         /* Each branch writes its own output: a branch that only zeroes the sums
+          * is if-converted into a mask on their dependency chain, hint or not.
+          */
+         if( TA_UNLIKELY(zeroCount >= optInTimePeriod) )
+         {
+            /* Zero only the sums: the departing bar still leaves through
+             * trailingPV on the next step, and a non-finite price times its zero
+             * volume is NaN, not zero.
+             */
+            sumPV = 0.0;
+            sumV = 0.0;
+            outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+         } else 
+         {
+            outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+         }
+         zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
+         trailingIdx = trailingIdx + 1;
+         outIdx = outIdx + 1;
+      }
+      /* sma.c's re-sum of each sum's previous window, in its order. */
+      if( i <= endIdx )
+      {
+         t0 = trailingPV;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            tempReal = inReal[j] * inVolume[j];
+            t1 += tempReal;
+            tempReal = inReal[j + 1] * inVolume[j + 1];
+            t2 += tempReal;
+            tempReal = inReal[j + 2] * inVolume[j + 2];
+            t3 += tempReal;
+            tempReal = inReal[j + 3] * inVolume[j + 3];
+            t0 += tempReal;
+            j += 4;
+         }
+         if( j < i )
+         {
+            tempReal = inReal[j] * inVolume[j];
+            t1 += tempReal;
+         }
+         if( j + 1 < i )
+         {
+            tempReal = inReal[j + 1] * inVolume[j + 1];
+            t2 += tempReal;
+         }
+         if( j + 2 < i )
+         {
+            tempReal = inReal[j + 2] * inVolume[j + 2];
+            t3 += tempReal;
+         }
+         for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         sumPV = t0 + t1 + (t2 + t3);
+         u0 = trailingVolume;
+         u1 = 0.0;
+         u2 = 0.0;
+         u3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            u1 += inVolume[j];
+            u2 += inVolume[j + 1];
+            u3 += inVolume[j + 2];
+            u0 += inVolume[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            u1 += inVolume[j];
+         }
+         if( j + 1 < i )
+         {
+            u2 += inVolume[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            u3 += inVolume[j + 2];
+         }
+         for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = u0;
+            u0 = u1;
+            u1 = u2;
+            u2 = u3;
+            u3 = tempReal;
+         }
+         sumV = u0 + u1 + (u2 + u3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    /* All done. Indicate the output limits and return. */
    *outNBElement= outIdx;
@@ -216,14 +319,24 @@ TA_RetCode TA_S_VWMA( int    startIdx,
 {
    double sumPV;
    double sumV;
-   double tempPV;
-   double tempV;
    double tempReal;
+   double trailingPV;
    double trailingVolume;
    int i;
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
+   int j;
+   int runEndIdx;
+   int resumInterval;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   double u0;
+   double u1;
+   double u2;
+   double u3;
    int zeroCount;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -283,34 +396,122 @@ TA_RetCode TA_S_VWMA( int    startIdx,
          i = i + 1;
       }
    }
+   trailingPV = 0.0;
+   trailingVolume = 0.0;
    outIdx = 0;
+   resumInterval = 4096;
+   while( resumInterval < 32 * (int)optInTimePeriod )
+   {
+      resumInterval <<= 1;
+   }
+   runEndIdx = startIdx + resumInterval - 1;
    while( i <= endIdx )
    {
-      tempReal = (double)inReal[i] * (double)inVolume[i];
-      sumPV += tempReal;
-      sumV += (double)inVolume[i];
-      zeroCount += (fabs((double)inVolume[i]) <= 0.0) ? 1 : 0;
-      i = i + 1;
-      trailingVolume = (double)inVolume[trailingIdx];
-      tempReal = (double)inReal[trailingIdx] * trailingVolume;
-      if( TA_UNLIKELY(zeroCount >= optInTimePeriod) )
+      if( runEndIdx > endIdx )
       {
-         tempPV = 0.0;
-         tempV = 0.0;
-         sumPV = 0.0 - tempReal;
-         sumV = 0.0 - trailingVolume;
-         outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
-      } else 
-      {
-         tempPV = sumPV;
-         tempV = sumV;
-         sumPV -= tempReal;
-         sumV -= trailingVolume;
-         outReal[outIdx] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+         runEndIdx = endIdx;
       }
-      zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
-      trailingIdx = trailingIdx + 1;
-      outIdx = outIdx + 1;
+      while( i <= runEndIdx )
+      {
+         tempReal = (double)inReal[i] * (double)inVolume[i];
+         sumPV += tempReal - trailingPV;
+         sumV += (double)inVolume[i] - trailingVolume;
+         zeroCount += (fabs((double)inVolume[i]) <= 0.0) ? 1 : 0;
+         i = i + 1;
+         trailingVolume = (double)inVolume[trailingIdx];
+         trailingPV = (double)inReal[trailingIdx] * trailingVolume;
+         if( TA_UNLIKELY(zeroCount >= optInTimePeriod) )
+         {
+            sumPV = 0.0;
+            sumV = 0.0;
+            outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+         } else 
+         {
+            outReal[outIdx] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+         }
+         zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
+         trailingIdx = trailingIdx + 1;
+         outIdx = outIdx + 1;
+      }
+      if( i <= endIdx )
+      {
+         t0 = trailingPV;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            tempReal = (double)inReal[j] * (double)inVolume[j];
+            t1 += tempReal;
+            tempReal = (double)inReal[j + 1] * (double)inVolume[j + 1];
+            t2 += tempReal;
+            tempReal = (double)inReal[j + 2] * (double)inVolume[j + 2];
+            t3 += tempReal;
+            tempReal = (double)inReal[j + 3] * (double)inVolume[j + 3];
+            t0 += tempReal;
+            j += 4;
+         }
+         if( j < i )
+         {
+            tempReal = (double)inReal[j] * (double)inVolume[j];
+            t1 += tempReal;
+         }
+         if( j + 1 < i )
+         {
+            tempReal = (double)inReal[j + 1] * (double)inVolume[j + 1];
+            t2 += tempReal;
+         }
+         if( j + 2 < i )
+         {
+            tempReal = (double)inReal[j + 2] * (double)inVolume[j + 2];
+            t3 += tempReal;
+         }
+         for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         sumPV = t0 + t1 + (t2 + t3);
+         u0 = trailingVolume;
+         u1 = 0.0;
+         u2 = 0.0;
+         u3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            u1 += (double)inVolume[j];
+            u2 += (double)inVolume[j + 1];
+            u3 += (double)inVolume[j + 2];
+            u0 += (double)inVolume[j + 3];
+            j += 4;
+         }
+         if( j < i )
+         {
+            u1 += (double)inVolume[j];
+         }
+         if( j + 1 < i )
+         {
+            u2 += (double)inVolume[j + 1];
+         }
+         if( j + 2 < i )
+         {
+            u3 += (double)inVolume[j + 2];
+         }
+         for( j = (int)optInTimePeriod & 3; j > 0; j -= 1 )
+         {
+            tempReal = u0;
+            u0 = u1;
+            u1 = u2;
+            u2 = u3;
+            u3 = tempReal;
+         }
+         sumV = u0 + u1 + (u2 + u3);
+         runEndIdx = i + resumInterval - 1;
+      }
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -318,6 +519,8 @@ TA_RetCode TA_S_VWMA( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using vwma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_VWMA_Stream {
    /* The bars this handle has an output for (see TA_VWMA_OutRange). */
@@ -328,11 +531,17 @@ struct TA_VWMA_Stream {
    int optInTimePeriod;
    double sumPV;
    double sumV;
+   int lookbackTotal;
    int zeroCount;
+   int resumIntervalMask;
+   int advancedCount;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;
    double *ring_trailingIdx_inVolume;
+   /* The first outRangeCount Update cannot take its fast path at: the step
+      to it lands on a re-sum, or it is the ceiling. */
+   int nextEvent;
 };
 
 /* Private function, not in public API. */
@@ -345,11 +554,112 @@ static void TA_VWMA_ReleaseImpl( struct TA_VWMA_Stream *sp )
 }
 
 /* Private function, not in public API. */
+static TA_COLD double TA_VWMA_Refresh( const struct TA_VWMA_Stream *sp )
+{
+   double tempReal;
+   double pv;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   double u0;
+   double u1;
+   double u2;
+   double u3;
+   int j;
+
+   t0 = 0.0;
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   u0 = 0.0;
+   u1 = 0.0;
+   u2 = 0.0;
+   u3 = sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+   {
+      pv = sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j] * sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      tempReal = t0 + pv;
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+      tempReal = u0 + sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      u0 = u1;
+      u1 = u2;
+      u2 = u3;
+      u3 = tempReal;
+   }
+   return t0 + t1 + (t2 + t3);
+}
+
+/* Private function, not in public API. */
+static TA_COLD double TA_VWMA_Refresh2( const struct TA_VWMA_Stream *sp )
+{
+   double tempReal;
+   double pv;
+   double t0;
+   double t1;
+   double t2;
+   double t3;
+   double u0;
+   double u1;
+   double u2;
+   double u3;
+   int j;
+
+   t0 = 0.0;
+   t1 = 0.0;
+   t2 = 0.0;
+   t3 = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   u0 = 0.0;
+   u1 = 0.0;
+   u2 = 0.0;
+   u3 = sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
+   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+   {
+      pv = sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j] * sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      tempReal = t0 + pv;
+      t0 = t1;
+      t1 = t2;
+      t2 = t3;
+      t3 = tempReal;
+      tempReal = u0 + sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
+      u0 = u1;
+      u1 = u2;
+      u2 = u3;
+      u3 = tempReal;
+   }
+   return u0 + u1 + (u2 + u3);
+}
+
+/* Private function, not in public API. */
+static TA_COLD void TA_VWMA_RunEvents( struct TA_VWMA_Stream *sp )
+{
+   int nextEvent = TA_INDEX_MAX + 1 - sp->outRangeBegIdx;
+   int next;
+
+   if( sp->optInTimePeriod != 1 )
+   {
+      if( ((sp->outRangeCount - sp->advancedCount) & sp->resumIntervalMask) == 0 )
+      {
+         sp->sumPV = TA_VWMA_Refresh( sp );
+         sp->sumV = TA_VWMA_Refresh2( sp );
+      }
+      next = sp->outRangeCount + ((sp->advancedCount - sp->outRangeCount - 1) & sp->resumIntervalMask);
+      if( next < nextEvent )
+         nextEvent = next;
+   }
+   sp->nextEvent = nextEvent;
+}
+
+/* Private function, not in public API. */
 static void TA_VWMA_StepImpl( struct TA_VWMA_Stream *sp, double inReal, double inVolume, double *outReal )
 {
-   double tempPV;
-   double tempV;
    double tempReal;
+   double pvSum;
+   double vSum;
+   double trailingPV;
    double trailingVolume;
    int ringPosL_trailingIdx;
    int ringCapL_trailingIdx;
@@ -360,42 +670,26 @@ static void TA_VWMA_StepImpl( struct TA_VWMA_Stream *sp, double inReal, double i
       sp->cur_outReal = *outReal;
       return;
    }
-   tempReal = inReal * inVolume;
-   sp->sumPV += tempReal;
-   sp->sumV += inVolume;
-   sp->zeroCount += (fabs(inVolume) <= 0.0) ? 1 : 0;
-   /* Read the trailing values before writing the output, since the caller
-    * may pass the same buffer for an input and the output.
-    */
    trailingVolume = sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
-   tempReal = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * trailingVolume;
-   /* Each branch writes its own output: a branch that only zeroes the sums
-    * is if-converted into a mask on their dependency chain, hint or not.
-    */
+   trailingPV = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * trailingVolume;
+   tempReal = inReal * inVolume;
+   pvSum = sp->sumPV + (tempReal - trailingPV);
+   vSum = sp->sumV + (inVolume - trailingVolume);
+   sp->sumPV = pvSum;
+   sp->sumV = vSum;
+   sp->zeroCount += (fabs(inVolume) <= 0.0) ? 1 : 0;
+   sp->zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
    if( TA_UNLIKELY(sp->zeroCount >= sp->optInTimePeriod) )
    {
-      /* Zero, then subtract the departing bar: a non-finite price times its
-       * zero volume is NaN, not zero.
-       */
-      tempPV = 0.0;
-      tempV = 0.0;
-      sp->sumPV = 0.0 - tempReal;
-      sp->sumV = 0.0 - trailingVolume;
-      *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      sp->sumPV = 0.0;
+      sp->sumV = 0.0;
+      pvSum = 0.0;
+      vSum = 0.0;
+      *outReal= pvSum / (double)sp->optInTimePeriod / (vSum / (double)sp->optInTimePeriod);
    } else 
    {
-      /* Snapshot both sums before removing the trailing bar, mirroring the
-       * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-       * dead window, that order is what makes this bit-identical to
-       * SMA(inReal*inVolume)/SMA(inVolume).
-       */
-      tempPV = sp->sumPV;
-      tempV = sp->sumV;
-      sp->sumPV -= tempReal;
-      sp->sumV -= trailingVolume;
-      *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      *outReal= pvSum / (double)sp->optInTimePeriod / (vSum / (double)sp->optInTimePeriod);
    }
-   sp->zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
    sp->cur_outReal = *outReal;
    ringCapL_trailingIdx = sp->ringCap_trailingIdx;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
@@ -458,6 +752,7 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
       }
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_VWMA_RunEvents( sp );
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -466,109 +761,124 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
    {
       double sumPV = 0.0;
       double sumV = 0.0;
-      double tempPV;
-      double tempV;
       double tempReal;
+      double pv;
+      double pvSum;
+      double vSum;
+      double trailingPV;
       double trailingVolume;
+      double t0;
+      double t1;
+      double t2;
+      double t3;
+      double u0;
+      double u1;
+      double u2;
+      double u3;
       int i;
+      int j;
       int outIdx;
       int trailingIdx;
-      int lookbackTotal;
+      int lookbackTotal = 0;
       int zeroCount = 0;
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
-      lookbackTotal = (int)(optInTimePeriod - 1);
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      int resumInterval;
+      int barsUntilResum;
+      lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal )
       {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Add-up the initial period, except for the last value.
-       *
-       * The price*volume product is kept in its own statement so no compiler may
-       * contract it into an FMA: that would make this function disagree with the
-       * Rust/Java backends under the cross-language bitwise gate, and with the
-       * two-TA_SMA composite reference.
-       */
+      resumInterval = 4096;
+      while( resumInterval < 32 * optInTimePeriod )
+      {
+         resumInterval <<= 1;
+      }
       sumPV = 0.0;
       sumV = 0.0;
       trailingIdx = startIdx - lookbackTotal;
-      /* Zero-volume bars in the window. Once they fill it both sums are exactly
-       * zero, where add-then-subtract would leave the rounding residue of the bars
-       * that departed, of either sign. The test is fabs(v) <= 0.0 rather than
-       * == 0.0: the same result, NaN included, from one flag instead of two.
-       */
       zeroCount = 0;
       i = trailingIdx;
-      if( optInTimePeriod > 1 )
-      {
-         while( i < startIdx )
-         {
-            tempReal = inReal[i] * inVolume[i];
-            sumPV += tempReal;
-            sumV += inVolume[i];
-            zeroCount += (fabs(inVolume[i]) <= 0.0) ? 1 : 0;
-            i = i + 1;
-         }
-      }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the inReal and
-       * outReal to be the same buffer.
-       */
-      outIdx = 0;
-      while( i <= endIdx )
+      while( i <= startIdx )
       {
          tempReal = inReal[i] * inVolume[i];
          sumPV += tempReal;
          sumV += inVolume[i];
          zeroCount += (fabs(inVolume[i]) <= 0.0) ? 1 : 0;
          i = i + 1;
-         /* Read the trailing values before writing the output, since the caller
-          * may pass the same buffer for an input and the output.
-          */
+      }
+      outIdx = 0;
+      if( zeroCount >= optInTimePeriod )
+      {
+         sumPV = 0.0;
+         sumV = 0.0;
+      }
+      outReal[outIdx * outStride] = sumPV / (double)optInTimePeriod / (sumV / (double)optInTimePeriod);
+      outIdx += 1;
+      barsUntilResum = resumInterval;
+      /* The batch's steps, the leaving bar read at its step, and its re-sums
+       * from the bars before i.
+       */
+      while( i <= endIdx )
+      {
+         barsUntilResum -= 1;
+         if( TA_UNLIKELY(barsUntilResum <= 0) )
+         {
+            barsUntilResum = resumInterval;
+            t0 = 0.0;
+            t1 = 0.0;
+            t2 = 0.0;
+            t3 = inReal[trailingIdx] * inVolume[trailingIdx];
+            u0 = 0.0;
+            u1 = 0.0;
+            u2 = 0.0;
+            u3 = inVolume[trailingIdx];
+            for( j = i - lookbackTotal; j < i; j += 1 )
+            {
+               pv = inReal[j] * inVolume[j];
+               tempReal = t0 + pv;
+               t0 = t1;
+               t1 = t2;
+               t2 = t3;
+               t3 = tempReal;
+               tempReal = u0 + inVolume[j];
+               u0 = u1;
+               u1 = u2;
+               u2 = u3;
+               u3 = tempReal;
+            }
+            sumPV = t0 + t1 + (t2 + t3);
+            sumV = u0 + u1 + (u2 + u3);
+         }
          trailingVolume = inVolume[trailingIdx];
-         tempReal = inReal[trailingIdx] * trailingVolume;
-         /* Each branch writes its own output: a branch that only zeroes the sums
-          * is if-converted into a mask on their dependency chain, hint or not.
-          */
+         trailingPV = inReal[trailingIdx] * trailingVolume;
+         trailingIdx = trailingIdx + 1;
+         tempReal = inReal[i] * inVolume[i];
+         pvSum = sumPV + (tempReal - trailingPV);
+         vSum = sumV + (inVolume[i] - trailingVolume);
+         sumPV = pvSum;
+         sumV = vSum;
+         zeroCount += (fabs(inVolume[i]) <= 0.0) ? 1 : 0;
+         zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
+         i = i + 1;
          if( TA_UNLIKELY(zeroCount >= optInTimePeriod) )
          {
-            /* Zero, then subtract the departing bar: a non-finite price times its
-             * zero volume is NaN, not zero.
-             */
-            tempPV = 0.0;
-            tempV = 0.0;
-            sumPV = 0.0 - tempReal;
-            sumV = 0.0 - trailingVolume;
-            outReal[outIdx * outStride] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+            sumPV = 0.0;
+            sumV = 0.0;
+            pvSum = 0.0;
+            vSum = 0.0;
+            outReal[outIdx * outStride] = pvSum / (double)optInTimePeriod / (vSum / (double)optInTimePeriod);
          } else 
          {
-            /* Snapshot both sums before removing the trailing bar, mirroring the
-             * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-             * dead window, that order is what makes this bit-identical to
-             * SMA(inReal*inVolume)/SMA(inVolume).
-             */
-            tempPV = sumPV;
-            tempV = sumV;
-            sumPV -= tempReal;
-            sumV -= trailingVolume;
-            outReal[outIdx * outStride] = tempPV / (double)optInTimePeriod / (tempV / (double)optInTimePeriod);
+            outReal[outIdx * outStride] = pvSum / (double)optInTimePeriod / (vSum / (double)optInTimePeriod);
          }
-         zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
-         trailingIdx = trailingIdx + 1;
-         outIdx = outIdx + 1;
+         outIdx += 1;
       }
-      /* All done. Indicate the output limits and return. */
       *outNBElement= outIdx;
       *outBegIdx= startIdx;
 
@@ -579,9 +889,13 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
       sp->optInTimePeriod = optInTimePeriod;
       sp->sumPV = sumPV;
       sp->sumV = sumV;
+      sp->lookbackTotal = lookbackTotal;
       sp->zeroCount = zeroCount;
+      sp->resumIntervalMask = resumInterval - 1;
+      sp->advancedCount = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
       if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_VWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(395); }
+      if( sp->ringCap_trailingIdx < (int)(lookbackTotal) ) { TA_VWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(581); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_VWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -593,6 +907,7 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
+      TA_VWMA_RunEvents( sp );
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -675,11 +990,24 @@ TA_RetCode TA_VWMA_OpenAndFillInternal( struct TA_VWMA_Stream **stream, const do
    return TA_VWMA_OpenImpl( stream, inReal, inVolume, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_VWMA_UpdateEvent( struct TA_VWMA_Stream *sp, double inReal, double inVolume, double *outReal )
+{
+   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_IS_FINITE( inReal ) || !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
+   TA_VWMA_StepImpl( sp, inReal, inVolume, outReal );
+   sp->outRangeCount++;
+   TA_VWMA_RunEvents( sp );
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_VWMA_Update( TA_VWMA_Stream *stream, double inReal, double inVolume, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->outRangeCount >= stream->nextEvent) )
+      return TA_VWMA_UpdateEvent( stream, inReal, inVolume, outReal );
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) || !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
    TA_VWMA_StepImpl( stream, inReal, inVolume, outReal );
@@ -690,9 +1018,10 @@ TA_LIB_API TA_RetCode TA_VWMA_Update( TA_VWMA_Stream *stream, double inReal, dou
 TA_LIB_API TA_RetCode TA_VWMA_Peek( const TA_VWMA_Stream *stream, double inReal, double inVolume, double *outReal )
 {
    const struct TA_VWMA_Stream *sp = stream;
-   double tempPV;
-   double tempV;
    double tempReal;
+   double pvSum;
+   double vSum;
+   double trailingPV;
    double trailingVolume;
    double sumPV;
    double sumV;
@@ -712,40 +1041,25 @@ TA_LIB_API TA_RetCode TA_VWMA_Peek( const TA_VWMA_Stream *stream, double inReal,
       *outReal= inReal;
       return TA_SUCCESS;
    }
-   tempReal = inReal * inVolume;
-   sumPV += tempReal;
-   sumV += inVolume;
-   zeroCount += (fabs(inVolume) <= 0.0) ? 1 : 0;
-   /* Read the trailing values before writing the output, since the caller
-    * may pass the same buffer for an input and the output.
-    */
    trailingVolume = ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
-   tempReal = ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * trailingVolume;
-   /* Each branch writes its own output: a branch that only zeroes the sums
-    * is if-converted into a mask on their dependency chain, hint or not.
-    */
+   trailingPV = ring_trailingIdx_inReal[sp->ringPos_trailingIdx] * trailingVolume;
+   tempReal = inReal * inVolume;
+   pvSum = sumPV + (tempReal - trailingPV);
+   vSum = sumV + (inVolume - trailingVolume);
+   sumPV = pvSum;
+   sumV = vSum;
+   zeroCount += (fabs(inVolume) <= 0.0) ? 1 : 0;
+   zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
    if( zeroCount >= sp->optInTimePeriod )
    {
-      /* Zero, then subtract the departing bar: a non-finite price times its
-       * zero volume is NaN, not zero.
-       */
-      tempPV = 0.0;
-      tempV = 0.0;
-      sumPV = 0.0 - tempReal;
-      sumV = 0.0 - trailingVolume;
-      *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      sumPV = 0.0;
+      sumV = 0.0;
+      pvSum = 0.0;
+      vSum = 0.0;
+      *outReal= pvSum / (double)sp->optInTimePeriod / (vSum / (double)sp->optInTimePeriod);
    } else 
    {
-      /* Snapshot both sums before removing the trailing bar, mirroring the
-       * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
-       * dead window, that order is what makes this bit-identical to
-       * SMA(inReal*inVolume)/SMA(inVolume).
-       */
-      tempPV = sumPV;
-      tempV = sumV;
-      sumPV -= tempReal;
-      sumV -= trailingVolume;
-      *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      *outReal= pvSum / (double)sp->optInTimePeriod / (vSum / (double)sp->optInTimePeriod);
    }
    return TA_SUCCESS;
 }
@@ -777,6 +1091,9 @@ TA_LIB_API TA_RetCode TA_VWMA_Advance( TA_VWMA_Stream *stream )
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    stream->outRangeCount++;
+   stream->advancedCount++;
+   if( stream->outRangeBegIdx + stream->nextEvent <= TA_INDEX_MAX )
+      stream->nextEvent++;
    return TA_SUCCESS;
 }
 

@@ -24,7 +24,7 @@ pub(crate) fn generate_java_ridealong(funcs: &[FuncDef]) -> String {
 
 const RIDE_JAVA_SUPPORT: &str = r#"
     // ---- ride-along: batch-vs-stream on caller-supplied data ----
-    static final int RIDE_MAX_BARS = 4096;
+    static final int RIDE_MAX_BARS = 32768;
     static final int RIDE_SEEN_N = 2048;
     static final long[] rideSeenHash = new long[RIDE_SEEN_N];
     static final boolean[] rideSeenUsed = new boolean[RIDE_SEEN_N];
@@ -80,8 +80,8 @@ const RIDE_JAVA_SUPPORT: &str = r#"
     static final class RideResult {
         boolean ok = true;
         int skip = 0, dedup = 0, openBars = 0, fillBars = 0;
-        int leg = 0, bar = -1, out = -1, m = 0, lb = -1;
-        int rej = 0, rcBatch = 0, rcOpen = 0, rcFill = 0;
+        int leg = 0, bar = -1, out = -1, m = 0, lb = -1, at = 0, adv = 0;
+        int rej = 0, rcBatch = 0, rcOpen = 0, rcFill = 0, peekBars = 0;
         long batch = 0, stream = 0;
         long[] benign = new long[1];
         void emit(StringBuilder sb) {
@@ -93,10 +93,13 @@ const RIDE_JAVA_SUPPORT: &str = r#"
               .append(",\"ride_benign\":").append(benign[0])
               .append(",\"ride_m\":").append(m)
               .append(",\"ride_lb\":").append(lb)
+              .append(",\"ride_at\":").append(at)
+              .append(",\"ride_adv\":").append(adv)
               .append(",\"ride_rej\":").append(rej)
               .append(",\"ride_rc_batch\":").append(rcBatch)
               .append(",\"ride_rc_open\":").append(rcOpen)
-              .append(",\"ride_rc_fill\":").append(rcFill);
+              .append(",\"ride_rc_fill\":").append(rcFill)
+              .append(",\"ride_peek\":").append(peekBars);
             if (!ok) {
                 sb.append(",\"ride_leg\":").append(leg)
                   .append(",\"ride_bar\":").append(bar)
@@ -126,6 +129,7 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     let mut sig_ins = String::new();
     let mut args_m = String::new();
     let mut args_open = String::new();
+    let mut args_fill = String::new();
     let mut upd_args = String::new();
     // The reject leg hands every entry point the SAME range: nothing reads a
     // bar before it says no, so there is nothing to shorten.
@@ -133,7 +137,8 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(sig_ins, "double[] {name}, ");
         let _ = write!(args_m, "java.util.Arrays.copyOf({name}, m), ");
-        let _ = write!(args_open, "java.util.Arrays.copyOf({name}, lb + 1), ");
+        let _ = write!(args_open, "java.util.Arrays.copyOf({name}, oh), ");
+        let _ = write!(args_fill, "java.util.Arrays.copyOf({name}, fh), ");
         let _ = write!(args_rej, "java.util.Arrays.copyOf({name}, m), ");
         let _ = write!(upd_args, "{name}[t], ");
     }
@@ -185,7 +190,7 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
         }
     };
 
-    let cmp_bar = |indent: &str, idx: &str, barexpr: &str| -> String {
+    let cmp_bar = |indent: &str, idx: &str, barexpr: &str, counter: &str, leg: i32| -> String {
         let mut c = String::new();
         let _ = writeln!(c, "{indent}cmp = true;");
         for (k, (is_int, slot)) in slot_of.iter().enumerate() {
@@ -202,8 +207,35 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
                 );
             }
         }
-        let _ = writeln!(c, "{indent}if (cmp) r.openBars++;");
-        let _ = writeln!(c, "{indent}if (!cmp) {{ r.ok = false; r.leg = 1; r.bar = {barexpr}; }}");
+        let _ = writeln!(c, "{indent}if (cmp) r.{counter}++;");
+        let _ = writeln!(c, "{indent}if (!cmp) {{ r.ok = false; r.leg = {leg}; r.bar = {barexpr}; }}");
+        c
+    };
+
+    let upd_bare = upd_args.trim_end().trim_end_matches(',').to_string();
+    let peek_decl = |indent: &str| -> String {
+        if multi { format!("{indent}{holder} po = new {holder}();\n") } else { format!("{indent}double pv = 0.0;\n") }
+    };
+    let peek_call = |indent: &str, stv: &str, leg: i32| -> String {
+        let call = if multi { format!("{stv}.peek({upd_args}po);") } else { format!("pv = {stv}.peek({upd_bare});") };
+        format!("{indent}if (peek) {{ try {{ {call} }} catch (RuntimeException _e) {{ r.ok = false; r.leg = {leg}; r.bar = t; break; }} }}\n")
+    };
+    // The Peek before an Update against that Update, bit for bit.
+    let peek_cmp = |indent: &str, leg: i32| -> String {
+        let mut c = String::new();
+        let _ = writeln!(c, "{indent}if (r.ok && peek) {{");
+        let _ = writeln!(c, "{indent}    boolean pc = true;");
+        for k in 0..outs.len() {
+            let uv = val(k);
+            let pvk = if multi { uv.replacen("uo.", "po.", 1) } else { "pv".to_string() };
+            let _ = writeln!(
+                c,
+                "{indent}    if (pc && Double.doubleToRawLongBits({pvk}) != Double.doubleToRawLongBits({uv})) {{ pc = false; r.out = {k}; r.batch = Double.doubleToRawLongBits({uv}); r.stream = Double.doubleToRawLongBits({pvk}); }}"
+            );
+        }
+        let _ = writeln!(c, "{indent}    if (pc) r.peekBars++;");
+        let _ = writeln!(c, "{indent}    if (!pc) {{ r.ok = false; r.leg = {leg}; r.bar = t; }}");
+        let _ = writeln!(c, "{indent}}}");
         c
     };
 
@@ -237,9 +269,10 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = writeln!(s, "        if ({name}.length < navail) navail = {name}.length;");
     }
-    // The success path shortens the replay to keep the ride cheap; the reject
-    // path has nothing to shorten and takes the caller's own range.
-    s.push_str("        int m = lb >= 0 ? 2 * lb + 10 : navail;\n");
+    // The success path shortens the replay to keep the ride cheap unless the
+    // request sends ride_whole; the reject path has nothing to shorten and
+    // takes the caller's own range.
+    s.push_str("        int m = lb >= 0 && jsonInt(json, \"ride_whole\") == 0 ? 2 * lb + 10 : navail;\n");
     s.push_str("        if (m > navail) m = navail;\n");
     s.push_str("        r.m = m;\n");
     s.push_str("        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }\n");
@@ -249,11 +282,26 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     for name in &input_names {
         let _ = write!(s, "!rideFinite({name}, m) || ");
     }
-    s.push_str("false) { r.skip = 4; return; }\n\n");
+    s.push_str("false) { r.skip = 4; return; }\n");
+    // ride_open_at: how many bars both stream legs open on, so a request can land
+    // an Open on a chosen output count. Out of range means the defaults.
+    s.push_str("        int at = jsonInt(json, \"ride_open_at\");\n");
+    s.push_str("        if (lb < 0 || at < lb + 1 || at > m) at = 0;\n");
+    s.push_str("        r.at = at > 0 ? at : lb + 1;\n");
+    // ride_advance_at: the bar before which the Open leg counts two bars it is
+    // not fed. Every value after must still be batch's, bit for bit.
+    s.push_str("        int adv = jsonInt(json, \"ride_advance_at\");\n");
+    s.push_str("        if (lb < 0 || adv < r.at || adv >= m) adv = 0;\n");
+    // ride_peek: every Update follows a Peek of the same bar, whose outputs must
+    // be the Update's bit for bit. The cache keeps no Peek count, so such a
+    // request is never answered from it.
+    s.push_str("        boolean peek = jsonInt(json, \"ride_peek\") != 0;\n\n");
 
     s.push_str("        long hash = 0xcbf29ce484222325L;\n");
     let _ = writeln!(s, "        hash = rideMixStr(hash, \"TA_{}\");", func.name.to_uppercase());
     s.push_str("        hash = rideMix(hash, m);\n");
+    s.push_str("        hash = rideMix(hash, at);\n");
+    s.push_str("        hash = rideMix(hash, adv);\n");
     s.push_str("        hash = rideMix(hash, rideGen);\n");
     s.push_str("        hash = rideMix(hash, jsonInt(json, \"unstablePeriod\"));\n");
     for opt in &func.optional_inputs {
@@ -273,8 +321,8 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
         let _ = writeln!(s, "        hash = rideMixArr(hash, {name}, m);");
     }
     s.push_str("        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);\n");
-    s.push_str("        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {\n");
-    s.push_str("            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;\n        }\n\n");
+    s.push_str("        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {\n");
+    s.push_str("            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;\n        }\n\n");
 
     s.push_str(&ref_decl);
     s.push_str("        int beg = 0;\n        int nb = 0;\n");
@@ -318,7 +366,9 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     // parameters, so the replay below has no anchor to stand on.
     s.push_str("        if (lb < 0) { r.skip = 7; return; }\n");
     s.push_str("        if (nb == 0) { r.skip = 5; return; }\n");
-    s.push_str("        if (beg != lb) { r.skip = 6; return; }\n\n");
+    s.push_str("        if (beg != lb) { r.skip = 6; return; }\n");
+    s.push_str("        int oh = at > 0 ? at : lb + 1;\n");
+    s.push_str("        int fh = at > 0 ? at : m;\n\n");
 
     // Leg 1
     s.push_str("        try {\n");
@@ -335,15 +385,19 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     } else {
         s.push_str("            double uv = st.value();\n");
     }
-    s.push_str(&cmp_bar("            ", "lb - beg", "lb"));
-    s.push_str("            for (int t = lb + 1; r.ok && t < m; t++) {\n");
+    s.push_str(&cmp_bar("            ", "oh - 1 - beg", "oh - 1", "openBars", 1));
+    s.push_str(&peek_decl("            "));
+    s.push_str("            for (int t = oh; r.ok && t < m; t++) {\n");
+    s.push_str("                if (t == adv) { st.advance(); st.advance(); r.adv = t; }\n");
+    s.push_str(&peek_call("                ", "st", 5));
     if multi {
         let _ = writeln!(s, "                st.update({upd_args}uo);");
     } else {
         let _ = writeln!(s, "                double uv2 = st.update({});", upd_args.trim_end().trim_end_matches(','));
         s.push_str("                uv = uv2;\n");
     }
-    s.push_str(&cmp_bar("                ", "t - beg", "t"));
+    s.push_str(&cmp_bar("                ", "t - beg", "t", "openBars", 1));
+    s.push_str(&peek_cmp("                ", 5));
     s.push_str("            }\n");
     s.push_str("        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }\n\n");
 
@@ -353,13 +407,13 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("            try {\n");
     let _ = writeln!(
         s,
-        "                Core.{}Stream st2 = core.{base}OpenAndFill({args_m}{opt_args}{});",
+        "                Core.{}Stream st2 = core.{base}OpenAndFill({args_fill}{opt_args}{});",
         crate::backends::common::pascal_words(&func.name),
         fill_args.trim_start_matches(", ")
     );
-    s.push_str("                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }\n");
+    s.push_str("                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }\n");
     s.push_str("                if (r.ok) {\n");
-    s.push_str("                    for (int k = 0; k < nb; k++) {\n");
+    s.push_str("                    for (int k = 0; k < fh - lb; k++) {\n");
     s.push_str("                        boolean cmp = true;\n");
     for (k, (is_int, slot)) in slot_of.iter().enumerate() {
         if *is_int {
@@ -377,10 +431,25 @@ fn emit_java_ridealong_fn(func: &FuncDef) -> String {
     s.push_str("                        if (cmp) r.fillBars++;\n");
     s.push_str("                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }\n");
     s.push_str("                    }\n                }\n");
+    if multi {
+        let _ = writeln!(s, "                {holder} uo = new {holder}();");
+    }
+    s.push_str(&peek_decl("                "));
+    s.push_str("                for (int t = fh; r.ok && t < m; t++) {\n");
+    s.push_str("                    boolean cmp;\n");
+    s.push_str(&peek_call("                    ", "st2", 6));
+    if multi {
+        let _ = writeln!(s, "                    st2.update({upd_args}uo);");
+    } else {
+        let _ = writeln!(s, "                    double uv = st2.update({});", upd_args.trim_end().trim_end_matches(','));
+    }
+    s.push_str(&cmp_bar("                    ", "t - beg", "t", "fillBars", 2));
+    s.push_str(&peek_cmp("                    ", 6));
+    s.push_str("                }\n");
     s.push_str("            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }\n");
     s.push_str("        }\n\n");
 
-    s.push_str("        if (r.ok) {\n");
+    s.push_str("        if (r.ok && !peek) {\n");
     s.push_str("            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;\n");
     s.push_str("            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;\n");
     s.push_str("        }\n");
