@@ -439,6 +439,99 @@ static ErrorNumber test_cci_running_sum( void )
 }
 
 
+/* A flat window at a long period is 0, in batch and through Update (#747).
+ * The price must sum inexactly: 100.0 passes at any period. */
+static ErrorNumber test_cci_long_flat( void )
+{
+   enum { MOVING = 30, NB_MAX = MOVING+1000+100 };
+   static const struct { double price; int period; } cases[] = {
+      { 1.506, 365 }, { 0.994, 500 }, { 10.1, 1000 }
+   };
+   static TA_Real high[NB_MAX], low[NB_MAX], close[NB_MAX], out[NB_MAX], out2[NB_MAX];
+   TA_Integer outBegIdx, outNbElement, outBegIdx2, outNbElement2;
+   TA_RetCode retCode;
+   TA_CCI_Stream *stream;
+   TA_Real v;
+   int k, i, nbBars, flatFrom;
+
+   for( k = 0; k < (int)(sizeof(cases)/sizeof(cases[0])); k++ )
+   {
+      int period = cases[k].period;
+      nbBars = MOVING+period+100;
+      flatFrom = MOVING+period-1;
+      for( i = 0; i < nbBars; i++ )
+      {
+         close[i] = (i < MOVING) ? cases[k].price + (double)((i*37)%101)*0.01 : cases[k].price;
+         high[i] = low[i] = close[i];
+      }
+
+      retCode = TA_CCI( 0, nbBars-1, high, low, close, period,
+                        &outBegIdx, &outNbElement, out );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "Fail: CCI long flat returned retCode=%d (period %d)\n", (int)retCode, period );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = flatFrom-outBegIdx; i < outNbElement; i++ )
+      {
+         if( out[i] != 0.0 )
+         {
+            printf( "Fail: CCI price %g period %d flat window out[%d]=%.17g, expected 0.0 (#747)\n",
+                    cases[k].price, period, i, out[i] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+
+      /* A first window already flat: the run is counted back from startIdx. */
+      retCode = TA_CCI( flatFrom+10, nbBars-1, high, low, close, period,
+                        &outBegIdx2, &outNbElement2, out2 );
+      if( retCode != TA_SUCCESS || outNbElement2 < 1 || out2[0] != 0.0 )
+      {
+         printf( "Fail: CCI price %g period %d from a flat first window retCode=%d out[0]=%.17g, "
+                 "expected 0.0 (#747)\n", cases[k].price, period, (int)retCode,
+                 outNbElement2 > 0 ? out2[0] : 0.0 );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      retCode = TA_CCI_Open( &stream, high, low, close, period, period, &v );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "Fail: CCI_Open returned retCode=%d (period %d)\n", (int)retCode, period );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = period; i < nbBars; i++ )
+      {
+         TA_Real peeked = 1.0;
+         retCode = TA_CCI_Peek( stream, high[i], low[i], close[i], &peeked );
+         if( retCode == TA_SUCCESS )
+            retCode = TA_CCI_Update( stream, high[i], low[i], close[i], &v );
+         if( retCode != TA_SUCCESS || (i >= flatFrom && (v != 0.0 || peeked != 0.0)) )
+         {
+            printf( "Fail: CCI_Peek/Update price %g period %d bar %d retCode=%d peek %.17g "
+                    "update %.17g, expected 0.0 (#747)\n", cases[k].price, period, i,
+                    (int)retCode, peeked, v );
+            TA_CCI_Close( stream );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+      TA_CCI_Close( stream );
+
+      if( server_verify_active() )
+      {
+         ErrorNumber errNb = server_verify( "CCI", 0, nbBars-1, nbBars,
+                                TA_SUCCESS, outBegIdx, outNbElement,
+                                (const TA_Real*[]){ high, low, close, NULL },
+                                (double[]){ (double)period }, 1,
+                                (const TA_Real*[]){ out, NULL }, NULL );
+         if( errNb != TA_TEST_PASS )
+            return errNb;
+      }
+   }
+
+   return TA_TEST_PASS;
+}
+
+
 /* Issue #395: CCI divided by `0.015*meanDeviation` while its guard tested only
  * the deviation. The guard's band is RELATIVE (TA_EPSILON*|average|) and the
  * product's underflow is ABSOLUTE, so below |average| ~ 1.6e-308 the band admits
@@ -1022,6 +1115,13 @@ ErrorNumber test_func_per_hlc( TA_History *history )
    if( retValue != TA_TEST_PASS )
    {
       printf( "Failed CCI running-sum test (Code=%d)\n", retValue );
+      return retValue;
+   }
+
+   retValue = test_cci_long_flat();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "Failed CCI long flat-window test (Code=%d)\n", retValue );
       return retValue;
    }
 

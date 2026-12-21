@@ -35,6 +35,9 @@
  *                identical-price window holds a changed sum (#560).
  *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
  *                no output after it leaves the window (#632).
+ *  122026 MF,CC  Fix #747. An identical-price window's sum is its price times the
+ *                period: a plain sum's residue grew with the period and passed
+ *                the flatness band from a period of about 360.
  */
 
 int cci_lookback(int optInTimePeriod)
@@ -52,7 +55,7 @@ TA_RetCode cci(int startIdx, int endIdx,
 {
    double tempReal, tempReal2, tempReal3, theAverage, lastValue;
    double periodTotal, periodPeak, prevValue;
-   int i, j, k, outIdx, lookbackTotal, sumDirty, flatRun;
+   int i, j, k, outIdx, lookbackTotal, flatRun;
 
    /* This ptr will points on a circular buffer of
     * at least "optInTimePeriod" element.
@@ -119,7 +122,6 @@ TA_RetCode cci(int startIdx, int endIdx,
    outIdx = 0;
    periodTotal = 0.0;
    periodPeak = 0.0;
-   sumDirty = 0;
    do
    {
       lastValue = (inHigh[i]+inLow[i]+inClose[i])/3;
@@ -136,21 +138,23 @@ TA_RetCode cci(int startIdx, int endIdx,
        * back, at the scale of the sum when it did. The full pass on the bar
        * that stores into the last slot, and whenever the sum falls below 2/3
        * of the largest it held since the last pass, keeps that rounding at the
-       * scale of the current window. An identical-price window must still
-       * average to its own value, so it takes the full pass too unless the
-       * sum took no change since its last one. Keep the peak test negated: a
-       * NaN sum must take the full pass too.
+       * scale of the current window. An identical-price window's sum is its
+       * price times the period instead: the residue of a plain sum of N equal
+       * prices grows with N, and from about N = 360 the flatness band applied
+       * to the deviation below no longer absorbs it.
+       * Keep the peak test negated: a NaN sum must take the full pass too.
        */
       if( circBuffer_Idx != optInTimePeriod-1 && lastValue != circBuffer[circBuffer_Idx] )
-      {
          periodTotal += lastValue - circBuffer[circBuffer_Idx];
-         sumDirty = 1;
-      }
       circBuffer[circBuffer_Idx] = lastValue;
       tempReal = fabs(periodTotal);
       periodPeak = ( tempReal > periodPeak ) ? tempReal : periodPeak;
-      if( circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= 1.5*tempReal)
-         || (sumDirty != 0 && flatRun >= optInTimePeriod-1) )
+      if( flatRun >= optInTimePeriod-1 )
+      {
+         periodTotal = lastValue*optInTimePeriod;
+         periodPeak = fabs(periodTotal);
+      }
+      else if( circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= 1.5*tempReal) )
       {
          tempReal = 0;
          for( j=0; j < circBuffer_Idx; j++ )
@@ -160,7 +164,6 @@ TA_RetCode cci(int startIdx, int endIdx,
             tempReal += circBuffer[j];
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
-         sumDirty = 0;
       }
       theAverage = periodTotal / optInTimePeriod;
 
