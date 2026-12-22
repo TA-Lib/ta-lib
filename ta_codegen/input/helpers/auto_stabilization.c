@@ -26,6 +26,17 @@ int ta_auto_stabilization_two_pole(int K, int period) {
    return ((K + 3) * (period + 2) + 8) / 9;
 }
 
+/* SSF's poles are a complex pair at radius exp(-1.414*3.14159/P), so an e-fold
+ * costs P/4.44221 bars, taken as 7P/31. Two state slots carry the seed, so the
+ * difference of two starts is R*r^k*cos(k*w + phi) with R and phi free; against
+ * the largest difference it ever shows, the worst phase leaves ln(R/S) at most
+ * 2.51 (P = 2), 1.39 at a long period. The fixed part 2 covers it at every
+ * period with the 7/31 rounding (rules_check.py).
+ */
+int ta_auto_stabilization_ssf(int K, int period) {
+   return period > 1 ? (7 * (K + 2) * period + 30) / 31 : 0;
+}
+
 int ta_auto_stabilization_hilbert(int X) {
    return 80 + 50 * X;
 }

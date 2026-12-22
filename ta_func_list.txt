@@ -242,6 +242,7 @@ ULCER               Ulcer Index
 ULCER_ROLL          Ulcer Index, rolling high
 ULTOSC              Ultimate Oscillator
 UNIOSC              Ehlers Universal Oscillator
+USF                 Ehlers Ultimate Smoother
 VAR                 Variance
 VHF                 Vertical Horizontal Filter
 VIDYA               Variable Index Dynamic Average

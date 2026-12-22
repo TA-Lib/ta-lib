@@ -228,7 +228,7 @@ typedef int TA_FuncFlags;
                                           * stream and a batch call, and between
                                           * machines. Not set on a function that
                                           * reaches one only when an MA-type
-                                          * parameter selects MAMA, ALMA or SSF.
+                                          * parameter selects MAMA, ALMA, SSF or USF.
                                           * e.g. SIN, LN, HT_SINE.
                                           */
 #define TA_FUNC_FLG_POSITIVE_INPUT 0x00000008

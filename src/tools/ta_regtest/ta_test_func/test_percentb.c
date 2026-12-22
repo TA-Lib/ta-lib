@@ -1155,7 +1155,8 @@ static const struct { TA_FuncUnstId id; TA_MAType maType; } pctbUnst[] = {
    { TA_FUNC_UNST_EMA,  TA_MAType_TEMA  }, { TA_FUNC_UNST_EMA,  TA_MAType_ZLEMA },
    { TA_FUNC_UNST_KAMA, TA_MAType_KAMA  }, { TA_FUNC_UNST_T3,   TA_MAType_T3    },
    { TA_FUNC_UNST_MAMA, TA_MAType_MAMA  }, { TA_FUNC_UNST_RMA,  TA_MAType_RMA   },
-   { TA_FUNC_UNST_VIDYA, TA_MAType_VIDYA },
+   { TA_FUNC_UNST_VIDYA, TA_MAType_VIDYA }, { TA_FUNC_UNST_SSF, TA_MAType_SSF },
+   { TA_FUNC_UNST_USF,  TA_MAType_USF   },
 };
 #define NB_PCTB_UNST ((int)(sizeof(pctbUnst)/sizeof(pctbUnst[0])))
 
@@ -1215,18 +1216,18 @@ static ErrorNumber test_pctb_all( void )
 {
    static const struct { const char *leg; int want; const int *got; } cov[] = {
       { "golden exact",            613, &g_pctbGoldenCmp   },
-      { "composition",        69838253, &g_pctbDiffCmp     },
-      { "zero width",         10344898, &g_pctbDiffZero    },
-      { "NaN and Inf input",     90620, &g_pctbNanCmp      },
-      { "float tier",            31672, &g_pctbFloatCmp    },
-      { "author's identity",    1138026, &g_pctbIdentCmp    },
+      { "composition",        74147115, &g_pctbDiffCmp     },
+      { "zero width",         10924870, &g_pctbDiffZero    },
+      { "NaN and Inf input",     96620, &g_pctbNanCmp      },
+      { "float tier",            33592, &g_pctbFloatCmp    },
+      { "author's identity",    1205310, &g_pctbIdentCmp    },
       { "band crossing",           502, &g_pctbCrossCmp    },
-      { "lookback",               3410, &g_pctbLookbackCmp },
-      { "in-place",             1205686, &g_pctbAliasCmp    },
-      { "anchor",               802360, &g_pctbAnchorCmp   },
+      { "lookback",               3610, &g_pctbLookbackCmp },
+      { "in-place",             1275448, &g_pctbAliasCmp    },
+      { "anchor",               850668, &g_pctbAnchorCmp   },
       { "parameters",             1194, &g_pctbParamCmp    },
-      { "degenerate",            96764, &g_pctbDegenCmp    },
-      { "sub-ulp width",           610, &g_pctbSubUlpCmp   },
+      { "degenerate",            102890, &g_pctbDegenCmp    },
+      { "sub-ulp width",           650, &g_pctbSubUlpCmp   },
       { "stream",                47696, &g_pctbStreamCmp   },
       { "stream near 1e15",         53, &g_pctbStreamHuge  },
    };

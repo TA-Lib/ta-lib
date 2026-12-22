@@ -265,7 +265,7 @@
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (40)
+//! ## Overlap Studies (41)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
@@ -302,6 +302,7 @@
 //! * [`T3`](Core::t3) — Triple Exponential Moving Average (T3)
 //! * [`TEMA`](Core::tema) — Triple Exponential Moving Average
 //! * [`TRIMA`](Core::trima) — Triangular Moving Average
+//! * [`USF`](Core::usf) — Ehlers Ultimate Smoother
 //! * [`VIDYA`](Core::vidya) — Variable Index Dynamic Average
 //! * [`VWMA`](Core::vwma) — Volume Weighted Moving Average
 //! * [`WMA`](Core::wma) — Weighted Moving Average

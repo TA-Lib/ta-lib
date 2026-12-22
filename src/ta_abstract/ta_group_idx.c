@@ -255,6 +255,7 @@ extern const TA_FuncDef TA_DEF_ULCER;
 extern const TA_FuncDef TA_DEF_ULCER_ROLL;
 extern const TA_FuncDef TA_DEF_ULTOSC;
 extern const TA_FuncDef TA_DEF_UNIOSC;
+extern const TA_FuncDef TA_DEF_USF;
 extern const TA_FuncDef TA_DEF_VAR;
 extern const TA_FuncDef TA_DEF_VHF;
 extern const TA_FuncDef TA_DEF_VIDYA;
@@ -341,6 +342,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_T3,
 &TA_DEF_TEMA,
 &TA_DEF_TRIMA,
+&TA_DEF_USF,
 &TA_DEF_VIDYA,
 &TA_DEF_VWMA,
 &TA_DEF_WMA,

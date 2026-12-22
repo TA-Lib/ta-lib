@@ -54,19 +54,12 @@ public partial class Core
       }
       /* The seed occupies three bars, so the first output is a recursion step
        * even at periods 2 and 3; from 4 up the lookback is EMA's P-1.
-       *
-       * Auto: the poles are a complex pair at radius exp(-1.414*3.14159/P), so an
-       * e-fold costs P/4.44221 bars, taken as 7P/31. Two output slots carry the
-       * seed, so the difference of two starts is R*r^k*cos(k*w + phi) with R and
-       * phi free; against the largest difference it ever shows, the worst phase
-       * leaves ln(R/S) at most 2.51 (P = 2), 1.39 at a long period. The fixed
-       * part 2 covers it at every period with the 7/31 rounding (rules_check.py).
        */
       structural = optInTimePeriod - 1;
       if( structural < 3 ) {
          structural = 3;
       }
-      return structural + this.UnstableCount((int)FuncUnstId.SSF, (7 * (10 + 2) * optInTimePeriod + 30) / 31, (7 * (19 + 2) * optInTimePeriod + 30) / 31) ;
+      return structural + this.UnstableCount((int)FuncUnstId.SSF, ((optInTimePeriod > 1) ? (7 * (10 + 2) * optInTimePeriod + 30) / 31 : 0), ((optInTimePeriod > 1) ? (7 * (19 + 2) * optInTimePeriod + 30) / 31 : 0)) ;
 
    }
    /// <summary>
@@ -392,6 +385,7 @@ public partial class Core
    /// </list>
    /// </exception>
    /// <seealso cref="Core.Ema(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Usf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.SwakButter(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.SwakGauss(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Ma(int, int, ReadOnlySpan{double}, int, MAType, Span{double})"/>
@@ -488,6 +482,7 @@ public partial class Core
    /// </list>
    /// </exception>
    /// <seealso cref="Core.Ema(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Usf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.SwakButter(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.SwakGauss(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Ma(int, int, ReadOnlySpan{double}, int, MAType, Span{double})"/>

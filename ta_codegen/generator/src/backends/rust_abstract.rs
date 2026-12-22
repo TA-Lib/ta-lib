@@ -1716,7 +1716,7 @@ flag_newtype!(
     /// The function calls a transcendental math function, so a value may differ
     /// slightly between languages, between a stream and a batch call, and
     /// between machines. Not set on a function that reaches one only when an
-    /// MA-type parameter selects MAMA, ALMA or SSF.
+    /// MA-type parameter selects MAMA, ALMA, SSF or USF.
     USES_TRANSCENDENTAL = 0x0000_0004,
     /// Deprecated: read the sign bits of each input's [`InputInfo::flags`]
     /// instead. Set on every function with an input that does not admit

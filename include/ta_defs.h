@@ -167,7 +167,8 @@ typedef enum {
     TA_MAType_RMA      = 13,
     TA_MAType_VIDYA    = 14,
     TA_MAType_ALMA     = 15,
-    TA_MAType_SSF      = 16
+    TA_MAType_SSF      = 16,
+    TA_MAType_USF      = 17
 } TA_MAType;
 
 /* Inclusive value limits of TA_MAType: the domain an optional parameter of
@@ -175,7 +176,7 @@ typedef enum {
  * appending one widens every generated range check that names them.
  */
 #define TA_MATYPE_MIN 0
-#define TA_MATYPE_MAX 16
+#define TA_MATYPE_MAX 17
 
 typedef enum {
     TA_FUNC_UNST_ADX          =  0,
@@ -219,13 +220,14 @@ typedef enum {
     TA_FUNC_UNST_LRSI         = 38,
     TA_FUNC_UNST_ROOFING      = 39,
     TA_FUNC_UNST_UNIOSC       = 40,
+    TA_FUNC_UNST_USF          = 41,
     TA_FUNC_UNST_ALL          = 65535
 } TA_FuncUnstId;
 
 /* Number of function ids above (NOT an id, and NOT TA_FUNC_UNST_ALL).
  * Sizes the unstable-period table; grows when an indicator is added.
  */
-#define TA_FUNC_UNST_COUNT 41
+#define TA_FUNC_UNST_COUNT 42
 
 typedef enum {
     TA_EMAVariation_SMA_SEED       =  0,

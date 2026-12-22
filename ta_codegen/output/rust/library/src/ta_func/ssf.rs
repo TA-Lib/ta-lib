@@ -55,18 +55,11 @@ impl Core {
         }
         // The seed occupies three bars, so the first output is a recursion step
         // even at periods 2 and 3; from 4 up the lookback is EMA's P-1.
-        //
-        // Auto: the poles are a complex pair at radius exp(-1.414*3.14159/P), so an
-        // e-fold costs P/4.44221 bars, taken as 7P/31. Two output slots carry the
-        // seed, so the difference of two starts is R*r^k*cos(k*w + phi) with R and
-        // phi free; against the largest difference it ever shows, the worst phase
-        // leaves ln(R/S) at most 2.51 (P = 2), 1.39 at a long period. The fixed
-        // part 2 covers it at every period with the 7/31 rounding (rules_check.py).
         structural = (optInTimePeriod - 1) as usize;
         if structural < 3 {
             structural = 3;
         }
-        return Ok((structural + (self.unstable_count(FuncUnstId::SSF, (7 * (10 + 2) * optInTimePeriod + 30) / 31, (7 * (19 + 2) * optInTimePeriod + 30) / 31) as usize)) as usize);
+        return Ok((structural + (self.unstable_count(FuncUnstId::SSF, if optInTimePeriod > 1 { (7 * (10 + 2) * optInTimePeriod + 30) / 31 } else { 0 }, if optInTimePeriod > 1 { (7 * (19 + 2) * optInTimePeriod + 30) / 31 } else { 0 }) as usize)) as usize);
     }
     /// Display shift of one output of [`Core::ssf`]: how many bars ahead (positive) or behind
     /// (negative) of the bar that computed it a chart draws that output. The values are never
@@ -306,8 +299,8 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`EMA`](Core::ema) · [`SWAK_BUTTER`](Core::swak_butter) · [`SWAK_GAUSS`](Core::swak_gauss)
-    /// · [`MA`](Core::ma)
+    /// [`EMA`](Core::ema) · [`USF`](Core::usf) · [`SWAK_BUTTER`](Core::swak_butter) ·
+    /// [`SWAK_GAUSS`](Core::swak_gauss) · [`MA`](Core::ma)
     ///
     /// # References
     ///

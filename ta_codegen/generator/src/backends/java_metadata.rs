@@ -419,7 +419,7 @@ fn func_flags_class() -> String {
                 "The function calls a transcendental math function, so a value may differ \
                  slightly between languages, between a stream and a batch call, and between \
                  machines. Not set on a function that reaches one only when an MA-type \
-                 parameter selects MAMA, ALMA or SSF.",
+                 parameter selects MAMA, ALMA, SSF or USF.",
             ),
             (
                 "POSITIVE_INPUT",

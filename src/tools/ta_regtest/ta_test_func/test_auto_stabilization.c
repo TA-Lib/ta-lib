@@ -194,7 +194,7 @@ static int awRule( const char *name, int K, int X, int p0, int p1, double r0, do
       return hilbert + (int)ceil( (double)(2*K) / big );
    }
    if( !strcmp(name,"FISHER") ) return awCeilDiv( 5*(K+6), 2 );
-   if( !strcmp(name,"SSF") ) return p0 > 1 ? awCeilDiv( 7*(K+2)*p0, 31 ) : 0;
+   if( !strcmp(name,"SSF") || !strcmp(name,"USF") ) return p0 > 1 ? awCeilDiv( 7*(K+2)*p0, 31 ) : 0;
    if( !strcmp(name,"LRSI") )
       return r0 > 0.0 ? (int)ceil( ((double)(K+13) * (1.0 + r0)) / (2.0 * (1.0 - r0)) ) : 0;
    if( !strcmp(name,"ROOFING") )
@@ -469,6 +469,7 @@ static TA_FuncUnstId awOwnId( const char *name )
       { "LRSI", TA_FUNC_UNST_LRSI },
       { "ROOFING", TA_FUNC_UNST_ROOFING },
       { "UNIOSC", TA_FUNC_UNST_UNIOSC },
+      { "USF", TA_FUNC_UNST_USF },
    };
    unsigned int i;
    for( i=0; i < sizeof(own)/sizeof(own[0]); i++ )

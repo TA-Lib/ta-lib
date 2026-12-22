@@ -90,7 +90,7 @@ function maWasm(real: ArrayLike<number>, options: MaOptions | undefined): MaResu
   }
   const optInTimePeriod = optInTimePeriodArg === undefined ? Core.INTEGER_DEFAULT : optInTimePeriodArg;
   const optInMAType = optInMATypeArg === undefined ? Core.INTEGER_DEFAULT : optInMATypeArg;
-  if (optInMAType === 7 || optInMAType === 15 || optInMAType === 16) {
+  if (optInMAType === 7 || optInMAType === 15 || optInMAType === 16 || optInMAType === 17) {
     return fellThrough('declined');
   }
   const outReal = o.outReal;
@@ -175,7 +175,7 @@ function maPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<nu
   if (!isInt32(optInTimePeriod) || !isInt32(optInMAType)) {
     return fellThrough('parameter');
   }
-  if (optInMAType === 7 || optInMAType === 15 || optInMAType === 16) {
+  if (optInMAType === 7 || optInMAType === 15 || optInMAType === 16 || optInMAType === 17) {
     return fellThrough('declined');
   }
   if (outReal === undefined) {

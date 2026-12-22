@@ -778,7 +778,8 @@ static const struct { TA_FuncUnstId id; TA_MAType maType; } bbwUnst[] = {
    { TA_FUNC_UNST_EMA,  TA_MAType_TEMA  }, { TA_FUNC_UNST_EMA,  TA_MAType_ZLEMA },
    { TA_FUNC_UNST_KAMA, TA_MAType_KAMA  }, { TA_FUNC_UNST_T3,   TA_MAType_T3    },
    { TA_FUNC_UNST_MAMA, TA_MAType_MAMA  }, { TA_FUNC_UNST_RMA,  TA_MAType_RMA   },
-   { TA_FUNC_UNST_VIDYA, TA_MAType_VIDYA },
+   { TA_FUNC_UNST_VIDYA, TA_MAType_VIDYA }, { TA_FUNC_UNST_SSF, TA_MAType_SSF },
+   { TA_FUNC_UNST_USF,  TA_MAType_USF   },
 };
 #define NB_BBW_UNST ((int)(sizeof(bbwUnst)/sizeof(bbwUnst[0])))
 
@@ -830,15 +831,15 @@ static ErrorNumber test_bbw_all( void )
 {
    static const struct { const char *leg; int want; const int *got; } cov[] = {
       { "golden exact",        359, &g_bbwGoldenCmp   },
-      { "composition",    53721980, &g_bbwDiffCmp     },
+      { "composition",    57123990, &g_bbwDiffCmp     },
       { "middle == 0",      166520, &g_bbwDiffMid0    },
-      { "float tier",        31672, &g_bbwFloatCmp    },
-      { "rule 18",          813794, &g_bbwIdentCmp    },
-      { "lookback",           3410, &g_bbwLookbackCmp },
-      { "in-place",         1205686, &g_bbwAliasCmp    },
-      { "anchor",           401180, &g_bbwAnchorCmp   },
+      { "float tier",        33592, &g_bbwFloatCmp    },
+      { "rule 18",          861854, &g_bbwIdentCmp    },
+      { "lookback",           3610, &g_bbwLookbackCmp },
+      { "in-place",         1275448, &g_bbwAliasCmp    },
+      { "anchor",           425334, &g_bbwAnchorCmp   },
       { "parameters",         1194, &g_bbwParamCmp    },
-      { "degenerate",        74950, &g_bbwDegenCmp    },
+      { "degenerate",        79600, &g_bbwDegenCmp    },
    };
    ErrorNumber err;
    unsigned int c;
@@ -1065,7 +1066,9 @@ static ErrorNumber bbw_vs_bbands( const char *tag, const BbwSeries *s,
    for( i = 0; i < nbB; i++ )
    {
       want = ( mid[i] == 0.0 ) ? 0.0 : ( ( up[i] - lo[i] ) / mid[i] ) * 100.0;
-      if( mid[i] == 0.0 )
+      /* Not USF's: on the alternating series its exact zeros hang on the last
+       * bit of exp and sin. */
+      if( mid[i] == 0.0 && maType != TA_MAType_USF )
          g_bbwDiffMid0++;
       g_bbwDiffCmp++;
       if( !bbw_same( got[i], want ) )

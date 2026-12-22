@@ -44,6 +44,8 @@ public enum MAType
     ALMA = 15,
     /// <summary>The <c>TA_MAType_SSF</c> moving average.</summary>
     SSF = 16,
+    /// <summary>The <c>TA_MAType_USF</c> moving average.</summary>
+    USF = 17,
 }
 
 /// <summary>Companion constants for <see cref="MAType"/>.</summary>
@@ -56,5 +58,5 @@ internal static class MATypes
 
     /// <summary>Highest value <see cref="MAType"/> defines. Grows when a
     /// member is appended.</summary>
-    public const int Max = 16;
+    public const int Max = 17;
 }

@@ -106,7 +106,7 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   const optInSlowMAType = optInSlowMATypeArg === undefined ? Core.INTEGER_DEFAULT : optInSlowMATypeArg;
   const optInSignalPeriod = optInSignalPeriodArg === undefined ? Core.INTEGER_DEFAULT : optInSignalPeriodArg;
   const optInSignalMAType = optInSignalMATypeArg === undefined ? Core.INTEGER_DEFAULT : optInSignalMATypeArg;
-  if (optInFastMAType === 7 || optInFastMAType === 15 || optInFastMAType === 16 || optInSlowMAType === 7 || optInSlowMAType === 15 || optInSlowMAType === 16 || optInSignalMAType === 7 || optInSignalMAType === 15 || optInSignalMAType === 16) {
+  if (optInFastMAType === 7 || optInFastMAType === 15 || optInFastMAType === 16 || optInFastMAType === 17 || optInSlowMAType === 7 || optInSlowMAType === 15 || optInSlowMAType === 16 || optInSlowMAType === 17 || optInSignalMAType === 7 || optInSignalMAType === 15 || optInSignalMAType === 16 || optInSignalMAType === 17) {
     return fellThrough('declined');
   }
   const outMACD = o.outMacd;
@@ -204,7 +204,7 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (!isInt32(optInFastPeriod) || !isInt32(optInFastMAType) || !isInt32(optInSlowPeriod) || !isInt32(optInSlowMAType) || !isInt32(optInSignalPeriod) || !isInt32(optInSignalMAType)) {
     return fellThrough('parameter');
   }
-  if (optInFastMAType === 7 || optInFastMAType === 15 || optInFastMAType === 16 || optInSlowMAType === 7 || optInSlowMAType === 15 || optInSlowMAType === 16 || optInSignalMAType === 7 || optInSignalMAType === 15 || optInSignalMAType === 16) {
+  if (optInFastMAType === 7 || optInFastMAType === 15 || optInFastMAType === 16 || optInFastMAType === 17 || optInSlowMAType === 7 || optInSlowMAType === 15 || optInSlowMAType === 16 || optInSlowMAType === 17 || optInSignalMAType === 7 || optInSignalMAType === 15 || optInSignalMAType === 16 || optInSignalMAType === 17) {
     return fellThrough('declined');
   }
   if (outMACD === undefined || outMACDSignal === undefined || outMACDHist === undefined) {

@@ -26,6 +26,7 @@
  *  092926 MF,CC Add ALMA (issue #475).
  *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
  *  112326 MF,CC Add SSF (issue #609).
+ *  122226 MF,CC Add USF (issue #752).
  */
 
 import { MAType, MATypes } from '../../enums.ts';
@@ -47,6 +48,7 @@ import { ssfPositional } from '../batch/ssf.ts';
 import { t3Positional } from '../batch/t3.ts';
 import { temaPositional } from '../batch/tema.ts';
 import { trimaPositional } from '../batch/trima.ts';
+import { usfPositional } from '../batch/usf.ts';
 import { vidyaPositional } from '../batch/vidya.ts';
 import { wmaPositional } from '../batch/wma.ts';
 import { zlemaPositional } from '../batch/zlema.ts';
@@ -259,6 +261,13 @@ export function maImpl(
       retCode = RetCode.SUCCESS;
       break;
     }
+    case MAType.USF: {
+      const _xr15 = usfPositional(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+      outBegIdx.value = _xr15.begIdx;
+      outNBElement.value = _xr15.count;
+      retCode = RetCode.SUCCESS;
+      break;
+    }
     default: {
       retCode = RetCode.BAD_PARAM;
       break;
@@ -393,6 +402,7 @@ export function maPositional(
  * @see [`vidya`](https://ta-lib.org/functions/vidya)
  * @see [`alma`](https://ta-lib.org/functions/alma)
  * @see [`ssf`](https://ta-lib.org/functions/ssf)
+ * @see [`usf`](https://ta-lib.org/functions/usf)
  */
 export function ma(real: ArrayLike<number>, options?: MaOptions): MaResult {
   const o = maOptionsOf('MA', options);

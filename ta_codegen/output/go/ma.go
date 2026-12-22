@@ -52,6 +52,8 @@ func (c *Core) maLookback(optInTimePeriod, optInMAType int32) int32 {
 		retValue = c.almaLookback(optInTimePeriod, 6.0, 0.85)
 	case int32(MATypeSSF):
 		retValue = c.ssfLookback(optInTimePeriod)
+	case int32(MATypeUSF):
+		retValue = c.usfLookback(optInTimePeriod)
 	default:
 		retValue = 0
 	}
@@ -236,6 +238,14 @@ func (c *Core) maImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod,
 		}
 		*outBegIdx = int32(_X23.BegIdx)
 		*outNBElement = int32(_X23.NBElement)
+		retCode = Success
+	case int32(MATypeUSF):
+		_X24, _E24 := c.USF(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), outReal)
+		if _E24 != nil {
+			return _E24.(RetCode)
+		}
+		*outBegIdx = int32(_X24.BegIdx)
+		*outNBElement = int32(_X24.NBElement)
 		retCode = Success
 	default:
 		retCode = BadParam
@@ -478,6 +488,12 @@ func (sp *MAStream) Update(inReal float64) (float64, error) {
 			return 0, err
 		}
 		sp.cur_outReal = v0
+	case 15:
+		v0, err := sp.sub.(*USFStream).Update(inReal)
+		if err != nil {
+			return 0, err
+		}
+		sp.cur_outReal = v0
 	}
 	sp.outRangeCount++
 	return sp.cur_outReal, nil
@@ -523,6 +539,8 @@ func (sp *MAStream) Peek(inReal float64) (float64, error) {
 		return sp.sub.(*ALMAStream).Peek(inReal)
 	case 14:
 		return sp.sub.(*SSFStream).Peek(inReal)
+	case 15:
+		return sp.sub.(*USFStream).Peek(inReal)
 	default:
 		return 0, InternalError
 	}
@@ -561,6 +579,8 @@ func (sp *MAStream) Clone() *MAStream {
 	case *TEMAStream:
 		cl.sub = sub.Clone()
 	case *TRIMAStream:
+		cl.sub = sub.Clone()
+	case *USFStream:
 		cl.sub = sub.Clone()
 	case *VIDYAStream:
 		cl.sub = sub.Clone()
@@ -757,6 +777,16 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 		sp.outRangeCount = sub.outRangeCount
 		sp.sub = sub
 		sp.arm = 14
+		sp.cur_outReal = sub.cur_outReal
+	case int32(MATypeUSF):
+		sub, err := c.usfOpenInternal(inReal, startIdx, optInTimePeriod)
+		if err != nil {
+			return err.(RetCode)
+		}
+		sp.outRangeBegIdx = sub.outRangeBegIdx
+		sp.outRangeCount = sub.outRangeCount
+		sp.sub = sub
+		sp.arm = 15
 		sp.cur_outReal = sub.cur_outReal
 	default:
 		return BadParam
@@ -955,6 +985,16 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		sp.sub = sub
 		sp.arm = 14
 		sp.cur_outReal = sub.cur_outReal
+	case int32(MATypeUSF):
+		sub, r, err := c.USFOpenAndFill(inReal, int(optInTimePeriod), outReal)
+		if err != nil {
+			return err.(RetCode)
+		}
+		*outBegIdx = int32(r.BegIdx)
+		*outNBElement = int32(r.NBElement)
+		sp.sub = sub
+		sp.arm = 15
+		sp.cur_outReal = sub.cur_outReal
 	default:
 		return BadParam
 	}
@@ -1122,6 +1162,14 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		sp.sub = sub
 		sp.arm = 14
 		sp.cur_outReal = sub.cur_outReal
+	case int32(MATypeUSF):
+		sub, err := c.usfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
+		if err != nil {
+			return err.(RetCode)
+		}
+		sp.sub = sub
+		sp.arm = 15
+		sp.cur_outReal = sub.cur_outReal
 	default:
 		return BadParam
 	}
@@ -1245,6 +1293,8 @@ func maStepTape(sp *MAStream, tape []float64, tapeBase, tapeMask int32, inReal f
 		sp.cur_outReal = almaStepTape(sp.sub.(*ALMAStream), tape, tapeBase, tapeMask, inReal)
 	case 14:
 		sp.cur_outReal = ssfStepTape(sp.sub.(*SSFStream), tape, tapeBase, tapeMask, inReal)
+	case 15:
+		sp.cur_outReal = usfStepTape(sp.sub.(*USFStream), tape, tapeBase, tapeMask, inReal)
 	}
 	sp.outRangeCount++
 	return sp.cur_outReal
@@ -1285,6 +1335,8 @@ func maPeekTape(sp *MAStream, tape []float64, tapeBase, tapeMask int32, inReal f
 		return almaPeekTape(sp.sub.(*ALMAStream), tape, tapeBase, tapeMask, inReal)
 	case 14:
 		return ssfPeekTape(sp.sub.(*SSFStream), tape, tapeBase, tapeMask, inReal)
+	case 15:
+		return usfPeekTape(sp.sub.(*USFStream), tape, tapeBase, tapeMask, inReal)
 	}
 	return 0, InternalError
 }
@@ -1321,6 +1373,8 @@ func maTapeDetach(sp *MAStream) int32 {
 		return almaTapeDetach(sp.sub.(*ALMAStream))
 	case 14:
 		return ssfTapeDetach(sp.sub.(*SSFStream))
+	case 15:
+		return usfTapeDetach(sp.sub.(*USFStream))
 	}
 	return 0
 }

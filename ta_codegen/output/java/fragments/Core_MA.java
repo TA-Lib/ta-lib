@@ -23,6 +23,7 @@
  *  092926 MF,CC Add ALMA (issue #475).
  *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
  *  112326 MF,CC Add SSF (issue #609).
+ *  122226 MF,CC Add USF (issue #752).
  */
 
    /**
@@ -37,7 +38,7 @@
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-    *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+    *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
     * @return The lookback, or {@code -1} if a parameter is out of range.
     */
    public int maLookback( int optInTimePeriod, MAType optInMAType )
@@ -104,6 +105,9 @@
       case SSF:
          retValue = ssfLookback(optInTimePeriod);
          break;
+      case USF:
+         retValue = usfLookback(optInTimePeriod);
+         break;
       default:
          retValue = 0;
          break;
@@ -122,7 +126,7 @@
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-    *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+    *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outputIdx Position of the output in the batch signature, from 0.
     * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
     *        out of range or the index names no output.
@@ -305,6 +309,12 @@
          outNBElement.value = _xr14.count();
          retCode = RetCode.SUCCESS;
          break;
+      case USF:
+         OutRange _xr15 = usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+         outBegIdx.value = _xr15.begIdx();
+         outNBElement.value = _xr15.count();
+         retCode = RetCode.SUCCESS;
+         break;
       default:
          retCode = RetCode.BAD_PARAM;
          break;
@@ -446,6 +456,12 @@
          outNBElement.value = _xr14.count();
          retCode = RetCode.SUCCESS;
          break;
+      case USF:
+         OutRange _xr15 = usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+         outBegIdx.value = _xr15.begIdx();
+         outNBElement.value = _xr15.count();
+         retCode = RetCode.SUCCESS;
+         break;
       default:
          retCode = RetCode.BAD_PARAM;
          break;
@@ -478,7 +494,7 @@
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-    *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+    *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outReal Selected moving average of the input. Must hold at least
     *        {@code endIdx - max(startIdx, maLookback(...)) + 1} values, and never be
     *        empty: an empty array is an absent output.
@@ -510,6 +526,7 @@
     * @see Core#vidya
     * @see Core#alma
     * @see Core#ssf
+    * @see Core#usf
     */
    public OutRange ma( int startIdx,
                        int endIdx,
@@ -562,7 +579,7 @@
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-    *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+    *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outReal Selected moving average of the input. Must hold at least
     *        {@code endIdx - max(startIdx, maLookback(...)) + 1} values, and never be
     *        empty: an empty array is an absent output.
@@ -594,6 +611,7 @@
     * @see Core#vidya
     * @see Core#alma
     * @see Core#ssf
+    * @see Core#usf
     */
    public OutRange ma( int startIdx,
                        int endIdx,
@@ -737,6 +755,9 @@
             case SSF:
                this.sub = new SsfStream((SsfStream) other.sub);
                break;
+            case USF:
+               this.sub = new UsfStream((UsfStream) other.sub);
+               break;
             default:
                throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
             }
@@ -836,6 +857,9 @@
          }
          case 14: {
             return ((SsfStream) sub).peek(inReal);
+         }
+         case 15: {
+            return ((UsfStream) sub).peek(inReal);
          }
          default:
             throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
@@ -946,6 +970,10 @@
       }
       case 14: {
          sp.cur_outReal = ((SsfStream) sub).update(inReal);
+         return;
+      }
+      case 15: {
+         sp.cur_outReal = ((UsfStream) sub).update(inReal);
          return;
       }
       default:
@@ -1121,6 +1149,15 @@
          sp.outRangeCount = sub.outRangeCount;
          sp.sub = sub;
          sp.arm = 14;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
+      case USF: {
+         UsfStream sub = usfOpenInternal(inReal, startIdx, optInTimePeriod);
+         sp.outRangeBegIdx = sub.outRangeBegIdx;
+         sp.outRangeCount = sub.outRangeCount;
+         sp.sub = sub;
+         sp.arm = 15;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
@@ -1305,6 +1342,15 @@
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
+      case USF: {
+         UsfStream sub = usfOpenAndFill(inReal, optInTimePeriod, outReal);
+         outBegIdx.value = sub.outRangeBegIdx;
+         outNBElement.value = sub.outRangeCount;
+         sp.sub = sub;
+         sp.arm = 15;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
       default:
          return RetCode.BAD_PARAM;
       }
@@ -1457,6 +1503,13 @@
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
+      case USF: {
+         UsfStream sub = usfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal);
+         sp.sub = sub;
+         sp.arm = 15;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
       default:
          return RetCode.BAD_PARAM;
       }
@@ -1600,6 +1653,8 @@
          return almaStepTape((AlmaStream) sp.sub, tape, tapeBase, tapeMask, inReal);
       case 14:
          return ssfStepTape((SsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
+      case 15:
+         return usfStepTape((UsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
       default:
          throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
       }
@@ -1651,6 +1706,8 @@
          return almaPeekTape((AlmaStream) sp.sub, tape, tapeBase, tapeMask, inReal);
       case 14:
          return ssfPeekTape((SsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
+      case 15:
+         return usfPeekTape((UsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
       default:
          throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
       }
@@ -1696,6 +1753,8 @@
          return almaTapeDetach((AlmaStream) sp.sub);
       case 14:
          return ssfTapeDetach((SsfStream) sp.sub);
+      case 15:
+         return usfTapeDetach((UsfStream) sp.sub);
       default:
          return 0;
       }

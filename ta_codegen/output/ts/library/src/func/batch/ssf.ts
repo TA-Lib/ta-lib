@@ -321,6 +321,7 @@ export function ssfPositional(
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
  * @see [`ema`](https://ta-lib.org/functions/ema)
+ * @see [`usf`](https://ta-lib.org/functions/usf)
  * @see [`swakButter`](https://ta-lib.org/functions/swak_butter)
  * @see [`swakGauss`](https://ta-lib.org/functions/swak_gauss)
  * @see [`ma`](https://ta-lib.org/functions/ma)

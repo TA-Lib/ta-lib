@@ -26,7 +26,19 @@ func (c *Core) ssfLookback(optInTimePeriod int32) int32 {
 	if structural < 3 {
 		structural = 3
 	}
-	return structural + c.unstableCount(FuncUnstIdSSF, (7*(10+2)*optInTimePeriod+30)/31, (7*(19+2)*optInTimePeriod+30)/31)
+	var _T0 int32
+	if optInTimePeriod > 1 {
+		_T0 = (7*(10+2)*optInTimePeriod + 30) / 31
+	} else {
+		_T0 = 0
+	}
+	var _T1 int32
+	if optInTimePeriod > 1 {
+		_T1 = (7*(19+2)*optInTimePeriod + 30) / 31
+	} else {
+		_T1 = 0
+	}
+	return structural + c.unstableCount(FuncUnstIdSSF, _T0, _T1)
 }
 
 func (c *Core) ssfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {

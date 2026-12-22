@@ -59,7 +59,7 @@ export const FuncFlags = Object.freeze({
   PERIOD1_IDENTITY: 0x00000001,
   /** At least one output carries `OutputFlags.DISPLAY_SHIFT`; without it every output's display shift is 0. */
   DISPLAY_SHIFT: 0x00000002,
-  /** The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between JavaScript engines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF. */
+  /** The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between JavaScript engines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA, SSF or USF. */
   USES_TRANSCENDENTAL: 0x00000004,
 } as const);
 

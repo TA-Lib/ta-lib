@@ -105,7 +105,7 @@ public enum FuncFlags : uint
     /// <summary>At least one output carries <c>OutputFlags.DisplayShift</c>; without it every output's display shift is 0.</summary>
     DisplayShift = 0x00000002,
 
-    /// <summary>The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.</summary>
+    /// <summary>The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA, SSF or USF.</summary>
     UsesTranscendental = 0x00000004,
 
     /// <summary>Deprecated: read each input's <see cref="InputInfo.Flags"/> instead. Set on every function with an input that does not admit negative values.</summary>

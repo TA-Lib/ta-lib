@@ -521,7 +521,7 @@ static int run_is_transcendental(const Run *r)
         TA_GetOptInputParameterInfo(r->fi->handle, i, &oi);
         if (oi->paramName && strstr(oi->paramName, "MAType") &&
             ((int)oi->defaultValue == TA_MAType_MAMA || (int)oi->defaultValue == TA_MAType_ALMA
-             || (int)oi->defaultValue == TA_MAType_SSF))
+             || (int)oi->defaultValue == TA_MAType_SSF || (int)oi->defaultValue == TA_MAType_USF))
             return 1;
     }
     return 0;

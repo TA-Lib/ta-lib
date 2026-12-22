@@ -54,6 +54,8 @@ pub enum MAType {
     ALMA = 15,
     /// The `TA_MAType_SSF` moving average.
     SSF = 16,
+    /// The `TA_MAType_USF` moving average.
+    USF = 17,
 }
 
 impl TryFrom<i32> for MAType {
@@ -90,6 +92,7 @@ impl TryFrom<i32> for MAType {
             14 => Self::VIDYA,
             15 => Self::ALMA,
             16 => Self::SSF,
+            17 => Self::USF,
             i32::MIN => Self::DEFAULT,
             _ => return Err(RetCode::BadParam),
         })
@@ -386,6 +389,7 @@ mod ulcer;
 mod ulcer_roll;
 mod ultosc;
 mod uniosc;
+mod usf;
 mod var;
 mod vhf;
 mod vidya;
@@ -646,6 +650,7 @@ pub use ulcer::UlcerStream;
 pub use ulcer_roll::UlcerRollStream;
 pub use ultosc::UltoscStream;
 pub use uniosc::UnioscStream;
+pub use usf::UsfStream;
 pub use var::VarStream;
 pub use vhf::VhfStream;
 pub use vidya::VidyaStream;

@@ -43,6 +43,7 @@ MAType:
     - { name: VIDYA,    value: 14 }
     - { name: ALMA,     value: 15 }
     - { name: SSF,      value: 16 }
+    - { name: USF,      value: 17 }
 
 # EMAVariation: how an EMA-family stage is seeded, a library setting rather than
 # a parameter (TA_SetEMAVariation in C, emaVariation on each port's builder).
@@ -106,3 +107,4 @@ FuncUnstId:
     - { name: LRSI,         value: 38 }
     - { name: ROOFING,      value: 39 }
     - { name: UNIOSC,       value: 40 }
+    - { name: USF,          value: 41 }

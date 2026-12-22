@@ -3685,6 +3685,18 @@ public class ExamplesTest {
         check("UNIOSC", allFinite(out, r.count()));
     }
 
+    static void usf() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.usf(0, series.length - 1, series, 20, out);
+        if (!check("USF", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("USF", allFinite(out, r.count()));
+    }
+
     static void var() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -4139,6 +4151,7 @@ public class ExamplesTest {
         ulcerRoll();
         ultosc();
         uniosc();
+        usf();
         var();
         vhf();
         vidya();

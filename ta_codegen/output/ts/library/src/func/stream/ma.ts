@@ -19,6 +19,7 @@ import { SsfStream, ssfOpenAndFillInternal, ssfOpenAndFillPositional, ssfOpenInt
 import { T3Stream, t3OpenAndFillInternal, t3OpenAndFillPositional, t3OpenInternal, t3PeekTape, t3StepTape, t3TapeDetach } from '../stream/t3.ts';
 import { TemaStream, temaOpenAndFillInternal, temaOpenAndFillPositional, temaOpenInternal, temaPeekTape, temaStepTape, temaTapeDetach } from '../stream/tema.ts';
 import { TrimaStream, trimaOpenAndFillInternal, trimaOpenAndFillPositional, trimaOpenInternal, trimaPeekTape, trimaStepTape, trimaTapeDetach } from '../stream/trima.ts';
+import { UsfStream, usfOpenAndFillInternal, usfOpenAndFillPositional, usfOpenInternal, usfPeekTape, usfStepTape, usfTapeDetach } from '../stream/usf.ts';
 import { VidyaStream, vidyaOpenAndFillInternal, vidyaOpenAndFillPositional, vidyaOpenInternal, vidyaPeekTape, vidyaStepTape, vidyaTapeDetach } from '../stream/vidya.ts';
 import { WmaStream, wmaOpenAndFillInternal, wmaOpenAndFillPositional, wmaOpenInternal, wmaPeekTape, wmaStepTape, wmaTapeDetach } from '../stream/wma.ts';
 import { ZlemaStream, zlemaOpenAndFillInternal, zlemaOpenAndFillPositional, zlemaOpenInternal, zlemaPeekTape, zlemaStepTape, zlemaTapeDetach } from '../stream/zlema.ts';
@@ -46,7 +47,7 @@ export class MaStream {
   /** @internal */
   cur_outReal: number = 0;
   /** @internal */
-  sub: SmaStream | EmaStream | WmaStream | DemaStream | TemaStream | TrimaStream | KamaStream | MamaStream | T3Stream | HmaStream | ZlemaStream | RmaStream | VidyaStream | AlmaStream | SsfStream | null = null;
+  sub: SmaStream | EmaStream | WmaStream | DemaStream | TemaStream | TrimaStream | KamaStream | MamaStream | T3Stream | HmaStream | ZlemaStream | RmaStream | VidyaStream | AlmaStream | SsfStream | UsfStream | null = null;
   /** @internal */
   arm: number = 0;
   /** @internal */
@@ -172,6 +173,9 @@ export class MaStream {
       case 14: {
         return (sub as SsfStream).peek(inReal);
       }
+      case 15: {
+        return (sub as UsfStream).peek(inReal);
+      }
       default:
         throw failure('MA peek', RetCode.INTERNAL_ERROR);
     }
@@ -267,6 +271,10 @@ function maStepImpl(sp: MaStream, inReal: number): void {
     }
     case 14: {
       sp.cur_outReal = (sub as SsfStream).update(inReal);
+      return;
+    }
+    case 15: {
+      sp.cur_outReal = (sub as UsfStream).update(inReal);
       return;
     }
     default:
@@ -452,6 +460,15 @@ function maOpenImpl(
       sp.outRangeCount = sub.outRangeCount;
       sp.sub = sub;
       sp.arm = 14;
+      sp.cur_outReal = sub.cur_outReal;
+      break;
+    }
+    case MAType.USF: {
+      const sub = usfOpenInternal(core, inReal, startIdx, optInTimePeriod);
+      sp.outRangeBegIdx = sub.outRangeBegIdx;
+      sp.outRangeCount = sub.outRangeCount;
+      sp.sub = sub;
+      sp.arm = 15;
       sp.cur_outReal = sub.cur_outReal;
       break;
     }
@@ -649,6 +666,15 @@ function maOpenAndFillImpl(
       sp.cur_outReal = sub.cur_outReal;
       break;
     }
+    case MAType.USF: {
+      const sub = usfOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
+      outBegIdx.value = sub.outRangeBegIdx;
+      outNBElement.value = sub.outRangeCount;
+      sp.sub = sub;
+      sp.arm = 15;
+      sp.cur_outReal = sub.cur_outReal;
+      break;
+    }
     default:
       return RetCode.BAD_PARAM;
   }
@@ -811,6 +837,13 @@ function maOpenAndFillInternalImpl(
       const sub = ssfOpenAndFillInternal(core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal);
       sp.sub = sub;
       sp.arm = 14;
+      sp.cur_outReal = sub.cur_outReal;
+      break;
+    }
+    case MAType.USF: {
+      const sub = usfOpenAndFillInternal(core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      sp.sub = sub;
+      sp.arm = 15;
       sp.cur_outReal = sub.cur_outReal;
       break;
     }
@@ -1073,6 +1106,10 @@ export function maStepTape(sp: MaStream, tape: Float64Array, tapeBase: number, t
       sp.cur_outReal = ssfStepTape(sp.sub as SsfStream, tape, tapeBase, tapeMask, inReal);
       break;
     }
+    case 15: {
+      sp.cur_outReal = usfStepTape(sp.sub as UsfStream, tape, tapeBase, tapeMask, inReal);
+      break;
+    }
     default:
       break;
   }
@@ -1132,6 +1169,9 @@ export function maPeekTape(sp: MaStream, tape: Float64Array, tapeBase: number, t
     case 14: {
       return ssfPeekTape(sp.sub as SsfStream, tape, tapeBase, tapeMask, inReal);
     }
+    case 15: {
+      return usfPeekTape(sp.sub as UsfStream, tape, tapeBase, tapeMask, inReal);
+    }
     default:
       throw failure('MA peek', RetCode.INTERNAL_ERROR);
   }
@@ -1180,6 +1220,8 @@ export function maTapeDetach(sp: MaStream): number {
       return almaTapeDetach(sp.sub as AlmaStream);
     case 14:
       return ssfTapeDetach(sp.sub as SsfStream);
+    case 15:
+      return usfTapeDetach(sp.sub as UsfStream);
     default:
       return 0;
   }

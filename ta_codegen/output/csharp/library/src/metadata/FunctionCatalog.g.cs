@@ -60,6 +60,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         new(14, "VIDYA"),
         new(15, "ALMA"),
         new(16, "SSF"),
+        new(17, "USF"),
     ];
 
     /// <summary>The process-wide catalogue.</summary>
@@ -331,6 +332,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeUlcerRoll(),
             MakeUltosc(),
             MakeUniosc(),
+            MakeUsf(),
             MakeVar(),
             MakeVhf(),
             MakeVidya(),
@@ -6394,6 +6396,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         displayShift: static (core, c, outputIdx) => core.UnioscDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
             core.Uniosc(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeUsf() => new(
+        name: "USF",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Ehlers Ultimate Smoother",
+        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.Period1Identity | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.USF,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 20, 5, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.UsfLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.UsfDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Usf(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeVar() => new(

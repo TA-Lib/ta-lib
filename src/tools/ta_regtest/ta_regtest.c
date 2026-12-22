@@ -1090,6 +1090,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_lrsi,     "LRSI" );
    DO_TEST( test_func_roofing,  "ROOFING" );
    DO_TEST( test_func_uniosc,   "UNIOSC" );
+   DO_TEST( test_func_usf,      "USF" );
    DO_TEST( test_func_kvo, "KVO" );
    DO_TEST( test_func_ichimoku, "ICHIMOKU" );
    DO_TEST( test_func_alligator, "ALLIGATOR" );

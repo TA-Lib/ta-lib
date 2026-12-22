@@ -27,8 +27,8 @@
     *        2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
     *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-    *        {@code MAType.DEFAULT} selects the default).
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+    *        17=USF; {@code MAType.DEFAULT} selects the default).
     * @return The lookback, or {@code -1} if a parameter is out of range.
     */
    public int disparityLookback( int optInTimePeriod, MAType optInMAType )
@@ -57,8 +57,8 @@
     *        2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
     *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-    *        {@code MAType.DEFAULT} selects the default).
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+    *        17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outputIdx Position of the output in the batch signature, from 0.
     * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
     *        out of range or the index names no output.
@@ -252,8 +252,8 @@
     *        2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
     *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-    *        {@code MAType.DEFAULT} selects the default).
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+    *        17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outReal Distance of the input from its moving average, in percent
     *        of the average. Must hold at least
     *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and
@@ -327,8 +327,8 @@
     *        2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
     *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-    *        {@code MAType.DEFAULT} selects the default).
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+    *        17=USF; {@code MAType.DEFAULT} selects the default).
     * @param outReal Distance of the input from its moving average, in percent
     *        of the average. Must hold at least
     *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and

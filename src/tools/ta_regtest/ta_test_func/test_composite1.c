@@ -98,6 +98,7 @@ static const struct { int fast; int slow; TA_MAType maType; } pvoGrid[] =
    { 12, 26, TA_MAType_VIDYA },
    { 12, 26, TA_MAType_ALMA },
    { 12, 26, TA_MAType_SSF   },
+   { 12, 26, TA_MAType_USF   },
    { 26, 12, TA_MAType_SMA   },  /* fast>slow: internal swap path */
    { 26, 12, TA_MAType_EMA   },  /* fast>slow: internal swap path */
    {  5, 10, TA_MAType_EMA   },  /* shorter periods */

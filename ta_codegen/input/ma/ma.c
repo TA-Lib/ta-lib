@@ -23,6 +23,7 @@
  *  092926 MF,CC Add ALMA (issue #475).
  *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
  *  112326 MF,CC Add SSF (issue #609).
+ *  122226 MF,CC Add USF (issue #752).
  */
 
 int ma_lookback(int optInTimePeriod, TA_MAType optInMAType)
@@ -92,6 +93,10 @@ int ma_lookback(int optInTimePeriod, TA_MAType optInMAType)
 
       case TA_MAType_SSF:
          retValue = ssf_lookback( optInTimePeriod );
+         break;
+
+      case TA_MAType_USF:
+         retValue = usf_lookback( optInTimePeriod );
          break;
 
       default:
@@ -249,6 +254,12 @@ TA_RetCode ma(int startIdx, int endIdx,
 
       case TA_MAType_SSF:
          retCode = ssf( startIdx, endIdx, inReal,
+            optInTimePeriod,
+            outBegIdx, outNBElement, outReal );
+         break;
+
+      case TA_MAType_USF:
+         retCode = usf( startIdx, endIdx, inReal,
             optInTimePeriod,
             outBegIdx, outNBElement, outReal );
          break;

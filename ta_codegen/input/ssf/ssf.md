@@ -44,7 +44,7 @@ SuperSmoother, Super Smoother, Ehlers SuperSmoother, SuperSmoother Filter
 
 ## See Also
 
-EMA · SWAK_BUTTER · SWAK_GAUSS · MA
+EMA · USF · SWAK_BUTTER · SWAK_GAUSS · MA
 
 ## References
 

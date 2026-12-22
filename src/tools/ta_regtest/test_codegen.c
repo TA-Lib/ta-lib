@@ -848,6 +848,7 @@ static const UnstableLookup UNSTABLE_MAP[] = {
     {"LRSI",         TA_FUNC_UNST_LRSI},
     {"ROOFING",      TA_FUNC_UNST_ROOFING},
     {"UNIOSC",       TA_FUNC_UNST_UNIOSC},
+    {"USF",          TA_FUNC_UNST_USF},
     {"T3",           TA_FUNC_UNST_T3},
     /* EMA-derived: doRangeTest sweeps UNST_EMA, as the hand MA tests do. */
     {"DEMA",         TA_FUNC_UNST_EMA},
@@ -3555,9 +3556,8 @@ static void sweep_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
         const TA_OptInputParameterInfo *optInfo;
         TA_GetOptInputParameterInfo(funcInfo->handle, i, &optInfo);
 
-        /* Sized past the widest single-param list (MAType: 14 values today, 13
-         * non-default). */
-        double cand[16];
+        /* Sized past the widest single-param list, MAType's. */
+        double cand[24];
         int nc = 0;
 
         if( optInfo->type == TA_OptInput_IntegerRange )
@@ -3590,10 +3590,10 @@ static void sweep_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
             {
                 if( l->data[e].value == (int)optInfo->defaultValue )
                     continue;
-                if( nc >= 16 )
+                if( nc >= (int)(sizeof(cand)/sizeof(cand[0])) )
                 {
-                    printf("  SWEEP CANDIDATE OVERFLOW [TA_%s]: %s has more than 16 values\n",
-                           funcInfo->name, optInfo->paramName);
+                    printf("  SWEEP CANDIDATE OVERFLOW [TA_%s]: %s has more than %d values\n",
+                           funcInfo->name, optInfo->paramName, nc);
                     params.codegenError = TA_CODEGEN_OUTPUT_MISMATCH;
                     break;
                 }
@@ -7960,7 +7960,7 @@ void codegen_hash_report(const char *who, TA_RetCode goldRc, int goldBeg,
  * languages. ---- */
 
 /* The MA-dispatch functions (MA, MAVP, BBANDS, MACDEXT, APO, PPO, STOCH*) route
- * to MAMA (atan) or ALMA (exp) when a MAType optional parameter selects it, so
+ * to a transcendental average when a MAType optional parameter selects it, so
  * transcendental-ness is a per-CALL property (MAType params are the only
  * optInputs whose paramName contains "MAType"). */
 int codegen_call_is_transcendental(const TA_FuncHandle *handle,
@@ -7979,7 +7979,7 @@ int codegen_call_is_transcendental(const TA_FuncHandle *handle,
         double val = (optVals && (int)i < nbOpt) ? optVals[i] : oi->defaultValue;
         if( oi->paramName && strstr(oi->paramName, "MAType") &&
             ((int)val == TA_MAType_MAMA || (int)val == TA_MAType_ALMA
-             || (int)val == TA_MAType_SSF) )
+             || (int)val == TA_MAType_SSF || (int)val == TA_MAType_USF) )
             return 1;
     }
     return 0;

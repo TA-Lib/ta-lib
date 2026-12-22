@@ -6,7 +6,7 @@ mod runtime;
 use runtime::{answer, entered, enum_param, input, output, refusal, span, CORE, DECLINED};
 use ta_lib::{CandleSettingType, FuncUnstId};
 
-const UNSTABLE_SLOTS: usize = 41;
+const UNSTABLE_SLOTS: usize = 42;
 const CANDLE_SLOTS: usize = 11;
 
 fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
@@ -52,6 +52,7 @@ fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
         38 => Some(FuncUnstId::LRSI),
         39 => Some(FuncUnstId::ROOFING),
         40 => Some(FuncUnstId::UNIOSC),
+        41 => Some(FuncUnstId::USF),
         _ => None,
     }
 }
@@ -329,7 +330,7 @@ pub unsafe extern "C" fn apo_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -494,7 +495,7 @@ pub unsafe extern "C" fn bbands_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outRealUpperBand), Some(outRealMiddleBand), Some(outRealLowerBand),) = (input(inReal, len), output(outRealUpperBand, out_len), output(outRealMiddleBand, out_len), output(outRealLowerBand, out_len),) else {
@@ -521,7 +522,7 @@ pub unsafe extern "C" fn bbw_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -2359,7 +2360,7 @@ pub unsafe extern "C" fn disparity_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -2875,10 +2876,10 @@ pub unsafe extern "C" fn kdj_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInSlowK_MAType) = enum_param(optInSlowK_MAType, &[7, 15, 16]) else {
+    let Some(optInSlowK_MAType) = enum_param(optInSlowK_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
-    let Some(optInSlowD_MAType) = enum_param(optInSlowD_MAType, &[7, 15, 16]) else {
+    let Some(optInSlowD_MAType) = enum_param(optInSlowD_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inHigh), Some(inLow), Some(inClose), Some(outK), Some(outD), Some(outJ),) = (input(inHigh, len), input(inLow, len), input(inClose, len), output(outK, out_len), output(outD, out_len), output(outJ, out_len),) else {
@@ -2943,10 +2944,10 @@ pub unsafe extern "C" fn kstext_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInROCMAType) = enum_param(optInROCMAType, &[7, 15, 16]) else {
+    let Some(optInROCMAType) = enum_param(optInROCMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
-    let Some(optInSignalMAType) = enum_param(optInSignalMAType, &[7, 15, 16]) else {
+    let Some(optInSignalMAType) = enum_param(optInSignalMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outKST), Some(outKSTSignal),) = (input(inReal, len), output(outKST, out_len), output(outKSTSignal, out_len),) else {
@@ -3103,7 +3104,7 @@ pub unsafe extern "C" fn ma_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -3159,13 +3160,13 @@ pub unsafe extern "C" fn macdext_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInFastMAType) = enum_param(optInFastMAType, &[7, 15, 16]) else {
+    let Some(optInFastMAType) = enum_param(optInFastMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
-    let Some(optInSlowMAType) = enum_param(optInSlowMAType, &[7, 15, 16]) else {
+    let Some(optInSlowMAType) = enum_param(optInSlowMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
-    let Some(optInSignalMAType) = enum_param(optInSignalMAType, &[7, 15, 16]) else {
+    let Some(optInSignalMAType) = enum_param(optInSignalMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outMACD), Some(outMACDSignal), Some(outMACDHist),) = (input(inReal, len), output(outMACD, out_len), output(outMACDSignal, out_len), output(outMACDHist, out_len),) else {
@@ -3244,7 +3245,7 @@ pub unsafe extern "C" fn maenv_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outRealUpperBand), Some(outRealMiddleBand), Some(outRealLowerBand),) = (input(inReal, len), output(outRealUpperBand, out_len), output(outRealMiddleBand, out_len), output(outRealLowerBand, out_len),) else {
@@ -3316,7 +3317,7 @@ pub unsafe extern "C" fn mavp_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(inPeriods), Some(outReal),) = (input(inReal, len), input(inPeriods, len), output(outReal, out_len),) else {
@@ -3774,7 +3775,7 @@ pub unsafe extern "C" fn percentb_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -3888,7 +3889,7 @@ pub unsafe extern "C" fn ppo_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
@@ -3956,7 +3957,7 @@ pub unsafe extern "C" fn pvo_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16]) else {
+    let Some(optInMAType) = enum_param(optInMAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inVolume), Some(outReal),) = (input(inVolume, len), output(outReal, out_len),) else {
@@ -4507,10 +4508,10 @@ pub unsafe extern "C" fn stoch_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInSlowK_MAType) = enum_param(optInSlowK_MAType, &[7, 15, 16]) else {
+    let Some(optInSlowK_MAType) = enum_param(optInSlowK_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
-    let Some(optInSlowD_MAType) = enum_param(optInSlowD_MAType, &[7, 15, 16]) else {
+    let Some(optInSlowD_MAType) = enum_param(optInSlowD_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inHigh), Some(inLow), Some(inClose), Some(outSlowK), Some(outSlowD),) = (input(inHigh, len), input(inLow, len), input(inClose, len), output(outSlowK, out_len), output(outSlowD, out_len),) else {
@@ -4539,7 +4540,7 @@ pub unsafe extern "C" fn stochf_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInFastD_MAType) = enum_param(optInFastD_MAType, &[7, 15, 16]) else {
+    let Some(optInFastD_MAType) = enum_param(optInFastD_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inHigh), Some(inLow), Some(inClose), Some(outFastK), Some(outFastD),) = (input(inHigh, len), input(inLow, len), input(inClose, len), output(outFastK, out_len), output(outFastD, out_len),) else {
@@ -4567,7 +4568,7 @@ pub unsafe extern "C" fn stochrsi_batch(
     if refused != 0 {
         return refused;
     }
-    let Some(optInFastD_MAType) = enum_param(optInFastD_MAType, &[7, 15, 16]) else {
+    let Some(optInFastD_MAType) = enum_param(optInFastD_MAType, &[7, 15, 16, 17]) else {
         return DECLINED;
     };
     let (Some(inReal), Some(outFastK), Some(outFastD),) = (input(inReal, len), output(outFastK, out_len), output(outFastD, out_len),) else {

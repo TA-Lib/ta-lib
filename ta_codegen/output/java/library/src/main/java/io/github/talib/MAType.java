@@ -37,5 +37,6 @@ public enum MAType
    RMA,
    VIDYA,
    ALMA,
-   SSF
+   SSF,
+   USF
 };

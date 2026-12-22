@@ -43,7 +43,7 @@ pub const FUSING_INVENTORY: &[&str] = &[
     "macdfix", "macdv", "mama", "massi", "natr", "percentb", "ppo", "pso", "pvo", "rma", "roofing", "rvi",
     "sar", "sarext", "skew", "sma", "smi", "ssf", "stc", "supertrend",
     "swak_2php", "swak_bp", "swak_butter", "swak_gauss", "swak_hp", "swma",
-    "t3", "tema", "trix", "tsf", "tsi", "uniosc", "vidya", "wavetrend", "wclprice", "zlema",
+    "t3", "tema", "trix", "tsf", "tsi", "uniosc", "usf", "vidya", "wavetrend", "wclprice", "zlema",
 ];
 
 use std::collections::HashSet;

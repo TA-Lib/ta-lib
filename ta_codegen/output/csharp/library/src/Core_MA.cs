@@ -36,6 +36,7 @@ public partial class Core
     *  092926 MF,CC Add ALMA (issue #475).
     *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
     *  112326 MF,CC Add SSF (issue #609).
+    *  122226 MF,CC Add USF (issue #752).
     */
    /// <summary>
    /// Number of leading input bars <c>Ma</c> consumes before it can produce its
@@ -50,8 +51,8 @@ public partial class Core
    /// selects the default).</param>
    /// <param name="optInMAType">Which moving-average algorithm to dispatch to (default 0 = SMA; values:
    /// 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-   /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
+   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+   /// 17=USF; <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
    /// <returns>The lookback, or <c>-1</c> if a parameter is out of range.</returns>
    public int MaLookback( int optInTimePeriod, MAType optInMAType )
@@ -117,6 +118,9 @@ public partial class Core
       case MAType.SSF:
          retValue = SsfLookback(optInTimePeriod);
          break;
+      case MAType.USF:
+         retValue = UsfLookback(optInTimePeriod);
+         break;
       default:
          retValue = 0;
          break;
@@ -135,8 +139,8 @@ public partial class Core
    /// selects the default).</param>
    /// <param name="optInMAType">Which moving-average algorithm to dispatch to (default 0 = SMA; values:
    /// 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-   /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
+   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+   /// 17=USF; <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
    /// <param name="outputIdx">Position of the output in the batch signature, from 0.</param>
    /// <returns>The display shift, or <c>int.MinValue</c> if a parameter is out of range
@@ -345,6 +349,12 @@ public partial class Core
          outNBElement = _xr14.Count;
          retCode = RetCode.Success;
          break;
+      case MAType.USF:
+         OutRange _xr15 = Usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+         outBegIdx = _xr15.BegIdx;
+         outNBElement = _xr15.Count;
+         retCode = RetCode.Success;
+         break;
       default:
          retCode = RetCode.BadParam;
          break;
@@ -512,6 +522,12 @@ public partial class Core
          outNBElement = _xr14.Count;
          retCode = RetCode.Success;
          break;
+      case MAType.USF:
+         OutRange _xr15 = Usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+         outBegIdx = _xr15.BegIdx;
+         outNBElement = _xr15.Count;
+         retCode = RetCode.Success;
+         break;
       default:
          retCode = RetCode.BadParam;
          break;
@@ -553,8 +569,8 @@ public partial class Core
    /// selects the default).</param>
    /// <param name="optInMAType">Which moving-average algorithm to dispatch to (default 0 = SMA; values:
    /// 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-   /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
+   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+   /// 17=USF; <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
    /// <param name="outReal">Selected moving average of the input. Must hold at least <c>endIdx -
    /// max(startIdx, MaLookback(...)) + 1</c> values, and never be empty: an
@@ -596,6 +612,7 @@ public partial class Core
    /// <seealso cref="Core.Vidya(int, int, ReadOnlySpan{double}, int, int, Span{double})"/>
    /// <seealso cref="Core.Alma(int, int, ReadOnlySpan{double}, int, double, double, Span{double})"/>
    /// <seealso cref="Core.Ssf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Usf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Ma( int startIdx,
                        int endIdx,
                        ReadOnlySpan<double> inReal,
@@ -656,8 +673,8 @@ public partial class Core
    /// selects the default).</param>
    /// <param name="optInMAType">Which moving-average algorithm to dispatch to (default 0 = SMA; values:
    /// 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-   /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
+   /// 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+   /// 17=USF; <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
    /// <param name="outReal">Selected moving average of the input. Must hold at least <c>endIdx -
    /// max(startIdx, MaLookback(...)) + 1</c> values, and never be empty: an
@@ -701,6 +718,7 @@ public partial class Core
    /// <seealso cref="Core.Vidya(int, int, ReadOnlySpan{double}, int, int, Span{double})"/>
    /// <seealso cref="Core.Alma(int, int, ReadOnlySpan{double}, int, double, double, Span{double})"/>
    /// <seealso cref="Core.Ssf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Usf(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Ma( int startIdx,
                        int endIdx,
                        ReadOnlySpan<float> inReal,
@@ -840,6 +858,9 @@ public partial class Core
             case MAType.SSF:
                this.sub = new SsfStream((SsfStream) other.sub!);
                break;
+            case MAType.USF:
+               this.sub = new UsfStream((UsfStream) other.sub!);
+               break;
             default:
                throw new InvalidOperationException("unreachable: open rejects arms without a sub-stream");
             }
@@ -960,6 +981,10 @@ public partial class Core
             cur_outReal = ((SsfStream) sp.sub!).Peek(inReal);
             break;
          }
+         case MAType.USF: {
+            cur_outReal = ((UsfStream) sp.sub!).Peek(inReal);
+            break;
+         }
          default:
             break; /* unreachable: open rejects arms without a sub-stream */
          }
@@ -1050,6 +1075,10 @@ public partial class Core
       }
       case MAType.SSF: {
          sp.cur_outReal = ((SsfStream) sp.sub!).Update(inReal);
+         break;
+      }
+      case MAType.USF: {
+         sp.cur_outReal = ((UsfStream) sp.sub!).Update(inReal);
          break;
       }
       default:
@@ -1209,6 +1238,14 @@ public partial class Core
       }
       case MAType.SSF: {
          SsfStream sub = SsfOpenInternal(inReal, startIdx, optInTimePeriod);
+         sp.outRangeBegIdx = sub.outRangeBegIdx;
+         sp.outRangeCount = sub.outRangeCount;
+         sp.sub = sub;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
+      case MAType.USF: {
+         UsfStream sub = UsfOpenInternal(inReal, startIdx, optInTimePeriod);
          sp.outRangeBegIdx = sub.outRangeBegIdx;
          sp.outRangeCount = sub.outRangeCount;
          sp.sub = sub;
@@ -1388,6 +1425,14 @@ public partial class Core
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
+      case MAType.USF: {
+         UsfStream sub = UsfOpenAndFill(inReal, optInTimePeriod, outReal);
+         outBegIdx = sub.outRangeBegIdx;
+         outNBElement = sub.outRangeCount;
+         sp.sub = sub;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
       default:
          return RetCode.BadParam;
       }
@@ -1525,6 +1570,12 @@ public partial class Core
       }
       case MAType.SSF: {
          SsfStream sub = SsfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal);
+         sp.sub = sub;
+         sp.cur_outReal = sub.cur_outReal;
+         break;
+      }
+      case MAType.USF: {
+         UsfStream sub = UsfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal);
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
@@ -1711,6 +1762,10 @@ public partial class Core
          sp.cur_outReal = SsfStepTape((SsfStream) sp.sub!, tape, tapeBase, tapeMask, inReal);
          break;
       }
+      case MAType.USF: {
+         sp.cur_outReal = UsfStepTape((UsfStream) sp.sub!, tape, tapeBase, tapeMask, inReal);
+         break;
+      }
       default:
          break; /* unreachable: open rejects arms without a sub-stream */
       }
@@ -1788,6 +1843,10 @@ public partial class Core
          cur_outReal = SsfPeekTape((SsfStream) sp.sub!, tape, tapeBase, tapeMask, inReal);
          break;
       }
+      case MAType.USF: {
+         cur_outReal = UsfPeekTape((UsfStream) sp.sub!, tape, tapeBase, tapeMask, inReal);
+         break;
+      }
       default:
          break; /* unreachable: open rejects arms without a sub-stream */
       }
@@ -1845,6 +1904,8 @@ public partial class Core
          return AlmaTapeDetach((AlmaStream) sp.sub!);
       case MAType.SSF:
          return SsfTapeDetach((SsfStream) sp.sub!);
+      case MAType.USF:
+         return UsfTapeDetach((UsfStream) sp.sub!);
       default:
          return 0;
       }

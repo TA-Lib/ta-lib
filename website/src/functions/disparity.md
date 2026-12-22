@@ -59,7 +59,7 @@ where $X$ is the input series, $n$ the period and $\text{matype}$ the moving-ave
 | `optInTimePeriod` | integer | 20 | 2–10000 | Period of the moving average |
 | `optInMAType` | MAType | SMA (0) | any MAType | Moving-average type |
 
-*`MAType` values: 0 SMA · 1 EMA · 2 WMA · 3 DEMA · 4 TEMA · 5 TRIMA · 6 KAMA · 7 MAMA · 8 T3 · 9 HMA · 10 DISABLED · 11 DEFAULT · 12 ZLEMA · 13 RMA · 14 VIDYA · 15 ALMA · 16 SSF*
+*`MAType` values: 0 SMA · 1 EMA · 2 WMA · 3 DEMA · 4 TEMA · 5 TRIMA · 6 KAMA · 7 MAMA · 8 T3 · 9 HMA · 10 DISABLED · 11 DEFAULT · 12 ZLEMA · 13 RMA · 14 VIDYA · 15 ALMA · 16 SSF · 17 USF*
 
 ## Properties
 

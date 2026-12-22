@@ -73,6 +73,7 @@ static const TA_MAType kstextTypes[] =
    TA_MAType_TEMA, TA_MAType_TRIMA, TA_MAType_KAMA, TA_MAType_MAMA,
    TA_MAType_T3,   TA_MAType_HMA,   TA_MAType_DISABLED, TA_MAType_DEFAULT,
    TA_MAType_ZLEMA, TA_MAType_RMA,  TA_MAType_VIDYA, TA_MAType_ALMA,
+   TA_MAType_SSF,  TA_MAType_USF,
 };
 #define NB_KSTEXT_TYPES ((int)(sizeof(kstextTypes)/sizeof(kstextTypes[0])))
 

@@ -16,6 +16,7 @@ import { ssfLookbackPositional } from '../shared/ssf.ts';
 import { t3LookbackPositional } from '../shared/t3.ts';
 import { temaLookbackPositional } from '../shared/tema.ts';
 import { trimaLookbackPositional } from '../shared/trima.ts';
+import { usfLookbackPositional } from '../shared/usf.ts';
 import { vidyaLookbackPositional } from '../shared/vidya.ts';
 import { wmaLookbackPositional } from '../shared/wma.ts';
 import { zlemaLookbackPositional } from '../shared/zlema.ts';
@@ -105,6 +106,10 @@ export function maLookbackPositional(optInTimePeriod: number, optInMAType: MATyp
       retValue = ssfLookbackPositional(optInTimePeriod, core);
       break;
     }
+    case MAType.USF: {
+      retValue = usfLookbackPositional(optInTimePeriod, core);
+      break;
+    }
     default: {
       retValue = 0;
       break;
@@ -142,7 +147,7 @@ export interface MaOptions {
   /**
    * Which moving-average algorithm to dispatch to (default `MAType.SMA`; values:
    * 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-   * 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
+   * 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, 17=USF;
    * `Core.INTEGER_DEFAULT` or `MAType.DEFAULT` selects the default).
    */
   maType?: MAType | typeof Core.INTEGER_DEFAULT | undefined;

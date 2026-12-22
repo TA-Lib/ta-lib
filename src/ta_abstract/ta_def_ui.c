@@ -465,7 +465,8 @@ static const TA_IntegerDataPair TA_MA_TypeDataPair[] =
    {13,"RMA"},
    {14,"VIDYA"},
    {15,"ALMA"},
-   {16,"SSF"}
+   {16,"SSF"},
+   {17,"USF"}
 };
 
 const TA_IntegerList TA_MA_TypeList =

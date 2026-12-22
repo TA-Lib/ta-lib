@@ -2702,6 +2702,17 @@ unsigned int TA_UNIOSC_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_UNIOSC_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_USF_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_USF_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_USF_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_VAR_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

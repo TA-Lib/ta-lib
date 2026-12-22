@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3398
+function-count 3411
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -80,6 +80,7 @@ enum TA_FuncUnstId TA_FUNC_UNST_SSF = 37
 enum TA_FuncUnstId TA_FUNC_UNST_LRSI = 38
 enum TA_FuncUnstId TA_FUNC_UNST_ROOFING = 39
 enum TA_FuncUnstId TA_FUNC_UNST_UNIOSC = 40
+enum TA_FuncUnstId TA_FUNC_UNST_USF = 41
 enum TA_FuncUnstId TA_FUNC_UNST_ALL = 65535
 enum TA_InputParameterType sizeof=4
 enum TA_InputParameterType TA_Input_Price = 0
@@ -103,6 +104,7 @@ enum TA_MAType TA_MAType_RMA = 13
 enum TA_MAType TA_MAType_VIDYA = 14
 enum TA_MAType TA_MAType_ALMA = 15
 enum TA_MAType TA_MAType_SSF = 16
+enum TA_MAType TA_MAType_USF = 17
 enum TA_OptInputParameterType sizeof=4
 enum TA_OptInputParameterType TA_OptInput_RealRange = 0
 enum TA_OptInputParameterType TA_OptInput_RealList = 1
@@ -2771,6 +2773,7 @@ function TA_RetCode TA_S_ULCER(int, int, const float *, int, int *, int *, doubl
 function TA_RetCode TA_S_ULCER_ROLL(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ULTOSC(int, int, const float *, const float *, const float *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_S_UNIOSC(int, int, const float *, int, int *, int *, double *)
+function TA_RetCode TA_S_USF(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_VAR(int, int, const float *, int, double, int *, int *, double *)
 function TA_RetCode TA_S_VHF(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_VIDYA(int, int, const float *, int, int, int *, int *, double *)
@@ -2937,6 +2940,16 @@ function TA_RetCode TA_UNIOSC_OutRange(const TA_UNIOSC_Stream *, int *, int *)
 function TA_RetCode TA_UNIOSC_Peek(const TA_UNIOSC_Stream *, double, double *)
 function TA_RetCode TA_UNIOSC_Update(TA_UNIOSC_Stream *, double, double *)
 function TA_RetCode TA_UNIOSC_Value(const TA_UNIOSC_Stream *, double *)
+function TA_RetCode TA_USF(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_USF_Advance(TA_USF_Stream *)
+function TA_RetCode TA_USF_Clone(const TA_USF_Stream *, TA_USF_Stream **)
+function TA_RetCode TA_USF_Close(TA_USF_Stream *)
+function TA_RetCode TA_USF_Open(TA_USF_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_USF_OpenAndFill(TA_USF_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_USF_OutRange(const TA_USF_Stream *, int *, int *)
+function TA_RetCode TA_USF_Peek(const TA_USF_Stream *, double, double *)
+function TA_RetCode TA_USF_Update(TA_USF_Stream *, double, double *)
+function TA_RetCode TA_USF_Value(const TA_USF_Stream *, double *)
 function TA_RetCode TA_VAR(int, int, const double *, int, double, int *, int *, double *)
 function TA_RetCode TA_VAR_Advance(TA_VAR_Stream *)
 function TA_RetCode TA_VAR_Clone(const TA_VAR_Stream *, TA_VAR_Stream **)
@@ -3574,6 +3587,8 @@ function int TA_ULTOSC_DisplayShift(int, int, int, int)
 function int TA_ULTOSC_Lookback(int, int, int)
 function int TA_UNIOSC_DisplayShift(int, int)
 function int TA_UNIOSC_Lookback(int)
+function int TA_USF_DisplayShift(int, int)
+function int TA_USF_Lookback(int)
 function int TA_VAR_DisplayShift(int, double, int)
 function int TA_VAR_Lookback(int, double)
 function int TA_VHF_DisplayShift(int, int)

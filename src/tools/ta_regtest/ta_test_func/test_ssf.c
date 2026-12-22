@@ -59,10 +59,9 @@
  *        non-zero unstable period, a period over SSF's cap is refused through
  *        MA, and MAVP over a constant period array is TA_SSF.
  *
- *    10. TAKERS: every other function taking an MA type, with SSF on each of
- *        its MA-type parameters: one past SSF's cap the lookback is -1 and the
- *        call TA_BAD_PARAM, before any buffer is sized from it; at the cap
- *        both succeed.
+ *    10. TAKERS: the functions that size a buffer from an MA type's lookback,
+ *        with SSF, then USF, on each MA-type parameter: one past the shared cap
+ *        the lookback is -1 and the call TA_BAD_PARAM; at the cap both succeed.
  *
  *   SERVER_VERIFY: the constant and Nyquist shapes, the golden call at P = 20
  *   and the period cap are routed, and every taker's lookback at and past
@@ -95,17 +94,19 @@
 #define SSF_GAIN_CMP      40000
 #define SSF_LOOKBACK_CMP  96
 #define SSF_INPLACE_CMP   18386
-#define SSF_ROUTE_CMP     40
+#define SSF_ROUTE_CMP     76
 #define SSF_GOLDEN_CMP    19
 #define SSF_EDGE_CMP      6
 #define SSF_MA_CMP        23
-#define SSF_TAKER_CMP     54
-#define SSF_TAKER_OPEN_CMP 12
+#define SSF_TAKER_CMP     108
+#define SSF_TAKER_OPEN_CMP 24
 
 static double ssfIn[SSF_N_MAX];
 static double ssfOut[SSF_N_MAX];
 static double ssfAlias[SSF_N_MAX];
 static double ssfOut3[SSF_N_MAX];
+
+static TA_MAType ssfTakerType;
 
 static int g_ssfDcCmp;
 static int g_ssfNyqCmp;
@@ -164,7 +165,15 @@ ErrorNumber test_func_ssf( TA_History *history )
    if( err == TA_TEST_PASS )
       err = test_ssf_ma();
    if( err == TA_TEST_PASS )
+   {
+      ssfTakerType = TA_MAType_SSF;
       err = test_ssf_takers();
+   }
+   if( err == TA_TEST_PASS )
+   {
+      ssfTakerType = TA_MAType_USF;
+      err = test_ssf_takers();
+   }
 
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
 
@@ -768,7 +777,7 @@ static TA_RetCode ssfTaker( int k, int P, int n, int *lookback, int *begIdx, int
 {
    const double *x = ssfIn;
    double *o1 = ssfOut, *o2 = ssfAlias, *o3 = ssfOut3;
-   const TA_MAType S = TA_MAType_SSF, M = TA_MAType_SMA;
+   const TA_MAType S = ssfTakerType, M = TA_MAType_SMA;
 
    switch( k )
    {
@@ -834,7 +843,7 @@ static TA_RetCode ssfTaker( int k, int P, int n, int *lookback, int *begIdx, int
 /* ssfTaker's parameters, in signature order, for the lookback comparison. */
 static int ssfTakerOpt( int k, int P, double opt[], const char **name )
 {
-   const double S = (double)TA_MAType_SSF, M = (double)TA_MAType_SMA, p = (double)P;
+   const double S = (double)ssfTakerType, M = (double)TA_MAType_SMA, p = (double)P;
    static const char * const fn[SSF_NB_TAKER] =
    {
       "BBANDS", "BBW", "PERCENTB", "MACDEXT", "MACDEXT", "MACDEXT", "APO", "PPO", "PVO",
@@ -874,14 +883,14 @@ static ErrorNumber test_ssf_takers( void )
       rc = ssfTaker( k, 10001, n, &lookback, &begIdx, &nbElement );
       if( lookback != -1 )
       {
-         printf( "SSF taker Fail [%s]: lookback %d one past SSF's cap, expected -1\n",
+         printf( "MA type taker Fail [%s]: lookback %d one past the type's cap, expected -1\n",
                  ssfTakerName[k], lookback );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
       g_ssfTakerCmp++;
       if( rc != TA_BAD_PARAM )
       {
-         printf( "SSF taker Fail [%s]: rc=%d one past SSF's cap, expected TA_BAD_PARAM\n",
+         printf( "MA type taker Fail [%s]: rc=%d one past the type's cap, expected TA_BAD_PARAM\n",
                  ssfTakerName[k], (int)rc );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
@@ -890,7 +899,7 @@ static ErrorNumber test_ssf_takers( void )
       rc = ssfTaker( k, 10000, n, &lookback, &begIdx, &nbElement );
       if( rc != TA_SUCCESS || lookback < 0 || begIdx != lookback || begIdx + nbElement != n )
       {
-         printf( "SSF taker Fail [%s]: at SSF's cap rc=%d lookback %d (%d,%d)\n",
+         printf( "MA type taker Fail [%s]: at the type's cap rc=%d lookback %d (%d,%d)\n",
                  ssfTakerName[k], (int)rc, lookback, begIdx, nbElement );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
@@ -915,19 +924,19 @@ static ErrorNumber test_ssf_takers( void )
          n = hist[h];
          switch( k )
          {
-         case 0: rc = TA_APO_Open( &a, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
-         case 1: rc = TA_APO_OpenAndFill( &a, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
-         case 2: rc = TA_PPO_Open( &p, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
-         case 3: rc = TA_PPO_OpenAndFill( &p, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
-         case 4: rc = TA_PVO_Open( &v, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
-         default: rc = TA_PVO_OpenAndFill( &v, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
+         case 0: rc = TA_APO_Open( &a, ssfIn, n, 12, 10001, ssfTakerType, &last ); break;
+         case 1: rc = TA_APO_OpenAndFill( &a, ssfIn, n, 12, 10001, ssfTakerType, &begIdx, &nbElement, ssfOut ); break;
+         case 2: rc = TA_PPO_Open( &p, ssfIn, n, 12, 10001, ssfTakerType, &last ); break;
+         case 3: rc = TA_PPO_OpenAndFill( &p, ssfIn, n, 12, 10001, ssfTakerType, &begIdx, &nbElement, ssfOut ); break;
+         case 4: rc = TA_PVO_Open( &v, ssfIn, n, 12, 10001, ssfTakerType, &last ); break;
+         default: rc = TA_PVO_OpenAndFill( &v, ssfIn, n, 12, 10001, ssfTakerType, &begIdx, &nbElement, ssfOut ); break;
          }
          TA_APO_Close( a );
          TA_PPO_Close( p );
          TA_PVO_Close( v );
          if( rc != TA_BAD_PARAM )
          {
-            printf( "SSF taker Fail [TA_%s, history %d]: rc=%d one past SSF's cap, "
+            printf( "MA type taker Fail [TA_%s, history %d]: rc=%d one past the type's cap, "
                     "expected TA_BAD_PARAM\n", opener[k], n, (int)rc );
             return TA_TESTUTIL_TFRR_BAD_CALCULATION;
          }
@@ -954,7 +963,7 @@ static ErrorNumber test_ssf_takers( void )
             return e;
          if( server_verify_lookback_values() == before )
          {
-            printf( "SSF taker %s [P=%d]: compared no server lookback despite live pipes\n",
+            printf( "MA type taker %s [P=%d]: compared no server lookback despite live pipes\n",
                     ssfTakerName[k], caps[c] );
             return TA_SV_ROUTED_VACUOUS;
          }

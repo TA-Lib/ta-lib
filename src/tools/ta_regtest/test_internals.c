@@ -982,6 +982,7 @@ static ErrorNumber testEnumValueContract( void )
       { "TA_FUNC_UNST_LRSI",         38, TA_FUNC_UNST_LRSI },
       { "TA_FUNC_UNST_ROOFING",      39, TA_FUNC_UNST_ROOFING },
       { "TA_FUNC_UNST_UNIOSC",       40, TA_FUNC_UNST_UNIOSC },
+      { "TA_FUNC_UNST_USF",          41, TA_FUNC_UNST_USF },
       /* Pinned so adding an indicator can never move it (#144). */
       { "TA_FUNC_UNST_ALL",       65535, TA_FUNC_UNST_ALL }
    };
@@ -1003,7 +1004,8 @@ static ErrorNumber testEnumValueContract( void )
       { "TA_MAType_RMA",      13, TA_MAType_RMA },
       { "TA_MAType_VIDYA",    14, TA_MAType_VIDYA },
       { "TA_MAType_ALMA",     15, TA_MAType_ALMA },
-      { "TA_MAType_SSF",      16, TA_MAType_SSF }
+      { "TA_MAType_SSF",      16, TA_MAType_SSF },
+      { "TA_MAType_USF",      17, TA_MAType_USF }
    };
 
    /* Returned to every caller and mapped by name in the wrappers (ta-lib-python

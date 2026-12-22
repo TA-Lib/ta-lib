@@ -36,6 +36,7 @@
  *  092926 MF,CC Add ALMA (issue #475).
  *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
  *  112326 MF,CC Add SSF (issue #609).
+ *  122226 MF,CC Add USF (issue #752).
  */
 
 // Import types from parent module
@@ -50,8 +51,8 @@ impl Core {
     /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
-    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
-    ///   default)
+    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, 17=USF, `MAType::DEFAULT` selects
+    ///   the default)
     ///
     /// # Errors
     ///
@@ -118,6 +119,9 @@ impl Core {
             MAType::SSF => {
                 retValue = self.ssf_lookback(optInTimePeriod)?;
             }
+            MAType::USF => {
+                retValue = self.usf_lookback(optInTimePeriod)?;
+            }
             _ => {
                 retValue = 0;
             }
@@ -135,8 +139,8 @@ impl Core {
     /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
-    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
-    ///   default)
+    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, 17=USF, `MAType::DEFAULT` selects
+    ///   the default)
     /// * `outputIdx` — Position of the output in the batch signature, from 0
     ///
     /// # Errors
@@ -331,6 +335,12 @@ impl Core {
                 *outNBElement = _xr14.count;
                 retCode = RetCode::Success;
             }
+            MAType::USF => {
+                let _xr15 = match self.usf(startIdx, endIdx, inReal, optInTimePeriod, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+                *outBegIdx = _xr15.beg_idx;
+                *outNBElement = _xr15.count;
+                retCode = RetCode::Success;
+            }
             _ => {
                 retCode = RetCode::BadParam;
             }
@@ -350,8 +360,8 @@ impl Core {
     /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
-    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
-    ///   default)
+    ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, 17=USF, `MAType::DEFAULT` selects
+    ///   the default)
     /// * `outReal` — Selected moving average of the input.
     ///
     /// Integer parameters accept [`Core::INTEGER_DEFAULT`] to select their default value.
@@ -400,6 +410,7 @@ impl Core {
     /// [`TEMA`](Core::tema) · [`TRIMA`](Core::trima) · [`KAMA`](Core::kama) ·
     /// [`MAMA`](Core::mama) · [`T3`](Core::t3) · [`HMA`](Core::hma) · [`ZLEMA`](Core::zlema) ·
     /// [`RMA`](Core::rma) · [`VIDYA`](Core::vidya) · [`ALMA`](Core::alma) · [`SSF`](Core::ssf)
+    /// · [`USF`](Core::usf)
     #[doc(alias = "TA_MA")]
     #[doc(alias = "MovingAverage")]
     pub fn ma(
@@ -488,6 +499,7 @@ enum MaSub {
     Vidya(VidyaStream),
     Alma(AlmaStream),
     Ssf(SsfStream),
+    Usf(UsfStream),
 }
 
 impl Core {
@@ -546,6 +558,9 @@ impl Core {
                 *outReal = sub.update(inReal)?;
             }
             MaSub::Ssf(sub) => {
+                *outReal = sub.update(inReal)?;
+            }
+            MaSub::Usf(sub) => {
                 *outReal = sub.update(inReal)?;
             }
         }
@@ -607,6 +622,9 @@ impl Core {
                 *outReal = sub.step_tape(tape, tapeBase, tapeMask, inReal);
             }
             MaSub::Ssf(sub) => {
+                *outReal = sub.step_tape(tape, tapeBase, tapeMask, inReal);
+            }
+            MaSub::Usf(sub) => {
                 *outReal = sub.step_tape(tape, tapeBase, tapeMask, inReal);
             }
         }
@@ -716,6 +734,11 @@ impl Core {
                 let (sub, subValue) = self.ssf_open_internal(inReal, startIdx, optInTimePeriod)?;
                 let subRange = sub.out_range();
                 (MaSub::Ssf(sub), subValue, subRange)
+            }
+            MAType::USF => {
+                let (sub, subValue) = self.usf_open_internal(inReal, startIdx, optInTimePeriod)?;
+                let subRange = sub.out_range();
+                (MaSub::Usf(sub), subValue, subRange)
             }
             _ => return Err(RetCode::BadParam),
         };
@@ -880,6 +903,10 @@ impl Core {
                 let (sub, fillRange) = self.ssf_open_and_fill(inReal, optInTimePeriod, outReal)?;
                 (MaSub::Ssf(sub), fillRange)
             }
+            MAType::USF => {
+                let (sub, fillRange) = self.usf_open_and_fill(inReal, optInTimePeriod, outReal)?;
+                (MaSub::Usf(sub), fillRange)
+            }
             _ => return Err(RetCode::BadParam),
         };
         let state = MaStreamState { optInTimePeriod, optInMAType, sub, cur_outReal: outReal[fillRange.count - 1], };
@@ -968,6 +995,9 @@ impl Core {
             MAType::SSF => MaSub::Ssf(
                 self.ssf_open_and_fill_internal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)?,
             ),
+            MAType::USF => MaSub::Usf(
+                self.usf_open_and_fill_internal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)?,
+            ),
             _ => return Err(RetCode::BadParam),
         };
         let state = MaStreamState { optInTimePeriod, optInMAType, sub, cur_outReal: outReal[*outNBElement - 1], };
@@ -1054,6 +1084,7 @@ impl MaStream {
                 MaSub::Vidya(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Alma(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Ssf(sub) => { outReal = sub.peek(inReal)?; }
+                MaSub::Usf(sub) => { outReal = sub.peek(inReal)?; }
             }
         }
         Ok(outReal)
@@ -1178,6 +1209,9 @@ impl MaStream {
                 MaSub::Ssf(sub) => {
                     outReal = sub.peek_tape(tape, tapeBase, tapeMask, inReal)?;
                 }
+                MaSub::Usf(sub) => {
+                    outReal = sub.peek_tape(tape, tapeBase, tapeMask, inReal)?;
+                }
             }
         }
         Ok(outReal)
@@ -1208,6 +1242,7 @@ impl MaStream {
             MaSub::Vidya(sub) => sub.tape_detach(),
             MaSub::Alma(sub) => sub.tape_detach(),
             MaSub::Ssf(sub) => sub.tape_detach(),
+            MaSub::Usf(sub) => sub.tape_detach(),
         }
     }
 }
