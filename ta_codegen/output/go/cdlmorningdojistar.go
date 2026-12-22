@@ -90,53 +90,33 @@ func (c *Core) cdlmorningdojistarImpl(startIdx, endIdx int32, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T0 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T0 = 1
-			} else {
-				_T0 = -1
-			}
-			_B2 := _T0 == -1
-			if _B2 {
-				var _T1 int32
-				if inClose[i] >= inOpen[i] {
-					_T1 = 1
-				} else {
-					_T1 = -1
-				}
-				_B2 = _T1 == 1
-			}
-			_B4 := _B2 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-			if _B4 {
-				var _T3 float64
+			_B3 := false
+			if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+				var _T0 float64
 				if BodyLong_avgPeriod != 0 {
-					_T3 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+					_T0 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 				} else {
-					_T3 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+					_T0 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 				}
-				_B4 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T3)
-			}
-			_B6 := _B4
-			if _B6 {
-				var _T5 float64
-				if BodyDoji_avgPeriod != 0 {
-					_T5 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-				} else {
-					_T5 = (inHigh[i-1] - inLow[i-1])
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T0) {
+					var _T1 float64
+					if BodyDoji_avgPeriod != 0 {
+						_T1 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+					} else {
+						_T1 = (inHigh[i-1] - inLow[i-1])
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T1) {
+						var _T2 float64
+						if BodyShort_avgPeriod != 0 {
+							_T2 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							_T2 = (math.Abs(inClose[i] - inOpen[i]))
+						}
+						_B3 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T2)
+					}
 				}
-				_B6 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T5)
 			}
-			_B8 := _B6
-			if _B8 {
-				var _T7 float64
-				if BodyShort_avgPeriod != 0 {
-					_T7 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T7 = (math.Abs(inClose[i] - inOpen[i]))
-				}
-				_B8 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T7)
-			}
-			if _B8 {
+			if _B3 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -182,71 +162,51 @@ func (c *Core) cdlmorningdojistarImpl(startIdx, endIdx int32, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T9 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T9 = 1
-			} else {
-				_T9 = -1
-			}
-			_B11 := _T9 == -1
-			if _B11 {
-				var _T10 int32
-				if inClose[i] >= inOpen[i] {
-					_T10 = 1
-				} else {
-					_T10 = -1
-				}
-				_B11 = _T10 == 1
-			}
-			_B14 := _B11 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-			if _B14 {
-				var _T12 float64
+			_B10 := false
+			if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+				var _T4 float64
 				if BodyLong_avgPeriod != 0 {
-					_T12 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+					_T4 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 				} else {
-					_T12 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+					_T4 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 				}
-				var _T13 float64
+				var _T5 float64
 				if BodyLong_rangeType == 2 {
-					_T13 = 2.0
+					_T5 = 2.0
 				} else {
-					_T13 = 1.0
+					_T5 = 1.0
 				}
-				_B14 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T12)/_T13
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T4)/_T5 {
+					var _T6 float64
+					if BodyDoji_avgPeriod != 0 {
+						_T6 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+					} else {
+						_T6 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T7 float64
+					if BodyDoji_rangeType == 2 {
+						_T7 = 2.0
+					} else {
+						_T7 = 1.0
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T6)/_T7 {
+						var _T8 float64
+						if BodyShort_avgPeriod != 0 {
+							_T8 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							_T8 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+						}
+						var _T9 float64
+						if BodyShort_rangeType == 2 {
+							_T9 = 2.0
+						} else {
+							_T9 = 1.0
+						}
+						_B10 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T8)/_T9
+					}
+				}
 			}
-			_B17 := _B14
-			if _B17 {
-				var _T15 float64
-				if BodyDoji_avgPeriod != 0 {
-					_T15 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-				} else {
-					_T15 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T16 float64
-				if BodyDoji_rangeType == 2 {
-					_T16 = 2.0
-				} else {
-					_T16 = 1.0
-				}
-				_B17 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T15)/_T16
-			}
-			_B20 := _B17
-			if _B20 {
-				var _T18 float64
-				if BodyShort_avgPeriod != 0 {
-					_T18 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T18 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T19 float64
-				if BodyShort_rangeType == 2 {
-					_T19 = 2.0
-				} else {
-					_T19 = 1.0
-				}
-				_B20 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T18)/_T19
-			}
-			if _B20 {
+			if _B10 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -459,133 +419,113 @@ func (sp *CDLMORNINGDOJISTARStream) Update(inOpen, inHigh, inLow, inClose float6
 	BodyShort_avgPeriod := sp.cs_BodyShort_avgPeriod
 	BodyShort_factor := sp.cs_BodyShort_factor
 	if sp.ringCap_BodyDojiTrailingIdx == 0 {
-		var _R15 float64
+		var _R10 float64
 		switch BodyDoji_rangeType {
 		case 0:
-			_R15 = math.Abs(inClose - inOpen)
+			_R10 = math.Abs(inClose - inOpen)
 		case 1:
-			_R15 = inHigh - inLow
+			_R10 = inHigh - inLow
 		case 2:
-			_R15 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			_R10 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_BodyDojiTrailingIdx_derived[0] = _R15
+		sp.ring_BodyDojiTrailingIdx_derived[0] = _R10
 	}
 	if sp.ringCap_BodyLongTrailingIdx == 0 {
-		var _R16 float64
+		var _R11 float64
 		switch BodyLong_rangeType {
 		case 0:
-			_R16 = math.Abs(inClose - inOpen)
+			_R11 = math.Abs(inClose - inOpen)
 		case 1:
-			_R16 = inHigh - inLow
+			_R11 = inHigh - inLow
 		case 2:
-			_R16 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_BodyLongTrailingIdx_derived[0] = _R16
+		sp.ring_BodyLongTrailingIdx_derived[0] = _R11
 	}
 	if sp.ringCap_BodyShortTrailingIdx == 0 {
-		var _R17 float64
+		var _R12 float64
 		switch BodyShort_rangeType {
 		case 0:
-			_R17 = math.Abs(inClose - inOpen)
+			_R12 = math.Abs(inClose - inOpen)
 		case 1:
-			_R17 = inHigh - inLow
+			_R12 = inHigh - inLow
 		case 2:
-			_R17 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			_R12 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_BodyShortTrailingIdx_derived[0] = _R17
+		sp.ring_BodyShortTrailingIdx_derived[0] = _R12
 	}
-	var _T18 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T18 = 1
-	} else {
-		_T18 = -1
-	}
-	_B20 := _T18 == -1
-	if _B20 {
-		var _T19 int32
-		if inClose >= inOpen {
-			_T19 = 1
-		} else {
-			_T19 = -1
-		}
-		_B20 = _T19 == 1
-	}
-	_B24 := _B20 && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) && inClose > math.FMA(math.Abs(sp.lag2_inClose-sp.lag2_inOpen), sp.optInPenetration, sp.lag2_inClose)
-	if _B24 {
-		var _T22 float64
+	_B22 := false
+	if !(sp.lag2_inClose >= sp.lag2_inOpen) && inClose >= inOpen && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) && inClose > math.FMA(math.Abs(sp.lag2_inClose-sp.lag2_inOpen), sp.optInPenetration, sp.lag2_inClose) {
+		var _T14 float64
 		if BodyLong_avgPeriod != 0 {
-			_T22 = sp.BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+			_T14 = sp.BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 		} else {
-			var _R21 float64
+			var _R13 float64
 			switch BodyLong_rangeType {
 			case 0:
-				_R21 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+				_R13 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
 			case 1:
-				_R21 = sp.lag2_inHigh - sp.lag2_inLow
+				_R13 = sp.lag2_inHigh - sp.lag2_inLow
 			case 2:
-				_R21 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+				_R13 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
 			}
-			_T22 = _R21
+			_T14 = _R13
 		}
-		var _T23 float64
+		var _T15 float64
 		if BodyLong_rangeType == 2 {
-			_T23 = 2.0
+			_T15 = 2.0
 		} else {
-			_T23 = 1.0
+			_T15 = 1.0
 		}
-		_B24 = math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T22)/_T23
-	}
-	_B28 := _B24
-	if _B28 {
-		var _T26 float64
-		if BodyDoji_avgPeriod != 0 {
-			_T26 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-		} else {
-			var _R25 float64
-			switch BodyDoji_rangeType {
-			case 0:
-				_R25 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R25 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R25 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+		if math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T14)/_T15 {
+			var _T17 float64
+			if BodyDoji_avgPeriod != 0 {
+				_T17 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+			} else {
+				var _R16 float64
+				switch BodyDoji_rangeType {
+				case 0:
+					_R16 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R16 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R16 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T17 = _R16
 			}
-			_T26 = _R25
-		}
-		var _T27 float64
-		if BodyDoji_rangeType == 2 {
-			_T27 = 2.0
-		} else {
-			_T27 = 1.0
-		}
-		_B28 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) <= float64(BodyDoji_factor*_T26)/_T27
-	}
-	_B32 := _B28
-	if _B32 {
-		var _T30 float64
-		if BodyShort_avgPeriod != 0 {
-			_T30 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-		} else {
-			var _R29 float64
-			switch BodyShort_rangeType {
-			case 0:
-				_R29 = math.Abs(inClose - inOpen)
-			case 1:
-				_R29 = inHigh - inLow
-			case 2:
-				_R29 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			var _T18 float64
+			if BodyDoji_rangeType == 2 {
+				_T18 = 2.0
+			} else {
+				_T18 = 1.0
 			}
-			_T30 = _R29
+			if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) <= float64(BodyDoji_factor*_T17)/_T18 {
+				var _T20 float64
+				if BodyShort_avgPeriod != 0 {
+					_T20 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+				} else {
+					var _R19 float64
+					switch BodyShort_rangeType {
+					case 0:
+						_R19 = math.Abs(inClose - inOpen)
+					case 1:
+						_R19 = inHigh - inLow
+					case 2:
+						_R19 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+					}
+					_T20 = _R19
+				}
+				var _T21 float64
+				if BodyShort_rangeType == 2 {
+					_T21 = 2.0
+				} else {
+					_T21 = 1.0
+				}
+				_B22 = math.Abs(inClose-inOpen) > float64(BodyShort_factor*_T20)/_T21
+			}
 		}
-		var _T31 float64
-		if BodyShort_rangeType == 2 {
-			_T31 = 2.0
-		} else {
-			_T31 = 1.0
-		}
-		_B32 = math.Abs(inClose-inOpen) > float64(BodyShort_factor*_T30)/_T31
 	}
-	if _B32 {
+	if _B22 {
 		sp.cur_outInteger = 100
 	} else {
 		sp.cur_outInteger = 0
@@ -602,48 +542,48 @@ func (sp *CDLMORNINGDOJISTARStream) Update(inOpen, inHigh, inLow, inClose float6
 	sp.lag2_inClose = sp.lag1_inClose
 	sp.lag1_inClose = inClose
 	ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx
-	var _R33 float64
+	var _R23 float64
 	switch BodyDoji_rangeType {
 	case 0:
-		_R33 = math.Abs(inClose - inOpen)
+		_R23 = math.Abs(inClose - inOpen)
 	case 1:
-		_R33 = inHigh - inLow
+		_R23 = inHigh - inLow
 	case 2:
-		_R33 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R23 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _R33
+	sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _R23
 	ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1
 	if ringPosL_BodyDojiTrailingIdx >= sp.ringCap_BodyDojiTrailingIdx {
 		ringPosL_BodyDojiTrailingIdx = 0
 	}
 	sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx
 	ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx
-	var _R34 float64
+	var _R24 float64
 	switch BodyLong_rangeType {
 	case 0:
-		_R34 = math.Abs(inClose - inOpen)
+		_R24 = math.Abs(inClose - inOpen)
 	case 1:
-		_R34 = inHigh - inLow
+		_R24 = inHigh - inLow
 	case 2:
-		_R34 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R24 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyLongTrailingIdx_derived[ringPosL_BodyLongTrailingIdx] = _R34
+	sp.ring_BodyLongTrailingIdx_derived[ringPosL_BodyLongTrailingIdx] = _R24
 	ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1
 	if ringPosL_BodyLongTrailingIdx >= sp.ringCap_BodyLongTrailingIdx {
 		ringPosL_BodyLongTrailingIdx = 0
 	}
 	sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx
 	ringPosL_BodyShortTrailingIdx = sp.ringPos_BodyShortTrailingIdx
-	var _R35 float64
+	var _R25 float64
 	switch BodyShort_rangeType {
 	case 0:
-		_R35 = math.Abs(inClose - inOpen)
+		_R25 = math.Abs(inClose - inOpen)
 	case 1:
-		_R35 = inHigh - inLow
+		_R25 = inHigh - inLow
 	case 2:
-		_R35 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R25 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyShortTrailingIdx_derived[ringPosL_BodyShortTrailingIdx] = _R35
+	sp.ring_BodyShortTrailingIdx_derived[ringPosL_BodyShortTrailingIdx] = _R25
 	ringPosL_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx + 1
 	if ringPosL_BodyShortTrailingIdx >= sp.ringCap_BodyShortTrailingIdx {
 		ringPosL_BodyShortTrailingIdx = 0
@@ -669,98 +609,78 @@ func (sp *CDLMORNINGDOJISTARStream) Peek(inOpen, inHigh, inLow, inClose float64)
 	BodyShort_rangeType := sp.cs_BodyShort_rangeType
 	BodyShort_avgPeriod := sp.cs_BodyShort_avgPeriod
 	BodyShort_factor := sp.cs_BodyShort_factor
-	var _T0 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == -1
-	if _B2 {
-		var _T1 int32
-		if inClose >= inOpen {
-			_T1 = 1
-		} else {
-			_T1 = -1
-		}
-		_B2 = _T1 == 1
-	}
-	_B6 := _B2 && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) && inClose > math.FMA(math.Abs(sp.lag2_inClose-sp.lag2_inOpen), sp.optInPenetration, sp.lag2_inClose)
-	if _B6 {
-		var _T4 float64
+	_B9 := false
+	if !(sp.lag2_inClose >= sp.lag2_inOpen) && inClose >= inOpen && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) && inClose > math.FMA(math.Abs(sp.lag2_inClose-sp.lag2_inOpen), sp.optInPenetration, sp.lag2_inClose) {
+		var _T1 float64
 		if BodyLong_avgPeriod != 0 {
-			_T4 = sp.BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+			_T1 = sp.BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 		} else {
-			var _R3 float64
+			var _R0 float64
 			switch BodyLong_rangeType {
 			case 0:
-				_R3 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+				_R0 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
 			case 1:
-				_R3 = sp.lag2_inHigh - sp.lag2_inLow
+				_R0 = sp.lag2_inHigh - sp.lag2_inLow
 			case 2:
-				_R3 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+				_R0 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
 			}
-			_T4 = _R3
+			_T1 = _R0
 		}
-		var _T5 float64
+		var _T2 float64
 		if BodyLong_rangeType == 2 {
-			_T5 = 2.0
+			_T2 = 2.0
 		} else {
-			_T5 = 1.0
+			_T2 = 1.0
 		}
-		_B6 = math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T4)/_T5
-	}
-	_B10 := _B6
-	if _B10 {
-		var _T8 float64
-		if BodyDoji_avgPeriod != 0 {
-			_T8 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-		} else {
-			var _R7 float64
-			switch BodyDoji_rangeType {
-			case 0:
-				_R7 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R7 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R7 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+		if math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T1)/_T2 {
+			var _T4 float64
+			if BodyDoji_avgPeriod != 0 {
+				_T4 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+			} else {
+				var _R3 float64
+				switch BodyDoji_rangeType {
+				case 0:
+					_R3 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R3 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R3 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T4 = _R3
 			}
-			_T8 = _R7
-		}
-		var _T9 float64
-		if BodyDoji_rangeType == 2 {
-			_T9 = 2.0
-		} else {
-			_T9 = 1.0
-		}
-		_B10 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) <= float64(BodyDoji_factor*_T8)/_T9
-	}
-	_B14 := _B10
-	if _B14 {
-		var _T12 float64
-		if BodyShort_avgPeriod != 0 {
-			_T12 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-		} else {
-			var _R11 float64
-			switch BodyShort_rangeType {
-			case 0:
-				_R11 = math.Abs(inClose - inOpen)
-			case 1:
-				_R11 = inHigh - inLow
-			case 2:
-				_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			var _T5 float64
+			if BodyDoji_rangeType == 2 {
+				_T5 = 2.0
+			} else {
+				_T5 = 1.0
 			}
-			_T12 = _R11
+			if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) <= float64(BodyDoji_factor*_T4)/_T5 {
+				var _T7 float64
+				if BodyShort_avgPeriod != 0 {
+					_T7 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+				} else {
+					var _R6 float64
+					switch BodyShort_rangeType {
+					case 0:
+						_R6 = math.Abs(inClose - inOpen)
+					case 1:
+						_R6 = inHigh - inLow
+					case 2:
+						_R6 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+					}
+					_T7 = _R6
+				}
+				var _T8 float64
+				if BodyShort_rangeType == 2 {
+					_T8 = 2.0
+				} else {
+					_T8 = 1.0
+				}
+				_B9 = math.Abs(inClose-inOpen) > float64(BodyShort_factor*_T7)/_T8
+			}
 		}
-		var _T13 float64
-		if BodyShort_rangeType == 2 {
-			_T13 = 2.0
-		} else {
-			_T13 = 1.0
-		}
-		_B14 = math.Abs(inClose-inOpen) > float64(BodyShort_factor*_T12)/_T13
 	}
-	if _B14 {
+	if _B9 {
 		cur_outInteger = 100
 	} else {
 		cur_outInteger = 0
@@ -855,53 +775,33 @@ func (c *Core) cdlmorningdojistarOpenImpl(sp *CDLMORNINGDOJISTARStream, inOpen, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T36 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T36 = 1
-			} else {
-				_T36 = -1
-			}
-			_B38 := _T36 == -1
-			if _B38 {
-				var _T37 int32
-				if inClose[i] >= inOpen[i] {
-					_T37 = 1
-				} else {
-					_T37 = -1
-				}
-				_B38 = _T37 == 1
-			}
-			_B40 := _B38 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-			if _B40 {
-				var _T39 float64
+			_B29 := false
+			if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+				var _T26 float64
 				if BodyLong_avgPeriod != 0 {
-					_T39 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+					_T26 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 				} else {
-					_T39 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+					_T26 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 				}
-				_B40 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T39)
-			}
-			_B42 := _B40
-			if _B42 {
-				var _T41 float64
-				if BodyDoji_avgPeriod != 0 {
-					_T41 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-				} else {
-					_T41 = (inHigh[i-1] - inLow[i-1])
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T26) {
+					var _T27 float64
+					if BodyDoji_avgPeriod != 0 {
+						_T27 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+					} else {
+						_T27 = (inHigh[i-1] - inLow[i-1])
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T27) {
+						var _T28 float64
+						if BodyShort_avgPeriod != 0 {
+							_T28 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							_T28 = (math.Abs(inClose[i] - inOpen[i]))
+						}
+						_B29 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T28)
+					}
 				}
-				_B42 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T41)
 			}
-			_B44 := _B42
-			if _B44 {
-				var _T43 float64
-				if BodyShort_avgPeriod != 0 {
-					_T43 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T43 = (math.Abs(inClose[i] - inOpen[i]))
-				}
-				_B44 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T43)
-			}
-			if _B44 {
+			if _B29 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -946,71 +846,51 @@ func (c *Core) cdlmorningdojistarOpenImpl(sp *CDLMORNINGDOJISTARStream, inOpen, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T45 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T45 = 1
-			} else {
-				_T45 = -1
-			}
-			_B47 := _T45 == -1
-			if _B47 {
-				var _T46 int32
-				if inClose[i] >= inOpen[i] {
-					_T46 = 1
-				} else {
-					_T46 = -1
-				}
-				_B47 = _T46 == 1
-			}
-			_B50 := _B47 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-			if _B50 {
-				var _T48 float64
+			_B36 := false
+			if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+				var _T30 float64
 				if BodyLong_avgPeriod != 0 {
-					_T48 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+					_T30 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 				} else {
-					_T48 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+					_T30 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 				}
-				var _T49 float64
+				var _T31 float64
 				if BodyLong_rangeType == 2 {
-					_T49 = 2.0
+					_T31 = 2.0
 				} else {
-					_T49 = 1.0
+					_T31 = 1.0
 				}
-				_B50 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T48)/_T49
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T30)/_T31 {
+					var _T32 float64
+					if BodyDoji_avgPeriod != 0 {
+						_T32 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+					} else {
+						_T32 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T33 float64
+					if BodyDoji_rangeType == 2 {
+						_T33 = 2.0
+					} else {
+						_T33 = 1.0
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T32)/_T33 {
+						var _T34 float64
+						if BodyShort_avgPeriod != 0 {
+							_T34 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							_T34 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+						}
+						var _T35 float64
+						if BodyShort_rangeType == 2 {
+							_T35 = 2.0
+						} else {
+							_T35 = 1.0
+						}
+						_B36 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T34)/_T35
+					}
+				}
 			}
-			_B53 := _B50
-			if _B53 {
-				var _T51 float64
-				if BodyDoji_avgPeriod != 0 {
-					_T51 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-				} else {
-					_T51 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T52 float64
-				if BodyDoji_rangeType == 2 {
-					_T52 = 2.0
-				} else {
-					_T52 = 1.0
-				}
-				_B53 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T51)/_T52
-			}
-			_B56 := _B53
-			if _B56 {
-				var _T54 float64
-				if BodyShort_avgPeriod != 0 {
-					_T54 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T54 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T55 float64
-				if BodyShort_rangeType == 2 {
-					_T55 = 2.0
-				} else {
-					_T55 = 1.0
-				}
-				_B56 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T54)/_T55
-			}
-			if _B56 {
+			if _B36 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -1170,53 +1050,33 @@ func (c *Core) cdlmorningdojistarOpenSinkFrame(sp *CDLMORNINGDOJISTARStream, inO
 			BodyDojiTrailingIdx += 1
 			BodyShortTrailingIdx += 1
 		}
-		var _T57 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T57 = 1
-		} else {
-			_T57 = -1
-		}
-		_B59 := _T57 == -1
-		if _B59 {
-			var _T58 int32
-			if inClose[i] >= inOpen[i] {
-				_T58 = 1
-			} else {
-				_T58 = -1
-			}
-			_B59 = _T58 == 1
-		}
-		_B61 := _B59 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-		if _B61 {
-			var _T60 float64
+		_B40 := false
+		if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+			var _T37 float64
 			if BodyLong_avgPeriod != 0 {
-				_T60 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+				_T37 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 			} else {
-				_T60 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+				_T37 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 			}
-			_B61 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T60)
-		}
-		_B63 := _B61
-		if _B63 {
-			var _T62 float64
-			if BodyDoji_avgPeriod != 0 {
-				_T62 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-			} else {
-				_T62 = (inHigh[i-1] - inLow[i-1])
+			if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T37) {
+				var _T38 float64
+				if BodyDoji_avgPeriod != 0 {
+					_T38 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+				} else {
+					_T38 = (inHigh[i-1] - inLow[i-1])
+				}
+				if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T38) {
+					var _T39 float64
+					if BodyShort_avgPeriod != 0 {
+						_T39 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+					} else {
+						_T39 = (math.Abs(inClose[i] - inOpen[i]))
+					}
+					_B40 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T39)
+				}
 			}
-			_B63 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T62)
 		}
-		_B65 := _B63
-		if _B65 {
-			var _T64 float64
-			if BodyShort_avgPeriod != 0 {
-				_T64 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-			} else {
-				_T64 = (math.Abs(inClose[i] - inOpen[i]))
-			}
-			_B65 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T64)
-		}
-		if _B65 {
+		if _B40 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1266,71 +1126,51 @@ func (c *Core) cdlmorningdojistarOpenSinkFrame(sp *CDLMORNINGDOJISTARStream, inO
 			BodyDojiTrailingIdx += 1
 			BodyShortTrailingIdx += 1
 		}
-		var _T66 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T66 = 1
-		} else {
-			_T66 = -1
-		}
-		_B68 := _T66 == -1
-		if _B68 {
-			var _T67 int32
-			if inClose[i] >= inOpen[i] {
-				_T67 = 1
-			} else {
-				_T67 = -1
-			}
-			_B68 = _T67 == 1
-		}
-		_B71 := _B68 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2])
-		if _B71 {
-			var _T69 float64
+		_B47 := false
+		if !(inClose[i-2] >= inOpen[i-2]) && inClose[i] >= inOpen[i] && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2]) && inClose[i] > math.FMA(math.Abs(inClose[i-2]-inOpen[i-2]), optInPenetration, inClose[i-2]) {
+			var _T41 float64
 			if BodyLong_avgPeriod != 0 {
-				_T69 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
+				_T41 = BodyLongPeriodTotal / float64(BodyLong_avgPeriod)
 			} else {
-				_T69 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+				_T41 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 			}
-			var _T70 float64
+			var _T42 float64
 			if BodyLong_rangeType == 2 {
-				_T70 = 2.0
+				_T42 = 2.0
 			} else {
-				_T70 = 1.0
+				_T42 = 1.0
 			}
-			_B71 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T69)/_T70
+			if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T41)/_T42 {
+				var _T43 float64
+				if BodyDoji_avgPeriod != 0 {
+					_T43 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+				} else {
+					_T43 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+				}
+				var _T44 float64
+				if BodyDoji_rangeType == 2 {
+					_T44 = 2.0
+				} else {
+					_T44 = 1.0
+				}
+				if math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T43)/_T44 {
+					var _T45 float64
+					if BodyShort_avgPeriod != 0 {
+						_T45 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+					} else {
+						_T45 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					}
+					var _T46 float64
+					if BodyShort_rangeType == 2 {
+						_T46 = 2.0
+					} else {
+						_T46 = 1.0
+					}
+					_B47 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T45)/_T46
+				}
+			}
 		}
-		_B74 := _B71
-		if _B74 {
-			var _T72 float64
-			if BodyDoji_avgPeriod != 0 {
-				_T72 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-			} else {
-				_T72 = candleRange(BodyDoji_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-			}
-			var _T73 float64
-			if BodyDoji_rangeType == 2 {
-				_T73 = 2.0
-			} else {
-				_T73 = 1.0
-			}
-			_B74 = math.Abs(inClose[i-1]-inOpen[i-1]) <= float64(BodyDoji_factor*_T72)/_T73
-		}
-		_B77 := _B74
-		if _B77 {
-			var _T75 float64
-			if BodyShort_avgPeriod != 0 {
-				_T75 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-			} else {
-				_T75 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-			}
-			var _T76 float64
-			if BodyShort_rangeType == 2 {
-				_T76 = 2.0
-			} else {
-				_T76 = 1.0
-			}
-			_B77 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyShort_factor*_T75)/_T76
-		}
-		if _B77 {
+		if _B47 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {

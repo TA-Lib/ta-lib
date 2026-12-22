@@ -409,7 +409,7 @@ func (c *Core) htTrendmodeImpl(startIdx, endIdx int32, inReal []float64, outBegI
 			trend = 0
 		}
 		tempReal = DCPhase - prevDCPhase
-		if smoothPeriod != 0.0 && (tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod) {
+		if smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod {
 			trend = 0
 		}
 		tempReal = smoothPrice[smoothPrice_Idx]
@@ -838,7 +838,7 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 		trend = 0
 	}
 	tempReal = sp.DCPhase - prevDCPhase
-	if sp.smoothPeriod != 0.0 && (tempReal > float64(float64(0.67)*float64(360.0))/sp.smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/sp.smoothPeriod) {
+	if sp.smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/sp.smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/sp.smoothPeriod {
 		trend = 0
 	}
 	tempReal = sp.cb_smoothPrice[sp.smoothPrice_Idx]
@@ -1127,7 +1127,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 		trend = 0
 	}
 	tempReal = DCPhase - prevDCPhase
-	if smoothPeriod != 0.0 && (tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod) {
+	if smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod {
 		trend = 0
 	}
 	var _T4 float64
@@ -1556,7 +1556,7 @@ func (c *Core) htTrendmodeOpenImpl(sp *HT_TRENDMODEStream, inReal []float64, sta
 			trend = 0
 		}
 		tempReal = DCPhase - prevDCPhase
-		if smoothPeriod != 0.0 && (tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod) {
+		if smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod {
 			trend = 0
 		}
 		tempReal = smoothPrice[smoothPrice_Idx]

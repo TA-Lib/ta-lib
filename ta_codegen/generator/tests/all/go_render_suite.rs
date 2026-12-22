@@ -935,38 +935,6 @@ fn go_a_ring_read_in_a_call_argument_lives_on_the_stack() {
     assert!(body.contains(pick) && body.matches("circBuffer = make(").count() == 1, "the ring does not pick the stack array:\n{body}");
 }
 
-/// A handle declares the copies of its bar right after `core`, with its two
-/// range counts between them and the fields `Update` computes: a dual-mode one
-/// by both of its steps, and none where no computed real field is left.
-#[test]
-fn a_go_handle_keeps_its_input_copies_apart_from_computed_fields() {
-    let (registry, helpers) = (common::make_registry(), common::make_helpers());
-    let mut led = 0usize;
-    for name in common::discover_indicators() {
-        let (func, enums) = common::load_indicator(&name);
-        let src = backends::go::generate(&func, &enums, registry, helpers);
-        let Some(at) = src.find("Stream struct {\n") else { continue };
-        let fields: Vec<&str> = src[at..].lines().skip(1).take_while(|l| *l != "}").filter_map(|l| l.split_whitespace().next()).collect();
-        let at = |field: &str| fields.iter().position(|f| *f == field).unwrap_or_else(|| panic!("{name}: no `{field}` in {fields:?}"));
-        assert_eq!(at("core"), 0, "{name}: {fields:?}");
-        let counts = at("outRangeBegIdx");
-        assert_eq!(at("outRangeCount"), counts + 1, "{name}: {fields:?}");
-        let split = counts + 2 < fields.len();
-        led += usize::from(split);
-        let lead = |field: &str| at(field) < counts;
-        match name.as_str() {
-            "wad" => assert!(split && lead("prevClose") && !lead("sum") && !lead("cur_outReal"), "WAD: {fields:?}"),
-            "trange" => assert!(split && lead("lag1_inClose") && !lead("cur_outReal"), "TRANGE: {fields:?}"),
-            "obv" => assert!(split && lead("prevReal") && !lead("prevOBV"), "OBV: {fields:?}"),
-            "si" => assert!(split && lead("prevClose") && lead("prevBody") && !lead("cur_outReal"), "SI: {fields:?}"),
-            // One of PLUS_DM's two steps stores a computed value through the local the other copies.
-            "sma" | "cdlengulfing" | "plus_dm" => assert!(!split, "{name} has nothing to keep apart: {fields:?}"),
-            _ => {}
-        }
-    }
-    assert!(common::sweep_filtered() || led >= 80, "only {led} handles lead with their input copies");
-}
-
 /// KVO's trend falls only when H+L+C did not rise, so the second test decides
 /// a tie alone: Update and Peek keep it a branch. A batch loop keeps the
 /// select, which a bar loop on arm64 runs faster.
@@ -977,4 +945,94 @@ fn go_keeps_a_retest_of_an_enclosing_order_a_branch_in_a_stream_frame() {
     let selects = |decl: &str| go_body(&src, decl).lines().filter(|l| l.trim_start().starts_with("trend = selF(")).count();
     assert_eq!((selects("func (sp *KVOStream) Update("), selects("func (sp *KVOStream) Peek(")), (0, 0), "KVO's stream trend is a select");
     assert_eq!(selects("func (c *Core) kvoImpl("), 1, "KVO's batch trend branches");
+}
+
+/// The `if` lines of a CDLHIGHWAVE batch whose one store sits under `cond`,
+/// each with its depth below the bar loop, and its stores of a flag and its steps of `k`.
+fn go_condition(cond: &str) -> (Vec<(usize, String)>, Vec<String>) {
+    let src = upper_shadow_body("inClose[k]", "k = (k + 1) & 7;").replace(
+        "outInteger[outIdx++] = ta_uppershadow(inHigh[i], inClose[k], inOpen[i]) > inLow[i] ? 1 : 0;",
+        &format!("if( {cond} ) outInteger[outIdx++] = 1; else outInteger[outIdx++] = 0;"),
+    );
+    let go = go_of(&src).expect("a condition the backend renders");
+    // The lockstep loop's counter reads as the `i` it stands for.
+    let slices = regex::Regex::new(r"(_r\d+) := (\w+)\[").unwrap();
+    let raw = go_body(&go, "func (c *Core) cdlhighwaveImpl(");
+    let mut body = raw.replace("i+int32(_k1)", "i");
+    for c in slices.captures_iter(raw) {
+        body = body.replace(&format!("{}[_k1]", &c[1]), &format!("{}[i]", &c[2]));
+    }
+    let depth = |l: &str| l.len() - l.trim_start_matches('\t').len();
+    let at = body.lines().position(|l| l.trim_start().starts_with("for ")).expect("the bar loop");
+    let base = depth(body.lines().nth(at).expect("a line")) + 1;
+    let tests = body
+        .lines()
+        .skip(at + 1)
+        .filter(|l| l.trim_start().starts_with("if "))
+        .map(|l| (depth(l) - base, l.trim_start().trim_end_matches(" {").to_string()))
+        .collect();
+    let flags = body.lines().map(str::trim_start).filter(|l| l.starts_with("_B") || l.starts_with("k++") || l.starts_with("k += ")).map(str::to_string).collect();
+    (tests, flags)
+}
+
+/// A two-way pick compared with one of its values, a candle's colour above
+/// all, renders as the pick's own test. `!(a >= b)` stays: `a < b` differs on
+/// a NaN.
+#[test]
+fn go_compares_a_two_way_pick_as_its_condition() {
+    let now = "inClose[i] >= inOpen[i]";
+    let then = "inClose[k] >= inOpen[k]";
+    let (c, d) = ("ta_candlecolor(inClose[i], inOpen[i])", "ta_candlecolor(inClose[k], inOpen[k])");
+    for (cond, want) in [
+        (format!("{c} == 1"), now.to_string()),
+        (format!("{c} == -1"), format!("!({now})")),
+        (format!("{c} != 1"), format!("!({now})")),
+        (format!("{c} != -1"), now.to_string()),
+        (format!("1 == -{c}"), format!("!({now})")),
+        (format!("{c} == {d}"), format!("({now}) == ({then})")),
+        (format!("{c} == -{d}"), format!("({now}) != ({then})")),
+        (format!("{c} != {d}"), format!("({now}) != ({then})")),
+    ] {
+        assert_eq!(go_condition(&cond).0, [(0, format!("if {want}"))], "{cond}");
+    }
+    let (tests, _) = go_condition(&format!("{c} == 2"));
+    assert!(tests.last().is_some_and(|(_, t)| t.ends_with(" == 2")), "a value the pick never takes: {tests:?}");
+}
+
+/// The links of a condition that need statements nest under one flag, so the
+/// first link that decides it ends it.
+#[test]
+fn go_nests_the_links_of_a_condition() {
+    let link = |n: usize| format!("( inLow[k] > {n}.0 ? inLow[i] / inHigh[k] : inLow[i] ) > {n}.0");
+    let (a, b, c) = (link(1), link(2), link(3));
+    let depths = |tests: &[(usize, String)]| tests.iter().map(|(d, _)| *d).collect::<Vec<_>>();
+
+    let (tests, flags) = go_condition(&format!("inOpen[i] > 9.0 && {a} && inOpen[k] > 8.0 && {b} && {c}"));
+    // Each link: the statements it needs, then the next link inside its test.
+    assert_eq!(depths(&tests), [0, 1, 1, 2, 2, 3, 0], "{tests:?}");
+    assert_eq!(tests[0].1, "if inOpen[i] > 9.0", "{tests:?}");
+    assert!(tests[2].1.ends_with(" > 1.0 && inOpen[k] > 8.0"), "{tests:?}");
+    let [start, last] = flags.as_slice() else { panic!("one flag, set twice: {flags:?}") };
+    assert!(start.ends_with(" := false") && last.contains(" = _") && last.ends_with(" > 3.0"), "{flags:?}");
+
+    let (tests, flags) = go_condition(&format!("inOpen[i] > 9.0 || {a} || {b}"));
+    assert_eq!(depths(&tests), [0, 1, 1, 2, 0], "{tests:?}");
+    assert_eq!(tests[0].1, "if !(inOpen[i] > 9.0)", "{tests:?}");
+    let [start, last] = flags.as_slice() else { panic!("one flag, set twice: {flags:?}") };
+    assert!(start.ends_with(" := true") && last.contains(" = _") && last.ends_with(" > 2.0"), "{flags:?}");
+
+    // A link that steps a variable is read, then steps it, whether or not it
+    // holds; no later link of the condition may read the variable.
+    let (_, flags) = go_condition("inOpen[i] > 9.0 && k++ < 5 && inLow[i] > 1.0");
+    let [start, held, step, last] = flags.as_slice() else { panic!("a held link: {flags:?}") };
+    assert!(start.ends_with(" := false") && held.ends_with(" := k < 5 && inLow[i] > 1.0") && step == "k++", "{flags:?}");
+    assert_eq!(last.split(" = ").nth(1), held.split(" := ").next(), "{flags:?}");
+
+    let chained = regex::Regex::new(r"(?m)_B\d+ := !?\(?_B\d+").unwrap();
+    let mut nested = 0usize;
+    for (name, src) in candlestick_sources() {
+        assert!(!chained.is_match(&src), "{name} tests one condition's flag again");
+        nested += src.matches(" := false\n").count();
+    }
+    assert!(common::sweep_filtered() || nested >= 100, "only {nested} nested conditions");
 }

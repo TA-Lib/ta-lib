@@ -85,27 +85,25 @@ func (c *Core) cdltakuriImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, inCl
 			} else {
 				_T0 = (inHigh[i] - inLow[i])
 			}
-			_B2 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T0)
-			if _B2 {
+			_B3 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T0) {
 				var _T1 float64
 				if ShadowVeryShort_avgPeriod != 0 {
 					_T1 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 				} else {
 					_T1 = (inHigh[i] - inLow[i])
 				}
-				_B2 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T1)
-			}
-			_B4 := _B2
-			if _B4 {
-				var _T3 float64
-				if ShadowVeryLong_avgPeriod != 0 {
-					_T3 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-				} else {
-					_T3 = (math.Abs(inClose[i] - inOpen[i]))
+				if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T1) {
+					var _T2 float64
+					if ShadowVeryLong_avgPeriod != 0 {
+						_T2 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+					} else {
+						_T2 = (math.Abs(inClose[i] - inOpen[i]))
+					}
+					_B3 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T2)
 				}
-				_B4 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T3)
 			}
-			if _B4 {
+			if _B3 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -151,51 +149,49 @@ func (c *Core) cdltakuriImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, inCl
 		}
 		outIdx = 0
 		for {
-			var _T5 float64
+			var _T4 float64
 			if BodyDoji_avgPeriod != 0 {
-				_T5 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+				_T4 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
 			} else {
-				_T5 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+				_T4 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 			}
-			var _T6 float64
+			var _T5 float64
 			if BodyDoji_rangeType == 2 {
-				_T6 = 2.0
+				_T5 = 2.0
 			} else {
-				_T6 = 1.0
+				_T5 = 1.0
 			}
-			_B9 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T5)/_T6
-			if _B9 {
-				var _T7 float64
+			_B10 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T4)/_T5 {
+				var _T6 float64
 				if ShadowVeryShort_avgPeriod != 0 {
-					_T7 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+					_T6 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 				} else {
-					_T7 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					_T6 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 				}
-				var _T8 float64
+				var _T7 float64
 				if ShadowVeryShort_rangeType == 2 {
-					_T8 = 2.0
+					_T7 = 2.0
 				} else {
-					_T8 = 1.0
+					_T7 = 1.0
 				}
-				_B9 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T7)/_T8
+				if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T6)/_T7 {
+					var _T8 float64
+					if ShadowVeryLong_avgPeriod != 0 {
+						_T8 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+					} else {
+						_T8 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					}
+					var _T9 float64
+					if ShadowVeryLong_rangeType == 2 {
+						_T9 = 2.0
+					} else {
+						_T9 = 1.0
+					}
+					_B10 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T8)/_T9
+				}
 			}
-			_B12 := _B9
-			if _B12 {
-				var _T10 float64
-				if ShadowVeryLong_avgPeriod != 0 {
-					_T10 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-				} else {
-					_T10 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T11 float64
-				if ShadowVeryLong_rangeType == 2 {
-					_T11 = 2.0
-				} else {
-					_T11 = 1.0
-				}
-				_B12 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T10)/_T11
-			}
-			if _B12 {
+			if _B10 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -388,8 +384,20 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 	ShadowVeryShort_avgPeriod := sp.cs_ShadowVeryShort_avgPeriod
 	ShadowVeryShort_factor := sp.cs_ShadowVeryShort_factor
 	if sp.ringCap_BodyDojiTrailingIdx == 0 {
-		var _R11 float64
+		var _R10 float64
 		switch BodyDoji_rangeType {
+		case 0:
+			_R10 = math.Abs(inClose - inOpen)
+		case 1:
+			_R10 = inHigh - inLow
+		case 2:
+			_R10 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		}
+		sp.ring_BodyDojiTrailingIdx_derived[0] = _R10
+	}
+	if sp.ringCap_ShadowVeryLongTrailingIdx == 0 {
+		var _R11 float64
+		switch ShadowVeryLong_rangeType {
 		case 0:
 			_R11 = math.Abs(inClose - inOpen)
 		case 1:
@@ -397,11 +405,11 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 		case 2:
 			_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_BodyDojiTrailingIdx_derived[0] = _R11
+		sp.ring_ShadowVeryLongTrailingIdx_derived[0] = _R11
 	}
-	if sp.ringCap_ShadowVeryLongTrailingIdx == 0 {
+	if sp.ringCap_ShadowVeryShortTrailingIdx == 0 {
 		var _R12 float64
-		switch ShadowVeryLong_rangeType {
+		switch ShadowVeryShort_rangeType {
 		case 0:
 			_R12 = math.Abs(inClose - inOpen)
 		case 1:
@@ -409,11 +417,14 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 		case 2:
 			_R12 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_ShadowVeryLongTrailingIdx_derived[0] = _R12
+		sp.ring_ShadowVeryShortTrailingIdx_derived[0] = _R12
 	}
-	if sp.ringCap_ShadowVeryShortTrailingIdx == 0 {
+	var _T14 float64
+	if BodyDoji_avgPeriod != 0 {
+		_T14 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+	} else {
 		var _R13 float64
-		switch ShadowVeryShort_rangeType {
+		switch BodyDoji_rangeType {
 		case 0:
 			_R13 = math.Abs(inClose - inOpen)
 		case 1:
@@ -421,80 +432,63 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 		case 2:
 			_R13 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_ShadowVeryShortTrailingIdx_derived[0] = _R13
+		_T14 = _R13
 	}
 	var _T15 float64
-	if BodyDoji_avgPeriod != 0 {
-		_T15 = sp.BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
-	} else {
-		var _R14 float64
-		switch BodyDoji_rangeType {
-		case 0:
-			_R14 = math.Abs(inClose - inOpen)
-		case 1:
-			_R14 = inHigh - inLow
-		case 2:
-			_R14 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-		}
-		_T15 = _R14
-	}
-	var _T16 float64
 	if BodyDoji_rangeType == 2 {
-		_T16 = 2.0
+		_T15 = 2.0
 	} else {
-		_T16 = 1.0
+		_T15 = 1.0
 	}
-	_B20 := math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T15)/_T16
-	if _B20 {
-		var _T18 float64
+	_B22 := false
+	if math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T14)/_T15 {
+		var _T17 float64
 		if ShadowVeryShort_avgPeriod != 0 {
-			_T18 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+			_T17 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 		} else {
-			var _R17 float64
+			var _R16 float64
 			switch ShadowVeryShort_rangeType {
 			case 0:
-				_R17 = math.Abs(inClose - inOpen)
+				_R16 = math.Abs(inClose - inOpen)
 			case 1:
-				_R17 = inHigh - inLow
+				_R16 = inHigh - inLow
 			case 2:
-				_R17 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+				_R16 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 			}
-			_T18 = _R17
+			_T17 = _R16
 		}
-		var _T19 float64
+		var _T18 float64
 		if ShadowVeryShort_rangeType == 2 {
-			_T19 = 2.0
+			_T18 = 2.0
 		} else {
-			_T19 = 1.0
+			_T18 = 1.0
 		}
-		_B20 = inHigh-selF(inClose >= inOpen, inClose, inOpen) < float64(ShadowVeryShort_factor*_T18)/_T19
-	}
-	_B24 := _B20
-	if _B24 {
-		var _T22 float64
-		if ShadowVeryLong_avgPeriod != 0 {
-			_T22 = sp.ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-		} else {
-			var _R21 float64
-			switch ShadowVeryLong_rangeType {
-			case 0:
-				_R21 = math.Abs(inClose - inOpen)
-			case 1:
-				_R21 = inHigh - inLow
-			case 2:
-				_R21 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		if inHigh-selF(inClose >= inOpen, inClose, inOpen) < float64(ShadowVeryShort_factor*_T17)/_T18 {
+			var _T20 float64
+			if ShadowVeryLong_avgPeriod != 0 {
+				_T20 = sp.ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+			} else {
+				var _R19 float64
+				switch ShadowVeryLong_rangeType {
+				case 0:
+					_R19 = math.Abs(inClose - inOpen)
+				case 1:
+					_R19 = inHigh - inLow
+				case 2:
+					_R19 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+				}
+				_T20 = _R19
 			}
-			_T22 = _R21
+			var _T21 float64
+			if ShadowVeryLong_rangeType == 2 {
+				_T21 = 2.0
+			} else {
+				_T21 = 1.0
+			}
+			_B22 = selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowVeryLong_factor*_T20)/_T21
 		}
-		var _T23 float64
-		if ShadowVeryLong_rangeType == 2 {
-			_T23 = 2.0
-		} else {
-			_T23 = 1.0
-		}
-		_B24 = selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowVeryLong_factor*_T22)/_T23
 	}
-	if _B24 {
+	if _B22 {
 		sp.cur_outInteger = 100
 	} else {
 		sp.cur_outInteger = 0
@@ -503,8 +497,40 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 	sp.ShadowVeryShortPeriodTotal += candleRange(ShadowVeryShort_rangeType, inOpen, inHigh, inLow, inClose) - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx]
 	sp.ShadowVeryLongPeriodTotal += candleRange(ShadowVeryLong_rangeType, inOpen, inHigh, inLow, inClose) - sp.ring_ShadowVeryLongTrailingIdx_derived[sp.ringPos_ShadowVeryLongTrailingIdx]
 	ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx
-	var _R25 float64
+	var _R23 float64
 	switch BodyDoji_rangeType {
+	case 0:
+		_R23 = math.Abs(inClose - inOpen)
+	case 1:
+		_R23 = inHigh - inLow
+	case 2:
+		_R23 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+	}
+	sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _R23
+	ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1
+	if ringPosL_BodyDojiTrailingIdx >= sp.ringCap_BodyDojiTrailingIdx {
+		ringPosL_BodyDojiTrailingIdx = 0
+	}
+	sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx
+	ringPosL_ShadowVeryLongTrailingIdx = sp.ringPos_ShadowVeryLongTrailingIdx
+	var _R24 float64
+	switch ShadowVeryLong_rangeType {
+	case 0:
+		_R24 = math.Abs(inClose - inOpen)
+	case 1:
+		_R24 = inHigh - inLow
+	case 2:
+		_R24 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+	}
+	sp.ring_ShadowVeryLongTrailingIdx_derived[ringPosL_ShadowVeryLongTrailingIdx] = _R24
+	ringPosL_ShadowVeryLongTrailingIdx = ringPosL_ShadowVeryLongTrailingIdx + 1
+	if ringPosL_ShadowVeryLongTrailingIdx >= sp.ringCap_ShadowVeryLongTrailingIdx {
+		ringPosL_ShadowVeryLongTrailingIdx = 0
+	}
+	sp.ringPos_ShadowVeryLongTrailingIdx = ringPosL_ShadowVeryLongTrailingIdx
+	ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx
+	var _R25 float64
+	switch ShadowVeryShort_rangeType {
 	case 0:
 		_R25 = math.Abs(inClose - inOpen)
 	case 1:
@@ -512,39 +538,7 @@ func (sp *CDLTAKURIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 	case 2:
 		_R25 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _R25
-	ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1
-	if ringPosL_BodyDojiTrailingIdx >= sp.ringCap_BodyDojiTrailingIdx {
-		ringPosL_BodyDojiTrailingIdx = 0
-	}
-	sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx
-	ringPosL_ShadowVeryLongTrailingIdx = sp.ringPos_ShadowVeryLongTrailingIdx
-	var _R26 float64
-	switch ShadowVeryLong_rangeType {
-	case 0:
-		_R26 = math.Abs(inClose - inOpen)
-	case 1:
-		_R26 = inHigh - inLow
-	case 2:
-		_R26 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-	}
-	sp.ring_ShadowVeryLongTrailingIdx_derived[ringPosL_ShadowVeryLongTrailingIdx] = _R26
-	ringPosL_ShadowVeryLongTrailingIdx = ringPosL_ShadowVeryLongTrailingIdx + 1
-	if ringPosL_ShadowVeryLongTrailingIdx >= sp.ringCap_ShadowVeryLongTrailingIdx {
-		ringPosL_ShadowVeryLongTrailingIdx = 0
-	}
-	sp.ringPos_ShadowVeryLongTrailingIdx = ringPosL_ShadowVeryLongTrailingIdx
-	ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx
-	var _R27 float64
-	switch ShadowVeryShort_rangeType {
-	case 0:
-		_R27 = math.Abs(inClose - inOpen)
-	case 1:
-		_R27 = inHigh - inLow
-	case 2:
-		_R27 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-	}
-	sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = _R27
+	sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = _R25
 	ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1
 	if ringPosL_ShadowVeryShortTrailingIdx >= sp.ringCap_ShadowVeryShortTrailingIdx {
 		ringPosL_ShadowVeryShortTrailingIdx = 0
@@ -591,8 +585,8 @@ func (sp *CDLTAKURIStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32, 
 	} else {
 		_T2 = 1.0
 	}
-	_B6 := math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T1)/_T2
-	if _B6 {
+	_B9 := false
+	if math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T1)/_T2 {
 		var _T4 float64
 		if ShadowVeryShort_avgPeriod != 0 {
 			_T4 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
@@ -614,34 +608,32 @@ func (sp *CDLTAKURIStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32, 
 		} else {
 			_T5 = 1.0
 		}
-		_B6 = inHigh-selF(inClose >= inOpen, inClose, inOpen) < float64(ShadowVeryShort_factor*_T4)/_T5
-	}
-	_B10 := _B6
-	if _B10 {
-		var _T8 float64
-		if ShadowVeryLong_avgPeriod != 0 {
-			_T8 = sp.ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-		} else {
-			var _R7 float64
-			switch ShadowVeryLong_rangeType {
-			case 0:
-				_R7 = math.Abs(inClose - inOpen)
-			case 1:
-				_R7 = inHigh - inLow
-			case 2:
-				_R7 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		if inHigh-selF(inClose >= inOpen, inClose, inOpen) < float64(ShadowVeryShort_factor*_T4)/_T5 {
+			var _T7 float64
+			if ShadowVeryLong_avgPeriod != 0 {
+				_T7 = sp.ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+			} else {
+				var _R6 float64
+				switch ShadowVeryLong_rangeType {
+				case 0:
+					_R6 = math.Abs(inClose - inOpen)
+				case 1:
+					_R6 = inHigh - inLow
+				case 2:
+					_R6 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+				}
+				_T7 = _R6
 			}
-			_T8 = _R7
+			var _T8 float64
+			if ShadowVeryLong_rangeType == 2 {
+				_T8 = 2.0
+			} else {
+				_T8 = 1.0
+			}
+			_B9 = selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowVeryLong_factor*_T7)/_T8
 		}
-		var _T9 float64
-		if ShadowVeryLong_rangeType == 2 {
-			_T9 = 2.0
-		} else {
-			_T9 = 1.0
-		}
-		_B10 = selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowVeryLong_factor*_T8)/_T9
 	}
-	if _B10 {
+	if _B9 {
 		cur_outInteger = 100
 	} else {
 		cur_outInteger = 0
@@ -730,33 +722,31 @@ func (c *Core) cdltakuriOpenImpl(sp *CDLTAKURIStream, inOpen, inHigh, inLow, inC
 		}
 		outIdx = 0
 		for {
-			var _T28 float64
+			var _T26 float64
 			if BodyDoji_avgPeriod != 0 {
-				_T28 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+				_T26 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
 			} else {
-				_T28 = (inHigh[i] - inLow[i])
+				_T26 = (inHigh[i] - inLow[i])
 			}
-			_B30 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T28)
-			if _B30 {
-				var _T29 float64
+			_B29 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T26) {
+				var _T27 float64
 				if ShadowVeryShort_avgPeriod != 0 {
-					_T29 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+					_T27 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 				} else {
-					_T29 = (inHigh[i] - inLow[i])
+					_T27 = (inHigh[i] - inLow[i])
 				}
-				_B30 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T29)
-			}
-			_B32 := _B30
-			if _B32 {
-				var _T31 float64
-				if ShadowVeryLong_avgPeriod != 0 {
-					_T31 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-				} else {
-					_T31 = (math.Abs(inClose[i] - inOpen[i]))
+				if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T27) {
+					var _T28 float64
+					if ShadowVeryLong_avgPeriod != 0 {
+						_T28 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+					} else {
+						_T28 = (math.Abs(inClose[i] - inOpen[i]))
+					}
+					_B29 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T28)
 				}
-				_B32 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T31)
 			}
-			if _B32 {
+			if _B29 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -801,51 +791,49 @@ func (c *Core) cdltakuriOpenImpl(sp *CDLTAKURIStream, inOpen, inHigh, inLow, inC
 		}
 		outIdx = 0
 		for {
-			var _T33 float64
+			var _T30 float64
 			if BodyDoji_avgPeriod != 0 {
-				_T33 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+				_T30 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
 			} else {
-				_T33 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+				_T30 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 			}
-			var _T34 float64
+			var _T31 float64
 			if BodyDoji_rangeType == 2 {
-				_T34 = 2.0
+				_T31 = 2.0
 			} else {
-				_T34 = 1.0
+				_T31 = 1.0
 			}
-			_B37 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T33)/_T34
-			if _B37 {
-				var _T35 float64
+			_B36 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T30)/_T31 {
+				var _T32 float64
 				if ShadowVeryShort_avgPeriod != 0 {
-					_T35 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+					_T32 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 				} else {
-					_T35 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					_T32 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 				}
-				var _T36 float64
+				var _T33 float64
 				if ShadowVeryShort_rangeType == 2 {
-					_T36 = 2.0
+					_T33 = 2.0
 				} else {
-					_T36 = 1.0
+					_T33 = 1.0
 				}
-				_B37 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T35)/_T36
+				if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T32)/_T33 {
+					var _T34 float64
+					if ShadowVeryLong_avgPeriod != 0 {
+						_T34 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+					} else {
+						_T34 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					}
+					var _T35 float64
+					if ShadowVeryLong_rangeType == 2 {
+						_T35 = 2.0
+					} else {
+						_T35 = 1.0
+					}
+					_B36 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T34)/_T35
+				}
 			}
-			_B40 := _B37
-			if _B40 {
-				var _T38 float64
-				if ShadowVeryLong_avgPeriod != 0 {
-					_T38 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-				} else {
-					_T38 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T39 float64
-				if ShadowVeryLong_rangeType == 2 {
-					_T39 = 2.0
-				} else {
-					_T39 = 1.0
-				}
-				_B40 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T38)/_T39
-			}
-			if _B40 {
+			if _B36 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -991,33 +979,31 @@ func (c *Core) cdltakuriOpenSinkFrame(sp *CDLTAKURIStream, inOpen, inHigh, inLow
 			ShadowVeryShortTrailingIdx += 1
 			ShadowVeryLongTrailingIdx += 1
 		}
-		var _T41 float64
+		var _T37 float64
 		if BodyDoji_avgPeriod != 0 {
-			_T41 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+			_T37 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
 		} else {
-			_T41 = (inHigh[i] - inLow[i])
+			_T37 = (inHigh[i] - inLow[i])
 		}
-		_B43 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T41)
-		if _B43 {
-			var _T42 float64
+		_B40 := false
+		if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T37) {
+			var _T38 float64
 			if ShadowVeryShort_avgPeriod != 0 {
-				_T42 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+				_T38 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 			} else {
-				_T42 = (inHigh[i] - inLow[i])
+				_T38 = (inHigh[i] - inLow[i])
 			}
-			_B43 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T42)
-		}
-		_B45 := _B43
-		if _B45 {
-			var _T44 float64
-			if ShadowVeryLong_avgPeriod != 0 {
-				_T44 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-			} else {
-				_T44 = (math.Abs(inClose[i] - inOpen[i]))
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T38) {
+				var _T39 float64
+				if ShadowVeryLong_avgPeriod != 0 {
+					_T39 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+				} else {
+					_T39 = (math.Abs(inClose[i] - inOpen[i]))
+				}
+				_B40 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T39)
 			}
-			_B45 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T44)
 		}
-		if _B45 {
+		if _B40 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1066,51 +1052,49 @@ func (c *Core) cdltakuriOpenSinkFrame(sp *CDLTAKURIStream, inOpen, inHigh, inLow
 			ShadowVeryShortTrailingIdx += 1
 			ShadowVeryLongTrailingIdx += 1
 		}
-		var _T46 float64
+		var _T41 float64
 		if BodyDoji_avgPeriod != 0 {
-			_T46 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
+			_T41 = BodyDojiPeriodTotal / float64(BodyDoji_avgPeriod)
 		} else {
-			_T46 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+			_T41 = candleRange(BodyDoji_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 		}
-		var _T47 float64
+		var _T42 float64
 		if BodyDoji_rangeType == 2 {
-			_T47 = 2.0
+			_T42 = 2.0
 		} else {
-			_T47 = 1.0
+			_T42 = 1.0
 		}
-		_B50 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T46)/_T47
-		if _B50 {
-			var _T48 float64
+		_B47 := false
+		if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T41)/_T42 {
+			var _T43 float64
 			if ShadowVeryShort_avgPeriod != 0 {
-				_T48 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+				_T43 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
 			} else {
-				_T48 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+				_T43 = candleRange(ShadowVeryShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
 			}
-			var _T49 float64
+			var _T44 float64
 			if ShadowVeryShort_rangeType == 2 {
-				_T49 = 2.0
+				_T44 = 2.0
 			} else {
-				_T49 = 1.0
+				_T44 = 1.0
 			}
-			_B50 = inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T48)/_T49
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) < float64(ShadowVeryShort_factor*_T43)/_T44 {
+				var _T45 float64
+				if ShadowVeryLong_avgPeriod != 0 {
+					_T45 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
+				} else {
+					_T45 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+				}
+				var _T46 float64
+				if ShadowVeryLong_rangeType == 2 {
+					_T46 = 2.0
+				} else {
+					_T46 = 1.0
+				}
+				_B47 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T45)/_T46
+			}
 		}
-		_B53 := _B50
-		if _B53 {
-			var _T51 float64
-			if ShadowVeryLong_avgPeriod != 0 {
-				_T51 = ShadowVeryLongPeriodTotal / float64(ShadowVeryLong_avgPeriod)
-			} else {
-				_T51 = candleRange(ShadowVeryLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-			}
-			var _T52 float64
-			if ShadowVeryLong_rangeType == 2 {
-				_T52 = 2.0
-			} else {
-				_T52 = 1.0
-			}
-			_B53 = selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowVeryLong_factor*_T51)/_T52
-		}
-		if _B53 {
+		if _B47 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {

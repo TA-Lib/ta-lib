@@ -62,118 +62,48 @@ func (c *Core) cdl3linestrikeImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		NearPeriodTotalRange3 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 		NearPeriodTotalTrailRange3 = (math.Abs(inClose[NearTrailingIdx-3] - inOpen[NearTrailingIdx-3]))
 		for {
-			var _T0 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T0 = 1
-			} else {
-				_T0 = -1
+			_B4 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T0 float64
+				if Near_avgPeriod != 0 {
+					_T0 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+				} else {
+					_T0 = (math.Abs(inClose[i-3] - inOpen[i-3]))
+				}
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T0) {
+					var _T1 float64
+					if Near_avgPeriod != 0 {
+						_T1 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					} else {
+						_T1 = (math.Abs(inClose[i-3] - inOpen[i-3]))
+					}
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T1) {
+						var _T2 float64
+						if Near_avgPeriod != 0 {
+							_T2 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T2 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T2) {
+							var _T3 float64
+							if Near_avgPeriod != 0 {
+								_T3 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T3 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+							}
+							_B4 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T3) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
+				}
 			}
-			var _T1 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T1 = 1
-			} else {
-				_T1 = -1
-			}
-			_B4 := _T0 == _T1
 			if _B4 {
-				var _T2 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T2 = 1
-				} else {
-					_T2 = -1
-				}
-				var _T3 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T3 = 1
-				} else {
-					_T3 = -1
-				}
-				_B4 = _T2 == _T3
-			}
-			_B7 := _B4
-			if _B7 {
 				var _T5 int32
-				if inClose[i] >= inOpen[i] {
+				if inClose[i-1] >= inOpen[i-1] {
 					_T5 = 1
 				} else {
 					_T5 = -1
 				}
-				var _T6 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T6 = 1
-				} else {
-					_T6 = -1
-				}
-				_B7 = _T5 == -_T6
-			}
-			_B9 := _B7
-			if _B9 {
-				var _T8 float64
-				if Near_avgPeriod != 0 {
-					_T8 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T8 = (math.Abs(inClose[i-3] - inOpen[i-3]))
-				}
-				_B9 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T8)
-			}
-			_B11 := _B9
-			if _B11 {
-				var _T10 float64
-				if Near_avgPeriod != 0 {
-					_T10 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T10 = (math.Abs(inClose[i-3] - inOpen[i-3]))
-				}
-				_B11 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T10)
-			}
-			_B13 := _B11
-			if _B13 {
-				var _T12 float64
-				if Near_avgPeriod != 0 {
-					_T12 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T12 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-				}
-				_B13 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T12)
-			}
-			_B15 := _B13
-			if _B15 {
-				var _T14 float64
-				if Near_avgPeriod != 0 {
-					_T14 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T14 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-				}
-				_B15 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T14)
-			}
-			_B19 := _B15
-			if _B19 {
-				var _T16 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T16 = 1
-				} else {
-					_T16 = -1
-				}
-				_B18 := _T16 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B18 {
-					var _T17 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T17 = 1
-					} else {
-						_T17 = -1
-					}
-					_B18 = _T17 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
-				}
-				_B19 = _B18
-			}
-			if _B19 {
-				var _T20 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T20 = 1
-				} else {
-					_T20 = -1
-				}
-				outInteger[outIdx] = _T20 * 100
+				outInteger[outIdx] = _T5 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx] = 0
@@ -209,118 +139,48 @@ func (c *Core) cdl3linestrikeImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		NearPeriodTotalRange3 = (inHigh[i-3] - inLow[i-3])
 		NearPeriodTotalTrailRange3 = (inHigh[NearTrailingIdx-3] - inLow[NearTrailingIdx-3])
 		for {
-			var _T21 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T21 = 1
-			} else {
-				_T21 = -1
-			}
-			var _T22 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T22 = 1
-			} else {
-				_T22 = -1
-			}
-			_B25 := _T21 == _T22
-			if _B25 {
-				var _T23 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T23 = 1
-				} else {
-					_T23 = -1
-				}
-				var _T24 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T24 = 1
-				} else {
-					_T24 = -1
-				}
-				_B25 = _T23 == _T24
-			}
-			_B28 := _B25
-			if _B28 {
-				var _T26 int32
-				if inClose[i] >= inOpen[i] {
-					_T26 = 1
-				} else {
-					_T26 = -1
-				}
-				var _T27 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T27 = 1
-				} else {
-					_T27 = -1
-				}
-				_B28 = _T26 == -_T27
-			}
-			_B30 := _B28
-			if _B30 {
-				var _T29 float64
+			_B10 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T6 float64
 				if Near_avgPeriod != 0 {
-					_T29 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T6 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T29 = (inHigh[i-3] - inLow[i-3])
+					_T6 = (inHigh[i-3] - inLow[i-3])
 				}
-				_B30 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T29)
-			}
-			_B32 := _B30
-			if _B32 {
-				var _T31 float64
-				if Near_avgPeriod != 0 {
-					_T31 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T31 = (inHigh[i-3] - inLow[i-3])
-				}
-				_B32 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T31)
-			}
-			_B34 := _B32
-			if _B34 {
-				var _T33 float64
-				if Near_avgPeriod != 0 {
-					_T33 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T33 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B34 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T33)
-			}
-			_B36 := _B34
-			if _B36 {
-				var _T35 float64
-				if Near_avgPeriod != 0 {
-					_T35 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T35 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B36 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T35)
-			}
-			_B40 := _B36
-			if _B40 {
-				var _T37 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T37 = 1
-				} else {
-					_T37 = -1
-				}
-				_B39 := _T37 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B39 {
-					var _T38 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T38 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T6) {
+					var _T7 float64
+					if Near_avgPeriod != 0 {
+						_T7 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T38 = -1
+						_T7 = (inHigh[i-3] - inLow[i-3])
 					}
-					_B39 = _T38 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T7) {
+						var _T8 float64
+						if Near_avgPeriod != 0 {
+							_T8 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T8 = (inHigh[i-2] - inLow[i-2])
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T8) {
+							var _T9 float64
+							if Near_avgPeriod != 0 {
+								_T9 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T9 = (inHigh[i-2] - inLow[i-2])
+							}
+							_B10 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T9) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B40 = _B39
 			}
-			if _B40 {
-				var _T41 int32
+			if _B10 {
+				var _T11 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T41 = 1
+					_T11 = 1
 				} else {
-					_T41 = -1
+					_T11 = -1
 				}
-				outInteger[outIdx] = _T41 * 100
+				outInteger[outIdx] = _T11 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx] = 0
@@ -356,118 +216,48 @@ func (c *Core) cdl3linestrikeImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		NearPeriodTotalRange3 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 		NearPeriodTotalTrailRange3 = ((inHigh[NearTrailingIdx-3] - selF(inClose[NearTrailingIdx-3] >= inOpen[NearTrailingIdx-3], inClose[NearTrailingIdx-3], inOpen[NearTrailingIdx-3])) + (selF(inClose[NearTrailingIdx-3] >= inOpen[NearTrailingIdx-3], inOpen[NearTrailingIdx-3], inClose[NearTrailingIdx-3]) - inLow[NearTrailingIdx-3]))
 		for {
-			var _T42 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T42 = 1
-			} else {
-				_T42 = -1
-			}
-			var _T43 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T43 = 1
-			} else {
-				_T43 = -1
-			}
-			_B46 := _T42 == _T43
-			if _B46 {
-				var _T44 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T44 = 1
-				} else {
-					_T44 = -1
-				}
-				var _T45 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T45 = 1
-				} else {
-					_T45 = -1
-				}
-				_B46 = _T44 == _T45
-			}
-			_B49 := _B46
-			if _B49 {
-				var _T47 int32
-				if inClose[i] >= inOpen[i] {
-					_T47 = 1
-				} else {
-					_T47 = -1
-				}
-				var _T48 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T48 = 1
-				} else {
-					_T48 = -1
-				}
-				_B49 = _T47 == -_T48
-			}
-			_B51 := _B49
-			if _B51 {
-				var _T50 float64
+			_B16 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T12 float64
 				if Near_avgPeriod != 0 {
-					_T50 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T12 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T50 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
+					_T12 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 				}
-				_B51 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T50)/2.0
-			}
-			_B53 := _B51
-			if _B53 {
-				var _T52 float64
-				if Near_avgPeriod != 0 {
-					_T52 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T52 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
-				}
-				_B53 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T52)/2.0
-			}
-			_B55 := _B53
-			if _B55 {
-				var _T54 float64
-				if Near_avgPeriod != 0 {
-					_T54 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T54 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-				}
-				_B55 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T54)/2.0
-			}
-			_B57 := _B55
-			if _B57 {
-				var _T56 float64
-				if Near_avgPeriod != 0 {
-					_T56 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T56 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-				}
-				_B57 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T56)/2.0
-			}
-			_B61 := _B57
-			if _B61 {
-				var _T58 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T58 = 1
-				} else {
-					_T58 = -1
-				}
-				_B60 := _T58 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B60 {
-					var _T59 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T59 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T12)/2.0 {
+					var _T13 float64
+					if Near_avgPeriod != 0 {
+						_T13 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T59 = -1
+						_T13 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 					}
-					_B60 = _T59 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T13)/2.0 {
+						var _T14 float64
+						if Near_avgPeriod != 0 {
+							_T14 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T14 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T14)/2.0 {
+							var _T15 float64
+							if Near_avgPeriod != 0 {
+								_T15 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T15 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+							}
+							_B16 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T15)/2.0 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B61 = _B60
 			}
-			if _B61 {
-				var _T62 int32
+			if _B16 {
+				var _T17 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T62 = 1
+					_T17 = 1
 				} else {
-					_T62 = -1
+					_T17 = -1
 				}
-				outInteger[outIdx] = _T62 * 100
+				outInteger[outIdx] = _T17 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx] = 0
@@ -503,142 +293,72 @@ func (c *Core) cdl3linestrikeImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		NearPeriodTotalRange3 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 		NearPeriodTotalTrailRange3 = candleRange(Near_rangeType, inOpen[NearTrailingIdx-3], inHigh[NearTrailingIdx-3], inLow[NearTrailingIdx-3], inClose[NearTrailingIdx-3])
 		for {
-			var _T63 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T63 = 1
-			} else {
-				_T63 = -1
-			}
-			var _T64 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T64 = 1
-			} else {
-				_T64 = -1
-			}
-			_B67 := _T63 == _T64
-			if _B67 {
-				var _T65 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T65 = 1
-				} else {
-					_T65 = -1
-				}
-				var _T66 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T66 = 1
-				} else {
-					_T66 = -1
-				}
-				_B67 = _T65 == _T66
-			}
-			_B70 := _B67
-			if _B70 {
-				var _T68 int32
-				if inClose[i] >= inOpen[i] {
-					_T68 = 1
-				} else {
-					_T68 = -1
-				}
-				var _T69 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T69 = 1
-				} else {
-					_T69 = -1
-				}
-				_B70 = _T68 == -_T69
-			}
-			_B73 := _B70
-			if _B73 {
-				var _T71 float64
+			_B26 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T18 float64
 				if Near_avgPeriod != 0 {
-					_T71 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T18 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T71 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
+					_T18 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 				}
-				var _T72 float64
+				var _T19 float64
 				if Near_rangeType == 2 {
-					_T72 = 2.0
+					_T19 = 2.0
 				} else {
-					_T72 = 1.0
+					_T19 = 1.0
 				}
-				_B73 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T71)/_T72
-			}
-			_B76 := _B73
-			if _B76 {
-				var _T74 float64
-				if Near_avgPeriod != 0 {
-					_T74 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T74 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
-				}
-				var _T75 float64
-				if Near_rangeType == 2 {
-					_T75 = 2.0
-				} else {
-					_T75 = 1.0
-				}
-				_B76 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T74)/_T75
-			}
-			_B79 := _B76
-			if _B79 {
-				var _T77 float64
-				if Near_avgPeriod != 0 {
-					_T77 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T77 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T78 float64
-				if Near_rangeType == 2 {
-					_T78 = 2.0
-				} else {
-					_T78 = 1.0
-				}
-				_B79 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T77)/_T78
-			}
-			_B82 := _B79
-			if _B82 {
-				var _T80 float64
-				if Near_avgPeriod != 0 {
-					_T80 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T80 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T81 float64
-				if Near_rangeType == 2 {
-					_T81 = 2.0
-				} else {
-					_T81 = 1.0
-				}
-				_B82 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T80)/_T81
-			}
-			_B86 := _B82
-			if _B86 {
-				var _T83 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T83 = 1
-				} else {
-					_T83 = -1
-				}
-				_B85 := _T83 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B85 {
-					var _T84 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T84 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T18)/_T19 {
+					var _T20 float64
+					if Near_avgPeriod != 0 {
+						_T20 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T84 = -1
+						_T20 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 					}
-					_B85 = _T84 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					var _T21 float64
+					if Near_rangeType == 2 {
+						_T21 = 2.0
+					} else {
+						_T21 = 1.0
+					}
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T20)/_T21 {
+						var _T22 float64
+						if Near_avgPeriod != 0 {
+							_T22 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T22 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+						}
+						var _T23 float64
+						if Near_rangeType == 2 {
+							_T23 = 2.0
+						} else {
+							_T23 = 1.0
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T22)/_T23 {
+							var _T24 float64
+							if Near_avgPeriod != 0 {
+								_T24 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T24 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+							}
+							var _T25 float64
+							if Near_rangeType == 2 {
+								_T25 = 2.0
+							} else {
+								_T25 = 1.0
+							}
+							_B26 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T24)/_T25 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B86 = _B85
 			}
-			if _B86 {
-				var _T87 int32
+			if _B26 {
+				var _T27 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T87 = 1
+					_T27 = 1
 				} else {
-					_T87 = -1
+					_T27 = -1
 				}
-				outInteger[outIdx] = _T87 * 100
+				outInteger[outIdx] = _T27 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx] = 0
@@ -824,201 +544,131 @@ func (sp *CDL3LINESTRIKEStream) Update(inOpen, inHigh, inLow, inClose float64) (
 	Near_rangeType := sp.cs_Near_rangeType
 	Near_avgPeriod := sp.cs_Near_avgPeriod
 	Near_factor := sp.cs_Near_factor
-	var _R29 float64
+	var _R14 float64
 	switch Near_rangeType {
 	case 0:
-		_R29 = math.Abs(inClose - inOpen)
+		_R14 = math.Abs(inClose - inOpen)
 	case 1:
-		_R29 = inHigh - inLow
+		_R14 = inHigh - inLow
 	case 2:
-		_R29 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R14 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _R29
-	var _T30 int32
-	if sp.lag3_inClose >= sp.lag3_inOpen {
-		_T30 = 1
-	} else {
-		_T30 = -1
-	}
-	var _T31 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T31 = 1
-	} else {
-		_T31 = -1
-	}
-	_B34 := _T30 == _T31
-	if _B34 {
-		var _T32 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T32 = 1
-		} else {
-			_T32 = -1
-		}
-		var _T33 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T33 = 1
-		} else {
-			_T33 = -1
-		}
-		_B34 = _T32 == _T33
-	}
-	_B37 := _B34
-	if _B37 {
-		var _T35 int32
-		if inClose >= inOpen {
-			_T35 = 1
-		} else {
-			_T35 = -1
-		}
-		var _T36 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T36 = 1
-		} else {
-			_T36 = -1
-		}
-		_B37 = _T35 == -_T36
-	}
-	_B41 := _B37
-	if _B41 {
-		var _T39 float64
+	sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _R14
+	_B27 := false
+	if (sp.lag3_inClose >= sp.lag3_inOpen) == (sp.lag2_inClose >= sp.lag2_inOpen) && (sp.lag2_inClose >= sp.lag2_inOpen) == (sp.lag1_inClose >= sp.lag1_inOpen) && (inClose >= inOpen) != (sp.lag1_inClose >= sp.lag1_inOpen) {
+		var _T16 float64
 		if Near_avgPeriod != 0 {
-			_T39 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
+			_T16 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
 		} else {
-			var _R38 float64
+			var _R15 float64
 			switch Near_rangeType {
 			case 0:
-				_R38 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
+				_R15 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
 			case 1:
-				_R38 = sp.lag3_inHigh - sp.lag3_inLow
+				_R15 = sp.lag3_inHigh - sp.lag3_inLow
 			case 2:
-				_R38 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
+				_R15 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
 			}
-			_T39 = _R38
+			_T16 = _R15
 		}
-		var _T40 float64
+		var _T17 float64
 		if Near_rangeType == 2 {
-			_T40 = 2.0
+			_T17 = 2.0
 		} else {
-			_T40 = 1.0
+			_T17 = 1.0
 		}
-		_B41 = sp.lag2_inOpen >= selF(sp.lag3_inOpen < sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)-float64(Near_factor*_T39)/_T40
-	}
-	_B45 := _B41
-	if _B45 {
-		var _T43 float64
-		if Near_avgPeriod != 0 {
-			_T43 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
-		} else {
-			var _R42 float64
-			switch Near_rangeType {
-			case 0:
-				_R42 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
-			case 1:
-				_R42 = sp.lag3_inHigh - sp.lag3_inLow
-			case 2:
-				_R42 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
-			}
-			_T43 = _R42
-		}
-		var _T44 float64
-		if Near_rangeType == 2 {
-			_T44 = 2.0
-		} else {
-			_T44 = 1.0
-		}
-		_B45 = sp.lag2_inOpen <= selF(sp.lag3_inOpen > sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)+float64(Near_factor*_T43)/_T44
-	}
-	_B49 := _B45
-	if _B49 {
-		var _T47 float64
-		if Near_avgPeriod != 0 {
-			_T47 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R46 float64
-			switch Near_rangeType {
-			case 0:
-				_R46 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R46 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R46 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T47 = _R46
-		}
-		var _T48 float64
-		if Near_rangeType == 2 {
-			_T48 = 2.0
-		} else {
-			_T48 = 1.0
-		}
-		_B49 = sp.lag1_inOpen >= selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)-float64(Near_factor*_T47)/_T48
-	}
-	_B53 := _B49
-	if _B53 {
-		var _T51 float64
-		if Near_avgPeriod != 0 {
-			_T51 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R50 float64
-			switch Near_rangeType {
-			case 0:
-				_R50 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R50 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R50 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T51 = _R50
-		}
-		var _T52 float64
-		if Near_rangeType == 2 {
-			_T52 = 2.0
-		} else {
-			_T52 = 1.0
-		}
-		_B53 = sp.lag1_inOpen <= selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)+float64(Near_factor*_T51)/_T52
-	}
-	_B57 := _B53
-	if _B57 {
-		var _T54 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T54 = 1
-		} else {
-			_T54 = -1
-		}
-		_B56 := _T54 == 1 && sp.lag1_inClose > sp.lag2_inClose && sp.lag2_inClose > sp.lag3_inClose && inOpen > sp.lag1_inClose && inClose < sp.lag3_inOpen
-		if !_B56 {
-			var _T55 int32
-			if sp.lag1_inClose >= sp.lag1_inOpen {
-				_T55 = 1
+		if sp.lag2_inOpen >= selF(sp.lag3_inOpen < sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)-float64(Near_factor*_T16)/_T17 {
+			var _T19 float64
+			if Near_avgPeriod != 0 {
+				_T19 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T55 = -1
+				var _R18 float64
+				switch Near_rangeType {
+				case 0:
+					_R18 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
+				case 1:
+					_R18 = sp.lag3_inHigh - sp.lag3_inLow
+				case 2:
+					_R18 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
+				}
+				_T19 = _R18
 			}
-			_B56 = _T55 == -1 && sp.lag1_inClose < sp.lag2_inClose && sp.lag2_inClose < sp.lag3_inClose && inOpen < sp.lag1_inClose && inClose > sp.lag3_inOpen
+			var _T20 float64
+			if Near_rangeType == 2 {
+				_T20 = 2.0
+			} else {
+				_T20 = 1.0
+			}
+			if sp.lag2_inOpen <= selF(sp.lag3_inOpen > sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)+float64(Near_factor*_T19)/_T20 {
+				var _T22 float64
+				if Near_avgPeriod != 0 {
+					_T22 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+				} else {
+					var _R21 float64
+					switch Near_rangeType {
+					case 0:
+						_R21 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+					case 1:
+						_R21 = sp.lag2_inHigh - sp.lag2_inLow
+					case 2:
+						_R21 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+					}
+					_T22 = _R21
+				}
+				var _T23 float64
+				if Near_rangeType == 2 {
+					_T23 = 2.0
+				} else {
+					_T23 = 1.0
+				}
+				if sp.lag1_inOpen >= selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)-float64(Near_factor*_T22)/_T23 {
+					var _T25 float64
+					if Near_avgPeriod != 0 {
+						_T25 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						var _R24 float64
+						switch Near_rangeType {
+						case 0:
+							_R24 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+						case 1:
+							_R24 = sp.lag2_inHigh - sp.lag2_inLow
+						case 2:
+							_R24 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+						}
+						_T25 = _R24
+					}
+					var _T26 float64
+					if Near_rangeType == 2 {
+						_T26 = 2.0
+					} else {
+						_T26 = 1.0
+					}
+					_B27 = sp.lag1_inOpen <= selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)+float64(Near_factor*_T25)/_T26 && (sp.lag1_inClose >= sp.lag1_inOpen && sp.lag1_inClose > sp.lag2_inClose && sp.lag2_inClose > sp.lag3_inClose && inOpen > sp.lag1_inClose && inClose < sp.lag3_inOpen || !(sp.lag1_inClose >= sp.lag1_inOpen) && sp.lag1_inClose < sp.lag2_inClose && sp.lag2_inClose < sp.lag3_inClose && inOpen < sp.lag1_inClose && inClose > sp.lag3_inOpen)
+				}
+			}
 		}
-		_B57 = _B56
 	}
-	if _B57 {
-		var _T58 int32
+	if _B27 {
+		var _T28 int32
 		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T58 = 1
+			_T28 = 1
 		} else {
-			_T58 = -1
+			_T28 = -1
 		}
-		sp.cur_outInteger = _T58 * 100
+		sp.cur_outInteger = _T28 * 100
 	} else {
 		sp.cur_outInteger = 0
 	}
-	var _R59 float64
+	var _R29 float64
 	switch Near_rangeType {
 	case 0:
-		_R59 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+		_R29 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
 	case 1:
-		_R59 = sp.lag2_inHigh - sp.lag2_inLow
+		_R29 = sp.lag2_inHigh - sp.lag2_inLow
 	case 2:
-		_R59 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+		_R29 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
 	}
-	NearPeriodTotalRange2 = _R59
+	NearPeriodTotalRange2 = _R29
 	NearPeriodTotalTrailRange2 = sp.ring_NearTrailingIdx_derived[(sp.ringPos_NearTrailingIdx+sp.ringCap_NearTrailingIdx-sp.ringLag_NearTrailingIdx-2)%sp.ringCap_NearTrailingIdx]
 	sp.NearPeriodTotal[3] = sp.NearPeriodTotal[3] + (sp.NearPeriodTotalRange3 - sp.NearPeriodTotalTrailRange3)
 	sp.NearPeriodTotal[2] = sp.NearPeriodTotal[2] + (NearPeriodTotalRange2 - NearPeriodTotalTrailRange2)
@@ -1056,178 +706,108 @@ func (sp *CDL3LINESTRIKEStream) Peek(inOpen, inHigh, inLow, inClose float64) (in
 	Near_rangeType := sp.cs_Near_rangeType
 	Near_avgPeriod := sp.cs_Near_avgPeriod
 	Near_factor := sp.cs_Near_factor
-	var _T0 int32
-	if sp.lag3_inClose >= sp.lag3_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	var _T1 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T1 = 1
-	} else {
-		_T1 = -1
-	}
-	_B4 := _T0 == _T1
-	if _B4 {
-		var _T2 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T2 = 1
-		} else {
-			_T2 = -1
-		}
-		var _T3 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T3 = 1
-		} else {
-			_T3 = -1
-		}
-		_B4 = _T2 == _T3
-	}
-	_B7 := _B4
-	if _B7 {
-		var _T5 int32
-		if inClose >= inOpen {
-			_T5 = 1
-		} else {
-			_T5 = -1
-		}
-		var _T6 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T6 = 1
-		} else {
-			_T6 = -1
-		}
-		_B7 = _T5 == -_T6
-	}
-	_B11 := _B7
-	if _B11 {
-		var _T9 float64
+	_B12 := false
+	if (sp.lag3_inClose >= sp.lag3_inOpen) == (sp.lag2_inClose >= sp.lag2_inOpen) && (sp.lag2_inClose >= sp.lag2_inOpen) == (sp.lag1_inClose >= sp.lag1_inOpen) && (inClose >= inOpen) != (sp.lag1_inClose >= sp.lag1_inOpen) {
+		var _T1 float64
 		if Near_avgPeriod != 0 {
-			_T9 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
+			_T1 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
 		} else {
-			var _R8 float64
+			var _R0 float64
 			switch Near_rangeType {
 			case 0:
-				_R8 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
+				_R0 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
 			case 1:
-				_R8 = sp.lag3_inHigh - sp.lag3_inLow
+				_R0 = sp.lag3_inHigh - sp.lag3_inLow
 			case 2:
-				_R8 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
+				_R0 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
 			}
-			_T9 = _R8
+			_T1 = _R0
 		}
-		var _T10 float64
+		var _T2 float64
 		if Near_rangeType == 2 {
-			_T10 = 2.0
+			_T2 = 2.0
 		} else {
-			_T10 = 1.0
+			_T2 = 1.0
 		}
-		_B11 = sp.lag2_inOpen >= selF(sp.lag3_inOpen < sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)-float64(Near_factor*_T9)/_T10
-	}
-	_B15 := _B11
-	if _B15 {
-		var _T13 float64
-		if Near_avgPeriod != 0 {
-			_T13 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
-		} else {
-			var _R12 float64
-			switch Near_rangeType {
-			case 0:
-				_R12 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
-			case 1:
-				_R12 = sp.lag3_inHigh - sp.lag3_inLow
-			case 2:
-				_R12 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
-			}
-			_T13 = _R12
-		}
-		var _T14 float64
-		if Near_rangeType == 2 {
-			_T14 = 2.0
-		} else {
-			_T14 = 1.0
-		}
-		_B15 = sp.lag2_inOpen <= selF(sp.lag3_inOpen > sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)+float64(Near_factor*_T13)/_T14
-	}
-	_B19 := _B15
-	if _B19 {
-		var _T17 float64
-		if Near_avgPeriod != 0 {
-			_T17 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R16 float64
-			switch Near_rangeType {
-			case 0:
-				_R16 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R16 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R16 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T17 = _R16
-		}
-		var _T18 float64
-		if Near_rangeType == 2 {
-			_T18 = 2.0
-		} else {
-			_T18 = 1.0
-		}
-		_B19 = sp.lag1_inOpen >= selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)-float64(Near_factor*_T17)/_T18
-	}
-	_B23 := _B19
-	if _B23 {
-		var _T21 float64
-		if Near_avgPeriod != 0 {
-			_T21 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R20 float64
-			switch Near_rangeType {
-			case 0:
-				_R20 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R20 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R20 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T21 = _R20
-		}
-		var _T22 float64
-		if Near_rangeType == 2 {
-			_T22 = 2.0
-		} else {
-			_T22 = 1.0
-		}
-		_B23 = sp.lag1_inOpen <= selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)+float64(Near_factor*_T21)/_T22
-	}
-	_B27 := _B23
-	if _B27 {
-		var _T24 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T24 = 1
-		} else {
-			_T24 = -1
-		}
-		_B26 := _T24 == 1 && sp.lag1_inClose > sp.lag2_inClose && sp.lag2_inClose > sp.lag3_inClose && inOpen > sp.lag1_inClose && inClose < sp.lag3_inOpen
-		if !_B26 {
-			var _T25 int32
-			if sp.lag1_inClose >= sp.lag1_inOpen {
-				_T25 = 1
+		if sp.lag2_inOpen >= selF(sp.lag3_inOpen < sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)-float64(Near_factor*_T1)/_T2 {
+			var _T4 float64
+			if Near_avgPeriod != 0 {
+				_T4 = sp.NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T25 = -1
+				var _R3 float64
+				switch Near_rangeType {
+				case 0:
+					_R3 = math.Abs(sp.lag3_inClose - sp.lag3_inOpen)
+				case 1:
+					_R3 = sp.lag3_inHigh - sp.lag3_inLow
+				case 2:
+					_R3 = (sp.lag3_inHigh - selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inClose, sp.lag3_inOpen)) + (selF(sp.lag3_inClose >= sp.lag3_inOpen, sp.lag3_inOpen, sp.lag3_inClose) - sp.lag3_inLow)
+				}
+				_T4 = _R3
 			}
-			_B26 = _T25 == -1 && sp.lag1_inClose < sp.lag2_inClose && sp.lag2_inClose < sp.lag3_inClose && inOpen < sp.lag1_inClose && inClose > sp.lag3_inOpen
+			var _T5 float64
+			if Near_rangeType == 2 {
+				_T5 = 2.0
+			} else {
+				_T5 = 1.0
+			}
+			if sp.lag2_inOpen <= selF(sp.lag3_inOpen > sp.lag3_inClose, sp.lag3_inOpen, sp.lag3_inClose)+float64(Near_factor*_T4)/_T5 {
+				var _T7 float64
+				if Near_avgPeriod != 0 {
+					_T7 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+				} else {
+					var _R6 float64
+					switch Near_rangeType {
+					case 0:
+						_R6 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+					case 1:
+						_R6 = sp.lag2_inHigh - sp.lag2_inLow
+					case 2:
+						_R6 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+					}
+					_T7 = _R6
+				}
+				var _T8 float64
+				if Near_rangeType == 2 {
+					_T8 = 2.0
+				} else {
+					_T8 = 1.0
+				}
+				if sp.lag1_inOpen >= selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)-float64(Near_factor*_T7)/_T8 {
+					var _T10 float64
+					if Near_avgPeriod != 0 {
+						_T10 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						var _R9 float64
+						switch Near_rangeType {
+						case 0:
+							_R9 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+						case 1:
+							_R9 = sp.lag2_inHigh - sp.lag2_inLow
+						case 2:
+							_R9 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+						}
+						_T10 = _R9
+					}
+					var _T11 float64
+					if Near_rangeType == 2 {
+						_T11 = 2.0
+					} else {
+						_T11 = 1.0
+					}
+					_B12 = sp.lag1_inOpen <= selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)+float64(Near_factor*_T10)/_T11 && (sp.lag1_inClose >= sp.lag1_inOpen && sp.lag1_inClose > sp.lag2_inClose && sp.lag2_inClose > sp.lag3_inClose && inOpen > sp.lag1_inClose && inClose < sp.lag3_inOpen || !(sp.lag1_inClose >= sp.lag1_inOpen) && sp.lag1_inClose < sp.lag2_inClose && sp.lag2_inClose < sp.lag3_inClose && inOpen < sp.lag1_inClose && inClose > sp.lag3_inOpen)
+				}
+			}
 		}
-		_B27 = _B26
 	}
-	if _B27 {
-		var _T28 int32
+	if _B12 {
+		var _T13 int32
 		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T28 = 1
+			_T13 = 1
 		} else {
-			_T28 = -1
+			_T13 = -1
 		}
-		cur_outInteger = _T28 * 100
+		cur_outInteger = _T13 * 100
 	} else {
 		cur_outInteger = 0
 	}
@@ -1298,118 +878,48 @@ func (c *Core) cdl3linestrikeOpenImpl(sp *CDL3LINESTRIKEStream, inOpen, inHigh, 
 		NearPeriodTotalRange3 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 		NearPeriodTotalTrailRange3 = (math.Abs(inClose[NearTrailingIdx-3] - inOpen[NearTrailingIdx-3]))
 		for {
-			var _T60 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T60 = 1
-			} else {
-				_T60 = -1
-			}
-			var _T61 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T61 = 1
-			} else {
-				_T61 = -1
-			}
-			_B64 := _T60 == _T61
-			if _B64 {
-				var _T62 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T62 = 1
-				} else {
-					_T62 = -1
-				}
-				var _T63 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T63 = 1
-				} else {
-					_T63 = -1
-				}
-				_B64 = _T62 == _T63
-			}
-			_B67 := _B64
-			if _B67 {
-				var _T65 int32
-				if inClose[i] >= inOpen[i] {
-					_T65 = 1
-				} else {
-					_T65 = -1
-				}
-				var _T66 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T66 = 1
-				} else {
-					_T66 = -1
-				}
-				_B67 = _T65 == -_T66
-			}
-			_B69 := _B67
-			if _B69 {
-				var _T68 float64
+			_B34 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T30 float64
 				if Near_avgPeriod != 0 {
-					_T68 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T30 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T68 = (math.Abs(inClose[i-3] - inOpen[i-3]))
+					_T30 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 				}
-				_B69 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T68)
-			}
-			_B71 := _B69
-			if _B71 {
-				var _T70 float64
-				if Near_avgPeriod != 0 {
-					_T70 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T70 = (math.Abs(inClose[i-3] - inOpen[i-3]))
-				}
-				_B71 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T70)
-			}
-			_B73 := _B71
-			if _B73 {
-				var _T72 float64
-				if Near_avgPeriod != 0 {
-					_T72 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T72 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-				}
-				_B73 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T72)
-			}
-			_B75 := _B73
-			if _B75 {
-				var _T74 float64
-				if Near_avgPeriod != 0 {
-					_T74 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T74 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-				}
-				_B75 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T74)
-			}
-			_B79 := _B75
-			if _B79 {
-				var _T76 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T76 = 1
-				} else {
-					_T76 = -1
-				}
-				_B78 := _T76 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B78 {
-					var _T77 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T77 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T30) {
+					var _T31 float64
+					if Near_avgPeriod != 0 {
+						_T31 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T77 = -1
+						_T31 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 					}
-					_B78 = _T77 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T31) {
+						var _T32 float64
+						if Near_avgPeriod != 0 {
+							_T32 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T32 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T32) {
+							var _T33 float64
+							if Near_avgPeriod != 0 {
+								_T33 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T33 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+							}
+							_B34 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T33) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B79 = _B78
 			}
-			if _B79 {
-				var _T80 int32
+			if _B34 {
+				var _T35 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T80 = 1
+					_T35 = 1
 				} else {
-					_T80 = -1
+					_T35 = -1
 				}
-				outInteger[outIdx*outStride] = _T80 * 100
+				outInteger[outIdx*outStride] = _T35 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx*outStride] = 0
@@ -1444,118 +954,48 @@ func (c *Core) cdl3linestrikeOpenImpl(sp *CDL3LINESTRIKEStream, inOpen, inHigh, 
 		NearPeriodTotalRange3 = (inHigh[i-3] - inLow[i-3])
 		NearPeriodTotalTrailRange3 = (inHigh[NearTrailingIdx-3] - inLow[NearTrailingIdx-3])
 		for {
-			var _T81 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T81 = 1
-			} else {
-				_T81 = -1
-			}
-			var _T82 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T82 = 1
-			} else {
-				_T82 = -1
-			}
-			_B85 := _T81 == _T82
-			if _B85 {
-				var _T83 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T83 = 1
-				} else {
-					_T83 = -1
-				}
-				var _T84 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T84 = 1
-				} else {
-					_T84 = -1
-				}
-				_B85 = _T83 == _T84
-			}
-			_B88 := _B85
-			if _B88 {
-				var _T86 int32
-				if inClose[i] >= inOpen[i] {
-					_T86 = 1
-				} else {
-					_T86 = -1
-				}
-				var _T87 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T87 = 1
-				} else {
-					_T87 = -1
-				}
-				_B88 = _T86 == -_T87
-			}
-			_B90 := _B88
-			if _B90 {
-				var _T89 float64
+			_B40 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T36 float64
 				if Near_avgPeriod != 0 {
-					_T89 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T36 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T89 = (inHigh[i-3] - inLow[i-3])
+					_T36 = (inHigh[i-3] - inLow[i-3])
 				}
-				_B90 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T89)
-			}
-			_B92 := _B90
-			if _B92 {
-				var _T91 float64
-				if Near_avgPeriod != 0 {
-					_T91 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T91 = (inHigh[i-3] - inLow[i-3])
-				}
-				_B92 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T91)
-			}
-			_B94 := _B92
-			if _B94 {
-				var _T93 float64
-				if Near_avgPeriod != 0 {
-					_T93 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T93 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B94 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T93)
-			}
-			_B96 := _B94
-			if _B96 {
-				var _T95 float64
-				if Near_avgPeriod != 0 {
-					_T95 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T95 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B96 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T95)
-			}
-			_B100 := _B96
-			if _B100 {
-				var _T97 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T97 = 1
-				} else {
-					_T97 = -1
-				}
-				_B99 := _T97 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B99 {
-					var _T98 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T98 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T36) {
+					var _T37 float64
+					if Near_avgPeriod != 0 {
+						_T37 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T98 = -1
+						_T37 = (inHigh[i-3] - inLow[i-3])
 					}
-					_B99 = _T98 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T37) {
+						var _T38 float64
+						if Near_avgPeriod != 0 {
+							_T38 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T38 = (inHigh[i-2] - inLow[i-2])
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T38) {
+							var _T39 float64
+							if Near_avgPeriod != 0 {
+								_T39 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T39 = (inHigh[i-2] - inLow[i-2])
+							}
+							_B40 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T39) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B100 = _B99
 			}
-			if _B100 {
-				var _T101 int32
+			if _B40 {
+				var _T41 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T101 = 1
+					_T41 = 1
 				} else {
-					_T101 = -1
+					_T41 = -1
 				}
-				outInteger[outIdx*outStride] = _T101 * 100
+				outInteger[outIdx*outStride] = _T41 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx*outStride] = 0
@@ -1590,118 +1030,48 @@ func (c *Core) cdl3linestrikeOpenImpl(sp *CDL3LINESTRIKEStream, inOpen, inHigh, 
 		NearPeriodTotalRange3 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 		NearPeriodTotalTrailRange3 = ((inHigh[NearTrailingIdx-3] - selF(inClose[NearTrailingIdx-3] >= inOpen[NearTrailingIdx-3], inClose[NearTrailingIdx-3], inOpen[NearTrailingIdx-3])) + (selF(inClose[NearTrailingIdx-3] >= inOpen[NearTrailingIdx-3], inOpen[NearTrailingIdx-3], inClose[NearTrailingIdx-3]) - inLow[NearTrailingIdx-3]))
 		for {
-			var _T102 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T102 = 1
-			} else {
-				_T102 = -1
-			}
-			var _T103 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T103 = 1
-			} else {
-				_T103 = -1
-			}
-			_B106 := _T102 == _T103
-			if _B106 {
-				var _T104 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T104 = 1
-				} else {
-					_T104 = -1
-				}
-				var _T105 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T105 = 1
-				} else {
-					_T105 = -1
-				}
-				_B106 = _T104 == _T105
-			}
-			_B109 := _B106
-			if _B109 {
-				var _T107 int32
-				if inClose[i] >= inOpen[i] {
-					_T107 = 1
-				} else {
-					_T107 = -1
-				}
-				var _T108 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T108 = 1
-				} else {
-					_T108 = -1
-				}
-				_B109 = _T107 == -_T108
-			}
-			_B111 := _B109
-			if _B111 {
-				var _T110 float64
+			_B46 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T42 float64
 				if Near_avgPeriod != 0 {
-					_T110 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T42 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T110 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
+					_T42 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 				}
-				_B111 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T110)/2.0
-			}
-			_B113 := _B111
-			if _B113 {
-				var _T112 float64
-				if Near_avgPeriod != 0 {
-					_T112 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T112 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
-				}
-				_B113 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T112)/2.0
-			}
-			_B115 := _B113
-			if _B115 {
-				var _T114 float64
-				if Near_avgPeriod != 0 {
-					_T114 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T114 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-				}
-				_B115 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T114)/2.0
-			}
-			_B117 := _B115
-			if _B117 {
-				var _T116 float64
-				if Near_avgPeriod != 0 {
-					_T116 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T116 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-				}
-				_B117 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T116)/2.0
-			}
-			_B121 := _B117
-			if _B121 {
-				var _T118 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T118 = 1
-				} else {
-					_T118 = -1
-				}
-				_B120 := _T118 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B120 {
-					var _T119 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T119 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T42)/2.0 {
+					var _T43 float64
+					if Near_avgPeriod != 0 {
+						_T43 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T119 = -1
+						_T43 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 					}
-					_B120 = _T119 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T43)/2.0 {
+						var _T44 float64
+						if Near_avgPeriod != 0 {
+							_T44 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T44 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T44)/2.0 {
+							var _T45 float64
+							if Near_avgPeriod != 0 {
+								_T45 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T45 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+							}
+							_B46 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T45)/2.0 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B121 = _B120
 			}
-			if _B121 {
-				var _T122 int32
+			if _B46 {
+				var _T47 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T122 = 1
+					_T47 = 1
 				} else {
-					_T122 = -1
+					_T47 = -1
 				}
-				outInteger[outIdx*outStride] = _T122 * 100
+				outInteger[outIdx*outStride] = _T47 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx*outStride] = 0
@@ -1736,142 +1106,72 @@ func (c *Core) cdl3linestrikeOpenImpl(sp *CDL3LINESTRIKEStream, inOpen, inHigh, 
 		NearPeriodTotalRange3 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 		NearPeriodTotalTrailRange3 = candleRange(Near_rangeType, inOpen[NearTrailingIdx-3], inHigh[NearTrailingIdx-3], inLow[NearTrailingIdx-3], inClose[NearTrailingIdx-3])
 		for {
-			var _T123 int32
-			if inClose[i-3] >= inOpen[i-3] {
-				_T123 = 1
-			} else {
-				_T123 = -1
-			}
-			var _T124 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T124 = 1
-			} else {
-				_T124 = -1
-			}
-			_B127 := _T123 == _T124
-			if _B127 {
-				var _T125 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T125 = 1
-				} else {
-					_T125 = -1
-				}
-				var _T126 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T126 = 1
-				} else {
-					_T126 = -1
-				}
-				_B127 = _T125 == _T126
-			}
-			_B130 := _B127
-			if _B130 {
-				var _T128 int32
-				if inClose[i] >= inOpen[i] {
-					_T128 = 1
-				} else {
-					_T128 = -1
-				}
-				var _T129 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T129 = 1
-				} else {
-					_T129 = -1
-				}
-				_B130 = _T128 == -_T129
-			}
-			_B133 := _B130
-			if _B133 {
-				var _T131 float64
+			_B56 := false
+			if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+				var _T48 float64
 				if Near_avgPeriod != 0 {
-					_T131 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+					_T48 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T131 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
+					_T48 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 				}
-				var _T132 float64
+				var _T49 float64
 				if Near_rangeType == 2 {
-					_T132 = 2.0
+					_T49 = 2.0
 				} else {
-					_T132 = 1.0
+					_T49 = 1.0
 				}
-				_B133 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T131)/_T132
-			}
-			_B136 := _B133
-			if _B136 {
-				var _T134 float64
-				if Near_avgPeriod != 0 {
-					_T134 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-				} else {
-					_T134 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
-				}
-				var _T135 float64
-				if Near_rangeType == 2 {
-					_T135 = 2.0
-				} else {
-					_T135 = 1.0
-				}
-				_B136 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T134)/_T135
-			}
-			_B139 := _B136
-			if _B139 {
-				var _T137 float64
-				if Near_avgPeriod != 0 {
-					_T137 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T137 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T138 float64
-				if Near_rangeType == 2 {
-					_T138 = 2.0
-				} else {
-					_T138 = 1.0
-				}
-				_B139 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T137)/_T138
-			}
-			_B142 := _B139
-			if _B142 {
-				var _T140 float64
-				if Near_avgPeriod != 0 {
-					_T140 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T140 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T141 float64
-				if Near_rangeType == 2 {
-					_T141 = 2.0
-				} else {
-					_T141 = 1.0
-				}
-				_B142 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T140)/_T141
-			}
-			_B146 := _B142
-			if _B146 {
-				var _T143 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T143 = 1
-				} else {
-					_T143 = -1
-				}
-				_B145 := _T143 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-				if !_B145 {
-					var _T144 int32
-					if inClose[i-1] >= inOpen[i-1] {
-						_T144 = 1
+				if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T48)/_T49 {
+					var _T50 float64
+					if Near_avgPeriod != 0 {
+						_T50 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 					} else {
-						_T144 = -1
+						_T50 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 					}
-					_B145 = _T144 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+					var _T51 float64
+					if Near_rangeType == 2 {
+						_T51 = 2.0
+					} else {
+						_T51 = 1.0
+					}
+					if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T50)/_T51 {
+						var _T52 float64
+						if Near_avgPeriod != 0 {
+							_T52 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T52 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+						}
+						var _T53 float64
+						if Near_rangeType == 2 {
+							_T53 = 2.0
+						} else {
+							_T53 = 1.0
+						}
+						if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T52)/_T53 {
+							var _T54 float64
+							if Near_avgPeriod != 0 {
+								_T54 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T54 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+							}
+							var _T55 float64
+							if Near_rangeType == 2 {
+								_T55 = 2.0
+							} else {
+								_T55 = 1.0
+							}
+							_B56 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T54)/_T55 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+						}
+					}
 				}
-				_B146 = _B145
 			}
-			if _B146 {
-				var _T147 int32
+			if _B56 {
+				var _T57 int32
 				if inClose[i-1] >= inOpen[i-1] {
-					_T147 = 1
+					_T57 = 1
 				} else {
-					_T147 = -1
+					_T57 = -1
 				}
-				outInteger[outIdx*outStride] = _T147 * 100
+				outInteger[outIdx*outStride] = _T57 * 100
 				outIdx++
 			} else {
 				outInteger[outIdx*outStride] = 0
@@ -1988,118 +1288,48 @@ func (c *Core) cdl3linestrikeOpenSinkFrame(sp *CDL3LINESTRIKEStream, inOpen, inH
 			i += 1
 			NearTrailingIdx += 1
 		}
-		var _T148 int32
-		if inClose[i-3] >= inOpen[i-3] {
-			_T148 = 1
-		} else {
-			_T148 = -1
-		}
-		var _T149 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T149 = 1
-		} else {
-			_T149 = -1
-		}
-		_B152 := _T148 == _T149
-		if _B152 {
-			var _T150 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T150 = 1
-			} else {
-				_T150 = -1
-			}
-			var _T151 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T151 = 1
-			} else {
-				_T151 = -1
-			}
-			_B152 = _T150 == _T151
-		}
-		_B155 := _B152
-		if _B155 {
-			var _T153 int32
-			if inClose[i] >= inOpen[i] {
-				_T153 = 1
-			} else {
-				_T153 = -1
-			}
-			var _T154 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T154 = 1
-			} else {
-				_T154 = -1
-			}
-			_B155 = _T153 == -_T154
-		}
-		_B157 := _B155
-		if _B157 {
-			var _T156 float64
+		_B62 := false
+		if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+			var _T58 float64
 			if Near_avgPeriod != 0 {
-				_T156 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+				_T58 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T156 = (math.Abs(inClose[i-3] - inOpen[i-3]))
+				_T58 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 			}
-			_B157 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T156)
-		}
-		_B159 := _B157
-		if _B159 {
-			var _T158 float64
-			if Near_avgPeriod != 0 {
-				_T158 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-			} else {
-				_T158 = (math.Abs(inClose[i-3] - inOpen[i-3]))
-			}
-			_B159 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T158)
-		}
-		_B161 := _B159
-		if _B161 {
-			var _T160 float64
-			if Near_avgPeriod != 0 {
-				_T160 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T160 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-			}
-			_B161 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T160)
-		}
-		_B163 := _B161
-		if _B163 {
-			var _T162 float64
-			if Near_avgPeriod != 0 {
-				_T162 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T162 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-			}
-			_B163 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T162)
-		}
-		_B167 := _B163
-		if _B167 {
-			var _T164 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T164 = 1
-			} else {
-				_T164 = -1
-			}
-			_B166 := _T164 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-			if !_B166 {
-				var _T165 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T165 = 1
+			if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T58) {
+				var _T59 float64
+				if Near_avgPeriod != 0 {
+					_T59 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T165 = -1
+					_T59 = (math.Abs(inClose[i-3] - inOpen[i-3]))
 				}
-				_B166 = _T165 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+				if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T59) {
+					var _T60 float64
+					if Near_avgPeriod != 0 {
+						_T60 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						_T60 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+					}
+					if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T60) {
+						var _T61 float64
+						if Near_avgPeriod != 0 {
+							_T61 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T61 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+						}
+						_B62 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T61) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+					}
+				}
 			}
-			_B167 = _B166
 		}
-		if _B167 {
-			var _T168 int32
+		if _B62 {
+			var _T63 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T168 = 1
+				_T63 = 1
 			} else {
-				_T168 = -1
+				_T63 = -1
 			}
-			outInteger[0] = _T168 * 100
+			outInteger[0] = _T63 * 100
 			outIdx += 1
 		} else {
 			outInteger[0] = 0
@@ -2140,118 +1370,48 @@ func (c *Core) cdl3linestrikeOpenSinkFrame(sp *CDL3LINESTRIKEStream, inOpen, inH
 			i += 1
 			NearTrailingIdx += 1
 		}
-		var _T169 int32
-		if inClose[i-3] >= inOpen[i-3] {
-			_T169 = 1
-		} else {
-			_T169 = -1
-		}
-		var _T170 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T170 = 1
-		} else {
-			_T170 = -1
-		}
-		_B173 := _T169 == _T170
-		if _B173 {
-			var _T171 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T171 = 1
-			} else {
-				_T171 = -1
-			}
-			var _T172 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T172 = 1
-			} else {
-				_T172 = -1
-			}
-			_B173 = _T171 == _T172
-		}
-		_B176 := _B173
-		if _B176 {
-			var _T174 int32
-			if inClose[i] >= inOpen[i] {
-				_T174 = 1
-			} else {
-				_T174 = -1
-			}
-			var _T175 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T175 = 1
-			} else {
-				_T175 = -1
-			}
-			_B176 = _T174 == -_T175
-		}
-		_B178 := _B176
-		if _B178 {
-			var _T177 float64
+		_B68 := false
+		if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+			var _T64 float64
 			if Near_avgPeriod != 0 {
-				_T177 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+				_T64 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T177 = (inHigh[i-3] - inLow[i-3])
+				_T64 = (inHigh[i-3] - inLow[i-3])
 			}
-			_B178 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T177)
-		}
-		_B180 := _B178
-		if _B180 {
-			var _T179 float64
-			if Near_avgPeriod != 0 {
-				_T179 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-			} else {
-				_T179 = (inHigh[i-3] - inLow[i-3])
-			}
-			_B180 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T179)
-		}
-		_B182 := _B180
-		if _B182 {
-			var _T181 float64
-			if Near_avgPeriod != 0 {
-				_T181 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T181 = (inHigh[i-2] - inLow[i-2])
-			}
-			_B182 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T181)
-		}
-		_B184 := _B182
-		if _B184 {
-			var _T183 float64
-			if Near_avgPeriod != 0 {
-				_T183 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T183 = (inHigh[i-2] - inLow[i-2])
-			}
-			_B184 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T183)
-		}
-		_B188 := _B184
-		if _B188 {
-			var _T185 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T185 = 1
-			} else {
-				_T185 = -1
-			}
-			_B187 := _T185 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-			if !_B187 {
-				var _T186 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T186 = 1
+			if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T64) {
+				var _T65 float64
+				if Near_avgPeriod != 0 {
+					_T65 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T186 = -1
+					_T65 = (inHigh[i-3] - inLow[i-3])
 				}
-				_B187 = _T186 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+				if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T65) {
+					var _T66 float64
+					if Near_avgPeriod != 0 {
+						_T66 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						_T66 = (inHigh[i-2] - inLow[i-2])
+					}
+					if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T66) {
+						var _T67 float64
+						if Near_avgPeriod != 0 {
+							_T67 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T67 = (inHigh[i-2] - inLow[i-2])
+						}
+						_B68 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T67) && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+					}
+				}
 			}
-			_B188 = _B187
 		}
-		if _B188 {
-			var _T189 int32
+		if _B68 {
+			var _T69 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T189 = 1
+				_T69 = 1
 			} else {
-				_T189 = -1
+				_T69 = -1
 			}
-			outInteger[0] = _T189 * 100
+			outInteger[0] = _T69 * 100
 			outIdx += 1
 		} else {
 			outInteger[0] = 0
@@ -2292,118 +1452,48 @@ func (c *Core) cdl3linestrikeOpenSinkFrame(sp *CDL3LINESTRIKEStream, inOpen, inH
 			i += 1
 			NearTrailingIdx += 1
 		}
-		var _T190 int32
-		if inClose[i-3] >= inOpen[i-3] {
-			_T190 = 1
-		} else {
-			_T190 = -1
-		}
-		var _T191 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T191 = 1
-		} else {
-			_T191 = -1
-		}
-		_B194 := _T190 == _T191
-		if _B194 {
-			var _T192 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T192 = 1
-			} else {
-				_T192 = -1
-			}
-			var _T193 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T193 = 1
-			} else {
-				_T193 = -1
-			}
-			_B194 = _T192 == _T193
-		}
-		_B197 := _B194
-		if _B197 {
-			var _T195 int32
-			if inClose[i] >= inOpen[i] {
-				_T195 = 1
-			} else {
-				_T195 = -1
-			}
-			var _T196 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T196 = 1
-			} else {
-				_T196 = -1
-			}
-			_B197 = _T195 == -_T196
-		}
-		_B199 := _B197
-		if _B199 {
-			var _T198 float64
+		_B74 := false
+		if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+			var _T70 float64
 			if Near_avgPeriod != 0 {
-				_T198 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+				_T70 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T198 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
+				_T70 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 			}
-			_B199 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T198)/2.0
-		}
-		_B201 := _B199
-		if _B201 {
-			var _T200 float64
-			if Near_avgPeriod != 0 {
-				_T200 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-			} else {
-				_T200 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
-			}
-			_B201 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T200)/2.0
-		}
-		_B203 := _B201
-		if _B203 {
-			var _T202 float64
-			if Near_avgPeriod != 0 {
-				_T202 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T202 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-			}
-			_B203 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T202)/2.0
-		}
-		_B205 := _B203
-		if _B205 {
-			var _T204 float64
-			if Near_avgPeriod != 0 {
-				_T204 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T204 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
-			}
-			_B205 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T204)/2.0
-		}
-		_B209 := _B205
-		if _B209 {
-			var _T206 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T206 = 1
-			} else {
-				_T206 = -1
-			}
-			_B208 := _T206 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-			if !_B208 {
-				var _T207 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T207 = 1
+			if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T70)/2.0 {
+				var _T71 float64
+				if Near_avgPeriod != 0 {
+					_T71 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T207 = -1
+					_T71 = ((inHigh[i-3] - selF(inClose[i-3] >= inOpen[i-3], inClose[i-3], inOpen[i-3])) + (selF(inClose[i-3] >= inOpen[i-3], inOpen[i-3], inClose[i-3]) - inLow[i-3]))
 				}
-				_B208 = _T207 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+				if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T71)/2.0 {
+					var _T72 float64
+					if Near_avgPeriod != 0 {
+						_T72 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						_T72 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+					}
+					if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T72)/2.0 {
+						var _T73 float64
+						if Near_avgPeriod != 0 {
+							_T73 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T73 = ((inHigh[i-2] - selF(inClose[i-2] >= inOpen[i-2], inClose[i-2], inOpen[i-2])) + (selF(inClose[i-2] >= inOpen[i-2], inOpen[i-2], inClose[i-2]) - inLow[i-2]))
+						}
+						_B74 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T73)/2.0 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+					}
+				}
 			}
-			_B209 = _B208
 		}
-		if _B209 {
-			var _T210 int32
+		if _B74 {
+			var _T75 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T210 = 1
+				_T75 = 1
 			} else {
-				_T210 = -1
+				_T75 = -1
 			}
-			outInteger[0] = _T210 * 100
+			outInteger[0] = _T75 * 100
 			outIdx += 1
 		} else {
 			outInteger[0] = 0
@@ -2444,142 +1534,72 @@ func (c *Core) cdl3linestrikeOpenSinkFrame(sp *CDL3LINESTRIKEStream, inOpen, inH
 			i += 1
 			NearTrailingIdx += 1
 		}
-		var _T211 int32
-		if inClose[i-3] >= inOpen[i-3] {
-			_T211 = 1
-		} else {
-			_T211 = -1
-		}
-		var _T212 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T212 = 1
-		} else {
-			_T212 = -1
-		}
-		_B215 := _T211 == _T212
-		if _B215 {
-			var _T213 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T213 = 1
-			} else {
-				_T213 = -1
-			}
-			var _T214 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T214 = 1
-			} else {
-				_T214 = -1
-			}
-			_B215 = _T213 == _T214
-		}
-		_B218 := _B215
-		if _B218 {
-			var _T216 int32
-			if inClose[i] >= inOpen[i] {
-				_T216 = 1
-			} else {
-				_T216 = -1
-			}
-			var _T217 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T217 = 1
-			} else {
-				_T217 = -1
-			}
-			_B218 = _T216 == -_T217
-		}
-		_B221 := _B218
-		if _B221 {
-			var _T219 float64
+		_B84 := false
+		if (inClose[i-3] >= inOpen[i-3]) == (inClose[i-2] >= inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i]) != (inClose[i-1] >= inOpen[i-1]) {
+			var _T76 float64
 			if Near_avgPeriod != 0 {
-				_T219 = NearPeriodTotal[3] / float64(Near_avgPeriod)
+				_T76 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 			} else {
-				_T219 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
+				_T76 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 			}
-			var _T220 float64
+			var _T77 float64
 			if Near_rangeType == 2 {
-				_T220 = 2.0
+				_T77 = 2.0
 			} else {
-				_T220 = 1.0
+				_T77 = 1.0
 			}
-			_B221 = inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T219)/_T220
-		}
-		_B224 := _B221
-		if _B224 {
-			var _T222 float64
-			if Near_avgPeriod != 0 {
-				_T222 = NearPeriodTotal[3] / float64(Near_avgPeriod)
-			} else {
-				_T222 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
-			}
-			var _T223 float64
-			if Near_rangeType == 2 {
-				_T223 = 2.0
-			} else {
-				_T223 = 1.0
-			}
-			_B224 = inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T222)/_T223
-		}
-		_B227 := _B224
-		if _B227 {
-			var _T225 float64
-			if Near_avgPeriod != 0 {
-				_T225 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T225 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-			}
-			var _T226 float64
-			if Near_rangeType == 2 {
-				_T226 = 2.0
-			} else {
-				_T226 = 1.0
-			}
-			_B227 = inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T225)/_T226
-		}
-		_B230 := _B227
-		if _B230 {
-			var _T228 float64
-			if Near_avgPeriod != 0 {
-				_T228 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T228 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-			}
-			var _T229 float64
-			if Near_rangeType == 2 {
-				_T229 = 2.0
-			} else {
-				_T229 = 1.0
-			}
-			_B230 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T228)/_T229
-		}
-		_B234 := _B230
-		if _B234 {
-			var _T231 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T231 = 1
-			} else {
-				_T231 = -1
-			}
-			_B233 := _T231 == 1 && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3]
-			if !_B233 {
-				var _T232 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T232 = 1
+			if inOpen[i-2] >= minF(inOpen[i-3], inClose[i-3])-float64(Near_factor*_T76)/_T77 {
+				var _T78 float64
+				if Near_avgPeriod != 0 {
+					_T78 = NearPeriodTotal[3] / float64(Near_avgPeriod)
 				} else {
-					_T232 = -1
+					_T78 = candleRange(Near_rangeType, inOpen[i-3], inHigh[i-3], inLow[i-3], inClose[i-3])
 				}
-				_B233 = _T232 == -1 && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3]
+				var _T79 float64
+				if Near_rangeType == 2 {
+					_T79 = 2.0
+				} else {
+					_T79 = 1.0
+				}
+				if inOpen[i-2] <= maxF(inOpen[i-3], inClose[i-3])+float64(Near_factor*_T78)/_T79 {
+					var _T80 float64
+					if Near_avgPeriod != 0 {
+						_T80 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						_T80 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+					}
+					var _T81 float64
+					if Near_rangeType == 2 {
+						_T81 = 2.0
+					} else {
+						_T81 = 1.0
+					}
+					if inOpen[i-1] >= minF(inOpen[i-2], inClose[i-2])-float64(Near_factor*_T80)/_T81 {
+						var _T82 float64
+						if Near_avgPeriod != 0 {
+							_T82 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T82 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+						}
+						var _T83 float64
+						if Near_rangeType == 2 {
+							_T83 = 2.0
+						} else {
+							_T83 = 1.0
+						}
+						_B84 = inOpen[i-1] <= maxF(inOpen[i-2], inClose[i-2])+float64(Near_factor*_T82)/_T83 && (inClose[i-1] >= inOpen[i-1] && inClose[i-1] > inClose[i-2] && inClose[i-2] > inClose[i-3] && inOpen[i] > inClose[i-1] && inClose[i] < inOpen[i-3] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-1] < inClose[i-2] && inClose[i-2] < inClose[i-3] && inOpen[i] < inClose[i-1] && inClose[i] > inOpen[i-3])
+					}
+				}
 			}
-			_B234 = _B233
 		}
-		if _B234 {
-			var _T235 int32
+		if _B84 {
+			var _T85 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T235 = 1
+				_T85 = 1
 			} else {
-				_T235 = -1
+				_T85 = -1
 			}
-			outInteger[0] = _T235 * 100
+			outInteger[0] = _T85 * 100
 			outIdx += 1
 		} else {
 			outInteger[0] = 0

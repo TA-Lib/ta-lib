@@ -68,10 +68,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 			_r6 := inClose[i-2:][:_n0]
 			_r7 := inOpen[i-2:][:_n0]
 			for _k1 := range _r2 {
-				_B13 := _r2[_k1] < _r3[_k1] && _r4[_k1] > _r5[_k1] && inHigh[i+int32(_k1)-1] < _r2[_k1] && inLow[i+int32(_k1)-1] > _r4[_k1]
-				if _B13 {
-					_B9 := inHigh[i+int32(_k1)] < inHigh[i+int32(_k1)-1] && inLow[i+int32(_k1)] < inLow[i+int32(_k1)-1]
-					if _B9 {
+				_B13 := false
+				if _r2[_k1] < _r3[_k1] && _r4[_k1] > _r5[_k1] && inHigh[i+int32(_k1)-1] < _r2[_k1] && inLow[i+int32(_k1)-1] > _r4[_k1] {
+					_B9 := false
+					if inHigh[i+int32(_k1)] < inHigh[i+int32(_k1)-1] && inLow[i+int32(_k1)] < inLow[i+int32(_k1)-1] {
 						var _T8 float64
 						if Near_avgPeriod != 0 {
 							_T8 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -80,10 +80,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 						}
 						_B9 = _r6[_k1] <= _r4[_k1]+float64(Near_factor*_T8)
 					}
-					_B12 := _B9
-					if !_B12 {
-						_B11 := inHigh[i+int32(_k1)] > inHigh[i+int32(_k1)-1] && inLow[i+int32(_k1)] > inLow[i+int32(_k1)-1]
-						if _B11 {
+					_B12 := true
+					if !(_B9) {
+						_B11 := false
+						if inHigh[i+int32(_k1)] > inHigh[i+int32(_k1)-1] && inLow[i+int32(_k1)] > inLow[i+int32(_k1)-1] {
 							var _T10 float64
 							if Near_avgPeriod != 0 {
 								_T10 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -120,10 +120,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 		i = startIdx
 		outIdx = 0
 		for {
-			_B20 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B20 {
-				_B16 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B16 {
+			_B20 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B16 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T15 float64
 					if Near_avgPeriod != 0 {
 						_T15 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -132,10 +132,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 					}
 					_B16 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T15)
 				}
-				_B19 := _B16
-				if !_B19 {
-					_B18 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B18 {
+				_B19 := true
+				if !(_B16) {
+					_B18 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T17 float64
 						if Near_avgPeriod != 0 {
 							_T17 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -208,10 +208,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 			_r28 := inLow[i-3:][:_n23]
 			_r29 := inClose[i-2:][:_n23]
 			for _k24 := range _r25 {
-				_B36 := _r25[_k24] < _r26[_k24] && _r27[_k24] > _r28[_k24] && inHigh[i+int32(_k24)-1] < _r25[_k24] && inLow[i+int32(_k24)-1] > _r27[_k24]
-				if _B36 {
-					_B32 := inHigh[i+int32(_k24)] < inHigh[i+int32(_k24)-1] && inLow[i+int32(_k24)] < inLow[i+int32(_k24)-1]
-					if _B32 {
+				_B36 := false
+				if _r25[_k24] < _r26[_k24] && _r27[_k24] > _r28[_k24] && inHigh[i+int32(_k24)-1] < _r25[_k24] && inLow[i+int32(_k24)-1] > _r27[_k24] {
+					_B32 := false
+					if inHigh[i+int32(_k24)] < inHigh[i+int32(_k24)-1] && inLow[i+int32(_k24)] < inLow[i+int32(_k24)-1] {
 						var _T31 float64
 						if Near_avgPeriod != 0 {
 							_T31 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -220,10 +220,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 						}
 						_B32 = _r29[_k24] <= _r27[_k24]+float64(Near_factor*_T31)
 					}
-					_B35 := _B32
-					if !_B35 {
-						_B34 := inHigh[i+int32(_k24)] > inHigh[i+int32(_k24)-1] && inLow[i+int32(_k24)] > inLow[i+int32(_k24)-1]
-						if _B34 {
+					_B35 := true
+					if !(_B32) {
+						_B34 := false
+						if inHigh[i+int32(_k24)] > inHigh[i+int32(_k24)-1] && inLow[i+int32(_k24)] > inLow[i+int32(_k24)-1] {
 							var _T33 float64
 							if Near_avgPeriod != 0 {
 								_T33 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -260,10 +260,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 		i = startIdx
 		outIdx = 0
 		for {
-			_B43 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B43 {
-				_B39 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B39 {
+			_B43 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B39 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T38 float64
 					if Near_avgPeriod != 0 {
 						_T38 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -272,10 +272,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 					}
 					_B39 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T38)
 				}
-				_B42 := _B39
-				if !_B42 {
-					_B41 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B41 {
+				_B42 := true
+				if !(_B39) {
+					_B41 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T40 float64
 						if Near_avgPeriod != 0 {
 							_T40 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -349,10 +349,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 			_r52 := inClose[i-2:][:_n46]
 			_r53 := inOpen[i-2:][:_n46]
 			for _k47 := range _r48 {
-				_B59 := _r48[_k47] < _r49[_k47] && _r50[_k47] > _r51[_k47] && inHigh[i+int32(_k47)-1] < _r48[_k47] && inLow[i+int32(_k47)-1] > _r50[_k47]
-				if _B59 {
-					_B55 := inHigh[i+int32(_k47)] < inHigh[i+int32(_k47)-1] && inLow[i+int32(_k47)] < inLow[i+int32(_k47)-1]
-					if _B55 {
+				_B59 := false
+				if _r48[_k47] < _r49[_k47] && _r50[_k47] > _r51[_k47] && inHigh[i+int32(_k47)-1] < _r48[_k47] && inLow[i+int32(_k47)-1] > _r50[_k47] {
+					_B55 := false
+					if inHigh[i+int32(_k47)] < inHigh[i+int32(_k47)-1] && inLow[i+int32(_k47)] < inLow[i+int32(_k47)-1] {
 						var _T54 float64
 						if Near_avgPeriod != 0 {
 							_T54 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -361,10 +361,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 						}
 						_B55 = _r52[_k47] <= _r50[_k47]+float64(Near_factor*_T54)/2.0
 					}
-					_B58 := _B55
-					if !_B58 {
-						_B57 := inHigh[i+int32(_k47)] > inHigh[i+int32(_k47)-1] && inLow[i+int32(_k47)] > inLow[i+int32(_k47)-1]
-						if _B57 {
+					_B58 := true
+					if !(_B55) {
+						_B57 := false
+						if inHigh[i+int32(_k47)] > inHigh[i+int32(_k47)-1] && inLow[i+int32(_k47)] > inLow[i+int32(_k47)-1] {
 							var _T56 float64
 							if Near_avgPeriod != 0 {
 								_T56 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -401,10 +401,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 		i = startIdx
 		outIdx = 0
 		for {
-			_B66 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B66 {
-				_B62 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B62 {
+			_B66 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B62 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T61 float64
 					if Near_avgPeriod != 0 {
 						_T61 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -413,10 +413,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 					}
 					_B62 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T61)/2.0
 				}
-				_B65 := _B62
-				if !_B65 {
-					_B64 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B64 {
+				_B65 := true
+				if !(_B62) {
+					_B64 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T63 float64
 						if Near_avgPeriod != 0 {
 							_T63 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -490,10 +490,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 			_r75 := inClose[i-2:][:_n69]
 			_r76 := inOpen[i-2:][:_n69]
 			for _k70 := range _r71 {
-				_B84 := _r71[_k70] < _r72[_k70] && _r73[_k70] > _r74[_k70] && inHigh[i+int32(_k70)-1] < _r71[_k70] && inLow[i+int32(_k70)-1] > _r73[_k70]
-				if _B84 {
-					_B79 := inHigh[i+int32(_k70)] < inHigh[i+int32(_k70)-1] && inLow[i+int32(_k70)] < inLow[i+int32(_k70)-1]
-					if _B79 {
+				_B84 := false
+				if _r71[_k70] < _r72[_k70] && _r73[_k70] > _r74[_k70] && inHigh[i+int32(_k70)-1] < _r71[_k70] && inLow[i+int32(_k70)-1] > _r73[_k70] {
+					_B79 := false
+					if inHigh[i+int32(_k70)] < inHigh[i+int32(_k70)-1] && inLow[i+int32(_k70)] < inLow[i+int32(_k70)-1] {
 						var _T77 float64
 						if Near_avgPeriod != 0 {
 							_T77 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -508,10 +508,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 						}
 						_B79 = _r75[_k70] <= _r73[_k70]+float64(Near_factor*_T77)/_T78
 					}
-					_B83 := _B79
-					if !_B83 {
-						_B82 := inHigh[i+int32(_k70)] > inHigh[i+int32(_k70)-1] && inLow[i+int32(_k70)] > inLow[i+int32(_k70)-1]
-						if _B82 {
+					_B83 := true
+					if !(_B79) {
+						_B82 := false
+						if inHigh[i+int32(_k70)] > inHigh[i+int32(_k70)-1] && inLow[i+int32(_k70)] > inLow[i+int32(_k70)-1] {
 							var _T80 float64
 							if Near_avgPeriod != 0 {
 								_T80 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -554,10 +554,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 		i = startIdx
 		outIdx = 0
 		for {
-			_B93 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B93 {
-				_B88 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B88 {
+			_B93 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B88 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T86 float64
 					if Near_avgPeriod != 0 {
 						_T86 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -572,10 +572,10 @@ func (c *Core) cdlhikkakemodImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, 
 					}
 					_B88 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T86)/_T87
 				}
-				_B92 := _B88
-				if !_B92 {
-					_B91 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B91 {
+				_B92 := true
+				if !(_B88) {
+					_B91 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T89 float64
 						if Near_avgPeriod != 0 {
 							_T89 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -805,10 +805,10 @@ func (sp *CDLHIKKAKEMODStream) Update(inOpen, inHigh, inLow, inClose float64) (i
 		_R12 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
 	sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _R12
-	_B22 := sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow
-	if _B22 {
-		_B16 := inHigh < sp.lag1_inHigh && inLow < sp.lag1_inLow
-		if _B16 {
+	_B22 := false
+	if sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow {
+		_B16 := false
+		if inHigh < sp.lag1_inHigh && inLow < sp.lag1_inLow {
 			var _T14 float64
 			if Near_avgPeriod != 0 {
 				_T14 = sp.NearPeriodTotal / float64(Near_avgPeriod)
@@ -832,10 +832,10 @@ func (sp *CDLHIKKAKEMODStream) Update(inOpen, inHigh, inLow, inClose float64) (i
 			}
 			_B16 = sp.lag2_inClose <= sp.lag2_inLow+float64(Near_factor*_T14)/_T15
 		}
-		_B21 := _B16
-		if !_B21 {
-			_B20 := inHigh > sp.lag1_inHigh && inLow > sp.lag1_inLow
-			if _B20 {
+		_B21 := true
+		if !(_B16) {
+			_B20 := false
+			if inHigh > sp.lag1_inHigh && inLow > sp.lag1_inLow {
 				var _T18 float64
 				if Near_avgPeriod != 0 {
 					_T18 = sp.NearPeriodTotal / float64(Near_avgPeriod)
@@ -925,10 +925,10 @@ func (sp *CDLHIKKAKEMODStream) Peek(inOpen, inHigh, inLow, inClose float64) (int
 	Near_rangeType := sp.cs_Near_rangeType
 	Near_avgPeriod := sp.cs_Near_avgPeriod
 	Near_factor := sp.cs_Near_factor
-	_B9 := sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow
-	if _B9 {
-		_B3 := inHigh < sp.lag1_inHigh && inLow < sp.lag1_inLow
-		if _B3 {
+	_B9 := false
+	if sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow {
+		_B3 := false
+		if inHigh < sp.lag1_inHigh && inLow < sp.lag1_inLow {
 			var _T1 float64
 			if Near_avgPeriod != 0 {
 				_T1 = sp.NearPeriodTotal / float64(Near_avgPeriod)
@@ -952,10 +952,10 @@ func (sp *CDLHIKKAKEMODStream) Peek(inOpen, inHigh, inLow, inClose float64) (int
 			}
 			_B3 = sp.lag2_inClose <= sp.lag2_inLow+float64(Near_factor*_T1)/_T2
 		}
-		_B8 := _B3
-		if !_B8 {
-			_B7 := inHigh > sp.lag1_inHigh && inLow > sp.lag1_inLow
-			if _B7 {
+		_B8 := true
+		if !(_B3) {
+			_B7 := false
+			if inHigh > sp.lag1_inHigh && inLow > sp.lag1_inLow {
 				var _T5 float64
 				if Near_avgPeriod != 0 {
 					_T5 = sp.NearPeriodTotal / float64(Near_avgPeriod)
@@ -1069,10 +1069,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		patternLow = 0.0
 		i = startIdx - 3
 		for i < startIdx {
-			_B30 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B30 {
-				_B26 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B26 {
+			_B30 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B26 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T25 float64
 					if Near_avgPeriod != 0 {
 						_T25 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1081,10 +1081,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B26 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T25)
 				}
-				_B29 := _B26
-				if !_B29 {
-					_B28 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B28 {
+				_B29 := true
+				if !(_B26) {
+					_B28 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T27 float64
 						if Near_avgPeriod != 0 {
 							_T27 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1121,10 +1121,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			_B37 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B37 {
-				_B33 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B33 {
+			_B37 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B33 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T32 float64
 					if Near_avgPeriod != 0 {
 						_T32 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1133,10 +1133,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B33 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T32)
 				}
-				_B36 := _B33
-				if !_B36 {
-					_B35 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B35 {
+				_B36 := true
+				if !(_B33) {
+					_B35 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T34 float64
 						if Near_avgPeriod != 0 {
 							_T34 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1202,10 +1202,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		patternLow = 0.0
 		i = startIdx - 3
 		for i < startIdx {
-			_B45 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B45 {
-				_B41 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B41 {
+			_B45 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B41 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T40 float64
 					if Near_avgPeriod != 0 {
 						_T40 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1214,10 +1214,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B41 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T40)
 				}
-				_B44 := _B41
-				if !_B44 {
-					_B43 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B43 {
+				_B44 := true
+				if !(_B41) {
+					_B43 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T42 float64
 						if Near_avgPeriod != 0 {
 							_T42 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1254,10 +1254,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			_B52 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B52 {
-				_B48 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B48 {
+			_B52 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B48 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T47 float64
 					if Near_avgPeriod != 0 {
 						_T47 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1266,10 +1266,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B48 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T47)
 				}
-				_B51 := _B48
-				if !_B51 {
-					_B50 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B50 {
+				_B51 := true
+				if !(_B48) {
+					_B50 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T49 float64
 						if Near_avgPeriod != 0 {
 							_T49 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1335,10 +1335,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		patternLow = 0.0
 		i = startIdx - 3
 		for i < startIdx {
-			_B60 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B60 {
-				_B56 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B56 {
+			_B60 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B56 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T55 float64
 					if Near_avgPeriod != 0 {
 						_T55 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1347,10 +1347,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B56 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T55)/2.0
 				}
-				_B59 := _B56
-				if !_B59 {
-					_B58 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B58 {
+				_B59 := true
+				if !(_B56) {
+					_B58 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T57 float64
 						if Near_avgPeriod != 0 {
 							_T57 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1387,10 +1387,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			_B67 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B67 {
-				_B63 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B63 {
+			_B67 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B63 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T62 float64
 					if Near_avgPeriod != 0 {
 						_T62 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1399,10 +1399,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B63 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T62)/2.0
 				}
-				_B66 := _B63
-				if !_B66 {
-					_B65 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B65 {
+				_B66 := true
+				if !(_B63) {
+					_B65 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T64 float64
 						if Near_avgPeriod != 0 {
 							_T64 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1468,10 +1468,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		patternLow = 0.0
 		i = startIdx - 3
 		for i < startIdx {
-			_B77 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B77 {
-				_B72 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B72 {
+			_B77 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B72 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T70 float64
 					if Near_avgPeriod != 0 {
 						_T70 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1486,10 +1486,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B72 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T70)/_T71
 				}
-				_B76 := _B72
-				if !_B76 {
-					_B75 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B75 {
+				_B76 := true
+				if !(_B72) {
+					_B75 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T73 float64
 						if Near_avgPeriod != 0 {
 							_T73 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1532,10 +1532,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 		i = startIdx
 		outIdx = 0
 		for {
-			_B86 := inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2]
-			if _B86 {
-				_B81 := inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1]
-				if _B81 {
+			_B86 := false
+			if inHigh[i-2] < inHigh[i-3] && inLow[i-2] > inLow[i-3] && inHigh[i-1] < inHigh[i-2] && inLow[i-1] > inLow[i-2] {
+				_B81 := false
+				if inHigh[i] < inHigh[i-1] && inLow[i] < inLow[i-1] {
 					var _T79 float64
 					if Near_avgPeriod != 0 {
 						_T79 = NearPeriodTotal / float64(Near_avgPeriod)
@@ -1550,10 +1550,10 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 					}
 					_B81 = inClose[i-2] <= inLow[i-2]+float64(Near_factor*_T79)/_T80
 				}
-				_B85 := _B81
-				if !_B85 {
-					_B84 := inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1]
-					if _B84 {
+				_B85 := true
+				if !(_B81) {
+					_B84 := false
+					if inHigh[i] > inHigh[i-1] && inLow[i] > inLow[i-1] {
 						var _T82 float64
 						if Near_avgPeriod != 0 {
 							_T82 = NearPeriodTotal / float64(Near_avgPeriod)

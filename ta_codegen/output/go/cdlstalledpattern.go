@@ -111,93 +111,57 @@ func (c *Core) cdlstalledpatternImpl(startIdx, endIdx int32, inOpen, inHigh, inL
 		NearPeriodTotalRange2 = (inHigh[i-2] - inLow[i-2])
 		NearPeriodTotalTrailRange2 = (inHigh[NearTrailingIdx-2] - inLow[NearTrailingIdx-2])
 		for {
-			var _T0 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T0 = 1
-			} else {
-				_T0 = -1
-			}
-			_B2 := _T0 == 1
-			if _B2 {
-				var _T1 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T1 = 1
+			_B6 := false
+			if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+				var _T0 float64
+				if BodyLong_avgPeriod != 0 {
+					_T0 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 				} else {
-					_T1 = -1
+					_T0 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 				}
-				_B2 = _T1 == 1
-			}
-			_B4 := _B2
-			if _B4 {
-				var _T3 int32
-				if inClose[i] >= inOpen[i] {
-					_T3 = 1
-				} else {
-					_T3 = -1
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T0) {
+					var _T1 float64
+					if BodyLong_avgPeriod != 0 {
+						_T1 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					} else {
+						_T1 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T1) {
+						var _T2 float64
+						if ShadowVeryShort_avgPeriod != 0 {
+							_T2 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+						} else {
+							_T2 = (inHigh[i-1] - inLow[i-1])
+						}
+						if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T2) && inOpen[i-1] > inOpen[i-2] {
+							var _T3 float64
+							if Near_avgPeriod != 0 {
+								_T3 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T3 = (inHigh[i-2] - inLow[i-2])
+							}
+							if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T3) {
+								var _T4 float64
+								if BodyShort_avgPeriod != 0 {
+									_T4 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+								} else {
+									_T4 = (math.Abs(inClose[i] - inOpen[i]))
+								}
+								if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T4) {
+									var _T5 float64
+									if Near_avgPeriod != 0 {
+										_T5 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+									} else {
+										_T5 = (inHigh[i-1] - inLow[i-1])
+									}
+									_B6 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T5)
+								}
+							}
+						}
+					}
 				}
-				_B4 = _T3 == 1
 			}
-			_B6 := _B4 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
 			if _B6 {
-				var _T5 float64
-				if BodyLong_avgPeriod != 0 {
-					_T5 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
-				} else {
-					_T5 = (math.Abs(inClose[i-2] - inOpen[i-2]))
-				}
-				_B6 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T5)
-			}
-			_B8 := _B6
-			if _B8 {
-				var _T7 float64
-				if BodyLong_avgPeriod != 0 {
-					_T7 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-				} else {
-					_T7 = (math.Abs(inClose[i-1] - inOpen[i-1]))
-				}
-				_B8 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T7)
-			}
-			_B10 := _B8
-			if _B10 {
-				var _T9 float64
-				if ShadowVeryShort_avgPeriod != 0 {
-					_T9 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-				} else {
-					_T9 = (inHigh[i-1] - inLow[i-1])
-				}
-				_B10 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T9)
-			}
-			_B12 := _B10 && inOpen[i-1] > inOpen[i-2]
-			if _B12 {
-				var _T11 float64
-				if Near_avgPeriod != 0 {
-					_T11 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T11 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B12 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T11)
-			}
-			_B14 := _B12
-			if _B14 {
-				var _T13 float64
-				if BodyShort_avgPeriod != 0 {
-					_T13 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T13 = (math.Abs(inClose[i] - inOpen[i]))
-				}
-				_B14 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T13)
-			}
-			_B16 := _B14
-			if _B16 {
-				var _T15 float64
-				if Near_avgPeriod != 0 {
-					_T15 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-				} else {
-					_T15 = (inHigh[i-1] - inLow[i-1])
-				}
-				_B16 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T15)
-			}
-			if _B16 {
 				outInteger[outIdx] = -100
 				outIdx++
 			} else {
@@ -272,129 +236,93 @@ func (c *Core) cdlstalledpatternImpl(startIdx, endIdx int32, inOpen, inHigh, inL
 		NearPeriodTotalRange2 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 		NearPeriodTotalTrailRange2 = candleRange(Near_rangeType, inOpen[NearTrailingIdx-2], inHigh[NearTrailingIdx-2], inLow[NearTrailingIdx-2], inClose[NearTrailingIdx-2])
 		for {
-			var _T17 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T17 = 1
-			} else {
-				_T17 = -1
+			_B19 := false
+			if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+				var _T7 float64
+				if BodyLong_avgPeriod != 0 {
+					_T7 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+				} else {
+					_T7 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+				}
+				var _T8 float64
+				if BodyLong_rangeType == 2 {
+					_T8 = 2.0
+				} else {
+					_T8 = 1.0
+				}
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T7)/_T8 {
+					var _T9 float64
+					if BodyLong_avgPeriod != 0 {
+						_T9 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					} else {
+						_T9 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T10 float64
+					if BodyLong_rangeType == 2 {
+						_T10 = 2.0
+					} else {
+						_T10 = 1.0
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T9)/_T10 {
+						var _T11 float64
+						if ShadowVeryShort_avgPeriod != 0 {
+							_T11 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+						} else {
+							_T11 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+						}
+						var _T12 float64
+						if ShadowVeryShort_rangeType == 2 {
+							_T12 = 2.0
+						} else {
+							_T12 = 1.0
+						}
+						if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T11)/_T12 && inOpen[i-1] > inOpen[i-2] {
+							var _T13 float64
+							if Near_avgPeriod != 0 {
+								_T13 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T13 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+							}
+							var _T14 float64
+							if Near_rangeType == 2 {
+								_T14 = 2.0
+							} else {
+								_T14 = 1.0
+							}
+							if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T13)/_T14 {
+								var _T15 float64
+								if BodyShort_avgPeriod != 0 {
+									_T15 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+								} else {
+									_T15 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+								}
+								var _T16 float64
+								if BodyShort_rangeType == 2 {
+									_T16 = 2.0
+								} else {
+									_T16 = 1.0
+								}
+								if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T15)/_T16 {
+									var _T17 float64
+									if Near_avgPeriod != 0 {
+										_T17 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+									} else {
+										_T17 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+									}
+									var _T18 float64
+									if Near_rangeType == 2 {
+										_T18 = 2.0
+									} else {
+										_T18 = 1.0
+									}
+									_B19 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T17)/_T18
+								}
+							}
+						}
+					}
+				}
 			}
-			_B19 := _T17 == 1
 			if _B19 {
-				var _T18 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T18 = 1
-				} else {
-					_T18 = -1
-				}
-				_B19 = _T18 == 1
-			}
-			_B21 := _B19
-			if _B21 {
-				var _T20 int32
-				if inClose[i] >= inOpen[i] {
-					_T20 = 1
-				} else {
-					_T20 = -1
-				}
-				_B21 = _T20 == 1
-			}
-			_B24 := _B21 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
-			if _B24 {
-				var _T22 float64
-				if BodyLong_avgPeriod != 0 {
-					_T22 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
-				} else {
-					_T22 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T23 float64
-				if BodyLong_rangeType == 2 {
-					_T23 = 2.0
-				} else {
-					_T23 = 1.0
-				}
-				_B24 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T22)/_T23
-			}
-			_B27 := _B24
-			if _B27 {
-				var _T25 float64
-				if BodyLong_avgPeriod != 0 {
-					_T25 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-				} else {
-					_T25 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T26 float64
-				if BodyLong_rangeType == 2 {
-					_T26 = 2.0
-				} else {
-					_T26 = 1.0
-				}
-				_B27 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T25)/_T26
-			}
-			_B30 := _B27
-			if _B30 {
-				var _T28 float64
-				if ShadowVeryShort_avgPeriod != 0 {
-					_T28 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-				} else {
-					_T28 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T29 float64
-				if ShadowVeryShort_rangeType == 2 {
-					_T29 = 2.0
-				} else {
-					_T29 = 1.0
-				}
-				_B30 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T28)/_T29
-			}
-			_B33 := _B30 && inOpen[i-1] > inOpen[i-2]
-			if _B33 {
-				var _T31 float64
-				if Near_avgPeriod != 0 {
-					_T31 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T31 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T32 float64
-				if Near_rangeType == 2 {
-					_T32 = 2.0
-				} else {
-					_T32 = 1.0
-				}
-				_B33 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T31)/_T32
-			}
-			_B36 := _B33
-			if _B36 {
-				var _T34 float64
-				if BodyShort_avgPeriod != 0 {
-					_T34 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T34 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T35 float64
-				if BodyShort_rangeType == 2 {
-					_T35 = 2.0
-				} else {
-					_T35 = 1.0
-				}
-				_B36 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T34)/_T35
-			}
-			_B39 := _B36
-			if _B39 {
-				var _T37 float64
-				if Near_avgPeriod != 0 {
-					_T37 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-				} else {
-					_T37 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T38 float64
-				if Near_rangeType == 2 {
-					_T38 = 2.0
-				} else {
-					_T38 = 1.0
-				}
-				_B39 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T37)/_T38
-			}
-			if _B39 {
 				outInteger[outIdx] = -100
 				outIdx++
 			} else {
@@ -625,254 +553,218 @@ func (sp *CDLSTALLEDPATTERNStream) Update(inOpen, inHigh, inLow, inClose float64
 	ShadowVeryShort_rangeType := sp.cs_ShadowVeryShort_rangeType
 	ShadowVeryShort_avgPeriod := sp.cs_ShadowVeryShort_avgPeriod
 	ShadowVeryShort_factor := sp.cs_ShadowVeryShort_factor
-	var _R29 float64
+	var _R19 float64
 	switch BodyLong_rangeType {
 	case 0:
-		_R29 = math.Abs(inClose - inOpen)
+		_R19 = math.Abs(inClose - inOpen)
 	case 1:
-		_R29 = inHigh - inLow
+		_R19 = inHigh - inLow
 	case 2:
-		_R29 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R19 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _R29
+	sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _R19
 	if sp.ringCap_BodyShortTrailingIdx == 0 {
-		var _R30 float64
+		var _R20 float64
 		switch BodyShort_rangeType {
 		case 0:
-			_R30 = math.Abs(inClose - inOpen)
+			_R20 = math.Abs(inClose - inOpen)
 		case 1:
-			_R30 = inHigh - inLow
+			_R20 = inHigh - inLow
 		case 2:
-			_R30 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+			_R20 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 		}
-		sp.ring_BodyShortTrailingIdx_derived[0] = _R30
+		sp.ring_BodyShortTrailingIdx_derived[0] = _R20
 	}
-	var _R31 float64
+	var _R21 float64
 	switch Near_rangeType {
 	case 0:
-		_R31 = math.Abs(inClose - inOpen)
+		_R21 = math.Abs(inClose - inOpen)
 	case 1:
-		_R31 = inHigh - inLow
+		_R21 = inHigh - inLow
 	case 2:
-		_R31 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R21 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _R31
-	var _R32 float64
+	sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _R21
+	var _R22 float64
 	switch ShadowVeryShort_rangeType {
 	case 0:
-		_R32 = math.Abs(inClose - inOpen)
+		_R22 = math.Abs(inClose - inOpen)
 	case 1:
-		_R32 = inHigh - inLow
+		_R22 = inHigh - inLow
 	case 2:
-		_R32 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R22 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx] = _R32
-	var _T33 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T33 = 1
-	} else {
-		_T33 = -1
-	}
-	_B35 := _T33 == 1
-	if _B35 {
-		var _T34 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T34 = 1
+	sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx] = _R22
+	_B41 := false
+	if sp.lag2_inClose >= sp.lag2_inOpen && sp.lag1_inClose >= sp.lag1_inOpen && inClose >= inOpen && inClose > sp.lag1_inClose && sp.lag1_inClose > sp.lag2_inClose {
+		var _T24 float64
+		if BodyLong_avgPeriod != 0 {
+			_T24 = sp.BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 		} else {
-			_T34 = -1
+			var _R23 float64
+			switch BodyLong_rangeType {
+			case 0:
+				_R23 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+			case 1:
+				_R23 = sp.lag2_inHigh - sp.lag2_inLow
+			case 2:
+				_R23 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+			}
+			_T24 = _R23
 		}
-		_B35 = _T34 == 1
-	}
-	_B37 := _B35
-	if _B37 {
-		var _T36 int32
-		if inClose >= inOpen {
-			_T36 = 1
+		var _T25 float64
+		if BodyLong_rangeType == 2 {
+			_T25 = 2.0
 		} else {
-			_T36 = -1
+			_T25 = 1.0
 		}
-		_B37 = _T36 == 1
+		if math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T24)/_T25 {
+			var _T27 float64
+			if BodyLong_avgPeriod != 0 {
+				_T27 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+			} else {
+				var _R26 float64
+				switch BodyLong_rangeType {
+				case 0:
+					_R26 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R26 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R26 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T27 = _R26
+			}
+			var _T28 float64
+			if BodyLong_rangeType == 2 {
+				_T28 = 2.0
+			} else {
+				_T28 = 1.0
+			}
+			if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T27)/_T28 {
+				var _T30 float64
+				if ShadowVeryShort_avgPeriod != 0 {
+					_T30 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+				} else {
+					var _R29 float64
+					switch ShadowVeryShort_rangeType {
+					case 0:
+						_R29 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+					case 1:
+						_R29 = sp.lag1_inHigh - sp.lag1_inLow
+					case 2:
+						_R29 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+					}
+					_T30 = _R29
+				}
+				var _T31 float64
+				if ShadowVeryShort_rangeType == 2 {
+					_T31 = 2.0
+				} else {
+					_T31 = 1.0
+				}
+				if sp.lag1_inHigh-selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) < float64(ShadowVeryShort_factor*_T30)/_T31 && sp.lag1_inOpen > sp.lag2_inOpen {
+					var _T33 float64
+					if Near_avgPeriod != 0 {
+						_T33 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						var _R32 float64
+						switch Near_rangeType {
+						case 0:
+							_R32 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+						case 1:
+							_R32 = sp.lag2_inHigh - sp.lag2_inLow
+						case 2:
+							_R32 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+						}
+						_T33 = _R32
+					}
+					var _T34 float64
+					if Near_rangeType == 2 {
+						_T34 = 2.0
+					} else {
+						_T34 = 1.0
+					}
+					if sp.lag1_inOpen <= sp.lag2_inClose+float64(Near_factor*_T33)/_T34 {
+						var _T36 float64
+						if BodyShort_avgPeriod != 0 {
+							_T36 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							var _R35 float64
+							switch BodyShort_rangeType {
+							case 0:
+								_R35 = math.Abs(inClose - inOpen)
+							case 1:
+								_R35 = inHigh - inLow
+							case 2:
+								_R35 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+							}
+							_T36 = _R35
+						}
+						var _T37 float64
+						if BodyShort_rangeType == 2 {
+							_T37 = 2.0
+						} else {
+							_T37 = 1.0
+						}
+						if math.Abs(inClose-inOpen) < float64(BodyShort_factor*_T36)/_T37 {
+							var _T39 float64
+							if Near_avgPeriod != 0 {
+								_T39 = sp.NearPeriodTotal[1] / float64(Near_avgPeriod)
+							} else {
+								var _R38 float64
+								switch Near_rangeType {
+								case 0:
+									_R38 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+								case 1:
+									_R38 = sp.lag1_inHigh - sp.lag1_inLow
+								case 2:
+									_R38 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+								}
+								_T39 = _R38
+							}
+							var _T40 float64
+							if Near_rangeType == 2 {
+								_T40 = 2.0
+							} else {
+								_T40 = 1.0
+							}
+							_B41 = inOpen >= sp.lag1_inClose-math.Abs(inClose-inOpen)-float64(Near_factor*_T39)/_T40
+						}
+					}
+				}
+			}
+		}
 	}
-	_B41 := _B37 && inClose > sp.lag1_inClose && sp.lag1_inClose > sp.lag2_inClose
 	if _B41 {
-		var _T39 float64
-		if BodyLong_avgPeriod != 0 {
-			_T39 = sp.BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R38 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R38 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R38 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R38 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T39 = _R38
-		}
-		var _T40 float64
-		if BodyLong_rangeType == 2 {
-			_T40 = 2.0
-		} else {
-			_T40 = 1.0
-		}
-		_B41 = math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T39)/_T40
-	}
-	_B45 := _B41
-	if _B45 {
-		var _T43 float64
-		if BodyLong_avgPeriod != 0 {
-			_T43 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R42 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R42 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R42 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R42 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T43 = _R42
-		}
-		var _T44 float64
-		if BodyLong_rangeType == 2 {
-			_T44 = 2.0
-		} else {
-			_T44 = 1.0
-		}
-		_B45 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T43)/_T44
-	}
-	_B49 := _B45
-	if _B49 {
-		var _T47 float64
-		if ShadowVeryShort_avgPeriod != 0 {
-			_T47 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-		} else {
-			var _R46 float64
-			switch ShadowVeryShort_rangeType {
-			case 0:
-				_R46 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R46 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R46 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T47 = _R46
-		}
-		var _T48 float64
-		if ShadowVeryShort_rangeType == 2 {
-			_T48 = 2.0
-		} else {
-			_T48 = 1.0
-		}
-		_B49 = sp.lag1_inHigh-selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) < float64(ShadowVeryShort_factor*_T47)/_T48
-	}
-	_B53 := _B49 && sp.lag1_inOpen > sp.lag2_inOpen
-	if _B53 {
-		var _T51 float64
-		if Near_avgPeriod != 0 {
-			_T51 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R50 float64
-			switch Near_rangeType {
-			case 0:
-				_R50 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R50 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R50 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
-			}
-			_T51 = _R50
-		}
-		var _T52 float64
-		if Near_rangeType == 2 {
-			_T52 = 2.0
-		} else {
-			_T52 = 1.0
-		}
-		_B53 = sp.lag1_inOpen <= sp.lag2_inClose+float64(Near_factor*_T51)/_T52
-	}
-	_B57 := _B53
-	if _B57 {
-		var _T55 float64
-		if BodyShort_avgPeriod != 0 {
-			_T55 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-		} else {
-			var _R54 float64
-			switch BodyShort_rangeType {
-			case 0:
-				_R54 = math.Abs(inClose - inOpen)
-			case 1:
-				_R54 = inHigh - inLow
-			case 2:
-				_R54 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-			}
-			_T55 = _R54
-		}
-		var _T56 float64
-		if BodyShort_rangeType == 2 {
-			_T56 = 2.0
-		} else {
-			_T56 = 1.0
-		}
-		_B57 = math.Abs(inClose-inOpen) < float64(BodyShort_factor*_T55)/_T56
-	}
-	_B61 := _B57
-	if _B61 {
-		var _T59 float64
-		if Near_avgPeriod != 0 {
-			_T59 = sp.NearPeriodTotal[1] / float64(Near_avgPeriod)
-		} else {
-			var _R58 float64
-			switch Near_rangeType {
-			case 0:
-				_R58 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R58 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R58 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T59 = _R58
-		}
-		var _T60 float64
-		if Near_rangeType == 2 {
-			_T60 = 2.0
-		} else {
-			_T60 = 1.0
-		}
-		_B61 = inOpen >= sp.lag1_inClose-math.Abs(inClose-inOpen)-float64(Near_factor*_T59)/_T60
-	}
-	if _B61 {
 		sp.cur_outInteger = -100
 	} else {
 		sp.cur_outInteger = 0
 	}
-	var _R62 float64
+	var _R42 float64
 	switch BodyLong_rangeType {
 	case 0:
-		_R62 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+		_R42 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
 	case 1:
-		_R62 = sp.lag1_inHigh - sp.lag1_inLow
+		_R42 = sp.lag1_inHigh - sp.lag1_inLow
 	case 2:
-		_R62 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+		_R42 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
 	}
-	BodyLongPeriodTotalRange1 = _R62
+	BodyLongPeriodTotalRange1 = _R42
 	BodyLongPeriodTotalTrailRange1 = sp.ring_BodyLongTrailingIdx_derived[(sp.ringPos_BodyLongTrailingIdx+sp.ringCap_BodyLongTrailingIdx-sp.ringLag_BodyLongTrailingIdx-1)%sp.ringCap_BodyLongTrailingIdx]
 	sp.BodyLongPeriodTotal[2] = sp.BodyLongPeriodTotal[2] + (sp.BodyLongPeriodTotalRange2 - sp.BodyLongPeriodTotalTrailRange2)
 	sp.BodyLongPeriodTotal[1] = sp.BodyLongPeriodTotal[1] + (BodyLongPeriodTotalRange1 - BodyLongPeriodTotalTrailRange1)
 	sp.BodyLongPeriodTotalRange2 = BodyLongPeriodTotalRange1
 	sp.BodyLongPeriodTotalTrailRange2 = BodyLongPeriodTotalTrailRange1
-	var _R63 float64
+	var _R43 float64
 	switch Near_rangeType {
 	case 0:
-		_R63 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+		_R43 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
 	case 1:
-		_R63 = sp.lag1_inHigh - sp.lag1_inLow
+		_R43 = sp.lag1_inHigh - sp.lag1_inLow
 	case 2:
-		_R63 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+		_R43 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
 	}
-	NearPeriodTotalRange1 = _R63
+	NearPeriodTotalRange1 = _R43
 	NearPeriodTotalTrailRange1 = sp.ring_NearTrailingIdx_derived[(sp.ringPos_NearTrailingIdx+sp.ringCap_NearTrailingIdx-sp.ringLag_NearTrailingIdx-1)%sp.ringCap_NearTrailingIdx]
 	sp.NearPeriodTotal[2] = sp.NearPeriodTotal[2] + (sp.NearPeriodTotalRange2 - sp.NearPeriodTotalTrailRange2)
 	sp.NearPeriodTotal[1] = sp.NearPeriodTotal[1] + (NearPeriodTotalRange1 - NearPeriodTotalTrailRange1)
@@ -895,16 +787,16 @@ func (sp *CDLSTALLEDPATTERNStream) Update(inOpen, inHigh, inLow, inClose float64
 	}
 	sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx
 	ringPosL_BodyShortTrailingIdx = sp.ringPos_BodyShortTrailingIdx
-	var _R64 float64
+	var _R44 float64
 	switch BodyShort_rangeType {
 	case 0:
-		_R64 = math.Abs(inClose - inOpen)
+		_R44 = math.Abs(inClose - inOpen)
 	case 1:
-		_R64 = inHigh - inLow
+		_R44 = inHigh - inLow
 	case 2:
-		_R64 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R44 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyShortTrailingIdx_derived[ringPosL_BodyShortTrailingIdx] = _R64
+	sp.ring_BodyShortTrailingIdx_derived[ringPosL_BodyShortTrailingIdx] = _R44
 	ringPosL_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx + 1
 	if ringPosL_BodyShortTrailingIdx >= sp.ringCap_BodyShortTrailingIdx {
 		ringPosL_BodyShortTrailingIdx = 0
@@ -945,183 +837,147 @@ func (sp *CDLSTALLEDPATTERNStream) Peek(inOpen, inHigh, inLow, inClose float64) 
 	ShadowVeryShort_rangeType := sp.cs_ShadowVeryShort_rangeType
 	ShadowVeryShort_avgPeriod := sp.cs_ShadowVeryShort_avgPeriod
 	ShadowVeryShort_factor := sp.cs_ShadowVeryShort_factor
-	var _T0 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == 1
-	if _B2 {
-		var _T1 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T1 = 1
-		} else {
-			_T1 = -1
-		}
-		_B2 = _T1 == 1
-	}
-	_B4 := _B2
-	if _B4 {
-		var _T3 int32
-		if inClose >= inOpen {
-			_T3 = 1
-		} else {
-			_T3 = -1
-		}
-		_B4 = _T3 == 1
-	}
-	_B8 := _B4 && inClose > sp.lag1_inClose && sp.lag1_inClose > sp.lag2_inClose
-	if _B8 {
-		var _T6 float64
+	_B18 := false
+	if sp.lag2_inClose >= sp.lag2_inOpen && sp.lag1_inClose >= sp.lag1_inOpen && inClose >= inOpen && inClose > sp.lag1_inClose && sp.lag1_inClose > sp.lag2_inClose {
+		var _T1 float64
 		if BodyLong_avgPeriod != 0 {
-			_T6 = sp.BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+			_T1 = sp.BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 		} else {
-			var _R5 float64
+			var _R0 float64
 			switch BodyLong_rangeType {
 			case 0:
-				_R5 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+				_R0 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
 			case 1:
-				_R5 = sp.lag2_inHigh - sp.lag2_inLow
+				_R0 = sp.lag2_inHigh - sp.lag2_inLow
 			case 2:
-				_R5 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+				_R0 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
 			}
-			_T6 = _R5
+			_T1 = _R0
 		}
-		var _T7 float64
+		var _T2 float64
 		if BodyLong_rangeType == 2 {
-			_T7 = 2.0
+			_T2 = 2.0
 		} else {
-			_T7 = 1.0
+			_T2 = 1.0
 		}
-		_B8 = math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T6)/_T7
-	}
-	_B12 := _B8
-	if _B12 {
-		var _T10 float64
-		if BodyLong_avgPeriod != 0 {
-			_T10 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R9 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R9 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R9 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R9 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+		if math.Abs(sp.lag2_inClose-sp.lag2_inOpen) > float64(BodyLong_factor*_T1)/_T2 {
+			var _T4 float64
+			if BodyLong_avgPeriod != 0 {
+				_T4 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+			} else {
+				var _R3 float64
+				switch BodyLong_rangeType {
+				case 0:
+					_R3 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R3 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R3 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T4 = _R3
 			}
-			_T10 = _R9
-		}
-		var _T11 float64
-		if BodyLong_rangeType == 2 {
-			_T11 = 2.0
-		} else {
-			_T11 = 1.0
-		}
-		_B12 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T10)/_T11
-	}
-	_B16 := _B12
-	if _B16 {
-		var _T14 float64
-		if ShadowVeryShort_avgPeriod != 0 {
-			_T14 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-		} else {
-			var _R13 float64
-			switch ShadowVeryShort_rangeType {
-			case 0:
-				_R13 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R13 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R13 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+			var _T5 float64
+			if BodyLong_rangeType == 2 {
+				_T5 = 2.0
+			} else {
+				_T5 = 1.0
 			}
-			_T14 = _R13
-		}
-		var _T15 float64
-		if ShadowVeryShort_rangeType == 2 {
-			_T15 = 2.0
-		} else {
-			_T15 = 1.0
-		}
-		_B16 = sp.lag1_inHigh-selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) < float64(ShadowVeryShort_factor*_T14)/_T15
-	}
-	_B20 := _B16 && sp.lag1_inOpen > sp.lag2_inOpen
-	if _B20 {
-		var _T18 float64
-		if Near_avgPeriod != 0 {
-			_T18 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
-		} else {
-			var _R17 float64
-			switch Near_rangeType {
-			case 0:
-				_R17 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
-			case 1:
-				_R17 = sp.lag2_inHigh - sp.lag2_inLow
-			case 2:
-				_R17 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+			if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T4)/_T5 {
+				var _T7 float64
+				if ShadowVeryShort_avgPeriod != 0 {
+					_T7 = sp.ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+				} else {
+					var _R6 float64
+					switch ShadowVeryShort_rangeType {
+					case 0:
+						_R6 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+					case 1:
+						_R6 = sp.lag1_inHigh - sp.lag1_inLow
+					case 2:
+						_R6 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+					}
+					_T7 = _R6
+				}
+				var _T8 float64
+				if ShadowVeryShort_rangeType == 2 {
+					_T8 = 2.0
+				} else {
+					_T8 = 1.0
+				}
+				if sp.lag1_inHigh-selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) < float64(ShadowVeryShort_factor*_T7)/_T8 && sp.lag1_inOpen > sp.lag2_inOpen {
+					var _T10 float64
+					if Near_avgPeriod != 0 {
+						_T10 = sp.NearPeriodTotal[2] / float64(Near_avgPeriod)
+					} else {
+						var _R9 float64
+						switch Near_rangeType {
+						case 0:
+							_R9 = math.Abs(sp.lag2_inClose - sp.lag2_inOpen)
+						case 1:
+							_R9 = sp.lag2_inHigh - sp.lag2_inLow
+						case 2:
+							_R9 = (sp.lag2_inHigh - selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)) + (selF(sp.lag2_inClose >= sp.lag2_inOpen, sp.lag2_inOpen, sp.lag2_inClose) - sp.lag2_inLow)
+						}
+						_T10 = _R9
+					}
+					var _T11 float64
+					if Near_rangeType == 2 {
+						_T11 = 2.0
+					} else {
+						_T11 = 1.0
+					}
+					if sp.lag1_inOpen <= sp.lag2_inClose+float64(Near_factor*_T10)/_T11 {
+						var _T13 float64
+						if BodyShort_avgPeriod != 0 {
+							_T13 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+						} else {
+							var _R12 float64
+							switch BodyShort_rangeType {
+							case 0:
+								_R12 = math.Abs(inClose - inOpen)
+							case 1:
+								_R12 = inHigh - inLow
+							case 2:
+								_R12 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+							}
+							_T13 = _R12
+						}
+						var _T14 float64
+						if BodyShort_rangeType == 2 {
+							_T14 = 2.0
+						} else {
+							_T14 = 1.0
+						}
+						if math.Abs(inClose-inOpen) < float64(BodyShort_factor*_T13)/_T14 {
+							var _T16 float64
+							if Near_avgPeriod != 0 {
+								_T16 = sp.NearPeriodTotal[1] / float64(Near_avgPeriod)
+							} else {
+								var _R15 float64
+								switch Near_rangeType {
+								case 0:
+									_R15 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+								case 1:
+									_R15 = sp.lag1_inHigh - sp.lag1_inLow
+								case 2:
+									_R15 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+								}
+								_T16 = _R15
+							}
+							var _T17 float64
+							if Near_rangeType == 2 {
+								_T17 = 2.0
+							} else {
+								_T17 = 1.0
+							}
+							_B18 = inOpen >= sp.lag1_inClose-math.Abs(inClose-inOpen)-float64(Near_factor*_T16)/_T17
+						}
+					}
+				}
 			}
-			_T18 = _R17
 		}
-		var _T19 float64
-		if Near_rangeType == 2 {
-			_T19 = 2.0
-		} else {
-			_T19 = 1.0
-		}
-		_B20 = sp.lag1_inOpen <= sp.lag2_inClose+float64(Near_factor*_T18)/_T19
 	}
-	_B24 := _B20
-	if _B24 {
-		var _T22 float64
-		if BodyShort_avgPeriod != 0 {
-			_T22 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-		} else {
-			var _R21 float64
-			switch BodyShort_rangeType {
-			case 0:
-				_R21 = math.Abs(inClose - inOpen)
-			case 1:
-				_R21 = inHigh - inLow
-			case 2:
-				_R21 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-			}
-			_T22 = _R21
-		}
-		var _T23 float64
-		if BodyShort_rangeType == 2 {
-			_T23 = 2.0
-		} else {
-			_T23 = 1.0
-		}
-		_B24 = math.Abs(inClose-inOpen) < float64(BodyShort_factor*_T22)/_T23
-	}
-	_B28 := _B24
-	if _B28 {
-		var _T26 float64
-		if Near_avgPeriod != 0 {
-			_T26 = sp.NearPeriodTotal[1] / float64(Near_avgPeriod)
-		} else {
-			var _R25 float64
-			switch Near_rangeType {
-			case 0:
-				_R25 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R25 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R25 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T26 = _R25
-		}
-		var _T27 float64
-		if Near_rangeType == 2 {
-			_T27 = 2.0
-		} else {
-			_T27 = 1.0
-		}
-		_B28 = inOpen >= sp.lag1_inClose-math.Abs(inClose-inOpen)-float64(Near_factor*_T26)/_T27
-	}
-	if _B28 {
+	if _B18 {
 		cur_outInteger = -100
 	} else {
 		cur_outInteger = 0
@@ -1242,93 +1098,57 @@ func (c *Core) cdlstalledpatternOpenImpl(sp *CDLSTALLEDPATTERNStream, inOpen, in
 		NearPeriodTotalRange2 = (inHigh[i-2] - inLow[i-2])
 		NearPeriodTotalTrailRange2 = (inHigh[NearTrailingIdx-2] - inLow[NearTrailingIdx-2])
 		for {
-			var _T65 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T65 = 1
-			} else {
-				_T65 = -1
-			}
-			_B67 := _T65 == 1
-			if _B67 {
-				var _T66 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T66 = 1
-				} else {
-					_T66 = -1
-				}
-				_B67 = _T66 == 1
-			}
-			_B69 := _B67
-			if _B69 {
-				var _T68 int32
-				if inClose[i] >= inOpen[i] {
-					_T68 = 1
-				} else {
-					_T68 = -1
-				}
-				_B69 = _T68 == 1
-			}
-			_B71 := _B69 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
-			if _B71 {
-				var _T70 float64
+			_B51 := false
+			if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+				var _T45 float64
 				if BodyLong_avgPeriod != 0 {
-					_T70 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+					_T45 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 				} else {
-					_T70 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+					_T45 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 				}
-				_B71 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T70)
-			}
-			_B73 := _B71
-			if _B73 {
-				var _T72 float64
-				if BodyLong_avgPeriod != 0 {
-					_T72 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-				} else {
-					_T72 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T45) {
+					var _T46 float64
+					if BodyLong_avgPeriod != 0 {
+						_T46 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					} else {
+						_T46 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T46) {
+						var _T47 float64
+						if ShadowVeryShort_avgPeriod != 0 {
+							_T47 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+						} else {
+							_T47 = (inHigh[i-1] - inLow[i-1])
+						}
+						if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T47) && inOpen[i-1] > inOpen[i-2] {
+							var _T48 float64
+							if Near_avgPeriod != 0 {
+								_T48 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T48 = (inHigh[i-2] - inLow[i-2])
+							}
+							if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T48) {
+								var _T49 float64
+								if BodyShort_avgPeriod != 0 {
+									_T49 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+								} else {
+									_T49 = (math.Abs(inClose[i] - inOpen[i]))
+								}
+								if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T49) {
+									var _T50 float64
+									if Near_avgPeriod != 0 {
+										_T50 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+									} else {
+										_T50 = (inHigh[i-1] - inLow[i-1])
+									}
+									_B51 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T50)
+								}
+							}
+						}
+					}
 				}
-				_B73 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T72)
 			}
-			_B75 := _B73
-			if _B75 {
-				var _T74 float64
-				if ShadowVeryShort_avgPeriod != 0 {
-					_T74 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-				} else {
-					_T74 = (inHigh[i-1] - inLow[i-1])
-				}
-				_B75 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T74)
-			}
-			_B77 := _B75 && inOpen[i-1] > inOpen[i-2]
-			if _B77 {
-				var _T76 float64
-				if Near_avgPeriod != 0 {
-					_T76 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T76 = (inHigh[i-2] - inLow[i-2])
-				}
-				_B77 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T76)
-			}
-			_B79 := _B77
-			if _B79 {
-				var _T78 float64
-				if BodyShort_avgPeriod != 0 {
-					_T78 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T78 = (math.Abs(inClose[i] - inOpen[i]))
-				}
-				_B79 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T78)
-			}
-			_B81 := _B79
-			if _B81 {
-				var _T80 float64
-				if Near_avgPeriod != 0 {
-					_T80 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-				} else {
-					_T80 = (inHigh[i-1] - inLow[i-1])
-				}
-				_B81 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T80)
-			}
-			if _B81 {
+			if _B51 {
 				outInteger[outIdx*outStride] = -100
 				outIdx++
 			} else {
@@ -1402,129 +1222,93 @@ func (c *Core) cdlstalledpatternOpenImpl(sp *CDLSTALLEDPATTERNStream, inOpen, in
 		NearPeriodTotalRange2 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 		NearPeriodTotalTrailRange2 = candleRange(Near_rangeType, inOpen[NearTrailingIdx-2], inHigh[NearTrailingIdx-2], inLow[NearTrailingIdx-2], inClose[NearTrailingIdx-2])
 		for {
-			var _T82 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T82 = 1
-			} else {
-				_T82 = -1
-			}
-			_B84 := _T82 == 1
-			if _B84 {
-				var _T83 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T83 = 1
-				} else {
-					_T83 = -1
-				}
-				_B84 = _T83 == 1
-			}
-			_B86 := _B84
-			if _B86 {
-				var _T85 int32
-				if inClose[i] >= inOpen[i] {
-					_T85 = 1
-				} else {
-					_T85 = -1
-				}
-				_B86 = _T85 == 1
-			}
-			_B89 := _B86 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
-			if _B89 {
-				var _T87 float64
+			_B64 := false
+			if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+				var _T52 float64
 				if BodyLong_avgPeriod != 0 {
-					_T87 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+					_T52 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 				} else {
-					_T87 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+					_T52 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 				}
-				var _T88 float64
+				var _T53 float64
 				if BodyLong_rangeType == 2 {
-					_T88 = 2.0
+					_T53 = 2.0
 				} else {
-					_T88 = 1.0
+					_T53 = 1.0
 				}
-				_B89 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T87)/_T88
+				if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T52)/_T53 {
+					var _T54 float64
+					if BodyLong_avgPeriod != 0 {
+						_T54 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					} else {
+						_T54 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T55 float64
+					if BodyLong_rangeType == 2 {
+						_T55 = 2.0
+					} else {
+						_T55 = 1.0
+					}
+					if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T54)/_T55 {
+						var _T56 float64
+						if ShadowVeryShort_avgPeriod != 0 {
+							_T56 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+						} else {
+							_T56 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+						}
+						var _T57 float64
+						if ShadowVeryShort_rangeType == 2 {
+							_T57 = 2.0
+						} else {
+							_T57 = 1.0
+						}
+						if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T56)/_T57 && inOpen[i-1] > inOpen[i-2] {
+							var _T58 float64
+							if Near_avgPeriod != 0 {
+								_T58 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+							} else {
+								_T58 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+							}
+							var _T59 float64
+							if Near_rangeType == 2 {
+								_T59 = 2.0
+							} else {
+								_T59 = 1.0
+							}
+							if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T58)/_T59 {
+								var _T60 float64
+								if BodyShort_avgPeriod != 0 {
+									_T60 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+								} else {
+									_T60 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+								}
+								var _T61 float64
+								if BodyShort_rangeType == 2 {
+									_T61 = 2.0
+								} else {
+									_T61 = 1.0
+								}
+								if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T60)/_T61 {
+									var _T62 float64
+									if Near_avgPeriod != 0 {
+										_T62 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+									} else {
+										_T62 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+									}
+									var _T63 float64
+									if Near_rangeType == 2 {
+										_T63 = 2.0
+									} else {
+										_T63 = 1.0
+									}
+									_B64 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T62)/_T63
+								}
+							}
+						}
+					}
+				}
 			}
-			_B92 := _B89
-			if _B92 {
-				var _T90 float64
-				if BodyLong_avgPeriod != 0 {
-					_T90 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-				} else {
-					_T90 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T91 float64
-				if BodyLong_rangeType == 2 {
-					_T91 = 2.0
-				} else {
-					_T91 = 1.0
-				}
-				_B92 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T90)/_T91
-			}
-			_B95 := _B92
-			if _B95 {
-				var _T93 float64
-				if ShadowVeryShort_avgPeriod != 0 {
-					_T93 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-				} else {
-					_T93 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T94 float64
-				if ShadowVeryShort_rangeType == 2 {
-					_T94 = 2.0
-				} else {
-					_T94 = 1.0
-				}
-				_B95 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T93)/_T94
-			}
-			_B98 := _B95 && inOpen[i-1] > inOpen[i-2]
-			if _B98 {
-				var _T96 float64
-				if Near_avgPeriod != 0 {
-					_T96 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-				} else {
-					_T96 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-				}
-				var _T97 float64
-				if Near_rangeType == 2 {
-					_T97 = 2.0
-				} else {
-					_T97 = 1.0
-				}
-				_B98 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T96)/_T97
-			}
-			_B101 := _B98
-			if _B101 {
-				var _T99 float64
-				if BodyShort_avgPeriod != 0 {
-					_T99 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-				} else {
-					_T99 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T100 float64
-				if BodyShort_rangeType == 2 {
-					_T100 = 2.0
-				} else {
-					_T100 = 1.0
-				}
-				_B101 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T99)/_T100
-			}
-			_B104 := _B101
-			if _B104 {
-				var _T102 float64
-				if Near_avgPeriod != 0 {
-					_T102 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-				} else {
-					_T102 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T103 float64
-				if Near_rangeType == 2 {
-					_T103 = 2.0
-				} else {
-					_T103 = 1.0
-				}
-				_B104 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T102)/_T103
-			}
-			if _B104 {
+			if _B64 {
 				outInteger[outIdx*outStride] = -100
 				outIdx++
 			} else {
@@ -1757,93 +1541,57 @@ func (c *Core) cdlstalledpatternOpenSinkFrame(sp *CDLSTALLEDPATTERNStream, inOpe
 			ShadowVeryShortTrailingIdx += 1
 			NearTrailingIdx += 1
 		}
-		var _T105 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T105 = 1
-		} else {
-			_T105 = -1
-		}
-		_B107 := _T105 == 1
-		if _B107 {
-			var _T106 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T106 = 1
-			} else {
-				_T106 = -1
-			}
-			_B107 = _T106 == 1
-		}
-		_B109 := _B107
-		if _B109 {
-			var _T108 int32
-			if inClose[i] >= inOpen[i] {
-				_T108 = 1
-			} else {
-				_T108 = -1
-			}
-			_B109 = _T108 == 1
-		}
-		_B111 := _B109 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
-		if _B111 {
-			var _T110 float64
+		_B71 := false
+		if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+			var _T65 float64
 			if BodyLong_avgPeriod != 0 {
-				_T110 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+				_T65 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 			} else {
-				_T110 = (math.Abs(inClose[i-2] - inOpen[i-2]))
+				_T65 = (math.Abs(inClose[i-2] - inOpen[i-2]))
 			}
-			_B111 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T110)
-		}
-		_B113 := _B111
-		if _B113 {
-			var _T112 float64
-			if BodyLong_avgPeriod != 0 {
-				_T112 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-			} else {
-				_T112 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+			if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T65) {
+				var _T66 float64
+				if BodyLong_avgPeriod != 0 {
+					_T66 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				} else {
+					_T66 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				}
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T66) {
+					var _T67 float64
+					if ShadowVeryShort_avgPeriod != 0 {
+						_T67 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+					} else {
+						_T67 = (inHigh[i-1] - inLow[i-1])
+					}
+					if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T67) && inOpen[i-1] > inOpen[i-2] {
+						var _T68 float64
+						if Near_avgPeriod != 0 {
+							_T68 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T68 = (inHigh[i-2] - inLow[i-2])
+						}
+						if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T68) {
+							var _T69 float64
+							if BodyShort_avgPeriod != 0 {
+								_T69 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+							} else {
+								_T69 = (math.Abs(inClose[i] - inOpen[i]))
+							}
+							if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T69) {
+								var _T70 float64
+								if Near_avgPeriod != 0 {
+									_T70 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+								} else {
+									_T70 = (inHigh[i-1] - inLow[i-1])
+								}
+								_B71 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T70)
+							}
+						}
+					}
+				}
 			}
-			_B113 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T112)
 		}
-		_B115 := _B113
-		if _B115 {
-			var _T114 float64
-			if ShadowVeryShort_avgPeriod != 0 {
-				_T114 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-			} else {
-				_T114 = (inHigh[i-1] - inLow[i-1])
-			}
-			_B115 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T114)
-		}
-		_B117 := _B115 && inOpen[i-1] > inOpen[i-2]
-		if _B117 {
-			var _T116 float64
-			if Near_avgPeriod != 0 {
-				_T116 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T116 = (inHigh[i-2] - inLow[i-2])
-			}
-			_B117 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T116)
-		}
-		_B119 := _B117
-		if _B119 {
-			var _T118 float64
-			if BodyShort_avgPeriod != 0 {
-				_T118 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-			} else {
-				_T118 = (math.Abs(inClose[i] - inOpen[i]))
-			}
-			_B119 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T118)
-		}
-		_B121 := _B119
-		if _B121 {
-			var _T120 float64
-			if Near_avgPeriod != 0 {
-				_T120 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-			} else {
-				_T120 = (inHigh[i-1] - inLow[i-1])
-			}
-			_B121 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T120)
-		}
-		if _B121 {
+		if _B71 {
 			outInteger[0] = -100
 			outIdx += 1
 		} else {
@@ -1934,129 +1682,93 @@ func (c *Core) cdlstalledpatternOpenSinkFrame(sp *CDLSTALLEDPATTERNStream, inOpe
 			ShadowVeryShortTrailingIdx += 1
 			NearTrailingIdx += 1
 		}
-		var _T122 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T122 = 1
-		} else {
-			_T122 = -1
-		}
-		_B124 := _T122 == 1
-		if _B124 {
-			var _T123 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T123 = 1
-			} else {
-				_T123 = -1
-			}
-			_B124 = _T123 == 1
-		}
-		_B126 := _B124
-		if _B126 {
-			var _T125 int32
-			if inClose[i] >= inOpen[i] {
-				_T125 = 1
-			} else {
-				_T125 = -1
-			}
-			_B126 = _T125 == 1
-		}
-		_B129 := _B126 && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2]
-		if _B129 {
-			var _T127 float64
+		_B84 := false
+		if inClose[i-2] >= inOpen[i-2] && inClose[i-1] >= inOpen[i-1] && inClose[i] >= inOpen[i] && inClose[i] > inClose[i-1] && inClose[i-1] > inClose[i-2] {
+			var _T72 float64
 			if BodyLong_avgPeriod != 0 {
-				_T127 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
+				_T72 = BodyLongPeriodTotal[2] / float64(BodyLong_avgPeriod)
 			} else {
-				_T127 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+				_T72 = candleRange(BodyLong_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
 			}
-			var _T128 float64
+			var _T73 float64
 			if BodyLong_rangeType == 2 {
-				_T128 = 2.0
+				_T73 = 2.0
 			} else {
-				_T128 = 1.0
+				_T73 = 1.0
 			}
-			_B129 = math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T127)/_T128
+			if math.Abs(inClose[i-2]-inOpen[i-2]) > float64(BodyLong_factor*_T72)/_T73 {
+				var _T74 float64
+				if BodyLong_avgPeriod != 0 {
+					_T74 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				} else {
+					_T74 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+				}
+				var _T75 float64
+				if BodyLong_rangeType == 2 {
+					_T75 = 2.0
+				} else {
+					_T75 = 1.0
+				}
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T74)/_T75 {
+					var _T76 float64
+					if ShadowVeryShort_avgPeriod != 0 {
+						_T76 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
+					} else {
+						_T76 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T77 float64
+					if ShadowVeryShort_rangeType == 2 {
+						_T77 = 2.0
+					} else {
+						_T77 = 1.0
+					}
+					if inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T76)/_T77 && inOpen[i-1] > inOpen[i-2] {
+						var _T78 float64
+						if Near_avgPeriod != 0 {
+							_T78 = NearPeriodTotal[2] / float64(Near_avgPeriod)
+						} else {
+							_T78 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
+						}
+						var _T79 float64
+						if Near_rangeType == 2 {
+							_T79 = 2.0
+						} else {
+							_T79 = 1.0
+						}
+						if inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T78)/_T79 {
+							var _T80 float64
+							if BodyShort_avgPeriod != 0 {
+								_T80 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
+							} else {
+								_T80 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+							}
+							var _T81 float64
+							if BodyShort_rangeType == 2 {
+								_T81 = 2.0
+							} else {
+								_T81 = 1.0
+							}
+							if math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T80)/_T81 {
+								var _T82 float64
+								if Near_avgPeriod != 0 {
+									_T82 = NearPeriodTotal[1] / float64(Near_avgPeriod)
+								} else {
+									_T82 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+								}
+								var _T83 float64
+								if Near_rangeType == 2 {
+									_T83 = 2.0
+								} else {
+									_T83 = 1.0
+								}
+								_B84 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T82)/_T83
+							}
+						}
+					}
+				}
+			}
 		}
-		_B132 := _B129
-		if _B132 {
-			var _T130 float64
-			if BodyLong_avgPeriod != 0 {
-				_T130 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-			} else {
-				_T130 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-			}
-			var _T131 float64
-			if BodyLong_rangeType == 2 {
-				_T131 = 2.0
-			} else {
-				_T131 = 1.0
-			}
-			_B132 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T130)/_T131
-		}
-		_B135 := _B132
-		if _B135 {
-			var _T133 float64
-			if ShadowVeryShort_avgPeriod != 0 {
-				_T133 = ShadowVeryShortPeriodTotal / float64(ShadowVeryShort_avgPeriod)
-			} else {
-				_T133 = candleRange(ShadowVeryShort_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-			}
-			var _T134 float64
-			if ShadowVeryShort_rangeType == 2 {
-				_T134 = 2.0
-			} else {
-				_T134 = 1.0
-			}
-			_B135 = inHigh[i-1]-selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1]) < float64(ShadowVeryShort_factor*_T133)/_T134
-		}
-		_B138 := _B135 && inOpen[i-1] > inOpen[i-2]
-		if _B138 {
-			var _T136 float64
-			if Near_avgPeriod != 0 {
-				_T136 = NearPeriodTotal[2] / float64(Near_avgPeriod)
-			} else {
-				_T136 = candleRange(Near_rangeType, inOpen[i-2], inHigh[i-2], inLow[i-2], inClose[i-2])
-			}
-			var _T137 float64
-			if Near_rangeType == 2 {
-				_T137 = 2.0
-			} else {
-				_T137 = 1.0
-			}
-			_B138 = inOpen[i-1] <= inClose[i-2]+float64(Near_factor*_T136)/_T137
-		}
-		_B141 := _B138
-		if _B141 {
-			var _T139 float64
-			if BodyShort_avgPeriod != 0 {
-				_T139 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
-			} else {
-				_T139 = candleRange(BodyShort_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-			}
-			var _T140 float64
-			if BodyShort_rangeType == 2 {
-				_T140 = 2.0
-			} else {
-				_T140 = 1.0
-			}
-			_B141 = math.Abs(inClose[i]-inOpen[i]) < float64(BodyShort_factor*_T139)/_T140
-		}
-		_B144 := _B141
-		if _B144 {
-			var _T142 float64
-			if Near_avgPeriod != 0 {
-				_T142 = NearPeriodTotal[1] / float64(Near_avgPeriod)
-			} else {
-				_T142 = candleRange(Near_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-			}
-			var _T143 float64
-			if Near_rangeType == 2 {
-				_T143 = 2.0
-			} else {
-				_T143 = 1.0
-			}
-			_B144 = inOpen[i] >= inClose[i-1]-math.Abs(inClose[i]-inOpen[i])-float64(Near_factor*_T142)/_T143
-		}
-		if _B144 {
+		if _B84 {
 			outInteger[0] = -100
 			outIdx += 1
 		} else {

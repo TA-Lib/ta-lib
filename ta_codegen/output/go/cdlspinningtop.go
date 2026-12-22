@@ -53,8 +53,8 @@ func (c *Core) cdlspinningtopImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		}
 		outIdx = 0
 		for {
-			_B1 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B1 {
+			_B1 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T0 float64
 				if BodyShort_avgPeriod != 0 {
 					_T0 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -96,8 +96,8 @@ func (c *Core) cdlspinningtopImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		}
 		outIdx = 0
 		for {
-			_B4 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B4 {
+			_B4 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T3 float64
 				if BodyShort_avgPeriod != 0 {
 					_T3 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -139,8 +139,8 @@ func (c *Core) cdlspinningtopImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		}
 		outIdx = 0
 		for {
-			_B7 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B7 {
+			_B7 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T6 float64
 				if BodyShort_avgPeriod != 0 {
 					_T6 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -182,8 +182,8 @@ func (c *Core) cdlspinningtopImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		}
 		outIdx = 0
 		for {
-			_B11 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B11 {
+			_B11 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T9 float64
 				if BodyShort_avgPeriod != 0 {
 					_T9 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -378,8 +378,8 @@ func (sp *CDLSPINNINGTOPStream) Update(inOpen, inHigh, inLow, inClose float64) (
 		}
 		sp.ring_BodyTrailingIdx_derived[0] = _R5
 	}
-	_B9 := inHigh-selF(inClose >= inOpen, inClose, inOpen) > math.Abs(inClose-inOpen) && selF(inClose >= inOpen, inOpen, inClose)-inLow > math.Abs(inClose-inOpen)
-	if _B9 {
+	_B9 := false
+	if inHigh-selF(inClose >= inOpen, inClose, inOpen) > math.Abs(inClose-inOpen) && selF(inClose >= inOpen, inOpen, inClose)-inLow > math.Abs(inClose-inOpen) {
 		var _T7 float64
 		if BodyShort_avgPeriod != 0 {
 			_T7 = sp.BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -445,8 +445,8 @@ func (sp *CDLSPINNINGTOPStream) Peek(inOpen, inHigh, inLow, inClose float64) (in
 	BodyShort_rangeType := sp.cs_BodyShort_rangeType
 	BodyShort_avgPeriod := sp.cs_BodyShort_avgPeriod
 	BodyShort_factor := sp.cs_BodyShort_factor
-	_B3 := inHigh-selF(inClose >= inOpen, inClose, inOpen) > math.Abs(inClose-inOpen) && selF(inClose >= inOpen, inOpen, inClose)-inLow > math.Abs(inClose-inOpen)
-	if _B3 {
+	_B3 := false
+	if inHigh-selF(inClose >= inOpen, inClose, inOpen) > math.Abs(inClose-inOpen) && selF(inClose >= inOpen, inOpen, inClose)-inLow > math.Abs(inClose-inOpen) {
 		var _T1 float64
 		if BodyShort_avgPeriod != 0 {
 			_T1 = sp.BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -539,8 +539,8 @@ func (c *Core) cdlspinningtopOpenImpl(sp *CDLSPINNINGTOPStream, inOpen, inHigh, 
 		}
 		outIdx = 0
 		for {
-			_B13 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B13 {
+			_B13 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T12 float64
 				if BodyShort_avgPeriod != 0 {
 					_T12 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -581,8 +581,8 @@ func (c *Core) cdlspinningtopOpenImpl(sp *CDLSPINNINGTOPStream, inOpen, inHigh, 
 		}
 		outIdx = 0
 		for {
-			_B16 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B16 {
+			_B16 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T15 float64
 				if BodyShort_avgPeriod != 0 {
 					_T15 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -623,8 +623,8 @@ func (c *Core) cdlspinningtopOpenImpl(sp *CDLSPINNINGTOPStream, inOpen, inHigh, 
 		}
 		outIdx = 0
 		for {
-			_B19 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B19 {
+			_B19 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T18 float64
 				if BodyShort_avgPeriod != 0 {
 					_T18 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -665,8 +665,8 @@ func (c *Core) cdlspinningtopOpenImpl(sp *CDLSPINNINGTOPStream, inOpen, inHigh, 
 		}
 		outIdx = 0
 		for {
-			_B23 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-			if _B23 {
+			_B23 := false
+			if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 				var _T21 float64
 				if BodyShort_avgPeriod != 0 {
 					_T21 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -770,8 +770,8 @@ func (c *Core) cdlspinningtopOpenSinkFrame(sp *CDLSPINNINGTOPStream, inOpen, inH
 			i += 1
 			BodyTrailingIdx += 1
 		}
-		_B26 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-		if _B26 {
+		_B26 := false
+		if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 			var _T25 float64
 			if BodyShort_avgPeriod != 0 {
 				_T25 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -813,8 +813,8 @@ func (c *Core) cdlspinningtopOpenSinkFrame(sp *CDLSPINNINGTOPStream, inOpen, inH
 			i += 1
 			BodyTrailingIdx += 1
 		}
-		_B29 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-		if _B29 {
+		_B29 := false
+		if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 			var _T28 float64
 			if BodyShort_avgPeriod != 0 {
 				_T28 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -856,8 +856,8 @@ func (c *Core) cdlspinningtopOpenSinkFrame(sp *CDLSPINNINGTOPStream, inOpen, inH
 			i += 1
 			BodyTrailingIdx += 1
 		}
-		_B32 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-		if _B32 {
+		_B32 := false
+		if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 			var _T31 float64
 			if BodyShort_avgPeriod != 0 {
 				_T31 = BodyPeriodTotal / float64(BodyShort_avgPeriod)
@@ -899,8 +899,8 @@ func (c *Core) cdlspinningtopOpenSinkFrame(sp *CDLSPINNINGTOPStream, inOpen, inH
 			i += 1
 			BodyTrailingIdx += 1
 		}
-		_B36 := inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i])
-		if _B36 {
+		_B36 := false
+		if inHigh[i]-selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i]) > math.Abs(inClose[i]-inOpen[i]) && selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > math.Abs(inClose[i]-inOpen[i]) {
 			var _T34 float64
 			if BodyShort_avgPeriod != 0 {
 				_T34 = BodyPeriodTotal / float64(BodyShort_avgPeriod)

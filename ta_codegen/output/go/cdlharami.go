@@ -73,8 +73,8 @@ func (c *Core) cdlharamiImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, inCl
 			} else {
 				_T0 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 			}
-			_B2 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T0)
-			if _B2 {
+			_B2 := false
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T0) {
 				var _T1 float64
 				if BodyShort_avgPeriod != 0 {
 					_T1 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -152,8 +152,8 @@ func (c *Core) cdlharamiImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, inCl
 			} else {
 				_T6 = 1.0
 			}
-			_B9 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T5)/_T6
-			if _B9 {
+			_B9 := false
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T5)/_T6 {
 				var _T7 float64
 				if BodyShort_avgPeriod != 0 {
 					_T7 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -412,8 +412,8 @@ func (sp *CDLHARAMIStream) Update(inOpen, inHigh, inLow, inClose float64) (int32
 	} else {
 		_T13 = 1.0
 	}
-	_B17 := math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T12)/_T13
-	if _B17 {
+	_B17 := false
+	if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T12)/_T13 {
 		var _T15 float64
 		if BodyShort_avgPeriod != 0 {
 			_T15 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -536,8 +536,8 @@ func (sp *CDLHARAMIStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32, 
 	} else {
 		_T2 = 1.0
 	}
-	_B6 := math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T1)/_T2
-	if _B6 {
+	_B6 := false
+	if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T1)/_T2 {
 		var _T4 float64
 		if BodyShort_avgPeriod != 0 {
 			_T4 = sp.BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -662,8 +662,8 @@ func (c *Core) cdlharamiOpenImpl(sp *CDLHARAMIStream, inOpen, inHigh, inLow, inC
 			} else {
 				_T22 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 			}
-			_B24 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T22)
-			if _B24 {
+			_B24 := false
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T22) {
 				var _T23 float64
 				if BodyShort_avgPeriod != 0 {
 					_T23 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -740,8 +740,8 @@ func (c *Core) cdlharamiOpenImpl(sp *CDLHARAMIStream, inOpen, inHigh, inLow, inC
 			} else {
 				_T28 = 1.0
 			}
-			_B31 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T27)/_T28
-			if _B31 {
+			_B31 := false
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T27)/_T28 {
 				var _T29 float64
 				if BodyShort_avgPeriod != 0 {
 					_T29 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -901,8 +901,8 @@ func (c *Core) cdlharamiOpenSinkFrame(sp *CDLHARAMIStream, inOpen, inHigh, inLow
 		} else {
 			_T34 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 		}
-		_B36 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T34)
-		if _B36 {
+		_B36 := false
+		if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T34) {
 			var _T35 float64
 			if BodyShort_avgPeriod != 0 {
 				_T35 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)
@@ -982,8 +982,8 @@ func (c *Core) cdlharamiOpenSinkFrame(sp *CDLHARAMIStream, inOpen, inHigh, inLow
 		} else {
 			_T40 = 1.0
 		}
-		_B43 := math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T39)/_T40
-		if _B43 {
+		_B43 := false
+		if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T39)/_T40 {
 			var _T41 float64
 			if BodyShort_avgPeriod != 0 {
 				_T41 = BodyShortPeriodTotal / float64(BodyShort_avgPeriod)

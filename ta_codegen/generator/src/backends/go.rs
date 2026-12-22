@@ -241,6 +241,12 @@ impl Scope {
     }
 }
 
+/// An integer literal, or a pick of one of two by a condition.
+enum IntSide {
+    Lit(i32),
+    Pick(Expr, i32, i32),
+}
+
 /// Leads a label's line: the tab before it is dropped once the file is
 /// pruned, which reads every line's indentation as its scope.
 const LABEL_DEDENT: char = '\u{1}';
@@ -897,6 +903,9 @@ impl<'a> Ctx<'a> {
         if let Some(g) = self.scan_compare(l, op, r) {
             return (g, CType::Bool);
         }
+        if let Some(g) = self.two_way_compare(l, op, r, sc) {
+            return (g, CType::Bool);
+        }
         let (lg, lt) = self.lower(l, sc);
         let (rg, rt) = self.lower(r, sc);
         if matches!(op, BinOp::Eq | BinOp::NotEq) && (lt.is_pointer() || rt.is_pointer()) {
@@ -953,21 +962,102 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn logical(&self, l: &Expr, op: &BinOp, r: &Expr, sc: &mut Scope) -> GExpr {
-        let lg = self.cond(l, sc);
-        let mut rs = Scope::default();
-        let rg = self.cond(r, &mut rs);
-        let gop = if *op == BinOp::And { GOp::LAnd } else { GOp::LOr };
-        if rs.is_empty() {
-            return GExpr::bin(lg, gop, rg);
+    /// `(c ? j : k) == j`, a candle colour's test, as `c`: gc materialises
+    /// the picked integer and compares it.
+    fn two_way_compare(&self, l: &Expr, op: &BinOp, r: &Expr, sc: &mut Scope) -> Option<GExpr> {
+        let equal = match op {
+            BinOp::Eq => true,
+            BinOp::NotEq => false,
+            _ => return None,
+        };
+        match (self.int_side(l)?, self.int_side(r)?) {
+            (IntSide::Pick(cond, yes, no), IntSide::Lit(value)) | (IntSide::Lit(value), IntSide::Pick(cond, yes, no))
+                if value == yes || value == no =>
+            {
+                let test = self.cond(&cond, sc);
+                Some(if (value == yes) == equal { test } else { GExpr::not(test.paren()) })
+            }
+            (IntSide::Pick(cond, yes, no), IntSide::Pick(other, other_yes, other_no))
+                if (yes, no) == (other_yes, other_no) || (yes, no) == (other_no, other_yes) =>
+            {
+                let (left, right) = (self.cond(&cond, sc).paren(), self.cond(&other, sc).paren());
+                Some(GExpr::bin(left, if (yes == other_yes) == equal { GOp::Eq } else { GOp::Ne }, right))
+            }
+            _ => None,
         }
+    }
+
+    fn int_side(&self, e: &Expr) -> Option<IntSide> {
+        match e {
+            Expr::IntLiteral(i) => i32::try_from(*i).ok().map(IntSide::Lit),
+            Expr::Neg(x) => Some(match self.int_side(x)? {
+                IntSide::Lit(value) => IntSide::Lit(value.checked_neg()?),
+                IntSide::Pick(cond, yes, no) => IntSide::Pick(cond, yes.checked_neg()?, no.checked_neg()?),
+            }),
+            Expr::Ternary(cond, yes, no) => match (self.int_side(yes)?, self.int_side(no)?) {
+                (IntSide::Lit(yes), IntSide::Lit(no)) if yes != no => Some(IntSide::Pick((**cond).clone(), yes, no)),
+                _ => None,
+            },
+            Expr::FuncCall(name, args) => {
+                let inlined = self.env.inline_helper(self.svc.helpers.get(name)?, args)?;
+                self.refuse_stepped_args(name, args);
+                self.int_side(&inlined)
+            }
+            _ => None,
+        }
+    }
+
+    fn logical(&self, l: &Expr, op: &BinOp, r: &Expr, sc: &mut Scope) -> GExpr {
+        fn operands<'e>(e: &'e Expr, op: &BinOp, out: &mut Vec<&'e Expr>) {
+            match e {
+                Expr::BinOp(l, o, r) if o == op => {
+                    operands(l, op, out);
+                    operands(r, op, out);
+                }
+                _ => out.push(e),
+            }
+        }
+        let gop = if *op == BinOp::And { GOp::LAnd } else { GOp::LOr };
+        let mut list = Vec::new();
+        operands(l, op, &mut list);
+        operands(r, op, &mut list);
+        let mut known = self.cond(list[0], sc);
+        let mut links: Vec<(GExpr, Scope)> = Vec::new();
+        for e in &list[1..] {
+            let mut s = Scope::default();
+            let g = self.cond(e, &mut s);
+            if s.is_empty() {
+                let joined = links.last_mut().map_or(&mut known, |(last, _)| last);
+                *joined = GExpr::bin(std::mem::replace(joined, GExpr::name(String::new())), gop, g);
+            } else {
+                links.push((g, s));
+            }
+        }
+        if links.is_empty() {
+            return known;
+        }
+        // One test per link, each inside the last: gc walks a chain of
+        // `if flag { flag = ... }` to its end after the link that decided it.
         let tmp = self.temp("B");
-        sc.pre.push(format!("{tmp} := {}", lg.render()));
-        sc.pre.push(if *op == BinOp::And { format!("if {tmp} {{") } else { format!("if !{tmp} {{") });
-        sc.pre.extend(indented(&rs.pre));
-        sc.pre.push(format!("\t{tmp} = {}", rg.render()));
-        sc.pre.extend(indented(&rs.post));
-        sc.pre.push("}".to_string());
+        let (decided, open) = if *op == BinOp::And { ("false", "if ") } else { ("true", "if !") };
+        sc.pre.push(format!("{tmp} := {decided}"));
+        let n = links.len();
+        let pad = |d: usize, l: &str| format!("{}{l}", "\t".repeat(d));
+        for (d, (g, s)) in links.into_iter().enumerate() {
+            let test = if *op == BinOp::And { strip_paren(known) } else { known.paren() };
+            sc.pre.push(pad(d, &format!("{open}{} {{", test.render())));
+            sc.pre.extend(s.pre.iter().map(|l| pad(d + 1, l)));
+            if s.post.is_empty() {
+                known = g;
+            } else {
+                let held = self.temp("B");
+                sc.pre.push(pad(d + 1, &format!("{held} := {}", g.render())));
+                sc.pre.extend(s.post.iter().map(|l| pad(d + 1, l)));
+                known = GExpr::name(held);
+            }
+        }
+        sc.pre.push(pad(n, &format!("{tmp} = {}", known.render())));
+        sc.pre.extend((0..n).rev().map(|d| pad(d, "}")));
         GExpr::name(tmp)
     }
 

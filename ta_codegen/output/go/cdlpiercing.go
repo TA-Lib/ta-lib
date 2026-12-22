@@ -57,43 +57,25 @@ func (c *Core) cdlpiercingImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T0 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T0 = 1
-			} else {
-				_T0 = -1
+			_B2 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T0 float64
+				if BodyLong_avgPeriod != 0 {
+					_T0 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				} else {
+					_T0 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				}
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T0) {
+					var _T1 float64
+					if BodyLong_avgPeriod != 0 {
+						_T1 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T1 = (math.Abs(inClose[i] - inOpen[i]))
+					}
+					_B2 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T1) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
+				}
 			}
-			_B2 := _T0 == -1
 			if _B2 {
-				var _T1 int32
-				if inClose[i] >= inOpen[i] {
-					_T1 = 1
-				} else {
-					_T1 = -1
-				}
-				_B2 = _T1 == 1
-			}
-			_B4 := _B2 && inOpen[i] < inLow[i-1]
-			if _B4 {
-				var _T3 float64
-				if BodyLong_avgPeriod != 0 {
-					_T3 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-				} else {
-					_T3 = (math.Abs(inClose[i-1] - inOpen[i-1]))
-				}
-				_B4 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T3)
-			}
-			_B6 := _B4
-			if _B6 {
-				var _T5 float64
-				if BodyLong_avgPeriod != 0 {
-					_T5 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T5 = (math.Abs(inClose[i] - inOpen[i]))
-				}
-				_B6 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T5)
-			}
-			if _B6 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -125,43 +107,25 @@ func (c *Core) cdlpiercingImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T7 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T7 = 1
-			} else {
-				_T7 = -1
-			}
-			_B9 := _T7 == -1
-			if _B9 {
-				var _T8 int32
-				if inClose[i] >= inOpen[i] {
-					_T8 = 1
-				} else {
-					_T8 = -1
-				}
-				_B9 = _T8 == 1
-			}
-			_B11 := _B9 && inOpen[i] < inLow[i-1]
-			if _B11 {
-				var _T10 float64
+			_B5 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T3 float64
 				if BodyLong_avgPeriod != 0 {
-					_T10 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T3 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T10 = (inHigh[i-1] - inLow[i-1])
+					_T3 = (inHigh[i-1] - inLow[i-1])
 				}
-				_B11 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T10)
-			}
-			_B13 := _B11
-			if _B13 {
-				var _T12 float64
-				if BodyLong_avgPeriod != 0 {
-					_T12 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T12 = (inHigh[i] - inLow[i])
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T3) {
+					var _T4 float64
+					if BodyLong_avgPeriod != 0 {
+						_T4 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T4 = (inHigh[i] - inLow[i])
+					}
+					_B5 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T4) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 				}
-				_B13 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T12)
 			}
-			if _B13 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B5 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -193,43 +157,25 @@ func (c *Core) cdlpiercingImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T14 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T14 = 1
-			} else {
-				_T14 = -1
-			}
-			_B16 := _T14 == -1
-			if _B16 {
-				var _T15 int32
-				if inClose[i] >= inOpen[i] {
-					_T15 = 1
-				} else {
-					_T15 = -1
-				}
-				_B16 = _T15 == 1
-			}
-			_B18 := _B16 && inOpen[i] < inLow[i-1]
-			if _B18 {
-				var _T17 float64
+			_B8 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T6 float64
 				if BodyLong_avgPeriod != 0 {
-					_T17 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T6 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T17 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					_T6 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 				}
-				_B18 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T17)/2.0
-			}
-			_B20 := _B18
-			if _B20 {
-				var _T19 float64
-				if BodyLong_avgPeriod != 0 {
-					_T19 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T19 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T6)/2.0 {
+					var _T7 float64
+					if BodyLong_avgPeriod != 0 {
+						_T7 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T7 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+					}
+					_B8 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T7)/2.0 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 				}
-				_B20 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T19)/2.0
 			}
-			if _B20 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B8 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -261,55 +207,37 @@ func (c *Core) cdlpiercingImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, in
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T21 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T21 = 1
-			} else {
-				_T21 = -1
-			}
-			_B23 := _T21 == -1
-			if _B23 {
-				var _T22 int32
-				if inClose[i] >= inOpen[i] {
-					_T22 = 1
-				} else {
-					_T22 = -1
-				}
-				_B23 = _T22 == 1
-			}
-			_B26 := _B23 && inOpen[i] < inLow[i-1]
-			if _B26 {
-				var _T24 float64
+			_B13 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T9 float64
 				if BodyLong_avgPeriod != 0 {
-					_T24 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T9 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T24 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					_T9 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 				}
-				var _T25 float64
+				var _T10 float64
 				if BodyLong_rangeType == 2 {
-					_T25 = 2.0
+					_T10 = 2.0
 				} else {
-					_T25 = 1.0
+					_T10 = 1.0
 				}
-				_B26 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T24)/_T25
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T9)/_T10 {
+					var _T11 float64
+					if BodyLong_avgPeriod != 0 {
+						_T11 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T11 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					}
+					var _T12 float64
+					if BodyLong_rangeType == 2 {
+						_T12 = 2.0
+					} else {
+						_T12 = 1.0
+					}
+					_B13 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T11)/_T12 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
+				}
 			}
-			_B29 := _B26
-			if _B29 {
-				var _T27 float64
-				if BodyLong_avgPeriod != 0 {
-					_T27 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T27 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T28 float64
-				if BodyLong_rangeType == 2 {
-					_T28 = 2.0
-				} else {
-					_T28 = 1.0
-				}
-				_B29 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T27)/_T28
-			}
-			if _B29 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B13 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -483,83 +411,65 @@ func (sp *CDLPIERCINGStream) Update(inOpen, inHigh, inLow, inClose float64) (int
 	var ringLag_BodyLongTrailingIdx int32
 	var ringPos_BodyLongTrailingIdx int32
 	var ring_BodyLongTrailingIdx_derived []float64
-	var _R11 float64
+	var _R7 float64
 	switch BodyLong_rangeType {
 	case 0:
-		_R11 = math.Abs(inClose - inOpen)
+		_R7 = math.Abs(inClose - inOpen)
 	case 1:
-		_R11 = inHigh - inLow
+		_R7 = inHigh - inLow
 	case 2:
-		_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R7 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _R11
-	var _T12 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T12 = 1
-	} else {
-		_T12 = -1
+	sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _R7
+	_B14 := false
+	if !(sp.lag1_inClose >= sp.lag1_inOpen) && inClose >= inOpen && inOpen < sp.lag1_inLow {
+		var _T9 float64
+		if BodyLong_avgPeriod != 0 {
+			_T9 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+		} else {
+			var _R8 float64
+			switch BodyLong_rangeType {
+			case 0:
+				_R8 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+			case 1:
+				_R8 = sp.lag1_inHigh - sp.lag1_inLow
+			case 2:
+				_R8 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+			}
+			_T9 = _R8
+		}
+		var _T10 float64
+		if BodyLong_rangeType == 2 {
+			_T10 = 2.0
+		} else {
+			_T10 = 1.0
+		}
+		if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T9)/_T10 {
+			var _T12 float64
+			if BodyLong_avgPeriod != 0 {
+				_T12 = sp.BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+			} else {
+				var _R11 float64
+				switch BodyLong_rangeType {
+				case 0:
+					_R11 = math.Abs(inClose - inOpen)
+				case 1:
+					_R11 = inHigh - inLow
+				case 2:
+					_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+				}
+				_T12 = _R11
+			}
+			var _T13 float64
+			if BodyLong_rangeType == 2 {
+				_T13 = 2.0
+			} else {
+				_T13 = 1.0
+			}
+			_B14 = math.Abs(inClose-inOpen) > float64(BodyLong_factor*_T12)/_T13 && inClose < sp.lag1_inOpen && inClose > math.FMA(math.Abs(sp.lag1_inClose-sp.lag1_inOpen), 0.5, sp.lag1_inClose)
+		}
 	}
-	_B14 := _T12 == -1
 	if _B14 {
-		var _T13 int32
-		if inClose >= inOpen {
-			_T13 = 1
-		} else {
-			_T13 = -1
-		}
-		_B14 = _T13 == 1
-	}
-	_B18 := _B14 && inOpen < sp.lag1_inLow
-	if _B18 {
-		var _T16 float64
-		if BodyLong_avgPeriod != 0 {
-			_T16 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R15 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R15 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R15 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R15 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T16 = _R15
-		}
-		var _T17 float64
-		if BodyLong_rangeType == 2 {
-			_T17 = 2.0
-		} else {
-			_T17 = 1.0
-		}
-		_B18 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T16)/_T17
-	}
-	_B22 := _B18
-	if _B22 {
-		var _T20 float64
-		if BodyLong_avgPeriod != 0 {
-			_T20 = sp.BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R19 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R19 = math.Abs(inClose - inOpen)
-			case 1:
-				_R19 = inHigh - inLow
-			case 2:
-				_R19 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-			}
-			_T20 = _R19
-		}
-		var _T21 float64
-		if BodyLong_rangeType == 2 {
-			_T21 = 2.0
-		} else {
-			_T21 = 1.0
-		}
-		_B22 = math.Abs(inClose-inOpen) > float64(BodyLong_factor*_T20)/_T21
-	}
-	if _B22 && inClose < sp.lag1_inOpen && inClose > math.FMA(math.Abs(sp.lag1_inClose-sp.lag1_inOpen), 0.5, sp.lag1_inClose) {
 		sp.cur_outInteger = 100
 	} else {
 		sp.cur_outInteger = 0
@@ -569,13 +479,13 @@ func (sp *CDLPIERCINGStream) Update(inOpen, inHigh, inLow, inClose float64) (int
 	ringPos_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx
 	ring_BodyLongTrailingIdx_derived = sp.ring_BodyLongTrailingIdx_derived
 	for totIdx = 1; totIdx >= 0; totIdx -= 1 {
-		var _T23 int32
+		var _T15 int32
 		if ringPos_BodyLongTrailingIdx+ringCap_BodyLongTrailingIdx-totIdx >= ringCap_BodyLongTrailingIdx {
-			_T23 = ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx - totIdx - ringCap_BodyLongTrailingIdx
+			_T15 = ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx - totIdx - ringCap_BodyLongTrailingIdx
 		} else {
-			_T23 = ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx - totIdx
+			_T15 = ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx - totIdx
 		}
-		sp.BodyLongPeriodTotal[totIdx] = sp.BodyLongPeriodTotal[totIdx] + (ring_BodyLongTrailingIdx_derived[_T23] - ring_BodyLongTrailingIdx_derived[(ringPos_BodyLongTrailingIdx+ringCap_BodyLongTrailingIdx-ringLag_BodyLongTrailingIdx-totIdx)%ringCap_BodyLongTrailingIdx])
+		sp.BodyLongPeriodTotal[totIdx] = sp.BodyLongPeriodTotal[totIdx] + (ring_BodyLongTrailingIdx_derived[_T15] - ring_BodyLongTrailingIdx_derived[(ringPos_BodyLongTrailingIdx+ringCap_BodyLongTrailingIdx-ringLag_BodyLongTrailingIdx-totIdx)%ringCap_BodyLongTrailingIdx])
 	}
 	sp.lag1_inOpen = inOpen
 	sp.lag1_inHigh = inHigh
@@ -601,73 +511,55 @@ func (sp *CDLPIERCINGStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32
 	BodyLong_rangeType := sp.cs_BodyLong_rangeType
 	BodyLong_avgPeriod := sp.cs_BodyLong_avgPeriod
 	BodyLong_factor := sp.cs_BodyLong_factor
-	var _T0 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == -1
-	if _B2 {
-		var _T1 int32
-		if inClose >= inOpen {
-			_T1 = 1
+	_B6 := false
+	if !(sp.lag1_inClose >= sp.lag1_inOpen) && inClose >= inOpen && inOpen < sp.lag1_inLow {
+		var _T1 float64
+		if BodyLong_avgPeriod != 0 {
+			_T1 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 		} else {
-			_T1 = -1
+			var _R0 float64
+			switch BodyLong_rangeType {
+			case 0:
+				_R0 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+			case 1:
+				_R0 = sp.lag1_inHigh - sp.lag1_inLow
+			case 2:
+				_R0 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+			}
+			_T1 = _R0
 		}
-		_B2 = _T1 == 1
+		var _T2 float64
+		if BodyLong_rangeType == 2 {
+			_T2 = 2.0
+		} else {
+			_T2 = 1.0
+		}
+		if math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T1)/_T2 {
+			var _T4 float64
+			if BodyLong_avgPeriod != 0 {
+				_T4 = sp.BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+			} else {
+				var _R3 float64
+				switch BodyLong_rangeType {
+				case 0:
+					_R3 = math.Abs(inClose - inOpen)
+				case 1:
+					_R3 = inHigh - inLow
+				case 2:
+					_R3 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+				}
+				_T4 = _R3
+			}
+			var _T5 float64
+			if BodyLong_rangeType == 2 {
+				_T5 = 2.0
+			} else {
+				_T5 = 1.0
+			}
+			_B6 = math.Abs(inClose-inOpen) > float64(BodyLong_factor*_T4)/_T5 && inClose < sp.lag1_inOpen && inClose > math.FMA(math.Abs(sp.lag1_inClose-sp.lag1_inOpen), 0.5, sp.lag1_inClose)
+		}
 	}
-	_B6 := _B2 && inOpen < sp.lag1_inLow
 	if _B6 {
-		var _T4 float64
-		if BodyLong_avgPeriod != 0 {
-			_T4 = sp.BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R3 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R3 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R3 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R3 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T4 = _R3
-		}
-		var _T5 float64
-		if BodyLong_rangeType == 2 {
-			_T5 = 2.0
-		} else {
-			_T5 = 1.0
-		}
-		_B6 = math.Abs(sp.lag1_inClose-sp.lag1_inOpen) > float64(BodyLong_factor*_T4)/_T5
-	}
-	_B10 := _B6
-	if _B10 {
-		var _T8 float64
-		if BodyLong_avgPeriod != 0 {
-			_T8 = sp.BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-		} else {
-			var _R7 float64
-			switch BodyLong_rangeType {
-			case 0:
-				_R7 = math.Abs(inClose - inOpen)
-			case 1:
-				_R7 = inHigh - inLow
-			case 2:
-				_R7 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
-			}
-			_T8 = _R7
-		}
-		var _T9 float64
-		if BodyLong_rangeType == 2 {
-			_T9 = 2.0
-		} else {
-			_T9 = 1.0
-		}
-		_B10 = math.Abs(inClose-inOpen) > float64(BodyLong_factor*_T8)/_T9
-	}
-	if _B10 && inClose < sp.lag1_inOpen && inClose > math.FMA(math.Abs(sp.lag1_inClose-sp.lag1_inOpen), 0.5, sp.lag1_inClose) {
 		cur_outInteger = 100
 	} else {
 		cur_outInteger = 0
@@ -734,43 +626,25 @@ func (c *Core) cdlpiercingOpenImpl(sp *CDLPIERCINGStream, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T24 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T24 = 1
-			} else {
-				_T24 = -1
-			}
-			_B26 := _T24 == -1
-			if _B26 {
-				var _T25 int32
-				if inClose[i] >= inOpen[i] {
-					_T25 = 1
-				} else {
-					_T25 = -1
-				}
-				_B26 = _T25 == 1
-			}
-			_B28 := _B26 && inOpen[i] < inLow[i-1]
-			if _B28 {
-				var _T27 float64
+			_B18 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T16 float64
 				if BodyLong_avgPeriod != 0 {
-					_T27 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T16 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T27 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					_T16 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 				}
-				_B28 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T27)
-			}
-			_B30 := _B28
-			if _B30 {
-				var _T29 float64
-				if BodyLong_avgPeriod != 0 {
-					_T29 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T29 = (math.Abs(inClose[i] - inOpen[i]))
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T16) {
+					var _T17 float64
+					if BodyLong_avgPeriod != 0 {
+						_T17 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T17 = (math.Abs(inClose[i] - inOpen[i]))
+					}
+					_B18 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T17) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 				}
-				_B30 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T29)
 			}
-			if _B30 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B18 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -801,43 +675,25 @@ func (c *Core) cdlpiercingOpenImpl(sp *CDLPIERCINGStream, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T31 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T31 = 1
-			} else {
-				_T31 = -1
-			}
-			_B33 := _T31 == -1
-			if _B33 {
-				var _T32 int32
-				if inClose[i] >= inOpen[i] {
-					_T32 = 1
-				} else {
-					_T32 = -1
-				}
-				_B33 = _T32 == 1
-			}
-			_B35 := _B33 && inOpen[i] < inLow[i-1]
-			if _B35 {
-				var _T34 float64
+			_B21 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T19 float64
 				if BodyLong_avgPeriod != 0 {
-					_T34 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T19 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T34 = (inHigh[i-1] - inLow[i-1])
+					_T19 = (inHigh[i-1] - inLow[i-1])
 				}
-				_B35 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T34)
-			}
-			_B37 := _B35
-			if _B37 {
-				var _T36 float64
-				if BodyLong_avgPeriod != 0 {
-					_T36 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T36 = (inHigh[i] - inLow[i])
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T19) {
+					var _T20 float64
+					if BodyLong_avgPeriod != 0 {
+						_T20 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T20 = (inHigh[i] - inLow[i])
+					}
+					_B21 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T20) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 				}
-				_B37 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T36)
 			}
-			if _B37 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B21 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -868,43 +724,25 @@ func (c *Core) cdlpiercingOpenImpl(sp *CDLPIERCINGStream, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T38 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T38 = 1
-			} else {
-				_T38 = -1
-			}
-			_B40 := _T38 == -1
-			if _B40 {
-				var _T39 int32
-				if inClose[i] >= inOpen[i] {
-					_T39 = 1
-				} else {
-					_T39 = -1
-				}
-				_B40 = _T39 == 1
-			}
-			_B42 := _B40 && inOpen[i] < inLow[i-1]
-			if _B42 {
-				var _T41 float64
+			_B24 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T22 float64
 				if BodyLong_avgPeriod != 0 {
-					_T41 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T22 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T41 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					_T22 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 				}
-				_B42 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T41)/2.0
-			}
-			_B44 := _B42
-			if _B44 {
-				var _T43 float64
-				if BodyLong_avgPeriod != 0 {
-					_T43 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T43 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T22)/2.0 {
+					var _T23 float64
+					if BodyLong_avgPeriod != 0 {
+						_T23 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T23 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+					}
+					_B24 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T23)/2.0 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 				}
-				_B44 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T43)/2.0
 			}
-			if _B44 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B24 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -935,55 +773,37 @@ func (c *Core) cdlpiercingOpenImpl(sp *CDLPIERCINGStream, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T45 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T45 = 1
-			} else {
-				_T45 = -1
-			}
-			_B47 := _T45 == -1
-			if _B47 {
-				var _T46 int32
-				if inClose[i] >= inOpen[i] {
-					_T46 = 1
-				} else {
-					_T46 = -1
-				}
-				_B47 = _T46 == 1
-			}
-			_B50 := _B47 && inOpen[i] < inLow[i-1]
-			if _B50 {
-				var _T48 float64
+			_B29 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+				var _T25 float64
 				if BodyLong_avgPeriod != 0 {
-					_T48 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+					_T25 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 				} else {
-					_T48 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					_T25 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 				}
-				var _T49 float64
+				var _T26 float64
 				if BodyLong_rangeType == 2 {
-					_T49 = 2.0
+					_T26 = 2.0
 				} else {
-					_T49 = 1.0
+					_T26 = 1.0
 				}
-				_B50 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T48)/_T49
+				if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T25)/_T26 {
+					var _T27 float64
+					if BodyLong_avgPeriod != 0 {
+						_T27 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+					} else {
+						_T27 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+					}
+					var _T28 float64
+					if BodyLong_rangeType == 2 {
+						_T28 = 2.0
+					} else {
+						_T28 = 1.0
+					}
+					_B29 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T27)/_T28 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
+				}
 			}
-			_B53 := _B50
-			if _B53 {
-				var _T51 float64
-				if BodyLong_avgPeriod != 0 {
-					_T51 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-				} else {
-					_T51 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-				}
-				var _T52 float64
-				if BodyLong_rangeType == 2 {
-					_T52 = 2.0
-				} else {
-					_T52 = 1.0
-				}
-				_B53 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T51)/_T52
-			}
-			if _B53 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+			if _B29 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -1080,43 +900,25 @@ func (c *Core) cdlpiercingOpenSinkFrame(sp *CDLPIERCINGStream, inOpen, inHigh, i
 			i += 1
 			BodyLongTrailingIdx += 1
 		}
-		var _T54 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T54 = 1
-		} else {
-			_T54 = -1
-		}
-		_B56 := _T54 == -1
-		if _B56 {
-			var _T55 int32
-			if inClose[i] >= inOpen[i] {
-				_T55 = 1
-			} else {
-				_T55 = -1
-			}
-			_B56 = _T55 == 1
-		}
-		_B58 := _B56 && inOpen[i] < inLow[i-1]
-		if _B58 {
-			var _T57 float64
+		_B32 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+			var _T30 float64
 			if BodyLong_avgPeriod != 0 {
-				_T57 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				_T30 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 			} else {
-				_T57 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				_T30 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 			}
-			_B58 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T57)
-		}
-		_B60 := _B58
-		if _B60 {
-			var _T59 float64
-			if BodyLong_avgPeriod != 0 {
-				_T59 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-			} else {
-				_T59 = (math.Abs(inClose[i] - inOpen[i]))
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T30) {
+				var _T31 float64
+				if BodyLong_avgPeriod != 0 {
+					_T31 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+				} else {
+					_T31 = (math.Abs(inClose[i] - inOpen[i]))
+				}
+				_B32 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T31) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 			}
-			_B60 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T59)
 		}
-		if _B60 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+		if _B32 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1150,43 +952,25 @@ func (c *Core) cdlpiercingOpenSinkFrame(sp *CDLPIERCINGStream, inOpen, inHigh, i
 			i += 1
 			BodyLongTrailingIdx += 1
 		}
-		var _T61 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T61 = 1
-		} else {
-			_T61 = -1
-		}
-		_B63 := _T61 == -1
-		if _B63 {
-			var _T62 int32
-			if inClose[i] >= inOpen[i] {
-				_T62 = 1
-			} else {
-				_T62 = -1
-			}
-			_B63 = _T62 == 1
-		}
-		_B65 := _B63 && inOpen[i] < inLow[i-1]
-		if _B65 {
-			var _T64 float64
+		_B35 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+			var _T33 float64
 			if BodyLong_avgPeriod != 0 {
-				_T64 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				_T33 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 			} else {
-				_T64 = (inHigh[i-1] - inLow[i-1])
+				_T33 = (inHigh[i-1] - inLow[i-1])
 			}
-			_B65 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T64)
-		}
-		_B67 := _B65
-		if _B67 {
-			var _T66 float64
-			if BodyLong_avgPeriod != 0 {
-				_T66 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-			} else {
-				_T66 = (inHigh[i] - inLow[i])
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T33) {
+				var _T34 float64
+				if BodyLong_avgPeriod != 0 {
+					_T34 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+				} else {
+					_T34 = (inHigh[i] - inLow[i])
+				}
+				_B35 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T34) && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 			}
-			_B67 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T66)
 		}
-		if _B67 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+		if _B35 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1220,43 +1004,25 @@ func (c *Core) cdlpiercingOpenSinkFrame(sp *CDLPIERCINGStream, inOpen, inHigh, i
 			i += 1
 			BodyLongTrailingIdx += 1
 		}
-		var _T68 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T68 = 1
-		} else {
-			_T68 = -1
-		}
-		_B70 := _T68 == -1
-		if _B70 {
-			var _T69 int32
-			if inClose[i] >= inOpen[i] {
-				_T69 = 1
-			} else {
-				_T69 = -1
-			}
-			_B70 = _T69 == 1
-		}
-		_B72 := _B70 && inOpen[i] < inLow[i-1]
-		if _B72 {
-			var _T71 float64
+		_B38 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+			var _T36 float64
 			if BodyLong_avgPeriod != 0 {
-				_T71 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				_T36 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 			} else {
-				_T71 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+				_T36 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 			}
-			_B72 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T71)/2.0
-		}
-		_B74 := _B72
-		if _B74 {
-			var _T73 float64
-			if BodyLong_avgPeriod != 0 {
-				_T73 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-			} else {
-				_T73 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T36)/2.0 {
+				var _T37 float64
+				if BodyLong_avgPeriod != 0 {
+					_T37 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+				} else {
+					_T37 = ((inHigh[i] - selF(inClose[i] >= inOpen[i], inClose[i], inOpen[i])) + (selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i]) - inLow[i]))
+				}
+				_B38 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T37)/2.0 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
 			}
-			_B74 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T73)/2.0
 		}
-		if _B74 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+		if _B38 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1290,55 +1056,37 @@ func (c *Core) cdlpiercingOpenSinkFrame(sp *CDLPIERCINGStream, inOpen, inHigh, i
 			i += 1
 			BodyLongTrailingIdx += 1
 		}
-		var _T75 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T75 = 1
-		} else {
-			_T75 = -1
-		}
-		_B77 := _T75 == -1
-		if _B77 {
-			var _T76 int32
-			if inClose[i] >= inOpen[i] {
-				_T76 = 1
-			} else {
-				_T76 = -1
-			}
-			_B77 = _T76 == 1
-		}
-		_B80 := _B77 && inOpen[i] < inLow[i-1]
-		if _B80 {
-			var _T78 float64
+		_B43 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && inClose[i] >= inOpen[i] && inOpen[i] < inLow[i-1] {
+			var _T39 float64
 			if BodyLong_avgPeriod != 0 {
-				_T78 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
+				_T39 = BodyLongPeriodTotal[1] / float64(BodyLong_avgPeriod)
 			} else {
-				_T78 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+				_T39 = candleRange(BodyLong_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 			}
-			var _T79 float64
+			var _T40 float64
 			if BodyLong_rangeType == 2 {
-				_T79 = 2.0
+				_T40 = 2.0
 			} else {
-				_T79 = 1.0
+				_T40 = 1.0
 			}
-			_B80 = math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T78)/_T79
+			if math.Abs(inClose[i-1]-inOpen[i-1]) > float64(BodyLong_factor*_T39)/_T40 {
+				var _T41 float64
+				if BodyLong_avgPeriod != 0 {
+					_T41 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
+				} else {
+					_T41 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
+				}
+				var _T42 float64
+				if BodyLong_rangeType == 2 {
+					_T42 = 2.0
+				} else {
+					_T42 = 1.0
+				}
+				_B43 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T41)/_T42 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1])
+			}
 		}
-		_B83 := _B80
-		if _B83 {
-			var _T81 float64
-			if BodyLong_avgPeriod != 0 {
-				_T81 = BodyLongPeriodTotal[0] / float64(BodyLong_avgPeriod)
-			} else {
-				_T81 = candleRange(BodyLong_rangeType, inOpen[i], inHigh[i], inLow[i], inClose[i])
-			}
-			var _T82 float64
-			if BodyLong_rangeType == 2 {
-				_T82 = 2.0
-			} else {
-				_T82 = 1.0
-			}
-			_B83 = math.Abs(inClose[i]-inOpen[i]) > float64(BodyLong_factor*_T81)/_T82
-		}
-		if _B83 && inClose[i] < inOpen[i-1] && inClose[i] > math.FMA(math.Abs(inClose[i-1]-inOpen[i-1]), 0.5, inClose[i-1]) {
+		if _B43 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {

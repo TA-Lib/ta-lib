@@ -54,43 +54,25 @@ func (c *Core) cdlmatchinglowImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T0 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T0 = 1
-			} else {
-				_T0 = -1
+			_B2 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T0 float64
+				if Equal_avgPeriod != 0 {
+					_T0 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				} else {
+					_T0 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				}
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T0) {
+					var _T1 float64
+					if Equal_avgPeriod != 0 {
+						_T1 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T1 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					}
+					_B2 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T1)
+				}
 			}
-			_B2 := _T0 == -1
 			if _B2 {
-				var _T1 int32
-				if inClose[i] >= inOpen[i] {
-					_T1 = 1
-				} else {
-					_T1 = -1
-				}
-				_B2 = _T1 == -1
-			}
-			_B4 := _B2
-			if _B4 {
-				var _T3 float64
-				if Equal_avgPeriod != 0 {
-					_T3 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T3 = (math.Abs(inClose[i-1] - inOpen[i-1]))
-				}
-				_B4 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T3)
-			}
-			_B6 := _B4
-			if _B6 {
-				var _T5 float64
-				if Equal_avgPeriod != 0 {
-					_T5 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T5 = (math.Abs(inClose[i-1] - inOpen[i-1]))
-				}
-				_B6 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T5)
-			}
-			if _B6 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -118,43 +100,25 @@ func (c *Core) cdlmatchinglowImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T7 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T7 = 1
-			} else {
-				_T7 = -1
-			}
-			_B9 := _T7 == -1
-			if _B9 {
-				var _T8 int32
-				if inClose[i] >= inOpen[i] {
-					_T8 = 1
-				} else {
-					_T8 = -1
-				}
-				_B9 = _T8 == -1
-			}
-			_B11 := _B9
-			if _B11 {
-				var _T10 float64
+			_B5 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T3 float64
 				if Equal_avgPeriod != 0 {
-					_T10 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T3 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T10 = (inHigh[i-1] - inLow[i-1])
+					_T3 = (inHigh[i-1] - inLow[i-1])
 				}
-				_B11 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T10)
-			}
-			_B13 := _B11
-			if _B13 {
-				var _T12 float64
-				if Equal_avgPeriod != 0 {
-					_T12 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T12 = (inHigh[i-1] - inLow[i-1])
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T3) {
+					var _T4 float64
+					if Equal_avgPeriod != 0 {
+						_T4 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T4 = (inHigh[i-1] - inLow[i-1])
+					}
+					_B5 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T4)
 				}
-				_B13 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T12)
 			}
-			if _B13 {
+			if _B5 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -182,43 +146,25 @@ func (c *Core) cdlmatchinglowImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T14 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T14 = 1
-			} else {
-				_T14 = -1
-			}
-			_B16 := _T14 == -1
-			if _B16 {
-				var _T15 int32
-				if inClose[i] >= inOpen[i] {
-					_T15 = 1
-				} else {
-					_T15 = -1
-				}
-				_B16 = _T15 == -1
-			}
-			_B18 := _B16
-			if _B18 {
-				var _T17 float64
+			_B8 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T6 float64
 				if Equal_avgPeriod != 0 {
-					_T17 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T6 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T17 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					_T6 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 				}
-				_B18 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T17)/2.0
-			}
-			_B20 := _B18
-			if _B20 {
-				var _T19 float64
-				if Equal_avgPeriod != 0 {
-					_T19 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T19 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T6)/2.0 {
+					var _T7 float64
+					if Equal_avgPeriod != 0 {
+						_T7 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T7 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					}
+					_B8 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T7)/2.0
 				}
-				_B20 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T19)/2.0
 			}
-			if _B20 {
+			if _B8 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -246,55 +192,37 @@ func (c *Core) cdlmatchinglowImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T21 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T21 = 1
-			} else {
-				_T21 = -1
-			}
-			_B23 := _T21 == -1
-			if _B23 {
-				var _T22 int32
-				if inClose[i] >= inOpen[i] {
-					_T22 = 1
-				} else {
-					_T22 = -1
-				}
-				_B23 = _T22 == -1
-			}
-			_B26 := _B23
-			if _B26 {
-				var _T24 float64
+			_B13 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T9 float64
 				if Equal_avgPeriod != 0 {
-					_T24 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T9 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T24 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					_T9 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 				}
-				var _T25 float64
+				var _T10 float64
 				if Equal_rangeType == 2 {
-					_T25 = 2.0
+					_T10 = 2.0
 				} else {
-					_T25 = 1.0
+					_T10 = 1.0
 				}
-				_B26 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T24)/_T25
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T9)/_T10 {
+					var _T11 float64
+					if Equal_avgPeriod != 0 {
+						_T11 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T11 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T12 float64
+					if Equal_rangeType == 2 {
+						_T12 = 2.0
+					} else {
+						_T12 = 1.0
+					}
+					_B13 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T11)/_T12
+				}
 			}
-			_B29 := _B26
-			if _B29 {
-				var _T27 float64
-				if Equal_avgPeriod != 0 {
-					_T27 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T27 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T28 float64
-				if Equal_rangeType == 2 {
-					_T28 = 2.0
-				} else {
-					_T28 = 1.0
-				}
-				_B29 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T27)/_T28
-			}
-			if _B29 {
+			if _B13 {
 				outInteger[outIdx] = 100
 				outIdx++
 			} else {
@@ -461,83 +389,65 @@ func (sp *CDLMATCHINGLOWStream) Update(inOpen, inHigh, inLow, inClose float64) (
 	Equal_rangeType := sp.cs_Equal_rangeType
 	Equal_avgPeriod := sp.cs_Equal_avgPeriod
 	Equal_factor := sp.cs_Equal_factor
-	var _R11 float64
+	var _R7 float64
 	switch Equal_rangeType {
 	case 0:
-		_R11 = math.Abs(inClose - inOpen)
+		_R7 = math.Abs(inClose - inOpen)
 	case 1:
-		_R11 = inHigh - inLow
+		_R7 = inHigh - inLow
 	case 2:
-		_R11 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
+		_R7 = (inHigh - selF(inClose >= inOpen, inClose, inOpen)) + (selF(inClose >= inOpen, inOpen, inClose) - inLow)
 	}
-	sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = _R11
-	var _T12 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T12 = 1
-	} else {
-		_T12 = -1
+	sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = _R7
+	_B14 := false
+	if !(sp.lag1_inClose >= sp.lag1_inOpen) && !(inClose >= inOpen) {
+		var _T9 float64
+		if Equal_avgPeriod != 0 {
+			_T9 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
+		} else {
+			var _R8 float64
+			switch Equal_rangeType {
+			case 0:
+				_R8 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+			case 1:
+				_R8 = sp.lag1_inHigh - sp.lag1_inLow
+			case 2:
+				_R8 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+			}
+			_T9 = _R8
+		}
+		var _T10 float64
+		if Equal_rangeType == 2 {
+			_T10 = 2.0
+		} else {
+			_T10 = 1.0
+		}
+		if inClose <= sp.lag1_inClose+float64(Equal_factor*_T9)/_T10 {
+			var _T12 float64
+			if Equal_avgPeriod != 0 {
+				_T12 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
+			} else {
+				var _R11 float64
+				switch Equal_rangeType {
+				case 0:
+					_R11 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R11 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R11 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T12 = _R11
+			}
+			var _T13 float64
+			if Equal_rangeType == 2 {
+				_T13 = 2.0
+			} else {
+				_T13 = 1.0
+			}
+			_B14 = inClose >= sp.lag1_inClose-float64(Equal_factor*_T12)/_T13
+		}
 	}
-	_B14 := _T12 == -1
 	if _B14 {
-		var _T13 int32
-		if inClose >= inOpen {
-			_T13 = 1
-		} else {
-			_T13 = -1
-		}
-		_B14 = _T13 == -1
-	}
-	_B18 := _B14
-	if _B18 {
-		var _T16 float64
-		if Equal_avgPeriod != 0 {
-			_T16 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
-		} else {
-			var _R15 float64
-			switch Equal_rangeType {
-			case 0:
-				_R15 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R15 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R15 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T16 = _R15
-		}
-		var _T17 float64
-		if Equal_rangeType == 2 {
-			_T17 = 2.0
-		} else {
-			_T17 = 1.0
-		}
-		_B18 = inClose <= sp.lag1_inClose+float64(Equal_factor*_T16)/_T17
-	}
-	_B22 := _B18
-	if _B22 {
-		var _T20 float64
-		if Equal_avgPeriod != 0 {
-			_T20 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
-		} else {
-			var _R19 float64
-			switch Equal_rangeType {
-			case 0:
-				_R19 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R19 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R19 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T20 = _R19
-		}
-		var _T21 float64
-		if Equal_rangeType == 2 {
-			_T21 = 2.0
-		} else {
-			_T21 = 1.0
-		}
-		_B22 = inClose >= sp.lag1_inClose-float64(Equal_factor*_T20)/_T21
-	}
-	if _B22 {
 		sp.cur_outInteger = 100
 	} else {
 		sp.cur_outInteger = 0
@@ -567,73 +477,55 @@ func (sp *CDLMATCHINGLOWStream) Peek(inOpen, inHigh, inLow, inClose float64) (in
 	Equal_rangeType := sp.cs_Equal_rangeType
 	Equal_avgPeriod := sp.cs_Equal_avgPeriod
 	Equal_factor := sp.cs_Equal_factor
-	var _T0 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == -1
-	if _B2 {
-		var _T1 int32
-		if inClose >= inOpen {
-			_T1 = 1
+	_B6 := false
+	if !(sp.lag1_inClose >= sp.lag1_inOpen) && !(inClose >= inOpen) {
+		var _T1 float64
+		if Equal_avgPeriod != 0 {
+			_T1 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
 		} else {
-			_T1 = -1
+			var _R0 float64
+			switch Equal_rangeType {
+			case 0:
+				_R0 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+			case 1:
+				_R0 = sp.lag1_inHigh - sp.lag1_inLow
+			case 2:
+				_R0 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+			}
+			_T1 = _R0
 		}
-		_B2 = _T1 == -1
+		var _T2 float64
+		if Equal_rangeType == 2 {
+			_T2 = 2.0
+		} else {
+			_T2 = 1.0
+		}
+		if inClose <= sp.lag1_inClose+float64(Equal_factor*_T1)/_T2 {
+			var _T4 float64
+			if Equal_avgPeriod != 0 {
+				_T4 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
+			} else {
+				var _R3 float64
+				switch Equal_rangeType {
+				case 0:
+					_R3 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
+				case 1:
+					_R3 = sp.lag1_inHigh - sp.lag1_inLow
+				case 2:
+					_R3 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
+				}
+				_T4 = _R3
+			}
+			var _T5 float64
+			if Equal_rangeType == 2 {
+				_T5 = 2.0
+			} else {
+				_T5 = 1.0
+			}
+			_B6 = inClose >= sp.lag1_inClose-float64(Equal_factor*_T4)/_T5
+		}
 	}
-	_B6 := _B2
 	if _B6 {
-		var _T4 float64
-		if Equal_avgPeriod != 0 {
-			_T4 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
-		} else {
-			var _R3 float64
-			switch Equal_rangeType {
-			case 0:
-				_R3 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R3 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R3 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T4 = _R3
-		}
-		var _T5 float64
-		if Equal_rangeType == 2 {
-			_T5 = 2.0
-		} else {
-			_T5 = 1.0
-		}
-		_B6 = inClose <= sp.lag1_inClose+float64(Equal_factor*_T4)/_T5
-	}
-	_B10 := _B6
-	if _B10 {
-		var _T8 float64
-		if Equal_avgPeriod != 0 {
-			_T8 = sp.EqualPeriodTotal / float64(Equal_avgPeriod)
-		} else {
-			var _R7 float64
-			switch Equal_rangeType {
-			case 0:
-				_R7 = math.Abs(sp.lag1_inClose - sp.lag1_inOpen)
-			case 1:
-				_R7 = sp.lag1_inHigh - sp.lag1_inLow
-			case 2:
-				_R7 = (sp.lag1_inHigh - selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen)) + (selF(sp.lag1_inClose >= sp.lag1_inOpen, sp.lag1_inOpen, sp.lag1_inClose) - sp.lag1_inLow)
-			}
-			_T8 = _R7
-		}
-		var _T9 float64
-		if Equal_rangeType == 2 {
-			_T9 = 2.0
-		} else {
-			_T9 = 1.0
-		}
-		_B10 = inClose >= sp.lag1_inClose-float64(Equal_factor*_T8)/_T9
-	}
-	if _B10 {
 		cur_outInteger = 100
 	} else {
 		cur_outInteger = 0
@@ -697,43 +589,25 @@ func (c *Core) cdlmatchinglowOpenImpl(sp *CDLMATCHINGLOWStream, inOpen, inHigh, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T23 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T23 = 1
-			} else {
-				_T23 = -1
-			}
-			_B25 := _T23 == -1
-			if _B25 {
-				var _T24 int32
-				if inClose[i] >= inOpen[i] {
-					_T24 = 1
-				} else {
-					_T24 = -1
-				}
-				_B25 = _T24 == -1
-			}
-			_B27 := _B25
-			if _B27 {
-				var _T26 float64
+			_B17 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T15 float64
 				if Equal_avgPeriod != 0 {
-					_T26 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T15 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T26 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					_T15 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 				}
-				_B27 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T26)
-			}
-			_B29 := _B27
-			if _B29 {
-				var _T28 float64
-				if Equal_avgPeriod != 0 {
-					_T28 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T28 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T15) {
+					var _T16 float64
+					if Equal_avgPeriod != 0 {
+						_T16 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T16 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+					}
+					_B17 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T16)
 				}
-				_B29 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T28)
 			}
-			if _B29 {
+			if _B17 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -760,43 +634,25 @@ func (c *Core) cdlmatchinglowOpenImpl(sp *CDLMATCHINGLOWStream, inOpen, inHigh, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T30 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T30 = 1
-			} else {
-				_T30 = -1
-			}
-			_B32 := _T30 == -1
-			if _B32 {
-				var _T31 int32
-				if inClose[i] >= inOpen[i] {
-					_T31 = 1
-				} else {
-					_T31 = -1
-				}
-				_B32 = _T31 == -1
-			}
-			_B34 := _B32
-			if _B34 {
-				var _T33 float64
+			_B20 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T18 float64
 				if Equal_avgPeriod != 0 {
-					_T33 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T18 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T33 = (inHigh[i-1] - inLow[i-1])
+					_T18 = (inHigh[i-1] - inLow[i-1])
 				}
-				_B34 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T33)
-			}
-			_B36 := _B34
-			if _B36 {
-				var _T35 float64
-				if Equal_avgPeriod != 0 {
-					_T35 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T35 = (inHigh[i-1] - inLow[i-1])
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T18) {
+					var _T19 float64
+					if Equal_avgPeriod != 0 {
+						_T19 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T19 = (inHigh[i-1] - inLow[i-1])
+					}
+					_B20 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T19)
 				}
-				_B36 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T35)
 			}
-			if _B36 {
+			if _B20 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -823,43 +679,25 @@ func (c *Core) cdlmatchinglowOpenImpl(sp *CDLMATCHINGLOWStream, inOpen, inHigh, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T37 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T37 = 1
-			} else {
-				_T37 = -1
-			}
-			_B39 := _T37 == -1
-			if _B39 {
-				var _T38 int32
-				if inClose[i] >= inOpen[i] {
-					_T38 = 1
-				} else {
-					_T38 = -1
-				}
-				_B39 = _T38 == -1
-			}
-			_B41 := _B39
-			if _B41 {
-				var _T40 float64
+			_B23 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T21 float64
 				if Equal_avgPeriod != 0 {
-					_T40 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T21 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T40 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					_T21 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 				}
-				_B41 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T40)/2.0
-			}
-			_B43 := _B41
-			if _B43 {
-				var _T42 float64
-				if Equal_avgPeriod != 0 {
-					_T42 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T42 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T21)/2.0 {
+					var _T22 float64
+					if Equal_avgPeriod != 0 {
+						_T22 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T22 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+					}
+					_B23 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T22)/2.0
 				}
-				_B43 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T42)/2.0
 			}
-			if _B43 {
+			if _B23 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -886,55 +724,37 @@ func (c *Core) cdlmatchinglowOpenImpl(sp *CDLMATCHINGLOWStream, inOpen, inHigh, 
 		i = startIdx
 		outIdx = 0
 		for {
-			var _T44 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T44 = 1
-			} else {
-				_T44 = -1
-			}
-			_B46 := _T44 == -1
-			if _B46 {
-				var _T45 int32
-				if inClose[i] >= inOpen[i] {
-					_T45 = 1
-				} else {
-					_T45 = -1
-				}
-				_B46 = _T45 == -1
-			}
-			_B49 := _B46
-			if _B49 {
-				var _T47 float64
+			_B28 := false
+			if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+				var _T24 float64
 				if Equal_avgPeriod != 0 {
-					_T47 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					_T24 = EqualPeriodTotal / float64(Equal_avgPeriod)
 				} else {
-					_T47 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					_T24 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 				}
-				var _T48 float64
+				var _T25 float64
 				if Equal_rangeType == 2 {
-					_T48 = 2.0
+					_T25 = 2.0
 				} else {
-					_T48 = 1.0
+					_T25 = 1.0
 				}
-				_B49 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T47)/_T48
+				if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T24)/_T25 {
+					var _T26 float64
+					if Equal_avgPeriod != 0 {
+						_T26 = EqualPeriodTotal / float64(Equal_avgPeriod)
+					} else {
+						_T26 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+					}
+					var _T27 float64
+					if Equal_rangeType == 2 {
+						_T27 = 2.0
+					} else {
+						_T27 = 1.0
+					}
+					_B28 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T26)/_T27
+				}
 			}
-			_B52 := _B49
-			if _B52 {
-				var _T50 float64
-				if Equal_avgPeriod != 0 {
-					_T50 = EqualPeriodTotal / float64(Equal_avgPeriod)
-				} else {
-					_T50 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-				}
-				var _T51 float64
-				if Equal_rangeType == 2 {
-					_T51 = 2.0
-				} else {
-					_T51 = 1.0
-				}
-				_B52 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T50)/_T51
-			}
-			if _B52 {
+			if _B28 {
 				outInteger[outIdx*outStride] = 100
 				outIdx++
 			} else {
@@ -1024,43 +844,25 @@ func (c *Core) cdlmatchinglowOpenSinkFrame(sp *CDLMATCHINGLOWStream, inOpen, inH
 			i += 1
 			EqualTrailingIdx += 1
 		}
-		var _T53 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T53 = 1
-		} else {
-			_T53 = -1
-		}
-		_B55 := _T53 == -1
-		if _B55 {
-			var _T54 int32
-			if inClose[i] >= inOpen[i] {
-				_T54 = 1
-			} else {
-				_T54 = -1
-			}
-			_B55 = _T54 == -1
-		}
-		_B57 := _B55
-		if _B57 {
-			var _T56 float64
+		_B31 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+			var _T29 float64
 			if Equal_avgPeriod != 0 {
-				_T56 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				_T29 = EqualPeriodTotal / float64(Equal_avgPeriod)
 			} else {
-				_T56 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				_T29 = (math.Abs(inClose[i-1] - inOpen[i-1]))
 			}
-			_B57 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T56)
-		}
-		_B59 := _B57
-		if _B59 {
-			var _T58 float64
-			if Equal_avgPeriod != 0 {
-				_T58 = EqualPeriodTotal / float64(Equal_avgPeriod)
-			} else {
-				_T58 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+			if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T29) {
+				var _T30 float64
+				if Equal_avgPeriod != 0 {
+					_T30 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				} else {
+					_T30 = (math.Abs(inClose[i-1] - inOpen[i-1]))
+				}
+				_B31 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T30)
 			}
-			_B59 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T58)
 		}
-		if _B59 {
+		if _B31 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1088,43 +890,25 @@ func (c *Core) cdlmatchinglowOpenSinkFrame(sp *CDLMATCHINGLOWStream, inOpen, inH
 			i += 1
 			EqualTrailingIdx += 1
 		}
-		var _T60 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T60 = 1
-		} else {
-			_T60 = -1
-		}
-		_B62 := _T60 == -1
-		if _B62 {
-			var _T61 int32
-			if inClose[i] >= inOpen[i] {
-				_T61 = 1
-			} else {
-				_T61 = -1
-			}
-			_B62 = _T61 == -1
-		}
-		_B64 := _B62
-		if _B64 {
-			var _T63 float64
+		_B34 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+			var _T32 float64
 			if Equal_avgPeriod != 0 {
-				_T63 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				_T32 = EqualPeriodTotal / float64(Equal_avgPeriod)
 			} else {
-				_T63 = (inHigh[i-1] - inLow[i-1])
+				_T32 = (inHigh[i-1] - inLow[i-1])
 			}
-			_B64 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T63)
-		}
-		_B66 := _B64
-		if _B66 {
-			var _T65 float64
-			if Equal_avgPeriod != 0 {
-				_T65 = EqualPeriodTotal / float64(Equal_avgPeriod)
-			} else {
-				_T65 = (inHigh[i-1] - inLow[i-1])
+			if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T32) {
+				var _T33 float64
+				if Equal_avgPeriod != 0 {
+					_T33 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				} else {
+					_T33 = (inHigh[i-1] - inLow[i-1])
+				}
+				_B34 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T33)
 			}
-			_B66 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T65)
 		}
-		if _B66 {
+		if _B34 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1152,43 +936,25 @@ func (c *Core) cdlmatchinglowOpenSinkFrame(sp *CDLMATCHINGLOWStream, inOpen, inH
 			i += 1
 			EqualTrailingIdx += 1
 		}
-		var _T67 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T67 = 1
-		} else {
-			_T67 = -1
-		}
-		_B69 := _T67 == -1
-		if _B69 {
-			var _T68 int32
-			if inClose[i] >= inOpen[i] {
-				_T68 = 1
-			} else {
-				_T68 = -1
-			}
-			_B69 = _T68 == -1
-		}
-		_B71 := _B69
-		if _B71 {
-			var _T70 float64
+		_B37 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+			var _T35 float64
 			if Equal_avgPeriod != 0 {
-				_T70 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				_T35 = EqualPeriodTotal / float64(Equal_avgPeriod)
 			} else {
-				_T70 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+				_T35 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
 			}
-			_B71 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T70)/2.0
-		}
-		_B73 := _B71
-		if _B73 {
-			var _T72 float64
-			if Equal_avgPeriod != 0 {
-				_T72 = EqualPeriodTotal / float64(Equal_avgPeriod)
-			} else {
-				_T72 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+			if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T35)/2.0 {
+				var _T36 float64
+				if Equal_avgPeriod != 0 {
+					_T36 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				} else {
+					_T36 = ((inHigh[i-1] - selF(inClose[i-1] >= inOpen[i-1], inClose[i-1], inOpen[i-1])) + (selF(inClose[i-1] >= inOpen[i-1], inOpen[i-1], inClose[i-1]) - inLow[i-1]))
+				}
+				_B37 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T36)/2.0
 			}
-			_B73 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T72)/2.0
 		}
-		if _B73 {
+		if _B37 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {
@@ -1216,55 +982,37 @@ func (c *Core) cdlmatchinglowOpenSinkFrame(sp *CDLMATCHINGLOWStream, inOpen, inH
 			i += 1
 			EqualTrailingIdx += 1
 		}
-		var _T74 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T74 = 1
-		} else {
-			_T74 = -1
-		}
-		_B76 := _T74 == -1
-		if _B76 {
-			var _T75 int32
-			if inClose[i] >= inOpen[i] {
-				_T75 = 1
-			} else {
-				_T75 = -1
-			}
-			_B76 = _T75 == -1
-		}
-		_B79 := _B76
-		if _B79 {
-			var _T77 float64
+		_B42 := false
+		if !(inClose[i-1] >= inOpen[i-1]) && !(inClose[i] >= inOpen[i]) {
+			var _T38 float64
 			if Equal_avgPeriod != 0 {
-				_T77 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				_T38 = EqualPeriodTotal / float64(Equal_avgPeriod)
 			} else {
-				_T77 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+				_T38 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
 			}
-			var _T78 float64
+			var _T39 float64
 			if Equal_rangeType == 2 {
-				_T78 = 2.0
+				_T39 = 2.0
 			} else {
-				_T78 = 1.0
+				_T39 = 1.0
 			}
-			_B79 = inClose[i] <= inClose[i-1]+float64(Equal_factor*_T77)/_T78
+			if inClose[i] <= inClose[i-1]+float64(Equal_factor*_T38)/_T39 {
+				var _T40 float64
+				if Equal_avgPeriod != 0 {
+					_T40 = EqualPeriodTotal / float64(Equal_avgPeriod)
+				} else {
+					_T40 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
+				}
+				var _T41 float64
+				if Equal_rangeType == 2 {
+					_T41 = 2.0
+				} else {
+					_T41 = 1.0
+				}
+				_B42 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T40)/_T41
+			}
 		}
-		_B82 := _B79
-		if _B82 {
-			var _T80 float64
-			if Equal_avgPeriod != 0 {
-				_T80 = EqualPeriodTotal / float64(Equal_avgPeriod)
-			} else {
-				_T80 = candleRange(Equal_rangeType, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1])
-			}
-			var _T81 float64
-			if Equal_rangeType == 2 {
-				_T81 = 2.0
-			} else {
-				_T81 = 1.0
-			}
-			_B82 = inClose[i] >= inClose[i-1]-float64(Equal_factor*_T80)/_T81
-		}
-		if _B82 {
+		if _B42 {
 			outInteger[0] = 100
 			outIdx += 1
 		} else {

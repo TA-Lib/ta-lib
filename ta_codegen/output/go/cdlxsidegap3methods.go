@@ -32,62 +32,14 @@ func (c *Core) cdlxsidegap3methodsImpl(startIdx, endIdx int32, inOpen, inHigh, i
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T0 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T0 = 1
-		} else {
-			_T0 = -1
-		}
-		var _T1 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T1 = 1
-		} else {
-			_T1 = -1
-		}
-		_B4 := _T0 == _T1
-		if _B4 {
-			var _T2 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T2 = 1
-			} else {
-				_T2 = -1
-			}
-			var _T3 int32
-			if inClose[i] >= inOpen[i] {
-				_T3 = 1
-			} else {
-				_T3 = -1
-			}
-			_B4 = _T2 == -_T3
-		}
-		_B8 := _B4 && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2])
-		if _B8 {
-			var _T5 int32
+		if (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i-1] >= inOpen[i-1]) != (inClose[i] >= inOpen[i]) && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2] && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2]) || !(inClose[i-2] >= inOpen[i-2]) && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])) {
+			var _T0 int32
 			if inClose[i-2] >= inOpen[i-2] {
-				_T5 = 1
+				_T0 = 1
 			} else {
-				_T5 = -1
+				_T0 = -1
 			}
-			_B7 := _T5 == 1 && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2])
-			if !_B7 {
-				var _T6 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T6 = 1
-				} else {
-					_T6 = -1
-				}
-				_B7 = _T6 == -1 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])
-			}
-			_B8 = _B7
-		}
-		if _B8 {
-			var _T9 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T9 = 1
-			} else {
-				_T9 = -1
-			}
-			outInteger[outIdx] = _T9 * 100
+			outInteger[outIdx] = _T0 * 100
 			outIdx++
 		} else {
 			outInteger[outIdx] = 0
@@ -242,62 +194,14 @@ func (sp *CDLXSIDEGAP3METHODSStream) Update(inOpen, inHigh, inLow, inClose float
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var _T10 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T10 = 1
-	} else {
-		_T10 = -1
-	}
-	var _T11 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T11 = 1
-	} else {
-		_T11 = -1
-	}
-	_B14 := _T10 == _T11
-	if _B14 {
-		var _T12 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T12 = 1
-		} else {
-			_T12 = -1
-		}
-		var _T13 int32
-		if inClose >= inOpen {
-			_T13 = 1
-		} else {
-			_T13 = -1
-		}
-		_B14 = _T12 == -_T13
-	}
-	_B18 := _B14 && inOpen < selF(sp.lag1_inClose > sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inOpen > selF(sp.lag1_inClose < sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inClose < selF(sp.lag2_inClose > sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && inClose > selF(sp.lag2_inClose < sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)
-	if _B18 {
-		var _T15 int32
+	if (sp.lag2_inClose >= sp.lag2_inOpen) == (sp.lag1_inClose >= sp.lag1_inOpen) && (sp.lag1_inClose >= sp.lag1_inOpen) != (inClose >= inOpen) && inOpen < selF(sp.lag1_inClose > sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inOpen > selF(sp.lag1_inClose < sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inClose < selF(sp.lag2_inClose > sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && inClose > selF(sp.lag2_inClose < sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && (sp.lag2_inClose >= sp.lag2_inOpen && selF(sp.lag1_inOpen < sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) > selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) || !(sp.lag2_inClose >= sp.lag2_inOpen) && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)) {
+		var _T1 int32
 		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T15 = 1
+			_T1 = 1
 		} else {
-			_T15 = -1
+			_T1 = -1
 		}
-		_B17 := _T15 == 1 && selF(sp.lag1_inOpen < sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) > selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)
-		if !_B17 {
-			var _T16 int32
-			if sp.lag2_inClose >= sp.lag2_inOpen {
-				_T16 = 1
-			} else {
-				_T16 = -1
-			}
-			_B17 = _T16 == -1 && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)
-		}
-		_B18 = _B17
-	}
-	if _B18 {
-		var _T19 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T19 = 1
-		} else {
-			_T19 = -1
-		}
-		sp.cur_outInteger = _T19 * 100
+		sp.cur_outInteger = _T1 * 100
 	} else {
 		sp.cur_outInteger = 0
 	}
@@ -316,62 +220,14 @@ func (sp *CDLXSIDEGAP3METHODSStream) Peek(inOpen, inHigh, inLow, inClose float64
 		return 0, BadParam
 	}
 	var cur_outInteger int32
-	var _T0 int32
-	if sp.lag2_inClose >= sp.lag2_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	var _T1 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T1 = 1
-	} else {
-		_T1 = -1
-	}
-	_B4 := _T0 == _T1
-	if _B4 {
-		var _T2 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T2 = 1
-		} else {
-			_T2 = -1
-		}
-		var _T3 int32
-		if inClose >= inOpen {
-			_T3 = 1
-		} else {
-			_T3 = -1
-		}
-		_B4 = _T2 == -_T3
-	}
-	_B8 := _B4 && inOpen < selF(sp.lag1_inClose > sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inOpen > selF(sp.lag1_inClose < sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inClose < selF(sp.lag2_inClose > sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && inClose > selF(sp.lag2_inClose < sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen)
-	if _B8 {
-		var _T5 int32
+	if (sp.lag2_inClose >= sp.lag2_inOpen) == (sp.lag1_inClose >= sp.lag1_inOpen) && (sp.lag1_inClose >= sp.lag1_inOpen) != (inClose >= inOpen) && inOpen < selF(sp.lag1_inClose > sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inOpen > selF(sp.lag1_inClose < sp.lag1_inOpen, sp.lag1_inClose, sp.lag1_inOpen) && inClose < selF(sp.lag2_inClose > sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && inClose > selF(sp.lag2_inClose < sp.lag2_inOpen, sp.lag2_inClose, sp.lag2_inOpen) && (sp.lag2_inClose >= sp.lag2_inOpen && selF(sp.lag1_inOpen < sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) > selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose) || !(sp.lag2_inClose >= sp.lag2_inOpen) && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)) {
+		var _T0 int32
 		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T5 = 1
+			_T0 = 1
 		} else {
-			_T5 = -1
+			_T0 = -1
 		}
-		_B7 := _T5 == 1 && selF(sp.lag1_inOpen < sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) > selF(sp.lag2_inOpen > sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)
-		if !_B7 {
-			var _T6 int32
-			if sp.lag2_inClose >= sp.lag2_inOpen {
-				_T6 = 1
-			} else {
-				_T6 = -1
-			}
-			_B7 = _T6 == -1 && selF(sp.lag1_inOpen > sp.lag1_inClose, sp.lag1_inOpen, sp.lag1_inClose) < selF(sp.lag2_inOpen < sp.lag2_inClose, sp.lag2_inOpen, sp.lag2_inClose)
-		}
-		_B8 = _B7
-	}
-	if _B8 {
-		var _T9 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T9 = 1
-		} else {
-			_T9 = -1
-		}
-		cur_outInteger = _T9 * 100
+		cur_outInteger = _T0 * 100
 	} else {
 		cur_outInteger = 0
 	}
@@ -419,62 +275,14 @@ func (c *Core) cdlxsidegap3methodsOpenImpl(sp *CDLXSIDEGAP3METHODSStream, inOpen
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T20 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T20 = 1
-		} else {
-			_T20 = -1
-		}
-		var _T21 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T21 = 1
-		} else {
-			_T21 = -1
-		}
-		_B24 := _T20 == _T21
-		if _B24 {
-			var _T22 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T22 = 1
-			} else {
-				_T22 = -1
-			}
-			var _T23 int32
-			if inClose[i] >= inOpen[i] {
-				_T23 = 1
-			} else {
-				_T23 = -1
-			}
-			_B24 = _T22 == -_T23
-		}
-		_B28 := _B24 && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2])
-		if _B28 {
-			var _T25 int32
+		if (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i-1] >= inOpen[i-1]) != (inClose[i] >= inOpen[i]) && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2] && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2]) || !(inClose[i-2] >= inOpen[i-2]) && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])) {
+			var _T2 int32
 			if inClose[i-2] >= inOpen[i-2] {
-				_T25 = 1
+				_T2 = 1
 			} else {
-				_T25 = -1
+				_T2 = -1
 			}
-			_B27 := _T25 == 1 && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2])
-			if !_B27 {
-				var _T26 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T26 = 1
-				} else {
-					_T26 = -1
-				}
-				_B27 = _T26 == -1 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])
-			}
-			_B28 = _B27
-		}
-		if _B28 {
-			var _T29 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T29 = 1
-			} else {
-				_T29 = -1
-			}
-			outInteger[outIdx*outStride] = _T29 * 100
+			outInteger[outIdx*outStride] = _T2 * 100
 			outIdx++
 		} else {
 			outInteger[outIdx*outStride] = 0
@@ -527,62 +335,14 @@ func (c *Core) cdlxsidegap3methodsOpenSinkFrame(sp *CDLXSIDEGAP3METHODSStream, i
 		outIdx = outIdx + (endIdx - i)
 		i = endIdx
 	}
-	var _T30 int32
-	if inClose[i-2] >= inOpen[i-2] {
-		_T30 = 1
-	} else {
-		_T30 = -1
-	}
-	var _T31 int32
-	if inClose[i-1] >= inOpen[i-1] {
-		_T31 = 1
-	} else {
-		_T31 = -1
-	}
-	_B34 := _T30 == _T31
-	if _B34 {
-		var _T32 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T32 = 1
-		} else {
-			_T32 = -1
-		}
-		var _T33 int32
-		if inClose[i] >= inOpen[i] {
-			_T33 = 1
-		} else {
-			_T33 = -1
-		}
-		_B34 = _T32 == -_T33
-	}
-	_B38 := _B34 && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2])
-	if _B38 {
-		var _T35 int32
+	if (inClose[i-2] >= inOpen[i-2]) == (inClose[i-1] >= inOpen[i-1]) && (inClose[i-1] >= inOpen[i-1]) != (inClose[i] >= inOpen[i]) && inOpen[i] < maxF(inClose[i-1], inOpen[i-1]) && inOpen[i] > minF(inClose[i-1], inOpen[i-1]) && inClose[i] < maxF(inClose[i-2], inOpen[i-2]) && inClose[i] > minF(inClose[i-2], inOpen[i-2]) && (inClose[i-2] >= inOpen[i-2] && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2]) || !(inClose[i-2] >= inOpen[i-2]) && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])) {
+		var _T3 int32
 		if inClose[i-2] >= inOpen[i-2] {
-			_T35 = 1
+			_T3 = 1
 		} else {
-			_T35 = -1
+			_T3 = -1
 		}
-		_B37 := _T35 == 1 && minF(inOpen[i-1], inClose[i-1]) > maxF(inOpen[i-2], inClose[i-2])
-		if !_B37 {
-			var _T36 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T36 = 1
-			} else {
-				_T36 = -1
-			}
-			_B37 = _T36 == -1 && maxF(inOpen[i-1], inClose[i-1]) < minF(inOpen[i-2], inClose[i-2])
-		}
-		_B38 = _B37
-	}
-	if _B38 {
-		var _T39 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T39 = 1
-		} else {
-			_T39 = -1
-		}
-		outInteger[0] = _T39 * 100
+		outInteger[0] = _T3 * 100
 		outIdx += 1
 	} else {
 		outInteger[0] = 0

@@ -32,60 +32,24 @@ func (c *Core) cdlengulfingImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, i
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T0 int32
-		if inClose[i] >= inOpen[i] {
-			_T0 = 1
-		} else {
-			_T0 = -1
-		}
-		_B2 := _T0 == 1
-		if _B2 {
-			var _T1 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T1 = 1
-			} else {
-				_T1 = -1
-			}
-			_B2 = _T1 == -1
-		}
-		_B6 := _B2 && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1])
-		if !_B6 {
-			var _T3 int32
-			if inClose[i] >= inOpen[i] {
-				_T3 = 1
-			} else {
-				_T3 = -1
-			}
-			_B5 := _T3 == -1
-			if _B5 {
-				var _T4 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T4 = 1
-				} else {
-					_T4 = -1
-				}
-				_B5 = _T4 == 1
-			}
-			_B6 = _B5 && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1])
-		}
-		if _B6 {
+		if inClose[i] >= inOpen[i] && !(inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1]) || !(inClose[i] >= inOpen[i]) && inClose[i-1] >= inOpen[i-1] && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1]) {
 			if inOpen[i] != inClose[i-1] && inClose[i] != inOpen[i-1] {
-				var _T7 int32
+				var _T0 int32
 				if inClose[i] >= inOpen[i] {
-					_T7 = 1
+					_T0 = 1
 				} else {
-					_T7 = -1
+					_T0 = -1
 				}
-				outInteger[outIdx] = _T7 * 100
+				outInteger[outIdx] = _T0 * 100
 				outIdx++
 			} else {
-				var _T8 int32
+				var _T1 int32
 				if inClose[i] >= inOpen[i] {
-					_T8 = 1
+					_T1 = 1
 				} else {
-					_T8 = -1
+					_T1 = -1
 				}
-				outInteger[outIdx] = _T8 * 80
+				outInteger[outIdx] = _T1 * 80
 				outIdx++
 			}
 		} else {
@@ -237,59 +201,23 @@ func (sp *CDLENGULFINGStream) Update(inOpen, inHigh, inLow, inClose float64) (in
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var _T9 int32
-	if inClose >= inOpen {
-		_T9 = 1
-	} else {
-		_T9 = -1
-	}
-	_B11 := _T9 == 1
-	if _B11 {
-		var _T10 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T10 = 1
-		} else {
-			_T10 = -1
-		}
-		_B11 = _T10 == -1
-	}
-	_B15 := _B11 && (inClose >= sp.lag1_inOpen && inOpen < sp.lag1_inClose || inClose > sp.lag1_inOpen && inOpen <= sp.lag1_inClose)
-	if !_B15 {
-		var _T12 int32
-		if inClose >= inOpen {
-			_T12 = 1
-		} else {
-			_T12 = -1
-		}
-		_B14 := _T12 == -1
-		if _B14 {
-			var _T13 int32
-			if sp.lag1_inClose >= sp.lag1_inOpen {
-				_T13 = 1
-			} else {
-				_T13 = -1
-			}
-			_B14 = _T13 == 1
-		}
-		_B15 = _B14 && (inOpen >= sp.lag1_inClose && inClose < sp.lag1_inOpen || inOpen > sp.lag1_inClose && inClose <= sp.lag1_inOpen)
-	}
-	if _B15 {
+	if inClose >= inOpen && !(sp.lag1_inClose >= sp.lag1_inOpen) && (inClose >= sp.lag1_inOpen && inOpen < sp.lag1_inClose || inClose > sp.lag1_inOpen && inOpen <= sp.lag1_inClose) || !(inClose >= inOpen) && sp.lag1_inClose >= sp.lag1_inOpen && (inOpen >= sp.lag1_inClose && inClose < sp.lag1_inOpen || inOpen > sp.lag1_inClose && inClose <= sp.lag1_inOpen) {
 		if inOpen != sp.lag1_inClose && inClose != sp.lag1_inOpen {
-			var _T16 int32
+			var _T2 int32
 			if inClose >= inOpen {
-				_T16 = 1
+				_T2 = 1
 			} else {
-				_T16 = -1
+				_T2 = -1
 			}
-			sp.cur_outInteger = _T16 * 100
+			sp.cur_outInteger = _T2 * 100
 		} else {
-			var _T17 int32
+			var _T3 int32
 			if inClose >= inOpen {
-				_T17 = 1
+				_T3 = 1
 			} else {
-				_T17 = -1
+				_T3 = -1
 			}
-			sp.cur_outInteger = _T17 * 80
+			sp.cur_outInteger = _T3 * 80
 		}
 	} else {
 		sp.cur_outInteger = 0
@@ -307,59 +235,23 @@ func (sp *CDLENGULFINGStream) Peek(inOpen, inHigh, inLow, inClose float64) (int3
 		return 0, BadParam
 	}
 	var cur_outInteger int32
-	var _T0 int32
-	if inClose >= inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == 1
-	if _B2 {
-		var _T1 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T1 = 1
-		} else {
-			_T1 = -1
-		}
-		_B2 = _T1 == -1
-	}
-	_B6 := _B2 && (inClose >= sp.lag1_inOpen && inOpen < sp.lag1_inClose || inClose > sp.lag1_inOpen && inOpen <= sp.lag1_inClose)
-	if !_B6 {
-		var _T3 int32
-		if inClose >= inOpen {
-			_T3 = 1
-		} else {
-			_T3 = -1
-		}
-		_B5 := _T3 == -1
-		if _B5 {
-			var _T4 int32
-			if sp.lag1_inClose >= sp.lag1_inOpen {
-				_T4 = 1
-			} else {
-				_T4 = -1
-			}
-			_B5 = _T4 == 1
-		}
-		_B6 = _B5 && (inOpen >= sp.lag1_inClose && inClose < sp.lag1_inOpen || inOpen > sp.lag1_inClose && inClose <= sp.lag1_inOpen)
-	}
-	if _B6 {
+	if inClose >= inOpen && !(sp.lag1_inClose >= sp.lag1_inOpen) && (inClose >= sp.lag1_inOpen && inOpen < sp.lag1_inClose || inClose > sp.lag1_inOpen && inOpen <= sp.lag1_inClose) || !(inClose >= inOpen) && sp.lag1_inClose >= sp.lag1_inOpen && (inOpen >= sp.lag1_inClose && inClose < sp.lag1_inOpen || inOpen > sp.lag1_inClose && inClose <= sp.lag1_inOpen) {
 		if inOpen != sp.lag1_inClose && inClose != sp.lag1_inOpen {
-			var _T7 int32
+			var _T0 int32
 			if inClose >= inOpen {
-				_T7 = 1
+				_T0 = 1
 			} else {
-				_T7 = -1
+				_T0 = -1
 			}
-			cur_outInteger = _T7 * 100
+			cur_outInteger = _T0 * 100
 		} else {
-			var _T8 int32
+			var _T1 int32
 			if inClose >= inOpen {
-				_T8 = 1
+				_T1 = 1
 			} else {
-				_T8 = -1
+				_T1 = -1
 			}
-			cur_outInteger = _T8 * 80
+			cur_outInteger = _T1 * 80
 		}
 	} else {
 		cur_outInteger = 0
@@ -408,60 +300,24 @@ func (c *Core) cdlengulfingOpenImpl(sp *CDLENGULFINGStream, inOpen, inHigh, inLo
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T18 int32
-		if inClose[i] >= inOpen[i] {
-			_T18 = 1
-		} else {
-			_T18 = -1
-		}
-		_B20 := _T18 == 1
-		if _B20 {
-			var _T19 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T19 = 1
-			} else {
-				_T19 = -1
-			}
-			_B20 = _T19 == -1
-		}
-		_B24 := _B20 && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1])
-		if !_B24 {
-			var _T21 int32
-			if inClose[i] >= inOpen[i] {
-				_T21 = 1
-			} else {
-				_T21 = -1
-			}
-			_B23 := _T21 == -1
-			if _B23 {
-				var _T22 int32
-				if inClose[i-1] >= inOpen[i-1] {
-					_T22 = 1
-				} else {
-					_T22 = -1
-				}
-				_B23 = _T22 == 1
-			}
-			_B24 = _B23 && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1])
-		}
-		if _B24 {
+		if inClose[i] >= inOpen[i] && !(inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1]) || !(inClose[i] >= inOpen[i]) && inClose[i-1] >= inOpen[i-1] && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1]) {
 			if inOpen[i] != inClose[i-1] && inClose[i] != inOpen[i-1] {
-				var _T25 int32
+				var _T4 int32
 				if inClose[i] >= inOpen[i] {
-					_T25 = 1
+					_T4 = 1
 				} else {
-					_T25 = -1
+					_T4 = -1
 				}
-				outInteger[outIdx*outStride] = _T25 * 100
+				outInteger[outIdx*outStride] = _T4 * 100
 				outIdx++
 			} else {
-				var _T26 int32
+				var _T5 int32
 				if inClose[i] >= inOpen[i] {
-					_T26 = 1
+					_T5 = 1
 				} else {
-					_T26 = -1
+					_T5 = -1
 				}
-				outInteger[outIdx*outStride] = _T26 * 80
+				outInteger[outIdx*outStride] = _T5 * 80
 				outIdx++
 			}
 		} else {
@@ -513,60 +369,24 @@ func (c *Core) cdlengulfingOpenSinkFrame(sp *CDLENGULFINGStream, inOpen, inHigh,
 		outIdx = outIdx + (endIdx - i)
 		i = endIdx
 	}
-	var _T27 int32
-	if inClose[i] >= inOpen[i] {
-		_T27 = 1
-	} else {
-		_T27 = -1
-	}
-	_B29 := _T27 == 1
-	if _B29 {
-		var _T28 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T28 = 1
-		} else {
-			_T28 = -1
-		}
-		_B29 = _T28 == -1
-	}
-	_B33 := _B29 && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1])
-	if !_B33 {
-		var _T30 int32
-		if inClose[i] >= inOpen[i] {
-			_T30 = 1
-		} else {
-			_T30 = -1
-		}
-		_B32 := _T30 == -1
-		if _B32 {
-			var _T31 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T31 = 1
-			} else {
-				_T31 = -1
-			}
-			_B32 = _T31 == 1
-		}
-		_B33 = _B32 && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1])
-	}
-	if _B33 {
+	if inClose[i] >= inOpen[i] && !(inClose[i-1] >= inOpen[i-1]) && (inClose[i] >= inOpen[i-1] && inOpen[i] < inClose[i-1] || inClose[i] > inOpen[i-1] && inOpen[i] <= inClose[i-1]) || !(inClose[i] >= inOpen[i]) && inClose[i-1] >= inOpen[i-1] && (inOpen[i] >= inClose[i-1] && inClose[i] < inOpen[i-1] || inOpen[i] > inClose[i-1] && inClose[i] <= inOpen[i-1]) {
 		if inOpen[i] != inClose[i-1] && inClose[i] != inOpen[i-1] {
-			var _T34 int32
+			var _T6 int32
 			if inClose[i] >= inOpen[i] {
-				_T34 = 1
+				_T6 = 1
 			} else {
-				_T34 = -1
+				_T6 = -1
 			}
-			outInteger[0] = _T34 * 100
+			outInteger[0] = _T6 * 100
 			outIdx += 1
 		} else {
-			var _T35 int32
+			var _T7 int32
 			if inClose[i] >= inOpen[i] {
-				_T35 = 1
+				_T7 = 1
 			} else {
-				_T35 = -1
+				_T7 = -1
 			}
-			outInteger[0] = _T35 * 80
+			outInteger[0] = _T7 * 80
 			outIdx += 1
 		}
 	} else {

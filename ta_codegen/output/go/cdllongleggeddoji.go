@@ -72,16 +72,16 @@ func (c *Core) cdllongleggeddojiImpl(startIdx, endIdx int32, inOpen, inHigh, inL
 			} else {
 				_T0 = (inHigh[i] - inLow[i])
 			}
-			_B4 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T0)
-			if _B4 {
+			_B4 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T0) {
 				var _T1 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T1 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
 				} else {
 					_T1 = (math.Abs(inClose[i] - inOpen[i]))
 				}
-				_B3 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T1)
-				if !_B3 {
+				_B3 := true
+				if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T1)) {
 					var _T2 float64
 					if ShadowLong_avgPeriod != 0 {
 						_T2 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -140,8 +140,8 @@ func (c *Core) cdllongleggeddojiImpl(startIdx, endIdx int32, inOpen, inHigh, inL
 			} else {
 				_T6 = 1.0
 			}
-			_B12 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T5)/_T6
-			if _B12 {
+			_B12 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T5)/_T6 {
 				var _T7 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T7 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -154,8 +154,8 @@ func (c *Core) cdllongleggeddojiImpl(startIdx, endIdx int32, inOpen, inHigh, inL
 				} else {
 					_T8 = 1.0
 				}
-				_B11 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T7)/_T8
-				if !_B11 {
+				_B11 := true
+				if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T7)/_T8) {
 					var _T9 float64
 					if ShadowLong_avgPeriod != 0 {
 						_T9 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -393,8 +393,8 @@ func (sp *CDLLONGLEGGEDDOJIStream) Update(inOpen, inHigh, inLow, inClose float64
 	} else {
 		_T15 = 1.0
 	}
-	_B23 := math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T14)/_T15
-	if _B23 {
+	_B23 := false
+	if math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T14)/_T15 {
 		var _T17 float64
 		if ShadowLong_avgPeriod != 0 {
 			_T17 = sp.ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -416,8 +416,8 @@ func (sp *CDLLONGLEGGEDDOJIStream) Update(inOpen, inHigh, inLow, inClose float64
 		} else {
 			_T18 = 1.0
 		}
-		_B22 := selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowLong_factor*_T17)/_T18
-		if !_B22 {
+		_B22 := true
+		if !(selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowLong_factor*_T17)/_T18) {
 			var _T20 float64
 			if ShadowLong_avgPeriod != 0 {
 				_T20 = sp.ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -520,8 +520,8 @@ func (sp *CDLLONGLEGGEDDOJIStream) Peek(inOpen, inHigh, inLow, inClose float64) 
 	} else {
 		_T2 = 1.0
 	}
-	_B10 := math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T1)/_T2
-	if _B10 {
+	_B10 := false
+	if math.Abs(inClose-inOpen) <= float64(BodyDoji_factor*_T1)/_T2 {
 		var _T4 float64
 		if ShadowLong_avgPeriod != 0 {
 			_T4 = sp.ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -543,8 +543,8 @@ func (sp *CDLLONGLEGGEDDOJIStream) Peek(inOpen, inHigh, inLow, inClose float64) 
 		} else {
 			_T5 = 1.0
 		}
-		_B9 := selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowLong_factor*_T4)/_T5
-		if !_B9 {
+		_B9 := true
+		if !(selF(inClose >= inOpen, inOpen, inClose)-inLow > float64(ShadowLong_factor*_T4)/_T5) {
 			var _T7 float64
 			if ShadowLong_avgPeriod != 0 {
 				_T7 = sp.ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -652,16 +652,16 @@ func (c *Core) cdllongleggeddojiOpenImpl(sp *CDLLONGLEGGEDDOJIStream, inOpen, in
 			} else {
 				_T26 = (inHigh[i] - inLow[i])
 			}
-			_B30 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T26)
-			if _B30 {
+			_B30 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T26) {
 				var _T27 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T27 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
 				} else {
 					_T27 = (math.Abs(inClose[i] - inOpen[i]))
 				}
-				_B29 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T27)
-				if !_B29 {
+				_B29 := true
+				if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T27)) {
 					var _T28 float64
 					if ShadowLong_avgPeriod != 0 {
 						_T28 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -719,8 +719,8 @@ func (c *Core) cdllongleggeddojiOpenImpl(sp *CDLLONGLEGGEDDOJIStream, inOpen, in
 			} else {
 				_T32 = 1.0
 			}
-			_B38 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T31)/_T32
-			if _B38 {
+			_B38 := false
+			if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T31)/_T32 {
 				var _T33 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T33 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -733,8 +733,8 @@ func (c *Core) cdllongleggeddojiOpenImpl(sp *CDLLONGLEGGEDDOJIStream, inOpen, in
 				} else {
 					_T34 = 1.0
 				}
-				_B37 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T33)/_T34
-				if !_B37 {
+				_B37 := true
+				if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T33)/_T34) {
 					var _T35 float64
 					if ShadowLong_avgPeriod != 0 {
 						_T35 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -871,16 +871,16 @@ func (c *Core) cdllongleggeddojiOpenSinkFrame(sp *CDLLONGLEGGEDDOJIStream, inOpe
 		} else {
 			_T39 = (inHigh[i] - inLow[i])
 		}
-		_B43 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T39)
-		if _B43 {
+		_B43 := false
+		if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T39) {
 			var _T40 float64
 			if ShadowLong_avgPeriod != 0 {
 				_T40 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
 			} else {
 				_T40 = (math.Abs(inClose[i] - inOpen[i]))
 			}
-			_B42 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T40)
-			if !_B42 {
+			_B42 := true
+			if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T40)) {
 				var _T41 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T41 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -941,8 +941,8 @@ func (c *Core) cdllongleggeddojiOpenSinkFrame(sp *CDLLONGLEGGEDDOJIStream, inOpe
 		} else {
 			_T45 = 1.0
 		}
-		_B51 := math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T44)/_T45
-		if _B51 {
+		_B51 := false
+		if math.Abs(inClose[i]-inOpen[i]) <= float64(BodyDoji_factor*_T44)/_T45 {
 			var _T46 float64
 			if ShadowLong_avgPeriod != 0 {
 				_T46 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)
@@ -955,8 +955,8 @@ func (c *Core) cdllongleggeddojiOpenSinkFrame(sp *CDLLONGLEGGEDDOJIStream, inOpe
 			} else {
 				_T47 = 1.0
 			}
-			_B50 := selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T46)/_T47
-			if !_B50 {
+			_B50 := true
+			if !(selF(inClose[i] >= inOpen[i], inOpen[i], inClose[i])-inLow[i] > float64(ShadowLong_factor*_T46)/_T47) {
 				var _T48 float64
 				if ShadowLong_avgPeriod != 0 {
 					_T48 = ShadowLongPeriodTotal / float64(ShadowLong_avgPeriod)

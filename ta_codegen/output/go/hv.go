@@ -671,8 +671,8 @@ func (sp *HVStream) Peek(inReal float64) (float64, error) {
 		}
 		price = _T9
 		ret = 0.0
-		_B11 := price > 0.0
-		if _B11 {
+		_B11 := false
+		if price > 0.0 {
 			var _T10 float64
 			if (windowStart-1)&sp.xMask != pkSlot0 {
 				_T10 = sp.x_inReal[(windowStart-1)&sp.xMask]

@@ -32,50 +32,14 @@ func (c *Core) cdl3outsideImpl(startIdx, endIdx int32, inOpen, inHigh, inLow, in
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T0 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T0 = 1
-		} else {
-			_T0 = -1
-		}
-		_B2 := _T0 == 1
-		if _B2 {
-			var _T1 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T1 = 1
-			} else {
-				_T1 = -1
-			}
-			_B2 = _T1 == -1
-		}
-		_B6 := _B2 && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1]
-		if !_B6 {
-			var _T3 int32
+		if inClose[i-1] >= inOpen[i-1] && !(inClose[i-2] >= inOpen[i-2]) && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-2] >= inOpen[i-2] && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1] {
+			var _T0 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T3 = 1
+				_T0 = 1
 			} else {
-				_T3 = -1
+				_T0 = -1
 			}
-			_B5 := _T3 == -1
-			if _B5 {
-				var _T4 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T4 = 1
-				} else {
-					_T4 = -1
-				}
-				_B5 = _T4 == 1
-			}
-			_B6 = _B5 && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1]
-		}
-		if _B6 {
-			var _T7 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T7 = 1
-			} else {
-				_T7 = -1
-			}
-			outInteger[outIdx] = _T7 * 100
+			outInteger[outIdx] = _T0 * 100
 			outIdx++
 		} else {
 			outInteger[outIdx] = 0
@@ -227,50 +191,14 @@ func (sp *CDL3OUTSIDEStream) Update(inOpen, inHigh, inLow, inClose float64) (int
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var _T8 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T8 = 1
-	} else {
-		_T8 = -1
-	}
-	_B10 := _T8 == 1
-	if _B10 {
-		var _T9 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T9 = 1
-		} else {
-			_T9 = -1
-		}
-		_B10 = _T9 == -1
-	}
-	_B14 := _B10 && sp.lag1_inClose > sp.lag2_inOpen && sp.lag1_inOpen < sp.lag2_inClose && inClose > sp.lag1_inClose
-	if !_B14 {
-		var _T11 int32
+	if sp.lag1_inClose >= sp.lag1_inOpen && !(sp.lag2_inClose >= sp.lag2_inOpen) && sp.lag1_inClose > sp.lag2_inOpen && sp.lag1_inOpen < sp.lag2_inClose && inClose > sp.lag1_inClose || !(sp.lag1_inClose >= sp.lag1_inOpen) && sp.lag2_inClose >= sp.lag2_inOpen && sp.lag1_inOpen > sp.lag2_inClose && sp.lag1_inClose < sp.lag2_inOpen && inClose < sp.lag1_inClose {
+		var _T1 int32
 		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T11 = 1
+			_T1 = 1
 		} else {
-			_T11 = -1
+			_T1 = -1
 		}
-		_B13 := _T11 == -1
-		if _B13 {
-			var _T12 int32
-			if sp.lag2_inClose >= sp.lag2_inOpen {
-				_T12 = 1
-			} else {
-				_T12 = -1
-			}
-			_B13 = _T12 == 1
-		}
-		_B14 = _B13 && sp.lag1_inOpen > sp.lag2_inClose && sp.lag1_inClose < sp.lag2_inOpen && inClose < sp.lag1_inClose
-	}
-	if _B14 {
-		var _T15 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T15 = 1
-		} else {
-			_T15 = -1
-		}
-		sp.cur_outInteger = _T15 * 100
+		sp.cur_outInteger = _T1 * 100
 	} else {
 		sp.cur_outInteger = 0
 	}
@@ -289,50 +217,14 @@ func (sp *CDL3OUTSIDEStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32
 		return 0, BadParam
 	}
 	var cur_outInteger int32
-	var _T0 int32
-	if sp.lag1_inClose >= sp.lag1_inOpen {
-		_T0 = 1
-	} else {
-		_T0 = -1
-	}
-	_B2 := _T0 == 1
-	if _B2 {
-		var _T1 int32
-		if sp.lag2_inClose >= sp.lag2_inOpen {
-			_T1 = 1
-		} else {
-			_T1 = -1
-		}
-		_B2 = _T1 == -1
-	}
-	_B6 := _B2 && sp.lag1_inClose > sp.lag2_inOpen && sp.lag1_inOpen < sp.lag2_inClose && inClose > sp.lag1_inClose
-	if !_B6 {
-		var _T3 int32
+	if sp.lag1_inClose >= sp.lag1_inOpen && !(sp.lag2_inClose >= sp.lag2_inOpen) && sp.lag1_inClose > sp.lag2_inOpen && sp.lag1_inOpen < sp.lag2_inClose && inClose > sp.lag1_inClose || !(sp.lag1_inClose >= sp.lag1_inOpen) && sp.lag2_inClose >= sp.lag2_inOpen && sp.lag1_inOpen > sp.lag2_inClose && sp.lag1_inClose < sp.lag2_inOpen && inClose < sp.lag1_inClose {
+		var _T0 int32
 		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T3 = 1
+			_T0 = 1
 		} else {
-			_T3 = -1
+			_T0 = -1
 		}
-		_B5 := _T3 == -1
-		if _B5 {
-			var _T4 int32
-			if sp.lag2_inClose >= sp.lag2_inOpen {
-				_T4 = 1
-			} else {
-				_T4 = -1
-			}
-			_B5 = _T4 == 1
-		}
-		_B6 = _B5 && sp.lag1_inOpen > sp.lag2_inClose && sp.lag1_inClose < sp.lag2_inOpen && inClose < sp.lag1_inClose
-	}
-	if _B6 {
-		var _T7 int32
-		if sp.lag1_inClose >= sp.lag1_inOpen {
-			_T7 = 1
-		} else {
-			_T7 = -1
-		}
-		cur_outInteger = _T7 * 100
+		cur_outInteger = _T0 * 100
 	} else {
 		cur_outInteger = 0
 	}
@@ -380,50 +272,14 @@ func (c *Core) cdl3outsideOpenImpl(sp *CDL3OUTSIDEStream, inOpen, inHigh, inLow,
 	i = startIdx
 	outIdx = 0
 	for {
-		var _T16 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T16 = 1
-		} else {
-			_T16 = -1
-		}
-		_B18 := _T16 == 1
-		if _B18 {
-			var _T17 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T17 = 1
-			} else {
-				_T17 = -1
-			}
-			_B18 = _T17 == -1
-		}
-		_B22 := _B18 && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1]
-		if !_B22 {
-			var _T19 int32
+		if inClose[i-1] >= inOpen[i-1] && !(inClose[i-2] >= inOpen[i-2]) && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-2] >= inOpen[i-2] && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1] {
+			var _T2 int32
 			if inClose[i-1] >= inOpen[i-1] {
-				_T19 = 1
+				_T2 = 1
 			} else {
-				_T19 = -1
+				_T2 = -1
 			}
-			_B21 := _T19 == -1
-			if _B21 {
-				var _T20 int32
-				if inClose[i-2] >= inOpen[i-2] {
-					_T20 = 1
-				} else {
-					_T20 = -1
-				}
-				_B21 = _T20 == 1
-			}
-			_B22 = _B21 && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1]
-		}
-		if _B22 {
-			var _T23 int32
-			if inClose[i-1] >= inOpen[i-1] {
-				_T23 = 1
-			} else {
-				_T23 = -1
-			}
-			outInteger[outIdx*outStride] = _T23 * 100
+			outInteger[outIdx*outStride] = _T2 * 100
 			outIdx++
 		} else {
 			outInteger[outIdx*outStride] = 0
@@ -476,50 +332,14 @@ func (c *Core) cdl3outsideOpenSinkFrame(sp *CDL3OUTSIDEStream, inOpen, inHigh, i
 		outIdx = outIdx + (endIdx - i)
 		i = endIdx
 	}
-	var _T24 int32
-	if inClose[i-1] >= inOpen[i-1] {
-		_T24 = 1
-	} else {
-		_T24 = -1
-	}
-	_B26 := _T24 == 1
-	if _B26 {
-		var _T25 int32
-		if inClose[i-2] >= inOpen[i-2] {
-			_T25 = 1
-		} else {
-			_T25 = -1
-		}
-		_B26 = _T25 == -1
-	}
-	_B30 := _B26 && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1]
-	if !_B30 {
-		var _T27 int32
+	if inClose[i-1] >= inOpen[i-1] && !(inClose[i-2] >= inOpen[i-2]) && inClose[i-1] > inOpen[i-2] && inOpen[i-1] < inClose[i-2] && inClose[i] > inClose[i-1] || !(inClose[i-1] >= inOpen[i-1]) && inClose[i-2] >= inOpen[i-2] && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1] {
+		var _T3 int32
 		if inClose[i-1] >= inOpen[i-1] {
-			_T27 = 1
+			_T3 = 1
 		} else {
-			_T27 = -1
+			_T3 = -1
 		}
-		_B29 := _T27 == -1
-		if _B29 {
-			var _T28 int32
-			if inClose[i-2] >= inOpen[i-2] {
-				_T28 = 1
-			} else {
-				_T28 = -1
-			}
-			_B29 = _T28 == 1
-		}
-		_B30 = _B29 && inOpen[i-1] > inClose[i-2] && inClose[i-1] < inOpen[i-2] && inClose[i] < inClose[i-1]
-	}
-	if _B30 {
-		var _T31 int32
-		if inClose[i-1] >= inOpen[i-1] {
-			_T31 = 1
-		} else {
-			_T31 = -1
-		}
-		outInteger[0] = _T31 * 100
+		outInteger[0] = _T3 * 100
 		outIdx += 1
 	} else {
 		outInteger[0] = 0
