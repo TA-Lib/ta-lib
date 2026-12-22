@@ -35,10 +35,6 @@ function poisoned(int32: boolean, n: number): Arr {
   return int32 ? new Int32Array(n).fill(-7) : new Float64Array(n).fill(Number.NaN);
 }
 
-function bytes(a: Arr): Uint8Array {
-  return new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-}
-
 function batch(spec: Spec, ins: ArrayLike<number>[], opts: number[]): Result | null {
   const outs = spec.params.filter((p) => p.kind === 'output').map((p) => poisoned(p.int32, N));
   try {
@@ -62,11 +58,16 @@ function fill(spec: Spec, ins: ArrayLike<number>[], opts: number[], lb: number):
   }
 }
 
+/** Any NaN equals any other: the engine picks a NaN's bits, and the JIT may flip its sign. */
 function sameBits(spec: Spec, what: string, got: Result | null, want: Result | null): void {
   assert.ok(want !== null && got !== null, `${spec.name} ${what}: rejected`);
   assert.equal(got.range, want.range, `${spec.name} ${what}: range`);
   got.outs.forEach((o, j) => {
-    assert.deepEqual(bytes(o), bytes(want.outs[j]), `${spec.name} ${what}: output ${j} differs in its bits`);
+    const w = want.outs[j];
+    assert.equal(o.byteLength, w.byteLength, `${spec.name} ${what}: output ${j} size`);
+    for (let i = 0; i < o.length; i++) {
+      if (!Object.is(o[i], w[i])) assert.fail(`${spec.name} ${what}: output ${j} is ${o[i]} at ${i}, not ${w[i]}`);
+    }
   });
 }
 
