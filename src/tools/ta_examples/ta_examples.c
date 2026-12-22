@@ -3241,6 +3241,24 @@ static int example_LOG10( void )
    return 0;
 }
 
+static int example_LRSI( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_LRSI( 0, n - 1, series, 0.5, &outBegIdx, &outNBElement, out );
+   if( !check( "LRSI", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "LRSI", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_MA( void )
 {
    int n = 252;
@@ -5483,6 +5501,7 @@ int main( void )
    example_LINEARREG_SLOPE();
    example_LN();
    example_LOG10();
+   example_LRSI();
    example_MA();
    example_MACD();
    example_MACDEXT();
@@ -5589,6 +5608,6 @@ int main( void )
    example_ZIGZAG();
    example_ZLEMA();
    example_ZSCORE();
-   printf( "ta_examples: %d examples, %d failures\n", 255, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 256, failures );
    return failures == 0 ? 0 : 1;
 }

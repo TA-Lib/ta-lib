@@ -1,0 +1,21 @@
+name: LRSI
+group: Momentum Indicators
+hint: Ehlers Laguerre RSI
+flags: [unstable_period, stream]
+inputs:
+  - name: inReal
+    type: real
+optional_inputs:
+  - name: optInGamma
+    type: real
+    display_name: Gamma
+    hint: Damping factor
+    range: [0.0, 0.99]
+    default: 0.5
+    precision: 2
+    suggested: [0.2, 0.8, 0.05]
+outputs:
+  - name: outReal
+    type: real
+    flags: [line, zero, positive]
+    levels: [0.2, 0.8]

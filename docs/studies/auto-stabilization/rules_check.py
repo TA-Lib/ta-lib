@@ -235,6 +235,47 @@ for P in (2,3,5,10,20,100):
     print('  P=%4d  c=%.3f  need at K=10,19: %4d %4d  bound: %4d %4d  rule: %4d %4d'%(P,ssf_cs[P],ssf_need(10,P),ssf_need(19,P),
           math.ceil((10+ssf_cs[P])*P/(1.414*3.14159)),math.ceil((19+ssf_cs[P])*P/(1.414*3.14159)),ssf_rule(10,P),ssf_rule(19,P)))
 
+# LRSI: four taps on one pole gamma, stepped together with the same forcing for both starts, so
+# a tap's difference at age j is gamma^j * q(j), q a cubic. T3's argument below with four ages:
+# the cubic that takes +-gamma^-j in turn at its four largest ages is the worst one, and its need
+# is exact. It bounds the taps, not the ratio taken across them. Rule
+# m = ceil((K+13)*(1+gamma)/(2*(1-gamma))), the double expression of lrsi.c.
+def lrsi_f(ages,lg,j):
+    s=0.0
+    for i,a in enumerate(ages):
+        l=math.exp((j-a)*lg)
+        for b in ages:
+            if b!=a: l*=(j-b)/(a-b)
+        s+=l if i%2==0 else -l
+    return s
+def lrsi_ages(lg):
+    ages=[int(t/-lg+0.5) for t in (0,0.4,1.7,4.6)]
+    for i in range(1,4): ages[i]=max(ages[i],ages[i-1]+1)
+    while True:                          # one age exchanged per pass, until no age is above 1
+        v=[lrsi_f(ages,lg,j) for j in range(int(40/-lg)+12)]
+        jm=max(range(len(v)),key=lambda j:abs(v[j]))
+        if abs(v[jm])<=1+1e-12: return ages
+        i=max([h for h in range(4) if ages[h]<=jm],default=-1); pos=v[jm]>0
+        if i<0: ages=[jm]+(ages[1:] if pos else ages[:-1])
+        elif (i%2==0)==pos: ages[i]=jm
+        elif i==3: ages=ages[1:]+[jm]
+        else: ages[i+1]=jm
+def lrsi_need(ages,lg,K):                # past the last age and the peak of the tail it only falls
+    last=m=ages[-1]
+    while abs(lrsi_f(ages,lg,m+1))>math.exp(-K) or m<ages[-1]-5/lg:
+        m+=1
+        if abs(lrsi_f(ages,lg,m))>math.exp(-K): last=m
+    return last+1
+def lrsi_rule(K,g,c=13): return math.ceil(((K+c)*(1.0+g))/(2.0*(1.0-g)))
+lrsi_n={}
+for h in range(1,100):
+    lg=math.log(h/100.0); ages=lrsi_ages(lg)
+    for K in Ks: lrsi_n[(K,h)]=lrsi_need(ages,lg,K)
+print('LRSI: violations %s; smallest c per K %s: %s'%([k for k,n in lrsi_n.items() if n>lrsi_rule(k[0],k[1]/100.0)],Ks,
+      [min(c for c in range(40) if all(lrsi_n[(K,h)]<=lrsi_rule(K,h/100.0,c) for h in range(1,100))) for K in Ks]))
+for h in (20,50,80,99):
+    print('  gamma=%.2f  need at K=10,19: %4d %4d  rule: %4d %4d'%(h/100.0,lrsi_n[(10,h)],lrsi_n[(19,h)],lrsi_rule(10,h/100.0),lrsi_rule(19,h/100.0)))
+
 # T3: six EMA stages of one pole p = (n-1)/(n+1), stepped together; the output is a weighted
 # sum of stages 3 to 6. The state difference of two starts moves as p times a unipotent
 # matrix on any input, so the output difference at age j is p^j * q(j), q a polynomial of

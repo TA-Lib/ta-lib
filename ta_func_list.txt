@@ -147,6 +147,7 @@ LINEARREG_INTERCEPT Linear Regression Intercept
 LINEARREG_SLOPE     Linear Regression Slope
 LN                  Vector Log Natural
 LOG10               Vector Log10
+LRSI                Ehlers Laguerre RSI
 MA                  Moving average
 MACD                Moving Average Convergence/Divergence
 MACDEXT             MACD with controllable MA type

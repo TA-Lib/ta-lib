@@ -26,9 +26,9 @@ enum FuncUnstId {
     NATR, PLUS_DI, PLUS_DM, RSI, UNUSED_22, T3,
     RMA, HA, RVI, FRAMA, MCGD, VIDYA,
     STC, SWAK_GAUSS, SWAK_BUTTER, SWAK_HP, SWAK_2PHP, SWAK_BP,
-    FISHER, SSF,
+    FISHER, SSF, LRSI,
     ALL;
-    static final int COUNT = 38;
+    static final int COUNT = 39;
     int value() { return this == ALL ? 65535 : ordinal(); }
 }
 
@@ -160503,6 +160503,864 @@ class Core {
      *  Initial  Name/description
      *  -------------------------------------------------------------------
      *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #749).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#lrsi} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int lrsiLookback( double optInGamma )
+       {
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return -1;
+          }
+          int count4;
+          int count8;
+          /* No memory beyond the three bars of the structural lookback. */
+          if( optInGamma == 0.0 ) {
+             return 3 + this.unstableCount(FuncUnstId.LRSI.ordinal(), 0, 0) ;
+          }
+          /* The four taps share the pole gamma, 1/-ln(gamma) bars per e-fold, taken as
+           * (1+gamma)/(2*(1-gamma)), which is never less. Stepped together they leave
+           * gamma^age times a cubic of the age; 13 e-folds cover the worst cubic up to
+           * K = 37 (rules_check.py). It bounds the taps, not their ratio.
+           */
+          count4 = (int)Math.ceil(23.0 * (1.0 + optInGamma) / (2.0 * (1.0 - optInGamma)));
+          count8 = (int)Math.ceil(32.0 * (1.0 + optInGamma) / (2.0 * (1.0 - optInGamma)));
+          /* 3: at gamma 0 the taps are the last four inputs. */
+          return 3 + this.unstableCount(FuncUnstId.LRSI.ordinal(), count4, count8) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#lrsi}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int lrsiDisplayShift( double optInGamma, int outputIdx )
+       {
+          if( lrsiLookback( optInGamma ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode lrsiImpl( int startIdx,
+                         int endIdx,
+                         double inReal[],
+                         double optInGamma,
+                         MInteger outBegIdx,
+                         MInteger outNBElement,
+                         double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* prevL0, prevL1 and prevL2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* A local, not optInGamma, in the loops: its products are what fuses. */
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          /* Seed: the steady state of a constant input equal to the first bar. */
+          today = startIdx - lookbackTotal;
+          prevL0 = inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode lrsiImpl( int startIdx,
+                         int endIdx,
+                         float inReal[],
+                         double optInGamma,
+                         MInteger outBegIdx,
+                         MInteger outNBElement,
+                         double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          today = startIdx - lookbackTotal;
+          prevL0 = (double)inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Laguerre RSI: an RSI taken across the four taps of a Laguerre
+        * filter instead of across a window of closes. It moves quickly between its
+        * two extremes. Read it from 0 to 1. Ehlers' signal lines are 0.2 and 0.8:
+        * he buys on a cross back over 0.2 and sells on a cross back under 0.8. It
+        * stays at exactly 1 or 0 while the four taps are in order, which a steady
+        * move causes, sooner the smaller the damping factor.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/lrsi">ta-lib.org/functions/lrsi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Ehlers starts the taps at 0, which makes the first values depend on the price level. Here they start at the first price.</li>
+        * <li>Ehlers' listing keeps the previous value when {@code CU + CD} is 0.</li>
+        * <li>Multiply by 100 to compare with a chart scaled from 0 to 100.</li>
+        * <li>At a damping factor of 0 there is no smoothing: the output is the sum of the rises over the sum of all moves, across the last three price changes.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#lrsiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal The Laguerre RSI, from 0 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, lrsiLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#rsi
+        * @see Core#stochrsi
+        * @see Core#crsi
+        * @see Core#fisher
+        */
+       public OutRange lrsi( int startIdx,
+                             int endIdx,
+                             double inReal[],
+                             double optInGamma,
+                             double outReal[] )
+       {
+          requireIndexRange("LRSI", startIdx, endIdx);
+          int guardStart = clampedStart("LRSI", startIdx, lrsiLookback(optInGamma));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("LRSI", "inReal", inReal, guardInLen);
+          requireLength("LRSI", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = lrsiImpl(startIdx, endIdx, inReal, optInGamma, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("LRSI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Laguerre RSI: an RSI taken across the four taps of a Laguerre
+        * filter instead of across a window of closes. It moves quickly between its
+        * two extremes. Read it from 0 to 1. Ehlers' signal lines are 0.2 and 0.8:
+        * he buys on a cross back over 0.2 and sells on a cross back under 0.8. It
+        * stays at exactly 1 or 0 while the four taps are in order, which a steady
+        * move causes, sooner the smaller the damping factor.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/lrsi">ta-lib.org/functions/lrsi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Ehlers starts the taps at 0, which makes the first values depend on the price level. Here they start at the first price.</li>
+        * <li>Ehlers' listing keeps the previous value when {@code CU + CD} is 0.</li>
+        * <li>Multiply by 100 to compare with a chart scaled from 0 to 100.</li>
+        * <li>At a damping factor of 0 there is no smoothing: the output is the sum of the rises over the sum of all moves, across the last three price changes.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#lrsiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal The Laguerre RSI, from 0 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, lrsiLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#rsi
+        * @see Core#stochrsi
+        * @see Core#crsi
+        * @see Core#fisher
+        */
+       public OutRange lrsi( int startIdx,
+                             int endIdx,
+                             float inReal[],
+                             double optInGamma,
+                             double outReal[] )
+       {
+          requireIndexRange("LRSI", startIdx, endIdx);
+          int guardStart = clampedStart("LRSI", startIdx, lrsiLookback(optInGamma));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("LRSI", "inReal", inReal, guardInLen);
+          requireLength("LRSI", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = lrsiImpl(startIdx, endIdx, inReal, optInGamma, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("LRSI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live LRSI stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#lrsi} over the same series.
+        * Open with {@link Core#lrsiOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class LrsiStream {
+          private Core core;
+          private double optInGamma;
+          private double prevL0;
+          private double pole;
+          private double prevL1;
+          private double oneMinusPole;
+          private double prevL2;
+          private double prevL3;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private LrsiStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#lrsi} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("LRSI advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private LrsiStream( LrsiStream other ) {
+             this.core = other.core;
+             this.optInGamma = other.optInGamma;
+             this.prevL0 = other.prevL0;
+             this.pole = other.pole;
+             this.prevL1 = other.prevL1;
+             this.oneMinusPole = other.oneMinusPole;
+             this.prevL2 = other.prevL2;
+             this.prevL3 = other.prevL3;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("LRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("LRSI update", "inReal");
+             core.lrsiStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("LRSI peek", "inReal");
+             LrsiStream sp = this;
+             double x0;
+             double l0;
+             double l1;
+             double l2;
+             double l3;
+             double d0;
+             double d1;
+             double d2;
+             double net;
+             double total;
+             double cur_outReal;
+             double prevL0 = sp.prevL0;
+             double prevL1 = sp.prevL1;
+             double prevL2 = sp.prevL2;
+             double prevL3 = sp.prevL3;
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal;
+             l0 = Math.fma(sp.pole, prevL0 - x0, x0);
+             l1 = Math.fma(sp.pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(sp.pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(sp.pole, prevL3 - l2, prevL2);
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * sp.oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                cur_outReal = 0.5 * (net / total + 1.0);
+             } else {
+                cur_outReal = 0.5;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public LrsiStream clone() {
+             return new LrsiStream(this);
+          }
+       }
+       private void lrsiStepImpl( LrsiStream sp, double inReal )
+       {
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          /* Each tap in two operations: g*(own previous - l) + previous of the tap
+           * before is the formula's three terms, and exact on a constant input.
+           */
+          x0 = inReal;
+          l0 = Math.fma(sp.pole, sp.prevL0 - x0, x0);
+          l1 = Math.fma(sp.pole, sp.prevL1 - l0, sp.prevL0);
+          l2 = Math.fma(sp.pole, sp.prevL2 - l1, sp.prevL1);
+          l3 = Math.fma(sp.pole, sp.prevL3 - l2, sp.prevL2);
+          sp.prevL0 = l0;
+          sp.prevL1 = l1;
+          sp.prevL2 = l2;
+          sp.prevL3 = l3;
+          /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+           * Keep both sums in the same order: |net| <= total then holds after
+           * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+           * the three differences share a sign.
+           */
+          d0 = l0 - l1;
+          d1 = l1 - l2;
+          d2 = l2 - l3;
+          net = d0 + d1 + d2;
+          total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+          /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+           * errors apart, so the band has to widen by that factor.
+           */
+          if( !(Math.abs(total * sp.oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+             sp.cur_outReal = 0.5 * (net / total + 1.0);
+          } else {
+             sp.cur_outReal = 0.5;
+          }
+       }
+       private RetCode lrsiOpenImpl( LrsiStream sp, double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0 = 0;
+          double l0 = 0;
+          double l1 = 0;
+          double l2 = 0;
+          double l3 = 0;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0 = 0;
+          double d1 = 0;
+          double d2 = 0;
+          double net = 0;
+          double total = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* prevL0, prevL1 and prevL2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* A local, not optInGamma, in the loops: its products are what fuses. */
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          /* Seed: the steady state of a constant input equal to the first bar. */
+          today = startIdx - lookbackTotal;
+          prevL0 = inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx * outStride] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx * outStride] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInGamma = optInGamma;
+          sp.prevL0 = prevL0;
+          sp.pole = pole;
+          sp.prevL1 = prevL1;
+          sp.oneMinusPole = oneMinusPole;
+          sp.prevL2 = prevL2;
+          sp.prevL3 = prevL3;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* lrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       LrsiStream lrsiOpenAndFillInternal( double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          LrsiStream sp = new LrsiStream(this);
+          RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("LRSI openAndFill", inReal.length, startIdx, lrsiLookback(optInGamma));
+          }
+          throw streamFailure("LRSI openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind lrsiOpen (composition seam). */
+       LrsiStream lrsiOpenInternal( double inReal[], int startIdx, double optInGamma )
+       {
+          LrsiStream sp = new LrsiStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("LRSI open", inReal.length, startIdx, lrsiLookback(optInGamma));
+          }
+          throw streamFailure("LRSI open", retCode);
+       }
+       /**
+        * Open a live LRSI stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#lrsi} at that bar.
+        * <p>The history must hold at least {@code lrsiLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Core#REAL_DEFAULT} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public LrsiStream lrsiOpen( double inReal[], double optInGamma )
+       {
+          requireArgument("LRSI open", "inReal", inReal);
+          requireHistory("LRSI open", inReal.length);
+          return lrsiOpenInternal(inReal, 0, optInGamma);
+       }
+       /**
+        * {@link Core#lrsiOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#lrsi} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link LrsiStream#outRange()}.
+        */
+       public LrsiStream lrsiOpenAndFill( double inReal[], double optInGamma, double outReal[] )
+       {
+          requireArgument("LRSI openAndFill", "inReal", inReal);
+          requireHistory("LRSI openAndFill", inReal.length);
+          int guardOutLen = openFillCount("LRSI openAndFill", inReal.length, lrsiLookback(optInGamma));
+          requireLength("LRSI openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("LRSI openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return lrsiOpenAndFillInternal(inReal, 0, optInGamma, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
      *
      *
      * Change history:
@@ -270991,7 +271849,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "10188a27686eb2f5";
+    static final String SPLICED_GENCODE_DIGEST = "16265e752d8f6103";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -271419,6 +272277,7 @@ public class TaCodegenServe {
         "TA_LINEARREG_SLOPE",
         "TA_LN",
         "TA_LOG10",
+        "TA_LRSI",
         "TA_MA",
         "TA_MACD",
         "TA_MACDEXT",
@@ -271680,112 +272539,113 @@ public class TaCodegenServe {
             case 146: return handle_LINEARREG_SLOPE(json);
             case 147: return handle_LN(json);
             case 148: return handle_LOG10(json);
-            case 149: return handle_MA(json);
-            case 150: return handle_MACD(json);
-            case 151: return handle_MACDEXT(json);
-            case 152: return handle_MACDFIX(json);
-            case 153: return handle_MACDV(json);
-            case 154: return handle_MAENV(json);
-            case 155: return handle_MAMA(json);
-            case 156: return handle_MARKETFI(json);
-            case 157: return handle_MASSI(json);
-            case 158: return handle_MAVP(json);
-            case 159: return handle_MAX(json);
-            case 160: return handle_MAXDD(json);
-            case 161: return handle_MAXINDEX(json);
-            case 162: return handle_MCGD(json);
-            case 163: return handle_MEDIAN(json);
-            case 164: return handle_MEDPRICE(json);
-            case 165: return handle_MFI(json);
-            case 166: return handle_MIDPOINT(json);
-            case 167: return handle_MIDPRICE(json);
-            case 168: return handle_MIN(json);
-            case 169: return handle_MININDEX(json);
-            case 170: return handle_MINMAX(json);
-            case 171: return handle_MINMAXINDEX(json);
-            case 172: return handle_MINUS_DI(json);
-            case 173: return handle_MINUS_DM(json);
-            case 174: return handle_MOM(json);
-            case 175: return handle_MULT(json);
-            case 176: return handle_NATR(json);
-            case 177: return handle_NVI(json);
-            case 178: return handle_OBV(json);
-            case 179: return handle_PERCENTB(json);
-            case 180: return handle_PERCENTILE(json);
-            case 181: return handle_PERCENTRANK(json);
-            case 182: return handle_PLUS_DI(json);
-            case 183: return handle_PLUS_DM(json);
-            case 184: return handle_PPO(json);
-            case 185: return handle_PSO(json);
-            case 186: return handle_PSY(json);
-            case 187: return handle_PVI(json);
-            case 188: return handle_PVO(json);
-            case 189: return handle_PVT(json);
-            case 190: return handle_QSTICK(json);
-            case 191: return handle_RMA(json);
-            case 192: return handle_ROC(json);
-            case 193: return handle_ROCP(json);
-            case 194: return handle_ROCR(json);
-            case 195: return handle_ROCR100(json);
-            case 196: return handle_ROGERSSATCHELL(json);
-            case 197: return handle_RSI(json);
-            case 198: return handle_RVI(json);
-            case 199: return handle_RVIR(json);
-            case 200: return handle_RVOL(json);
-            case 201: return handle_SAR(json);
-            case 202: return handle_SAREXT(json);
-            case 203: return handle_SHARPE(json);
-            case 204: return handle_SI(json);
-            case 205: return handle_SIN(json);
-            case 206: return handle_SINH(json);
-            case 207: return handle_SKEW(json);
-            case 208: return handle_SMA(json);
-            case 209: return handle_SMI(json);
-            case 210: return handle_SORTINO(json);
-            case 211: return handle_SQRT(json);
-            case 212: return handle_SQZMOM(json);
-            case 213: return handle_SSF(json);
-            case 214: return handle_STC(json);
-            case 215: return handle_STDDEV(json);
-            case 216: return handle_STOCH(json);
-            case 217: return handle_STOCHF(json);
-            case 218: return handle_STOCHRSI(json);
-            case 219: return handle_SUB(json);
-            case 220: return handle_SUM(json);
-            case 221: return handle_SUPERTREND(json);
-            case 222: return handle_SWAK_2PHP(json);
-            case 223: return handle_SWAK_BP(json);
-            case 224: return handle_SWAK_BUTTER(json);
-            case 225: return handle_SWAK_GAUSS(json);
-            case 226: return handle_SWAK_HP(json);
-            case 227: return handle_SWMA(json);
-            case 228: return handle_T3(json);
-            case 229: return handle_TAN(json);
-            case 230: return handle_TANH(json);
-            case 231: return handle_TEMA(json);
-            case 232: return handle_TRANGE(json);
-            case 233: return handle_TRIMA(json);
-            case 234: return handle_TRIX(json);
-            case 235: return handle_TSF(json);
-            case 236: return handle_TSI(json);
-            case 237: return handle_TYPPRICE(json);
-            case 238: return handle_ULCER(json);
-            case 239: return handle_ULCER_ROLL(json);
-            case 240: return handle_ULTOSC(json);
-            case 241: return handle_VAR(json);
-            case 242: return handle_VHF(json);
-            case 243: return handle_VIDYA(json);
-            case 244: return handle_VORTEX(json);
-            case 245: return handle_VWAP(json);
-            case 246: return handle_VWMA(json);
-            case 247: return handle_WAD(json);
-            case 248: return handle_WAVETREND(json);
-            case 249: return handle_WCLPRICE(json);
-            case 250: return handle_WILLR(json);
-            case 251: return handle_WMA(json);
-            case 252: return handle_ZIGZAG(json);
-            case 253: return handle_ZLEMA(json);
-            case 254: return handle_ZSCORE(json);
+            case 149: return handle_LRSI(json);
+            case 150: return handle_MA(json);
+            case 151: return handle_MACD(json);
+            case 152: return handle_MACDEXT(json);
+            case 153: return handle_MACDFIX(json);
+            case 154: return handle_MACDV(json);
+            case 155: return handle_MAENV(json);
+            case 156: return handle_MAMA(json);
+            case 157: return handle_MARKETFI(json);
+            case 158: return handle_MASSI(json);
+            case 159: return handle_MAVP(json);
+            case 160: return handle_MAX(json);
+            case 161: return handle_MAXDD(json);
+            case 162: return handle_MAXINDEX(json);
+            case 163: return handle_MCGD(json);
+            case 164: return handle_MEDIAN(json);
+            case 165: return handle_MEDPRICE(json);
+            case 166: return handle_MFI(json);
+            case 167: return handle_MIDPOINT(json);
+            case 168: return handle_MIDPRICE(json);
+            case 169: return handle_MIN(json);
+            case 170: return handle_MININDEX(json);
+            case 171: return handle_MINMAX(json);
+            case 172: return handle_MINMAXINDEX(json);
+            case 173: return handle_MINUS_DI(json);
+            case 174: return handle_MINUS_DM(json);
+            case 175: return handle_MOM(json);
+            case 176: return handle_MULT(json);
+            case 177: return handle_NATR(json);
+            case 178: return handle_NVI(json);
+            case 179: return handle_OBV(json);
+            case 180: return handle_PERCENTB(json);
+            case 181: return handle_PERCENTILE(json);
+            case 182: return handle_PERCENTRANK(json);
+            case 183: return handle_PLUS_DI(json);
+            case 184: return handle_PLUS_DM(json);
+            case 185: return handle_PPO(json);
+            case 186: return handle_PSO(json);
+            case 187: return handle_PSY(json);
+            case 188: return handle_PVI(json);
+            case 189: return handle_PVO(json);
+            case 190: return handle_PVT(json);
+            case 191: return handle_QSTICK(json);
+            case 192: return handle_RMA(json);
+            case 193: return handle_ROC(json);
+            case 194: return handle_ROCP(json);
+            case 195: return handle_ROCR(json);
+            case 196: return handle_ROCR100(json);
+            case 197: return handle_ROGERSSATCHELL(json);
+            case 198: return handle_RSI(json);
+            case 199: return handle_RVI(json);
+            case 200: return handle_RVIR(json);
+            case 201: return handle_RVOL(json);
+            case 202: return handle_SAR(json);
+            case 203: return handle_SAREXT(json);
+            case 204: return handle_SHARPE(json);
+            case 205: return handle_SI(json);
+            case 206: return handle_SIN(json);
+            case 207: return handle_SINH(json);
+            case 208: return handle_SKEW(json);
+            case 209: return handle_SMA(json);
+            case 210: return handle_SMI(json);
+            case 211: return handle_SORTINO(json);
+            case 212: return handle_SQRT(json);
+            case 213: return handle_SQZMOM(json);
+            case 214: return handle_SSF(json);
+            case 215: return handle_STC(json);
+            case 216: return handle_STDDEV(json);
+            case 217: return handle_STOCH(json);
+            case 218: return handle_STOCHF(json);
+            case 219: return handle_STOCHRSI(json);
+            case 220: return handle_SUB(json);
+            case 221: return handle_SUM(json);
+            case 222: return handle_SUPERTREND(json);
+            case 223: return handle_SWAK_2PHP(json);
+            case 224: return handle_SWAK_BP(json);
+            case 225: return handle_SWAK_BUTTER(json);
+            case 226: return handle_SWAK_GAUSS(json);
+            case 227: return handle_SWAK_HP(json);
+            case 228: return handle_SWMA(json);
+            case 229: return handle_T3(json);
+            case 230: return handle_TAN(json);
+            case 231: return handle_TANH(json);
+            case 232: return handle_TEMA(json);
+            case 233: return handle_TRANGE(json);
+            case 234: return handle_TRIMA(json);
+            case 235: return handle_TRIX(json);
+            case 236: return handle_TSF(json);
+            case 237: return handle_TSI(json);
+            case 238: return handle_TYPPRICE(json);
+            case 239: return handle_ULCER(json);
+            case 240: return handle_ULCER_ROLL(json);
+            case 241: return handle_ULTOSC(json);
+            case 242: return handle_VAR(json);
+            case 243: return handle_VHF(json);
+            case 244: return handle_VIDYA(json);
+            case 245: return handle_VORTEX(json);
+            case 246: return handle_VWAP(json);
+            case 247: return handle_VWMA(json);
+            case 248: return handle_WAD(json);
+            case 249: return handle_WAVETREND(json);
+            case 250: return handle_WCLPRICE(json);
+            case 251: return handle_WILLR(json);
+            case 252: return handle_WMA(json);
+            case 253: return handle_ZIGZAG(json);
+            case 254: return handle_ZLEMA(json);
+            case 255: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -293093,6 +293953,136 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideLog10(core, json, endIdx, inReal, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_LRSI(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        double optInGamma = jsonDouble(json, "optInGamma");
+        core.unstablePeriod[38] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.lrsiLookback(optInGamma);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.lrsi(startIdx, endIdx, inReal, optInGamma, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.lrsiOpen(_warm_inReal, optInGamma);
+            } else {
+                Core.LrsiStream _wh = core.lrsiOpenAndFill(_warm_inReal, optInGamma, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.lrsi(startIdx, endIdx, f_inReal, optInGamma, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideLrsi(core, json, endIdx, inReal, optInGamma, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideLrsi(core, json, endIdx, inReal, optInGamma, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -334492,6 +335482,180 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_LRSI(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        double optInGamma = json.contains("\"optInGamma\"") ? jsonDouble(json, "optInGamma") : 5e-1;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[38] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.lrsi(0, svN - 1, fz_c, optInGamma, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.lrsiLookback(optInGamma);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.lrsiOpen(fz_c, optInGamma); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.LrsiStream _fh = c2.lrsiOpenAndFill(fz_c, optInGamma, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.lrsiOpenAndFill(fz_c, optInGamma, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.LrsiStream st;
+                try { st = c2.lrsiOpen(java.util.Arrays.copyOf(fz_c, p), optInGamma); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.LrsiStream sA = c2.lrsiOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInGamma, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.LrsiStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.lrsiOpen(java.util.Arrays.copyOf(fz_c, lb), optInGamma); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.lrsiOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInGamma, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.lrsi(Sidx, svN - 1, fz_c, optInGamma, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.LrsiStream stA = c2.lrsiOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInGamma);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_MA(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -354280,6 +355444,7 @@ public class TaCodegenServe {
         case "TA_LINEARREG_SLOPE": return sv_LINEARREG_SLOPE(json);
         case "TA_LN": return sv_LN(json);
         case "TA_LOG10": return sv_LOG10(json);
+        case "TA_LRSI": return sv_LRSI(json);
         case "TA_MA": return sv_MA(json);
         case "TA_MACD": return sv_MACD(json);
         case "TA_MACDEXT": return sv_MACDEXT(json);
@@ -374904,6 +376069,138 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.Log10Stream st2 = core.log10OpenAndFill(java.util.Arrays.copyOf(inReal, fh), fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideLrsi(Core core, String json, int endIdx, double[] inReal, double optInGamma, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyLrsi(core, json, endIdx, inReal, optInGamma, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyLrsi(Core core, String json, int endIdx, double[] inReal, double optInGamma, RideResult r) {
+        try { r.lb = core.lrsiLookback(optInGamma); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_LRSI");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInGamma));
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.lrsi(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInGamma, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.lrsiOpen(java.util.Arrays.copyOf(inReal, m), optInGamma); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.lrsiOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInGamma, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.LrsiStream st = core.lrsiOpen(java.util.Arrays.copyOf(inReal, oh), optInGamma);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.LrsiStream st2 = core.lrsiOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInGamma, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < fh - lb; k++) {

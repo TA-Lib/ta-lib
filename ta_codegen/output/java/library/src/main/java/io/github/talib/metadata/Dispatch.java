@@ -45,20 +45,20 @@ final class Dispatch {
       "FOSC", "FRACTAL", "FRAMA", "GATOR", "HA", "HMA", "HT_DCPERIOD", "HT_DCPHASE",
       "HT_PHASOR", "HT_SINE", "HT_TRENDLINE", "HT_TRENDMODE", "HV", "IBS", "ICHIMOKU", "IMI",
       "KAMA", "KC", "KDJ", "KST", "KSTEXT", "KURTOSIS", "KVO", "LINEARREG",
-      "LINEARREG_ANGLE", "LINEARREG_INTERCEPT", "LINEARREG_SLOPE", "LN", "LOG10", "MA", "MACD", "MACDEXT",
-      "MACDFIX", "MACDV", "MAENV", "MAMA", "MARKETFI", "MASSI", "MAVP", "MAX",
-      "MAXDD", "MAXINDEX", "MCGD", "MEDIAN", "MEDPRICE", "MFI", "MIDPOINT", "MIDPRICE",
-      "MIN", "MININDEX", "MINMAX", "MINMAXINDEX", "MINUS_DI", "MINUS_DM", "MOM", "MULT",
-      "NATR", "NVI", "OBV", "PERCENTB", "PERCENTILE", "PERCENTRANK", "PLUS_DI", "PLUS_DM",
-      "PPO", "PSO", "PSY", "PVI", "PVO", "PVT", "QSTICK", "RMA",
-      "ROC", "ROCP", "ROCR", "ROCR100", "ROGERSSATCHELL", "RSI", "RVI", "RVIR",
-      "RVOL", "SAR", "SAREXT", "SHARPE", "SI", "SIN", "SINH", "SKEW",
-      "SMA", "SMI", "SORTINO", "SQRT", "SQZMOM", "SSF", "STC", "STDDEV",
-      "STOCH", "STOCHF", "STOCHRSI", "SUB", "SUM", "SUPERTREND", "SWAK_2PHP", "SWAK_BP",
-      "SWAK_BUTTER", "SWAK_GAUSS", "SWAK_HP", "SWMA", "T3", "TAN", "TANH", "TEMA",
-      "TRANGE", "TRIMA", "TRIX", "TSF", "TSI", "TYPPRICE", "ULCER", "ULCER_ROLL",
-      "ULTOSC", "VAR", "VHF", "VIDYA", "VORTEX", "VWAP", "VWMA", "WAD",
-      "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG", "ZLEMA", "ZSCORE",
+      "LINEARREG_ANGLE", "LINEARREG_INTERCEPT", "LINEARREG_SLOPE", "LN", "LOG10", "LRSI", "MA", "MACD",
+      "MACDEXT", "MACDFIX", "MACDV", "MAENV", "MAMA", "MARKETFI", "MASSI", "MAVP",
+      "MAX", "MAXDD", "MAXINDEX", "MCGD", "MEDIAN", "MEDPRICE", "MFI", "MIDPOINT",
+      "MIDPRICE", "MIN", "MININDEX", "MINMAX", "MINMAXINDEX", "MINUS_DI", "MINUS_DM", "MOM",
+      "MULT", "NATR", "NVI", "OBV", "PERCENTB", "PERCENTILE", "PERCENTRANK", "PLUS_DI",
+      "PLUS_DM", "PPO", "PSO", "PSY", "PVI", "PVO", "PVT", "QSTICK",
+      "RMA", "ROC", "ROCP", "ROCR", "ROCR100", "ROGERSSATCHELL", "RSI", "RVI",
+      "RVIR", "RVOL", "SAR", "SAREXT", "SHARPE", "SI", "SIN", "SINH",
+      "SKEW", "SMA", "SMI", "SORTINO", "SQRT", "SQZMOM", "SSF", "STC",
+      "STDDEV", "STOCH", "STOCHF", "STOCHRSI", "SUB", "SUM", "SUPERTREND", "SWAK_2PHP",
+      "SWAK_BP", "SWAK_BUTTER", "SWAK_GAUSS", "SWAK_HP", "SWMA", "T3", "TAN", "TANH",
+      "TEMA", "TRANGE", "TRIMA", "TRIX", "TSF", "TSI", "TYPPRICE", "ULCER",
+      "ULCER_ROLL", "ULTOSC", "VAR", "VHF", "VIDYA", "VORTEX", "VWAP", "VWMA",
+      "WAD", "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG", "ZLEMA", "ZSCORE",
    };
 
    /* A function's arm in every entry below is its index in NAMES. ParamHolder
@@ -577,135 +577,135 @@ final class Dispatch {
          case 148: // LOG10
             return core.log10(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 149: // MA
+         case 149: // LRSI
+            return core.lrsi(
+               startIdx, endIdx, h.realInput(0), h.realOpt(0), h.realOutput(0));
+         case 150: // MA
             return core.ma(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.maTypeOpt(1), h.realOutput(0));
-         case 150: // MACD
+         case 151: // MACD
             return core.macd(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0), h.realOutput(1), h.realOutput(2));
-         case 151: // MACDEXT
+         case 152: // MACDEXT
             return core.macdext(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.maTypeOpt(1), h.intOpt(2), h.maTypeOpt(3), h.intOpt(4), h.maTypeOpt(5), h.realOutput(0), h.realOutput(1), h.realOutput(2));
-         case 152: // MACDFIX
+         case 153: // MACDFIX
             return core.macdfix(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0), h.realOutput(1), h.realOutput(2));
-         case 153: // MACDV
+         case 154: // MACDV
             return core.macdv(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0), h.realOutput(1), h.realOutput(2));
-         case 154: // MAENV
+         case 155: // MAENV
             return core.maenv(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3), h.realOutput(0), h.realOutput(1), h.realOutput(2));
-         case 155: // MAMA
+         case 156: // MAMA
             return core.mama(
                startIdx, endIdx, h.realInput(0), h.realOpt(0), h.realOpt(1), h.realOutput(0), h.realOutput(1));
-         case 156: // MARKETFI
+         case 157: // MARKETFI
             return core.marketfi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 4), h.realOutput(0));
-         case 157: // MASSI
+         case 158: // MASSI
             return core.massi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 158: // MAVP
+         case 159: // MAVP
             return core.mavp(
                startIdx, endIdx, h.realInput(0), h.realInput(1), h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.realOutput(0));
-         case 159: // MAX
+         case 160: // MAX
             return core.max(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 160: // MAXDD
+         case 161: // MAXDD
             return core.maxdd(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 161: // MAXINDEX
+         case 162: // MAXINDEX
             return core.maxindex(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOutput(0));
-         case 162: // MCGD
+         case 163: // MCGD
             return core.mcgd(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 163: // MEDIAN
+         case 164: // MEDIAN
             return core.median(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 164: // MEDPRICE
+         case 165: // MEDPRICE
             return core.medprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOutput(0));
-         case 165: // MFI
+         case 166: // MFI
             return core.mfi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.price(0, 4), h.intOpt(0), h.realOutput(0));
-         case 166: // MIDPOINT
+         case 167: // MIDPOINT
             return core.midpoint(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 167: // MIDPRICE
+         case 168: // MIDPRICE
             return core.midprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.intOpt(0), h.realOutput(0));
-         case 168: // MIN
+         case 169: // MIN
             return core.min(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 169: // MININDEX
+         case 170: // MININDEX
             return core.minindex(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOutput(0));
-         case 170: // MINMAX
+         case 171: // MINMAX
             return core.minmax(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0), h.realOutput(1));
-         case 171: // MINMAXINDEX
+         case 172: // MINMAXINDEX
             return core.minmaxindex(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOutput(0), h.intOutput(1));
-         case 172: // MINUS_DI
+         case 173: // MINUS_DI
             return core.minusDi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 173: // MINUS_DM
+         case 174: // MINUS_DM
             return core.minusDm(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.intOpt(0), h.realOutput(0));
-         case 174: // MOM
+         case 175: // MOM
             return core.mom(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 175: // MULT
+         case 176: // MULT
             return core.mult(
                startIdx, endIdx, h.realInput(0), h.realInput(1), h.realOutput(0));
-         case 176: // NATR
+         case 177: // NATR
             return core.natr(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 177: // NVI
+         case 178: // NVI
             return core.nvi(
                startIdx, endIdx, h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 178: // OBV
+         case 179: // OBV
             return core.obv(
                startIdx, endIdx, h.realInput(0), h.price(1, 4), h.realOutput(0));
-         case 179: // PERCENTB
+         case 180: // PERCENTB
             return core.percentb(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3), h.realOutput(0));
-         case 180: // PERCENTILE
+         case 181: // PERCENTILE
             return core.percentile(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 181: // PERCENTRANK
+         case 182: // PERCENTRANK
             return core.percentrank(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 182: // PLUS_DI
+         case 183: // PLUS_DI
             return core.plusDi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 183: // PLUS_DM
+         case 184: // PLUS_DM
             return core.plusDm(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.intOpt(0), h.realOutput(0));
-         case 184: // PPO
+         case 185: // PPO
             return core.ppo(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.realOutput(0));
-         case 185: // PSO
+         case 186: // PSO
             return core.pso(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 186: // PSY
+         case 187: // PSY
             return core.psy(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 187: // PVI
+         case 188: // PVI
             return core.pvi(
                startIdx, endIdx, h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 188: // PVO
+         case 189: // PVO
             return core.pvo(
                startIdx, endIdx, h.price(0, 4), h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.realOutput(0));
-         case 189: // PVT
+         case 190: // PVT
             return core.pvt(
                startIdx, endIdx, h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 190: // QSTICK
+         case 191: // QSTICK
             return core.qstick(
                startIdx, endIdx, h.price(0, 0), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 191: // RMA
-            return core.rma(
-               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -714,193 +714,196 @@ final class Dispatch {
    private static OutRange call3(ParamHolder h, int startIdx, int endIdx) {
       Core core = h.core();
       switch (h.route()) {
-         case 192: // ROC
+         case 192: // RMA
+            return core.rma(
+               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
+         case 193: // ROC
             return core.roc(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 193: // ROCP
+         case 194: // ROCP
             return core.rocp(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 194: // ROCR
+         case 195: // ROCR
             return core.rocr(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 195: // ROCR100
+         case 196: // ROCR100
             return core.rocr100(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 196: // ROGERSSATCHELL
+         case 197: // ROGERSSATCHELL
             return core.rogerssatchell(
                startIdx, endIdx, h.price(0, 0), h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 197: // RSI
+         case 198: // RSI
             return core.rsi(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 198: // RVI
+         case 199: // RVI
             return core.rvi(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 199: // RVIR
+         case 200: // RVIR
             return core.rvir(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 200: // RVOL
+         case 201: // RVOL
             return core.rvol(
                startIdx, endIdx, h.price(0, 4), h.intOpt(0), h.realOutput(0));
-         case 201: // SAR
+         case 202: // SAR
             return core.sar(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOpt(0), h.realOpt(1), h.realOutput(0));
-         case 202: // SAREXT
+         case 203: // SAREXT
             return core.sarext(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOpt(0), h.realOpt(1), h.realOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5), h.realOpt(6), h.realOpt(7), h.realOutput(0));
-         case 203: // SHARPE
+         case 204: // SHARPE
             return core.sharpe(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOpt(2), h.realOutput(0));
-         case 204: // SI
+         case 205: // SI
             return core.si(
                startIdx, endIdx, h.price(0, 0), h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOpt(0), h.realOutput(0));
-         case 205: // SIN
+         case 206: // SIN
             return core.sin(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 206: // SINH
+         case 207: // SINH
             return core.sinh(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 207: // SKEW
+         case 208: // SKEW
             return core.skew(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 208: // SMA
+         case 209: // SMA
             return core.sma(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 209: // SMI
+         case 210: // SMI
             return core.smi(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.intOpt(3), h.realOutput(0), h.realOutput(1));
-         case 210: // SORTINO
+         case 211: // SORTINO
             return core.sortino(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOpt(2), h.realOutput(0));
-         case 211: // SQRT
+         case 212: // SQRT
             return core.sqrt(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 212: // SQZMOM
+         case 213: // SQZMOM
             return core.sqzmom(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOpt(1), h.intOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5), h.realOutput(0), h.intOutput(1));
-         case 213: // SSF
+         case 214: // SSF
             return core.ssf(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 214: // STC
+         case 215: // STC
             return core.stc(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0));
-         case 215: // STDDEV
+         case 216: // STDDEV
             return core.stddev(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 216: // STOCH
+         case 217: // STOCH
             return core.stoch(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.intOpt(3), h.maTypeOpt(4), h.realOutput(0), h.realOutput(1));
-         case 217: // STOCHF
+         case 218: // STOCHF
             return core.stochf(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.realOutput(0), h.realOutput(1));
-         case 218: // STOCHRSI
+         case 219: // STOCHRSI
             return core.stochrsi(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.maTypeOpt(3), h.realOutput(0), h.realOutput(1));
-         case 219: // SUB
+         case 220: // SUB
             return core.sub(
                startIdx, endIdx, h.realInput(0), h.realInput(1), h.realOutput(0));
-         case 220: // SUM
+         case 221: // SUM
             return core.sum(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 221: // SUPERTREND
+         case 222: // SUPERTREND
             return core.supertrend(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOpt(1), h.realOutput(0), h.intOutput(1));
-         case 222: // SWAK_2PHP
+         case 223: // SWAK_2PHP
             return core.swak2php(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 223: // SWAK_BP
+         case 224: // SWAK_BP
             return core.swakBp(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 224: // SWAK_BUTTER
+         case 225: // SWAK_BUTTER
             return core.swakButter(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 225: // SWAK_GAUSS
+         case 226: // SWAK_GAUSS
             return core.swakGauss(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 226: // SWAK_HP
+         case 227: // SWAK_HP
             return core.swakHp(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 227: // SWMA
+         case 228: // SWMA
             return core.swma(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 228: // T3
+         case 229: // T3
             return core.t3(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 229: // TAN
+         case 230: // TAN
             return core.tan(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 230: // TANH
+         case 231: // TANH
             return core.tanh(
                startIdx, endIdx, h.realInput(0), h.realOutput(0));
-         case 231: // TEMA
+         case 232: // TEMA
             return core.tema(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 232: // TRANGE
+         case 233: // TRANGE
             return core.trange(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 233: // TRIMA
+         case 234: // TRIMA
             return core.trima(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 234: // TRIX
+         case 235: // TRIX
             return core.trix(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 235: // TSF
+         case 236: // TSF
             return core.tsf(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 236: // TSI
+         case 237: // TSI
             return core.tsi(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 237: // TYPPRICE
+         case 238: // TYPPRICE
             return core.typprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 238: // ULCER
+         case 239: // ULCER
             return core.ulcer(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 239: // ULCER_ROLL
+         case 240: // ULCER_ROLL
             return core.ulcerRoll(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 240: // ULTOSC
+         case 241: // ULTOSC
             return core.ultosc(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0));
-         case 241: // VAR
+         case 242: // VAR
             return core.var(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 242: // VHF
+         case 243: // VHF
             return core.vhf(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 243: // VIDYA
+         case 244: // VIDYA
             return core.vidya(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 244: // VORTEX
+         case 245: // VORTEX
             return core.vortex(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0), h.realOutput(1));
-         case 245: // VWAP
+         case 246: // VWAP
             return core.vwap(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 246: // VWMA
+         case 247: // VWMA
             return core.vwma(
                startIdx, endIdx, h.realInput(0), h.price(1, 4), h.intOpt(0), h.realOutput(0));
-         case 247: // WAD
+         case 248: // WAD
             return core.wad(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 248: // WAVETREND
+         case 249: // WAVETREND
             return core.wavetrend(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0), h.realOutput(1));
-         case 249: // WCLPRICE
+         case 250: // WCLPRICE
             return core.wclprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 250: // WILLR
+         case 251: // WILLR
             return core.willr(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 251: // WMA
+         case 252: // WMA
             return core.wma(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 252: // ZIGZAG
+         case 253: // ZIGZAG
             return core.zigzag(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOpt(0), h.intOpt(1), h.realOutput(0), h.intOutput(1), h.intOutput(2));
-         case 253: // ZLEMA
+         case 254: // ZLEMA
             return core.zlema(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 254: // ZSCORE
+         case 255: // ZSCORE
             return core.zscore(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
@@ -1243,92 +1246,92 @@ final class Dispatch {
             return core.lnLookback();
          case 148: // LOG10
             return core.log10Lookback();
-         case 149: // MA
+         case 149: // LRSI
+            return core.lrsiLookback(h.realOpt(0));
+         case 150: // MA
             return core.maLookback(h.intOpt(0), h.maTypeOpt(1));
-         case 150: // MACD
+         case 151: // MACD
             return core.macdLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 151: // MACDEXT
+         case 152: // MACDEXT
             return core.macdextLookback(h.intOpt(0), h.maTypeOpt(1), h.intOpt(2), h.maTypeOpt(3), h.intOpt(4), h.maTypeOpt(5));
-         case 152: // MACDFIX
+         case 153: // MACDFIX
             return core.macdfixLookback(h.intOpt(0));
-         case 153: // MACDV
+         case 154: // MACDV
             return core.macdvLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 154: // MAENV
+         case 155: // MAENV
             return core.maenvLookback(h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3));
-         case 155: // MAMA
+         case 156: // MAMA
             return core.mamaLookback(h.realOpt(0), h.realOpt(1));
-         case 156: // MARKETFI
+         case 157: // MARKETFI
             return core.marketfiLookback();
-         case 157: // MASSI
+         case 158: // MASSI
             return core.massiLookback(h.intOpt(0), h.intOpt(1));
-         case 158: // MAVP
+         case 159: // MAVP
             return core.mavpLookback(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2));
-         case 159: // MAX
+         case 160: // MAX
             return core.maxLookback(h.intOpt(0));
-         case 160: // MAXDD
+         case 161: // MAXDD
             return core.maxddLookback(h.intOpt(0));
-         case 161: // MAXINDEX
+         case 162: // MAXINDEX
             return core.maxindexLookback(h.intOpt(0));
-         case 162: // MCGD
+         case 163: // MCGD
             return core.mcgdLookback(h.intOpt(0));
-         case 163: // MEDIAN
+         case 164: // MEDIAN
             return core.medianLookback(h.intOpt(0));
-         case 164: // MEDPRICE
+         case 165: // MEDPRICE
             return core.medpriceLookback();
-         case 165: // MFI
+         case 166: // MFI
             return core.mfiLookback(h.intOpt(0));
-         case 166: // MIDPOINT
+         case 167: // MIDPOINT
             return core.midpointLookback(h.intOpt(0));
-         case 167: // MIDPRICE
+         case 168: // MIDPRICE
             return core.midpriceLookback(h.intOpt(0));
-         case 168: // MIN
+         case 169: // MIN
             return core.minLookback(h.intOpt(0));
-         case 169: // MININDEX
+         case 170: // MININDEX
             return core.minindexLookback(h.intOpt(0));
-         case 170: // MINMAX
+         case 171: // MINMAX
             return core.minmaxLookback(h.intOpt(0));
-         case 171: // MINMAXINDEX
+         case 172: // MINMAXINDEX
             return core.minmaxindexLookback(h.intOpt(0));
-         case 172: // MINUS_DI
+         case 173: // MINUS_DI
             return core.minusDiLookback(h.intOpt(0));
-         case 173: // MINUS_DM
+         case 174: // MINUS_DM
             return core.minusDmLookback(h.intOpt(0));
-         case 174: // MOM
+         case 175: // MOM
             return core.momLookback(h.intOpt(0));
-         case 175: // MULT
+         case 176: // MULT
             return core.multLookback();
-         case 176: // NATR
+         case 177: // NATR
             return core.natrLookback(h.intOpt(0));
-         case 177: // NVI
+         case 178: // NVI
             return core.nviLookback();
-         case 178: // OBV
+         case 179: // OBV
             return core.obvLookback();
-         case 179: // PERCENTB
+         case 180: // PERCENTB
             return core.percentbLookback(h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3));
-         case 180: // PERCENTILE
+         case 181: // PERCENTILE
             return core.percentileLookback(h.intOpt(0), h.realOpt(1));
-         case 181: // PERCENTRANK
+         case 182: // PERCENTRANK
             return core.percentrankLookback(h.intOpt(0));
-         case 182: // PLUS_DI
+         case 183: // PLUS_DI
             return core.plusDiLookback(h.intOpt(0));
-         case 183: // PLUS_DM
+         case 184: // PLUS_DM
             return core.plusDmLookback(h.intOpt(0));
-         case 184: // PPO
+         case 185: // PPO
             return core.ppoLookback(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2));
-         case 185: // PSO
+         case 186: // PSO
             return core.psoLookback(h.intOpt(0), h.intOpt(1));
-         case 186: // PSY
+         case 187: // PSY
             return core.psyLookback(h.intOpt(0));
-         case 187: // PVI
+         case 188: // PVI
             return core.pviLookback();
-         case 188: // PVO
+         case 189: // PVO
             return core.pvoLookback(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2));
-         case 189: // PVT
+         case 190: // PVT
             return core.pvtLookback();
-         case 190: // QSTICK
+         case 191: // QSTICK
             return core.qstickLookback(h.intOpt(0));
-         case 191: // RMA
-            return core.rmaLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -1337,131 +1340,133 @@ final class Dispatch {
    private static int lookback3(ParamHolder h) {
       Core core = h.core();
       switch (h.route()) {
-         case 192: // ROC
+         case 192: // RMA
+            return core.rmaLookback(h.intOpt(0));
+         case 193: // ROC
             return core.rocLookback(h.intOpt(0));
-         case 193: // ROCP
+         case 194: // ROCP
             return core.rocpLookback(h.intOpt(0));
-         case 194: // ROCR
+         case 195: // ROCR
             return core.rocrLookback(h.intOpt(0));
-         case 195: // ROCR100
+         case 196: // ROCR100
             return core.rocr100Lookback(h.intOpt(0));
-         case 196: // ROGERSSATCHELL
+         case 197: // ROGERSSATCHELL
             return core.rogerssatchellLookback(h.intOpt(0), h.realOpt(1));
-         case 197: // RSI
+         case 198: // RSI
             return core.rsiLookback(h.intOpt(0));
-         case 198: // RVI
+         case 199: // RVI
             return core.rviLookback(h.intOpt(0), h.intOpt(1));
-         case 199: // RVIR
+         case 200: // RVIR
             return core.rvirLookback(h.intOpt(0), h.intOpt(1));
-         case 200: // RVOL
+         case 201: // RVOL
             return core.rvolLookback(h.intOpt(0));
-         case 201: // SAR
+         case 202: // SAR
             return core.sarLookback(h.realOpt(0), h.realOpt(1));
-         case 202: // SAREXT
+         case 203: // SAREXT
             return core.sarextLookback(h.realOpt(0), h.realOpt(1), h.realOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5), h.realOpt(6), h.realOpt(7));
-         case 203: // SHARPE
+         case 204: // SHARPE
             return core.sharpeLookback(h.intOpt(0), h.realOpt(1), h.realOpt(2));
-         case 204: // SI
+         case 205: // SI
             return core.siLookback(h.realOpt(0));
-         case 205: // SIN
+         case 206: // SIN
             return core.sinLookback();
-         case 206: // SINH
+         case 207: // SINH
             return core.sinhLookback();
-         case 207: // SKEW
+         case 208: // SKEW
             return core.skewLookback(h.intOpt(0));
-         case 208: // SMA
+         case 209: // SMA
             return core.smaLookback(h.intOpt(0));
-         case 209: // SMI
+         case 210: // SMI
             return core.smiLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2), h.intOpt(3));
-         case 210: // SORTINO
+         case 211: // SORTINO
             return core.sortinoLookback(h.intOpt(0), h.realOpt(1), h.realOpt(2));
-         case 211: // SQRT
+         case 212: // SQRT
             return core.sqrtLookback();
-         case 212: // SQZMOM
+         case 213: // SQZMOM
             return core.sqzmomLookback(h.intOpt(0), h.realOpt(1), h.intOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5));
-         case 213: // SSF
+         case 214: // SSF
             return core.ssfLookback(h.intOpt(0));
-         case 214: // STC
+         case 215: // STC
             return core.stcLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 215: // STDDEV
+         case 216: // STDDEV
             return core.stddevLookback(h.intOpt(0), h.realOpt(1));
-         case 216: // STOCH
+         case 217: // STOCH
             return core.stochLookback(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.intOpt(3), h.maTypeOpt(4));
-         case 217: // STOCHF
+         case 218: // STOCHF
             return core.stochfLookback(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2));
-         case 218: // STOCHRSI
+         case 219: // STOCHRSI
             return core.stochrsiLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2), h.maTypeOpt(3));
-         case 219: // SUB
+         case 220: // SUB
             return core.subLookback();
-         case 220: // SUM
+         case 221: // SUM
             return core.sumLookback(h.intOpt(0));
-         case 221: // SUPERTREND
+         case 222: // SUPERTREND
             return core.supertrendLookback(h.intOpt(0), h.realOpt(1));
-         case 222: // SWAK_2PHP
+         case 223: // SWAK_2PHP
             return core.swak2phpLookback(h.intOpt(0));
-         case 223: // SWAK_BP
+         case 224: // SWAK_BP
             return core.swakBpLookback(h.intOpt(0), h.realOpt(1));
-         case 224: // SWAK_BUTTER
+         case 225: // SWAK_BUTTER
             return core.swakButterLookback(h.intOpt(0));
-         case 225: // SWAK_GAUSS
+         case 226: // SWAK_GAUSS
             return core.swakGaussLookback(h.intOpt(0));
-         case 226: // SWAK_HP
+         case 227: // SWAK_HP
             return core.swakHpLookback(h.intOpt(0));
-         case 227: // SWMA
+         case 228: // SWMA
             return core.swmaLookback();
-         case 228: // T3
+         case 229: // T3
             return core.t3Lookback(h.intOpt(0), h.realOpt(1));
-         case 229: // TAN
+         case 230: // TAN
             return core.tanLookback();
-         case 230: // TANH
+         case 231: // TANH
             return core.tanhLookback();
-         case 231: // TEMA
+         case 232: // TEMA
             return core.temaLookback(h.intOpt(0));
-         case 232: // TRANGE
+         case 233: // TRANGE
             return core.trangeLookback();
-         case 233: // TRIMA
+         case 234: // TRIMA
             return core.trimaLookback(h.intOpt(0));
-         case 234: // TRIX
+         case 235: // TRIX
             return core.trixLookback(h.intOpt(0));
-         case 235: // TSF
+         case 236: // TSF
             return core.tsfLookback(h.intOpt(0));
-         case 236: // TSI
+         case 237: // TSI
             return core.tsiLookback(h.intOpt(0), h.intOpt(1));
-         case 237: // TYPPRICE
+         case 238: // TYPPRICE
             return core.typpriceLookback();
-         case 238: // ULCER
+         case 239: // ULCER
             return core.ulcerLookback(h.intOpt(0));
-         case 239: // ULCER_ROLL
+         case 240: // ULCER_ROLL
             return core.ulcerRollLookback(h.intOpt(0));
-         case 240: // ULTOSC
+         case 241: // ULTOSC
             return core.ultoscLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 241: // VAR
+         case 242: // VAR
             return core.varLookback(h.intOpt(0), h.realOpt(1));
-         case 242: // VHF
+         case 243: // VHF
             return core.vhfLookback(h.intOpt(0));
-         case 243: // VIDYA
+         case 244: // VIDYA
             return core.vidyaLookback(h.intOpt(0), h.intOpt(1));
-         case 244: // VORTEX
+         case 245: // VORTEX
             return core.vortexLookback(h.intOpt(0));
-         case 245: // VWAP
+         case 246: // VWAP
             return core.vwapLookback();
-         case 246: // VWMA
+         case 247: // VWMA
             return core.vwmaLookback(h.intOpt(0));
-         case 247: // WAD
+         case 248: // WAD
             return core.wadLookback();
-         case 248: // WAVETREND
+         case 249: // WAVETREND
             return core.wavetrendLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 249: // WCLPRICE
+         case 250: // WCLPRICE
             return core.wclpriceLookback();
-         case 250: // WILLR
+         case 251: // WILLR
             return core.willrLookback(h.intOpt(0));
-         case 251: // WMA
+         case 252: // WMA
             return core.wmaLookback(h.intOpt(0));
-         case 252: // ZIGZAG
+         case 253: // ZIGZAG
             return core.zigzagLookback(h.realOpt(0), h.intOpt(1));
-         case 253: // ZLEMA
+         case 254: // ZLEMA
             return core.zlemaLookback(h.intOpt(0));
-         case 254: // ZSCORE
+         case 255: // ZSCORE
             return core.zscoreLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
@@ -1800,92 +1805,92 @@ final class Dispatch {
             return core.lnDisplayShift(outputIdx);
          case 148: // LOG10
             return core.log10DisplayShift(outputIdx);
-         case 149: // MA
+         case 149: // LRSI
+            return core.lrsiDisplayShift(h.realOpt(0), outputIdx);
+         case 150: // MA
             return core.maDisplayShift(h.intOpt(0), h.maTypeOpt(1), outputIdx);
-         case 150: // MACD
+         case 151: // MACD
             return core.macdDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 151: // MACDEXT
+         case 152: // MACDEXT
             return core.macdextDisplayShift(h.intOpt(0), h.maTypeOpt(1), h.intOpt(2), h.maTypeOpt(3), h.intOpt(4), h.maTypeOpt(5), outputIdx);
-         case 152: // MACDFIX
+         case 153: // MACDFIX
             return core.macdfixDisplayShift(h.intOpt(0), outputIdx);
-         case 153: // MACDV
+         case 154: // MACDV
             return core.macdvDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 154: // MAENV
+         case 155: // MAENV
             return core.maenvDisplayShift(h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3), outputIdx);
-         case 155: // MAMA
+         case 156: // MAMA
             return core.mamaDisplayShift(h.realOpt(0), h.realOpt(1), outputIdx);
-         case 156: // MARKETFI
+         case 157: // MARKETFI
             return core.marketfiDisplayShift(outputIdx);
-         case 157: // MASSI
+         case 158: // MASSI
             return core.massiDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 158: // MAVP
+         case 159: // MAVP
             return core.mavpDisplayShift(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), outputIdx);
-         case 159: // MAX
+         case 160: // MAX
             return core.maxDisplayShift(h.intOpt(0), outputIdx);
-         case 160: // MAXDD
+         case 161: // MAXDD
             return core.maxddDisplayShift(h.intOpt(0), outputIdx);
-         case 161: // MAXINDEX
+         case 162: // MAXINDEX
             return core.maxindexDisplayShift(h.intOpt(0), outputIdx);
-         case 162: // MCGD
+         case 163: // MCGD
             return core.mcgdDisplayShift(h.intOpt(0), outputIdx);
-         case 163: // MEDIAN
+         case 164: // MEDIAN
             return core.medianDisplayShift(h.intOpt(0), outputIdx);
-         case 164: // MEDPRICE
+         case 165: // MEDPRICE
             return core.medpriceDisplayShift(outputIdx);
-         case 165: // MFI
+         case 166: // MFI
             return core.mfiDisplayShift(h.intOpt(0), outputIdx);
-         case 166: // MIDPOINT
+         case 167: // MIDPOINT
             return core.midpointDisplayShift(h.intOpt(0), outputIdx);
-         case 167: // MIDPRICE
+         case 168: // MIDPRICE
             return core.midpriceDisplayShift(h.intOpt(0), outputIdx);
-         case 168: // MIN
+         case 169: // MIN
             return core.minDisplayShift(h.intOpt(0), outputIdx);
-         case 169: // MININDEX
+         case 170: // MININDEX
             return core.minindexDisplayShift(h.intOpt(0), outputIdx);
-         case 170: // MINMAX
+         case 171: // MINMAX
             return core.minmaxDisplayShift(h.intOpt(0), outputIdx);
-         case 171: // MINMAXINDEX
+         case 172: // MINMAXINDEX
             return core.minmaxindexDisplayShift(h.intOpt(0), outputIdx);
-         case 172: // MINUS_DI
+         case 173: // MINUS_DI
             return core.minusDiDisplayShift(h.intOpt(0), outputIdx);
-         case 173: // MINUS_DM
+         case 174: // MINUS_DM
             return core.minusDmDisplayShift(h.intOpt(0), outputIdx);
-         case 174: // MOM
+         case 175: // MOM
             return core.momDisplayShift(h.intOpt(0), outputIdx);
-         case 175: // MULT
+         case 176: // MULT
             return core.multDisplayShift(outputIdx);
-         case 176: // NATR
+         case 177: // NATR
             return core.natrDisplayShift(h.intOpt(0), outputIdx);
-         case 177: // NVI
+         case 178: // NVI
             return core.nviDisplayShift(outputIdx);
-         case 178: // OBV
+         case 179: // OBV
             return core.obvDisplayShift(outputIdx);
-         case 179: // PERCENTB
+         case 180: // PERCENTB
             return core.percentbDisplayShift(h.intOpt(0), h.realOpt(1), h.realOpt(2), h.maTypeOpt(3), outputIdx);
-         case 180: // PERCENTILE
+         case 181: // PERCENTILE
             return core.percentileDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 181: // PERCENTRANK
+         case 182: // PERCENTRANK
             return core.percentrankDisplayShift(h.intOpt(0), outputIdx);
-         case 182: // PLUS_DI
+         case 183: // PLUS_DI
             return core.plusDiDisplayShift(h.intOpt(0), outputIdx);
-         case 183: // PLUS_DM
+         case 184: // PLUS_DM
             return core.plusDmDisplayShift(h.intOpt(0), outputIdx);
-         case 184: // PPO
+         case 185: // PPO
             return core.ppoDisplayShift(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), outputIdx);
-         case 185: // PSO
+         case 186: // PSO
             return core.psoDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 186: // PSY
+         case 187: // PSY
             return core.psyDisplayShift(h.intOpt(0), outputIdx);
-         case 187: // PVI
+         case 188: // PVI
             return core.pviDisplayShift(outputIdx);
-         case 188: // PVO
+         case 189: // PVO
             return core.pvoDisplayShift(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), outputIdx);
-         case 189: // PVT
+         case 190: // PVT
             return core.pvtDisplayShift(outputIdx);
-         case 190: // QSTICK
+         case 191: // QSTICK
             return core.qstickDisplayShift(h.intOpt(0), outputIdx);
-         case 191: // RMA
-            return core.rmaDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -1894,131 +1899,133 @@ final class Dispatch {
    private static int displayShift3(ParamHolder h, int outputIdx) {
       Core core = h.core();
       switch (h.route()) {
-         case 192: // ROC
+         case 192: // RMA
+            return core.rmaDisplayShift(h.intOpt(0), outputIdx);
+         case 193: // ROC
             return core.rocDisplayShift(h.intOpt(0), outputIdx);
-         case 193: // ROCP
+         case 194: // ROCP
             return core.rocpDisplayShift(h.intOpt(0), outputIdx);
-         case 194: // ROCR
+         case 195: // ROCR
             return core.rocrDisplayShift(h.intOpt(0), outputIdx);
-         case 195: // ROCR100
+         case 196: // ROCR100
             return core.rocr100DisplayShift(h.intOpt(0), outputIdx);
-         case 196: // ROGERSSATCHELL
+         case 197: // ROGERSSATCHELL
             return core.rogerssatchellDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 197: // RSI
+         case 198: // RSI
             return core.rsiDisplayShift(h.intOpt(0), outputIdx);
-         case 198: // RVI
+         case 199: // RVI
             return core.rviDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 199: // RVIR
+         case 200: // RVIR
             return core.rvirDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 200: // RVOL
+         case 201: // RVOL
             return core.rvolDisplayShift(h.intOpt(0), outputIdx);
-         case 201: // SAR
+         case 202: // SAR
             return core.sarDisplayShift(h.realOpt(0), h.realOpt(1), outputIdx);
-         case 202: // SAREXT
+         case 203: // SAREXT
             return core.sarextDisplayShift(h.realOpt(0), h.realOpt(1), h.realOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5), h.realOpt(6), h.realOpt(7), outputIdx);
-         case 203: // SHARPE
+         case 204: // SHARPE
             return core.sharpeDisplayShift(h.intOpt(0), h.realOpt(1), h.realOpt(2), outputIdx);
-         case 204: // SI
+         case 205: // SI
             return core.siDisplayShift(h.realOpt(0), outputIdx);
-         case 205: // SIN
+         case 206: // SIN
             return core.sinDisplayShift(outputIdx);
-         case 206: // SINH
+         case 207: // SINH
             return core.sinhDisplayShift(outputIdx);
-         case 207: // SKEW
+         case 208: // SKEW
             return core.skewDisplayShift(h.intOpt(0), outputIdx);
-         case 208: // SMA
+         case 209: // SMA
             return core.smaDisplayShift(h.intOpt(0), outputIdx);
-         case 209: // SMI
+         case 210: // SMI
             return core.smiDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), h.intOpt(3), outputIdx);
-         case 210: // SORTINO
+         case 211: // SORTINO
             return core.sortinoDisplayShift(h.intOpt(0), h.realOpt(1), h.realOpt(2), outputIdx);
-         case 211: // SQRT
+         case 212: // SQRT
             return core.sqrtDisplayShift(outputIdx);
-         case 212: // SQZMOM
+         case 213: // SQZMOM
             return core.sqzmomDisplayShift(h.intOpt(0), h.realOpt(1), h.intOpt(2), h.realOpt(3), h.realOpt(4), h.realOpt(5), outputIdx);
-         case 213: // SSF
+         case 214: // SSF
             return core.ssfDisplayShift(h.intOpt(0), outputIdx);
-         case 214: // STC
+         case 215: // STC
             return core.stcDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 215: // STDDEV
+         case 216: // STDDEV
             return core.stddevDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 216: // STOCH
+         case 217: // STOCH
             return core.stochDisplayShift(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), h.intOpt(3), h.maTypeOpt(4), outputIdx);
-         case 217: // STOCHF
+         case 218: // STOCHF
             return core.stochfDisplayShift(h.intOpt(0), h.intOpt(1), h.maTypeOpt(2), outputIdx);
-         case 218: // STOCHRSI
+         case 219: // STOCHRSI
             return core.stochrsiDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), h.maTypeOpt(3), outputIdx);
-         case 219: // SUB
+         case 220: // SUB
             return core.subDisplayShift(outputIdx);
-         case 220: // SUM
+         case 221: // SUM
             return core.sumDisplayShift(h.intOpt(0), outputIdx);
-         case 221: // SUPERTREND
+         case 222: // SUPERTREND
             return core.supertrendDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 222: // SWAK_2PHP
+         case 223: // SWAK_2PHP
             return core.swak2phpDisplayShift(h.intOpt(0), outputIdx);
-         case 223: // SWAK_BP
+         case 224: // SWAK_BP
             return core.swakBpDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 224: // SWAK_BUTTER
+         case 225: // SWAK_BUTTER
             return core.swakButterDisplayShift(h.intOpt(0), outputIdx);
-         case 225: // SWAK_GAUSS
+         case 226: // SWAK_GAUSS
             return core.swakGaussDisplayShift(h.intOpt(0), outputIdx);
-         case 226: // SWAK_HP
+         case 227: // SWAK_HP
             return core.swakHpDisplayShift(h.intOpt(0), outputIdx);
-         case 227: // SWMA
+         case 228: // SWMA
             return core.swmaDisplayShift(outputIdx);
-         case 228: // T3
+         case 229: // T3
             return core.t3DisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 229: // TAN
+         case 230: // TAN
             return core.tanDisplayShift(outputIdx);
-         case 230: // TANH
+         case 231: // TANH
             return core.tanhDisplayShift(outputIdx);
-         case 231: // TEMA
+         case 232: // TEMA
             return core.temaDisplayShift(h.intOpt(0), outputIdx);
-         case 232: // TRANGE
+         case 233: // TRANGE
             return core.trangeDisplayShift(outputIdx);
-         case 233: // TRIMA
+         case 234: // TRIMA
             return core.trimaDisplayShift(h.intOpt(0), outputIdx);
-         case 234: // TRIX
+         case 235: // TRIX
             return core.trixDisplayShift(h.intOpt(0), outputIdx);
-         case 235: // TSF
+         case 236: // TSF
             return core.tsfDisplayShift(h.intOpt(0), outputIdx);
-         case 236: // TSI
+         case 237: // TSI
             return core.tsiDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 237: // TYPPRICE
+         case 238: // TYPPRICE
             return core.typpriceDisplayShift(outputIdx);
-         case 238: // ULCER
+         case 239: // ULCER
             return core.ulcerDisplayShift(h.intOpt(0), outputIdx);
-         case 239: // ULCER_ROLL
+         case 240: // ULCER_ROLL
             return core.ulcerRollDisplayShift(h.intOpt(0), outputIdx);
-         case 240: // ULTOSC
+         case 241: // ULTOSC
             return core.ultoscDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 241: // VAR
+         case 242: // VAR
             return core.varDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 242: // VHF
+         case 243: // VHF
             return core.vhfDisplayShift(h.intOpt(0), outputIdx);
-         case 243: // VIDYA
+         case 244: // VIDYA
             return core.vidyaDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 244: // VORTEX
+         case 245: // VORTEX
             return core.vortexDisplayShift(h.intOpt(0), outputIdx);
-         case 245: // VWAP
+         case 246: // VWAP
             return core.vwapDisplayShift(outputIdx);
-         case 246: // VWMA
+         case 247: // VWMA
             return core.vwmaDisplayShift(h.intOpt(0), outputIdx);
-         case 247: // WAD
+         case 248: // WAD
             return core.wadDisplayShift(outputIdx);
-         case 248: // WAVETREND
+         case 249: // WAVETREND
             return core.wavetrendDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 249: // WCLPRICE
+         case 250: // WCLPRICE
             return core.wclpriceDisplayShift(outputIdx);
-         case 250: // WILLR
+         case 251: // WILLR
             return core.willrDisplayShift(h.intOpt(0), outputIdx);
-         case 251: // WMA
+         case 252: // WMA
             return core.wmaDisplayShift(h.intOpt(0), outputIdx);
-         case 252: // ZIGZAG
+         case 253: // ZIGZAG
             return core.zigzagDisplayShift(h.realOpt(0), h.intOpt(1), outputIdx);
-         case 253: // ZLEMA
+         case 254: // ZLEMA
             return core.zlemaDisplayShift(h.intOpt(0), outputIdx);
-         case 254: // ZSCORE
+         case 255: // ZSCORE
             return core.zscoreDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);

@@ -6134,6 +6134,42 @@ static TA_RetCode TA_LOG10_SFrameClose( void *stream )
    return TA_LOG10_Close( (TA_LOG10_Stream *)stream );
 }
 
+static TA_RetCode TA_LRSI_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LRSI_Open(
+               (TA_LRSI_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               optIn[0] /* optInGamma */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LRSI_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LRSI_OpenAndFill(
+               (TA_LRSI_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               optIn[0] /* optInGamma */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LRSI_SFrameClose( void *stream )
+{
+   return TA_LRSI_Close( (TA_LRSI_Stream *)stream );
+}
+
 static TA_RetCode TA_MA_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10569,6 +10605,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_LN, 0, NULL, 1, TA_VOutIsInt_LN, 0, { -1, -1, -1 } },
    { "LOG10", TA_LOG10_SFrameOpen, TA_LOG10_SFrameFill, TA_LOG10_SFrameClose,
      1, TA_VIn_LOG10, 0, NULL, 1, TA_VOutIsInt_LOG10, 0, { -1, -1, -1 } },
+   { "LRSI", TA_LRSI_SFrameOpen, TA_LRSI_SFrameFill, TA_LRSI_SFrameClose,
+     1, TA_VIn_LRSI, 1, TA_VOpt_LRSI, 1, TA_VOutIsInt_LRSI, 0, { -1, -1, -1 } },
    { "MA", TA_MA_SFrameOpen, TA_MA_SFrameFill, TA_MA_SFrameClose,
      1, TA_VIn_MA, 2, TA_VOpt_MA, 1, TA_VOutIsInt_MA, 0, { -1, -1, -1 } },
    { "MACD", TA_MACD_SFrameOpen, TA_MACD_SFrameFill, TA_MACD_SFrameClose,
@@ -10783,6 +10821,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 255
+#define TA_STREAM_TABLE_SIZE 256
 
 #endif /* TA_STREAM_FRAME_H */

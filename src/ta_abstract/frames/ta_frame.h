@@ -1657,6 +1657,17 @@ unsigned int TA_LOG10_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_LOG10_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_LRSI_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_LRSI_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_LRSI_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_MA_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

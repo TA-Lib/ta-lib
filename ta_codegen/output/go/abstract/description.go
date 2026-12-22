@@ -9561,6 +9561,57 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 	</FinancialFunction>
 
 
+	<!-- LRSI -->
+	<FinancialFunction>
+		<Abbreviation>LRSI</Abbreviation>
+		<ShortDescription>Ehlers Laguerre RSI</ShortDescription>
+		<GroupId>Momentum Indicators</GroupId>
+		<Flags>
+			<Flag>Unstable Period</Flag>
+			<Flag>Streaming</Flag>
+		</Flags>
+		<Attributes><![CDATA[{"outputs":{"outReal":{"levels":[0.2,0.8]}}}]]></Attributes>
+		<RequiredInputArguments>
+			<RequiredInputArgument>
+				<Type>Double Array</Type>
+				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
+			</RequiredInputArgument>
+		</RequiredInputArguments>
+		<OptionalInputArguments>
+			<OptionalInputArgument>
+				<Name>Gamma</Name>
+				<ShortDescription>Damping factor</ShortDescription>
+				<Type>Double</Type>
+				<Range>
+					<Minimum>0.000000e+0</Minimum>
+					<Maximum>9.900000e-1</Maximum>
+					<Precision>2</Precision>
+					<SuggestedStart>2.000000e-1</SuggestedStart>
+					<SuggestedEnd>8.000000e-1</SuggestedEnd>
+					<SuggestedIncrement>5.000000e-2</SuggestedIncrement>
+				</Range>
+				<DefaultValue>5.000000e-1</DefaultValue>
+			</OptionalInputArgument>
+		</OptionalInputArguments>
+		<OutputArguments>
+			<OutputArgument>
+				<Type>Double Array</Type>
+				<Name>outReal</Name>
+				<Flags>
+					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
+			</OutputArgument>
+		</OutputArguments>
+	</FinancialFunction>
+
+
 	<!-- MA -->
 	<FinancialFunction>
 		<Abbreviation>MA</Abbreviation>

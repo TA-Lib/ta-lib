@@ -845,6 +845,7 @@ static const UnstableLookup UNSTABLE_MAP[] = {
     {"SWAK_GAUSS",   TA_FUNC_UNST_SWAK_GAUSS},
     {"SWAK_HP",      TA_FUNC_UNST_SWAK_HP},
     {"SSF",          TA_FUNC_UNST_SSF},
+    {"LRSI",         TA_FUNC_UNST_LRSI},
     {"T3",           TA_FUNC_UNST_T3},
     /* EMA-derived: doRangeTest sweeps UNST_EMA, as the hand MA tests do. */
     {"DEMA",         TA_FUNC_UNST_EMA},

@@ -160,6 +160,7 @@ extern const TA_FuncDef TA_DEF_LINEARREG_INTERCEPT;
 extern const TA_FuncDef TA_DEF_LINEARREG_SLOPE;
 extern const TA_FuncDef TA_DEF_LN;
 extern const TA_FuncDef TA_DEF_LOG10;
+extern const TA_FuncDef TA_DEF_LRSI;
 extern const TA_FuncDef TA_DEF_MA;
 extern const TA_FuncDef TA_DEF_MACD;
 extern const TA_FuncDef TA_DEF_MACDEXT;
@@ -399,6 +400,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_KDJ,
 &TA_DEF_KST,
 &TA_DEF_KSTEXT,
+&TA_DEF_LRSI,
 &TA_DEF_MACD,
 &TA_DEF_MACDEXT,
 &TA_DEF_MACDFIX,

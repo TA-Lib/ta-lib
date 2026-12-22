@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3359
+function-count 3372
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -77,6 +77,7 @@ enum TA_FuncUnstId TA_FUNC_UNST_SWAK_2PHP = 34
 enum TA_FuncUnstId TA_FUNC_UNST_SWAK_BP = 35
 enum TA_FuncUnstId TA_FUNC_UNST_FISHER = 36
 enum TA_FuncUnstId TA_FUNC_UNST_SSF = 37
+enum TA_FuncUnstId TA_FUNC_UNST_LRSI = 38
 enum TA_FuncUnstId TA_FUNC_UNST_ALL = 65535
 enum TA_InputParameterType sizeof=4
 enum TA_InputParameterType TA_Input_Price = 0
@@ -1711,6 +1712,16 @@ function TA_RetCode TA_LOG10_OutRange(const TA_LOG10_Stream *, int *, int *)
 function TA_RetCode TA_LOG10_Peek(const TA_LOG10_Stream *, double, double *)
 function TA_RetCode TA_LOG10_Update(TA_LOG10_Stream *, double, double *)
 function TA_RetCode TA_LOG10_Value(const TA_LOG10_Stream *, double *)
+function TA_RetCode TA_LRSI(int, int, const double *, double, int *, int *, double *)
+function TA_RetCode TA_LRSI_Advance(TA_LRSI_Stream *)
+function TA_RetCode TA_LRSI_Clone(const TA_LRSI_Stream *, TA_LRSI_Stream **)
+function TA_RetCode TA_LRSI_Close(TA_LRSI_Stream *)
+function TA_RetCode TA_LRSI_Open(TA_LRSI_Stream **, const double *, int, double, double *)
+function TA_RetCode TA_LRSI_OpenAndFill(TA_LRSI_Stream **, const double *, int, double, int *, int *, double *)
+function TA_RetCode TA_LRSI_OutRange(const TA_LRSI_Stream *, int *, int *)
+function TA_RetCode TA_LRSI_Peek(const TA_LRSI_Stream *, double, double *)
+function TA_RetCode TA_LRSI_Update(TA_LRSI_Stream *, double, double *)
+function TA_RetCode TA_LRSI_Value(const TA_LRSI_Stream *, double *)
 function TA_RetCode TA_MA(int, int, const double *, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_MACD(int, int, const double *, int, int, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_MACDEXT(int, int, const double *, int, TA_MAType, int, TA_MAType, int, TA_MAType, int *, int *, double *, double *, double *)
@@ -2653,6 +2664,7 @@ function TA_RetCode TA_S_LINEARREG_INTERCEPT(int, int, const float *, int, int *
 function TA_RetCode TA_S_LINEARREG_SLOPE(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_LN(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_LOG10(int, int, const float *, int *, int *, double *)
+function TA_RetCode TA_S_LRSI(int, int, const float *, double, int *, int *, double *)
 function TA_RetCode TA_S_MA(int, int, const float *, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_MACD(int, int, const float *, int, int, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_S_MACDEXT(int, int, const float *, int, TA_MAType, int, TA_MAType, int, TA_MAType, int *, int *, double *, double *, double *)
@@ -3348,6 +3360,8 @@ function int TA_LN_DisplayShift(int)
 function int TA_LN_Lookback(void)
 function int TA_LOG10_DisplayShift(int)
 function int TA_LOG10_Lookback(void)
+function int TA_LRSI_DisplayShift(double, int)
+function int TA_LRSI_Lookback(double)
 function int TA_MACDEXT_DisplayShift(int, TA_MAType, int, TA_MAType, int, TA_MAType, int)
 function int TA_MACDEXT_Lookback(int, TA_MAType, int, TA_MAType, int, TA_MAType)
 function int TA_MACDFIX_DisplayShift(int, int)

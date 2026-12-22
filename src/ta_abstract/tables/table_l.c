@@ -173,6 +173,59 @@ DEF_FUNCTION( LOG10,
              );
 /* LOG10 END */
 
+/* LRSI BEGIN */
+static const TA_RealRange TA_DEF_LRSI_Gamma =
+{
+   0.0,
+   0.99,
+   2,
+   0.2,
+   0.8,
+   0.05
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_LRSI_Gamma =
+{
+   TA_OptInput_RealRange,
+   "optInGamma",
+   0,
+
+   "Gamma",
+   (const void *)&TA_DEF_LRSI_Gamma,
+   0.5,
+   "Damping factor",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_LRSI_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_LRSI_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_LRSI_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_LRSI_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_LRSI_OptInputs[] =
+{ &TA_DEF_UI_D_LRSI_Gamma,
+  NULL
+};
+
+DEF_FUNCTION_ATTRIBUTES( LRSI,
+                         TA_GroupId_MomentumIndicators,
+                         "Ehlers Laguerre RSI",
+                         TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
+                         "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"
+                       );
+/* LRSI END */
+
 /****************************************************************************
  * Step 2 - Add your TA function to the table.
  *          Keep in alphabetical order. Must be NULL terminated.
@@ -185,6 +238,7 @@ const TA_FuncDef *TA_DEF_TableL[] =
    ADD_TO_TABLE(LINEARREG_SLOPE),
    ADD_TO_TABLE(LN),
    ADD_TO_TABLE(LOG10),
+   ADD_TO_TABLE(LRSI),
    NULL
 };
 

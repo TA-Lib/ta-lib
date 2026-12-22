@@ -4099,6 +4099,30 @@ int TA_LOG10_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
    (void)params;
    return TA_LOG10_DisplayShift( outputIdx );
 }
+TA_RetCode TA_LRSI_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_LRSI(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInReal, /* optInGamma*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_LRSI_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_LRSI_Lookback(params->optIn[0].data.optInReal /* optInGamma*/ );
+}
+int TA_LRSI_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_LRSI_DisplayShift( params->optIn[0].data.optInReal, outputIdx );
+}
 TA_RetCode TA_MA_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

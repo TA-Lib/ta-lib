@@ -6,7 +6,7 @@ mod runtime;
 use runtime::{answer, entered, enum_param, input, output, refusal, span, CORE, DECLINED};
 use ta_lib::{CandleSettingType, FuncUnstId};
 
-const UNSTABLE_SLOTS: usize = 38;
+const UNSTABLE_SLOTS: usize = 39;
 const CANDLE_SLOTS: usize = 11;
 
 fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
@@ -49,6 +49,7 @@ fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
         35 => Some(FuncUnstId::SWAK_BP),
         36 => Some(FuncUnstId::FISHER),
         37 => Some(FuncUnstId::SSF),
+        38 => Some(FuncUnstId::LRSI),
         _ => None,
     }
 }
@@ -3061,6 +3062,27 @@ pub unsafe extern "C" fn linearreg_slope_batch(
         return DECLINED;
     };
     answer(CORE.linearreg_slope(startIdx, endIdx, inReal, optInTimePeriod, outReal))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lrsi_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInGamma: f64,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.lrsi(startIdx, endIdx, inReal, optInGamma, outReal))
 }
 
 #[no_mangle]

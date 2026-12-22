@@ -258,8 +258,8 @@ What enters a lookback, in C, in a bare run:
   rule, computed from the file's own copy of the rule table, and the owner
   must report the bits it reports at 0, starting that many bars later. It
   runs at the defaults, with every integer parameter at its minimum and
-  tripled, and at the real parameters a rule reads (SWAK_BP's delta, MAMA's
-  limits). A function flagged as owning an id that the file has no rule for
+  tripled, and at the real parameters a rule reads (SWAK_BP's delta, LRSI's
+  gamma, MAMA's limits). A function flagged as owning an id that the file has no rule for
   fails. `test_stc.c` holds the STC line to `TA_EMA(fast) - TA_EMA(slow)` bit
   for bit under each level: the fast leg is placed by its own lookback, which
   under a level is not the slow leg's.

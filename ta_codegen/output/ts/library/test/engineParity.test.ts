@@ -25,7 +25,7 @@ type Row = {
 };
 type Range = { begIdx: number; count: number };
 
-const UNSTABLE_SLOTS = 38;
+const UNSTABLE_SLOTS = 39;
 const CANDLE_SLOTS = 11;
 
 const ROWS: Row[] = [
@@ -1528,6 +1528,17 @@ const ROWS: Row[] = [
     vectors: [
       ['defaults', Core.INTEGER_DEFAULT],
       ['minimums', 2],
+    ],
+  },
+  {
+    name: 'LRSI', fn: 'lrsi', pos: 'lrsiPositional', lookback: 'lrsiLookback', stem: 'lrsi', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8], core: true,
+    params: [
+      { key: 'gamma', kind: 'real', dflt: 0.5, min: 0.0, max: 0.99, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.REAL_DEFAULT],
+      ['minimums', 0.0],
     ],
   },
   {

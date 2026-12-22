@@ -236,6 +236,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeLinearregSlope(),
             MakeLn(),
             MakeLog10(),
+            MakeLrsi(),
             MakeMa(),
             MakeMacd(),
             MakeMacdext(),
@@ -3974,6 +3975,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Log10(
                 startIdx, endIdx, c.Series(0), c.RealOut(0)));
+
+    private static FuncInfo MakeLrsi() => new(
+        name: "LRSI",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Ehlers Laguerre RSI",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod,
+        unstableId: FuncUnstId.LRSI,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInGamma", "Gamma", "Damping factor", OptInputFlags.None, new OptInputDomain.RealRange(0.0, 0.99, 2, 0.5, 0.2, 0.8, 0.05)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+        ],
+        attributes: "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}",
+        lookback: static (core, c) => core.LrsiLookback(c.RealOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.LrsiDisplayShift(c.RealOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Lrsi(
+                startIdx, endIdx, c.Series(0), c.RealOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeMa() => new(
         name: "MA",

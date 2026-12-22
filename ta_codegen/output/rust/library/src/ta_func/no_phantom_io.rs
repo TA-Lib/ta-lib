@@ -13562,6 +13562,63 @@ fn legs_LOG10(r: &mut Report) {
     r.legs_done("LOG10", 1);
 }
 
+const V_LRSI: &[(&str, f64)] = &[
+    ("defaults", Core::REAL_DEFAULT),
+    ("minimums", 0.0f64),
+];
+
+fn sub_LRSI(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInGamma) in V_LRSI {
+        let Ok(lb) = core.lrsi_lookback(optInGamma) else { continue; };
+        r.control("LRSI", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.lrsi_impl(0, lb, &inReal, optInGamma, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("LRSI", label); continue; }
+        r.quiet("LRSI", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.lrsi_impl(0, lb - 1, &inReal, optInGamma, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_LRSI(r: &mut Report) {
+    let core = Core::new();
+    let optInGamma = Core::REAL_DEFAULT;
+    let Ok(lb) = core.lrsi_lookback(optInGamma) else { r.no_legs("LRSI"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("LRSI", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.lrsi_impl(startIdx, endIdx, &inReal, optInGamma, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("LRSI", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.lrsi_impl(startIdx, endIdx, &inReal, optInGamma, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("LRSI", 1);
+}
+
 const V_MA: &[(&str, i32, MAType)] = &[
     ("defaults", i32::MIN, MAType::DEFAULT),
     ("minimums", 1i32, MAType::DEFAULT),
@@ -21427,6 +21484,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("LINEARREG_SLOPE", sub_LINEARREG_SLOPE, legs_LINEARREG_SLOPE),
     ("LN", sub_LN, legs_LN),
     ("LOG10", sub_LOG10, legs_LOG10),
+    ("LRSI", sub_LRSI, legs_LRSI),
     ("MA", sub_MA, legs_MA),
     ("MACD", sub_MACD, legs_MACD),
     ("MACDEXT", sub_MACDEXT, legs_MACDEXT),
@@ -21571,7 +21629,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 255, "probe count");
+    assert_eq!(PROBES.len(), 256, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

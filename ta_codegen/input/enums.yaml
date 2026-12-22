@@ -103,3 +103,4 @@ FuncUnstId:
     - { name: SWAK_BP,      value: 35 }
     - { name: FISHER,       value: 36 }
     - { name: SSF,          value: 37 }
+    - { name: LRSI,         value: 38 }

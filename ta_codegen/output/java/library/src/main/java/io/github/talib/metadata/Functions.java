@@ -49,6 +49,7 @@ public final class Functions {
       Map.entry("IBS", "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"),
       Map.entry("IMI", "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}"),
       Map.entry("KDJ", "{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}"),
+      Map.entry("LRSI", "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"),
       Map.entry("MACDV", "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}"),
       Map.entry("MASSI", "{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}"),
       Map.entry("MFI", "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}"),
@@ -83,6 +84,7 @@ public final class Functions {
       Map.entry("HT_TRENDLINE", FuncUnstId.HT_TRENDLINE),
       Map.entry("HT_TRENDMODE", FuncUnstId.HT_TRENDMODE),
       Map.entry("KAMA", FuncUnstId.KAMA),
+      Map.entry("LRSI", FuncUnstId.LRSI),
       Map.entry("MAMA", FuncUnstId.MAMA),
       Map.entry("MCGD", FuncUnstId.MCGD),
       Map.entry("MINUS_DI", FuncUnstId.MINUS_DI),
@@ -317,6 +319,7 @@ public final class Functions {
       put(m, f_LINEARREG_SLOPE());
       put(m, f_LN());
       put(m, f_LOG10());
+      put(m, f_LRSI());
       put(m, f_MA());
       put(m, f_MACD());
       put(m, f_MACDEXT());
@@ -2869,6 +2872,23 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_LRSI() {
+      return new FuncInfo(
+         "LRSI", "Momentum Indicators", "Ehlers Laguerre RSI", 0x0A000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInGamma", 0x00000000,
+               "Gamma", "Damping factor", 0.5,
+               new OptInputDomain.RealRange(0.0, 0.99, 2, 0.2, 0.8, 0.05))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 

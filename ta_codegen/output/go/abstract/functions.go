@@ -1630,6 +1630,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackLOG10, displayShiftLOG10, callLOG10},
+	{"LRSI", GroupMomentumIndicators, "Ehlers Laguerre RSI", 0x0A000000, talib.FuncUnstIdLRSI,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptRealRange, "optInGamma", "Gamma", "Damping factor", 0x00000000, 0.5, RealRange{0.0, 0.99, 2, 0.5, 0.2, 0.8, 0.05}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000501},
+		},
+		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", lookbackLRSI, displayShiftLRSI, callLRSI},
 	{"MA", GroupOverlapStudies, "Moving average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -4646,6 +4657,18 @@ func displayShiftLOG10(c *talib.Core, h *ParamHolder, outputIdx int) (int, error
 
 func callLOG10(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.LOG10(startIdx, endIdx, h.reals[0], h.realOuts[0])
+}
+
+func lookbackLRSI(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.LRSILookback(h.realOpts[0])
+}
+
+func displayShiftLRSI(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.LRSIDisplayShift(h.realOpts[0], outputIdx)
+}
+
+func callLRSI(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.LRSI(startIdx, endIdx, h.reals[0], h.realOpts[0], h.realOuts[0])
 }
 
 func lookbackMA(c *talib.Core, h *ParamHolder) (int, error) {

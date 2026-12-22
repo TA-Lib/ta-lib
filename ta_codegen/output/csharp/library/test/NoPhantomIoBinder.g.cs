@@ -984,6 +984,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["LRSI"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.LrsiImpl(
+                startIdx, endIdx, c.Series(0), c.RealOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MA"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaImpl(
@@ -2519,6 +2525,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["LRSI"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.LrsiImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.RealOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MA"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaImpl(
@@ -3309,6 +3321,7 @@ internal static class NoPhantomIoBinder
         ["LINEARREG_SLOPE"] = static (core, c) => core.LinearregSlopeOpen(c.Series(0), c.IntOpt(0)),
         ["LN"] = static (core, c) => core.LnOpen(c.Series(0)),
         ["LOG10"] = static (core, c) => core.Log10Open(c.Series(0)),
+        ["LRSI"] = static (core, c) => core.LrsiOpen(c.Series(0), c.RealOpt(0)),
         ["MA"] = static (core, c) => core.MaOpen(c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1)),
         ["MACD"] = static (core, c) => core.MacdOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["MACDEXT"] = static (core, c) => core.MacdextOpen(c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3), c.IntOpt(4), (MAType)c.IntOpt(5)),

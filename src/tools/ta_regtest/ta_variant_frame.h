@@ -6443,6 +6443,45 @@ static TA_RetCode TA_LOG10_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_LOG10[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_LOG10[] = { 0 };
 
+static TA_RetCode TA_LRSI_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LRSI(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               optIn[0] /* optInGamma */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LRSI_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_LRSI(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               optIn[0] /* optInGamma */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_LRSI[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_LRSI[] = { 0 };
+static const TA_VOptSpec TA_VOpt_LRSI[] = {
+   { "optInGamma", TA_VOPT_REAL, 0.0, 9.89999999999999991e-1, 5.00000000000000000e-1 },
+};
+
 static TA_RetCode TA_MA_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11211,6 +11250,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_LN, 0, NULL, 1, TA_VOutIsInt_LN, 0 },
    { "LOG10", TA_LOG10_VFrameD, TA_LOG10_VFrameS,
      1, TA_VIn_LOG10, 0, NULL, 1, TA_VOutIsInt_LOG10, 0 },
+   { "LRSI", TA_LRSI_VFrameD, TA_LRSI_VFrameS,
+     1, TA_VIn_LRSI, 1, TA_VOpt_LRSI, 1, TA_VOutIsInt_LRSI, 0 },
    { "MA", TA_MA_VFrameD, TA_MA_VFrameS,
      1, TA_VIn_MA, 2, TA_VOpt_MA, 1, TA_VOutIsInt_MA, 0 },
    { "MACD", TA_MACD_VFrameD, TA_MACD_VFrameS,
@@ -11425,6 +11466,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 255
+#define TA_VARIANT_TABLE_SIZE 256
 
 #endif /* TA_VARIANT_FRAME_H */

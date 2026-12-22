@@ -122,6 +122,8 @@ export const FuncUnstId = Object.freeze({
   FISHER: 36,
   /** Unstable-period id of `ssf`. */
   SSF: 37,
+  /** Unstable-period id of `lrsi`. */
+  LRSI: 38,
   /** Wildcard: every function at once. Pinned, so adding an indicator never moves it. */
   ALL: 65535,
 } as const);
@@ -131,7 +133,7 @@ export type FuncUnstId = (typeof FuncUnstId)[keyof typeof FuncUnstId];
 /** @internal */
 export const FuncUnstIds = Object.freeze({
   /** Size of the unstable-period table; mirrors C's `TA_FUNC_UNST_COUNT`. */
-  Count: 38,
+  Count: 39,
 } as const);
 
 /** How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it. Set with {@link CoreBuilder.emaVariation}. */

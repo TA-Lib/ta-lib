@@ -152,6 +152,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_LINEARREG_SLOPE.c \
 	ta_LN.c \
 	ta_LOG10.c \
+	ta_LRSI.c \
 	ta_MA.c \
 	ta_MACD.c \
 	ta_MACDEXT.c \

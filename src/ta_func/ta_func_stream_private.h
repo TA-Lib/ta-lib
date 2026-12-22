@@ -168,6 +168,7 @@ struct TA_LINEARREG_INTERCEPT_Stream;
 struct TA_LINEARREG_SLOPE_Stream;
 struct TA_LN_Stream;
 struct TA_LOG10_Stream;
+struct TA_LRSI_Stream;
 struct TA_MA_Stream;
 struct TA_MACD_Stream;
 struct TA_MACDEXT_Stream;
@@ -423,6 +424,7 @@ TA_RetCode TA_LINEARREG_INTERCEPT_OpenInternal( struct TA_LINEARREG_INTERCEPT_St
 TA_RetCode TA_LINEARREG_SLOPE_OpenInternal( struct TA_LINEARREG_SLOPE_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_LN_OpenInternal( struct TA_LN_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_LOG10_OpenInternal( struct TA_LOG10_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
+TA_RetCode TA_LRSI_OpenInternal( struct TA_LRSI_Stream **stream, const double inReal[], int startIdx, int historyLen, double optInGamma, double *outReal );
 TA_RetCode TA_MA_OpenInternal( struct TA_MA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, TA_MAType optInMAType, double *outReal );
 TA_RetCode TA_MACD_OpenInternal( struct TA_MACD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double *outMACD, double *outMACDSignal, double *outMACDHist );
 TA_RetCode TA_MACDEXT_OpenInternal( struct TA_MACDEXT_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFastPeriod, TA_MAType optInFastMAType, int optInSlowPeriod, TA_MAType optInSlowMAType, int optInSignalPeriod, TA_MAType optInSignalMAType, double *outMACD, double *outMACDSignal, double *outMACDHist );
@@ -680,6 +682,7 @@ TA_RetCode TA_LINEARREG_INTERCEPT_OpenAndFillInternal( struct TA_LINEARREG_INTER
 TA_RetCode TA_LINEARREG_SLOPE_OpenAndFillInternal( struct TA_LINEARREG_SLOPE_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_LN_OpenAndFillInternal( struct TA_LN_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_LOG10_OpenAndFillInternal( struct TA_LOG10_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_LRSI_OpenAndFillInternal( struct TA_LRSI_Stream **stream, const double inReal[], int startIdx, int historyLen, double optInGamma, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MA_OpenAndFillInternal( struct TA_MA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, TA_MAType optInMAType, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MACD_OpenAndFillInternal( struct TA_MACD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[] );
 TA_RetCode TA_MACDEXT_OpenAndFillInternal( struct TA_MACDEXT_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFastPeriod, TA_MAType optInFastMAType, int optInSlowPeriod, TA_MAType optInSlowMAType, int optInSignalPeriod, TA_MAType optInSignalMAType, int *outBegIdx, int *outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[] );

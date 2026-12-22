@@ -1614,6 +1614,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('LRSI', 'Momentum Indicators', 'Ehlers Laguerre RSI', 0x0A000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.REAL_RANGE, paramName: 'optInGamma', key: 'gamma', flags: 0x00000000, displayName: 'Gamma', hint: 'Damping factor', defaultValue: 0.5, min: 0.0, max: 0.99, precision: 2, suggestedStart: 0.2, suggestedEnd: 0.8, suggestedIncrement: 0.05 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
+      ],
+      '{"outputs":{"outReal":{"levels":[0.2,0.8]}}}', FuncUnstId.LRSI, dispatch),
     FuncInfo.of('MA', 'Overlap Studies', 'Moving average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

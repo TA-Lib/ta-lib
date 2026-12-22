@@ -160,6 +160,7 @@ import * as m_linearregIntercept from '../src/func/linearregIntercept.ts';
 import * as m_linearregSlope from '../src/func/linearregSlope.ts';
 import * as m_ln from '../src/func/ln.ts';
 import * as m_log10 from '../src/func/log10.ts';
+import * as m_lrsi from '../src/func/lrsi.ts';
 import * as m_ma from '../src/func/ma.ts';
 import * as m_macd from '../src/func/macd.ts';
 import * as m_macdext from '../src/func/macdext.ts';
@@ -2747,6 +2748,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'LRSI',
+    batch: m_lrsi.lrsiPositional,
+    body: m_lrsi.lrsiImpl,
+    lookback: m_lrsi.lrsiLookbackPositional,
+    open: m_lrsi.lrsiOpenPositional,
+    fill: m_lrsi.lrsiOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.REAL_DEFAULT],
+      ['minimums', 0.0],
+    ],
+  },
+  {
     name: 'MA',
     batch: m_ma.maPositional,
     body: m_ma.maImpl,
@@ -4655,7 +4670,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 255;
+const CORPUS = 256;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

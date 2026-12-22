@@ -155,6 +155,7 @@ import * as LINEARREG_INTERCEPT from '../func/linearregIntercept.ts';
 import * as LINEARREG_SLOPE from '../func/linearregSlope.ts';
 import * as LN from '../func/ln.ts';
 import * as LOG10 from '../func/log10.ts';
+import * as LRSI from '../func/lrsi.ts';
 import * as MA from '../func/ma.ts';
 import * as MACD from '../func/macd.ts';
 import * as MACDEXT from '../func/macdext.ts';
@@ -1015,6 +1016,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => LOG10.log10LookbackPositional(h.core),
     displayShift: (h, o) => LOG10.log10DisplayShiftPositional(o, h.core),
     call: (h, s, e) => LOG10.log10Positional(s, e, h.inputs[0]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['LRSI', {
+    lookback: (h) => LRSI.lrsiLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => LRSI.lrsiDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => LRSI.lrsiPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['MA', {
     lookback: (h) => MA.maLookbackPositional(h.opts[0], h.opts[1] as MAType, h.core),
