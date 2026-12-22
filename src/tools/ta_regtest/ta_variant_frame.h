@@ -10405,6 +10405,45 @@ static const TA_VOptSpec TA_VOpt_ULTOSC[] = {
    { "optInTimePeriod3", TA_VOPT_INT, 1.0, 100000.0, 28.0 },
 };
 
+static TA_RetCode TA_UNIOSC_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_UNIOSC(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_UNIOSC_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_UNIOSC(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_UNIOSC[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_UNIOSC[] = { 0 };
+static const TA_VOptSpec TA_VOpt_UNIOSC[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 2000.0, 20.0 },
+};
+
 static TA_RetCode TA_VAR_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11480,6 +11519,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0 },
    { "ULTOSC", TA_ULTOSC_VFrameD, TA_ULTOSC_VFrameS,
      3, TA_VIn_ULTOSC, 3, TA_VOpt_ULTOSC, 1, TA_VOutIsInt_ULTOSC, 0 },
+   { "UNIOSC", TA_UNIOSC_VFrameD, TA_UNIOSC_VFrameS,
+     1, TA_VIn_UNIOSC, 1, TA_VOpt_UNIOSC, 1, TA_VOutIsInt_UNIOSC, 0 },
    { "VAR", TA_VAR_VFrameD, TA_VAR_VFrameS,
      1, TA_VIn_VAR, 2, TA_VOpt_VAR, 1, TA_VOutIsInt_VAR, 0 },
    { "VHF", TA_VHF_VFrameD, TA_VHF_VFrameS,
@@ -11510,6 +11551,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 257
+#define TA_VARIANT_TABLE_SIZE 258
 
 #endif /* TA_VARIANT_FRAME_H */

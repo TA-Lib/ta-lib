@@ -59,6 +59,7 @@ public enum FuncUnstId {
 	  /* 037 */  SSF(37),
 	  /* 038 */  LRSI(38),
 	  /* 039 */  ROOFING(39),
+	  /* 040 */  UNIOSC(40),
 
 	  /** Wildcard: sets the unstable period for every function at once.
 	   *  Pinned, so adding an indicator can never move it. */
@@ -66,7 +67,7 @@ public enum FuncUnstId {
 
 	/* Size of the unstable-period table: one past the highest function id.
 	 * ALL selects every slot and is not one. Mirrors C's TA_FUNC_UNST_COUNT. */
-	static final int COUNT = 40;
+	static final int COUNT = 41;
 
 	private final int value;
 

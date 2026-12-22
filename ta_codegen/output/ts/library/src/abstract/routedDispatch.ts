@@ -248,6 +248,7 @@ import * as TYPPRICE from '../engine/func/typprice.ts';
 import * as ULCER from '../engine/func/ulcer.ts';
 import * as ULCER_ROLL from '../engine/func/ulcerRoll.ts';
 import * as ULTOSC from '../engine/func/ultosc.ts';
+import * as UNIOSC from '../func/uniosc.ts';
 import * as VAR from '../engine/func/var.ts';
 import * as VHF from '../engine/func/vhf.ts';
 import * as VIDYA from '../engine/func/vidya.ts';
@@ -1479,6 +1480,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => ULTOSC.ultoscLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),
     displayShift: (h, o) => ULTOSC.ultoscDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], o, h.core),
     call: (h, s, e) => ULTOSC.ultoscPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.opts[2], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['UNIOSC', {
+    lookback: (h) => UNIOSC.unioscLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => UNIOSC.unioscDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => UNIOSC.unioscPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['VAR', {
     lookback: (h) => VAR.varLookbackPositional(h.opts[0], h.opts[1], h.core),

@@ -774,6 +774,10 @@ export { ulcerRollOpen, ulcerRollOpenAndFill, UlcerRollStream } from '../func/st
 export { ultoscLookback, ultoscDisplayShift, ultosc } from './func/ultosc.ts';
 export type { UltoscOptions, UltoscResult } from './func/ultosc.ts';
 export { ultoscOpen, ultoscOpenAndFill, UltoscStream } from '../func/stream/ultosc.ts';
+export { unioscLookback, unioscDisplayShift } from '../func/shared/uniosc.ts';
+export type { UnioscOptions, UnioscResult } from '../func/shared/uniosc.ts';
+export { uniosc } from '../func/batch/uniosc.ts';
+export { unioscOpen, unioscOpenAndFill, UnioscStream } from '../func/stream/uniosc.ts';
 export { varLookback, varDisplayShift, var_ } from './func/var.ts';
 export type { VarOptions, VarResult } from './func/var.ts';
 export { varOpen, varOpenAndFill, VarStream } from '../func/stream/var.ts';

@@ -2723,6 +2723,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
 		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackULTOSC, displayShiftULTOSC, callULTOSC},
+	{"UNIOSC", GroupMomentumIndicators, "Ehlers Universal Oscillator", 0x0A000004, talib.FuncUnstIdUNIOSC,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Band edge", 0x00000000, 20.0, IntegerRange{2, 2000, 20, 5, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackUNIOSC, displayShiftUNIOSC, callUNIOSC},
 	{"VAR", GroupStatisticFunctions, "Variance", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -5797,6 +5808,18 @@ func displayShiftULTOSC(c *talib.Core, h *ParamHolder, outputIdx int) (int, erro
 
 func callULTOSC(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.ULTOSC(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.intOpts[0], h.intOpts[1], h.intOpts[2], h.realOuts[0])
+}
+
+func lookbackUNIOSC(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.UNIOSCLookback(h.intOpts[0])
+}
+
+func displayShiftUNIOSC(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.UNIOSCDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callUNIOSC(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.UNIOSC(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackVAR(c *talib.Core, h *ParamHolder) (int, error) {

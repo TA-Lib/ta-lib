@@ -105,3 +105,4 @@ FuncUnstId:
     - { name: SSF,          value: 37 }
     - { name: LRSI,         value: 38 }
     - { name: ROOFING,      value: 39 }
+    - { name: UNIOSC,       value: 40 }

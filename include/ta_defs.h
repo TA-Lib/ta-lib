@@ -218,13 +218,14 @@ typedef enum {
     TA_FUNC_UNST_SSF          = 37,
     TA_FUNC_UNST_LRSI         = 38,
     TA_FUNC_UNST_ROOFING      = 39,
+    TA_FUNC_UNST_UNIOSC       = 40,
     TA_FUNC_UNST_ALL          = 65535
 } TA_FuncUnstId;
 
 /* Number of function ids above (NOT an id, and NOT TA_FUNC_UNST_ALL).
  * Sizes the unstable-period table; grows when an indicator is added.
  */
-#define TA_FUNC_UNST_COUNT 40
+#define TA_FUNC_UNST_COUNT 41
 
 typedef enum {
     TA_EMAVariation_SMA_SEED       =  0,

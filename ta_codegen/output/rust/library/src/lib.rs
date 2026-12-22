@@ -193,7 +193,7 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (68)
+//! ## Momentum Indicators (69)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
@@ -258,6 +258,7 @@
 //! * [`TRIX`](Core::trix) — 1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 //! * [`TSI`](Core::tsi) — True Strength Index
 //! * [`ULTOSC`](Core::ultosc) — Ultimate Oscillator
+//! * [`UNIOSC`](Core::uniosc) — Ehlers Universal Oscillator
 //! * [`VHF`](Core::vhf) — Vertical Horizontal Filter
 //! * [`VORTEX`](Core::vortex) — Vortex Indicator
 //! * [`WAD`](Core::wad) — Williams' Accumulation/Distribution

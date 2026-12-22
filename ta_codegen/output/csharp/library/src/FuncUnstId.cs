@@ -90,6 +90,8 @@ public enum FuncUnstId
     LRSI = 38,
     /// <summary>Unstable-period id for <c>TA_FUNC_UNST_ROOFING</c>.</summary>
     ROOFING = 39,
+    /// <summary>Unstable-period id for <c>TA_FUNC_UNST_UNIOSC</c>.</summary>
+    UNIOSC = 40,
 
     /// <summary>Wildcard: sets the unstable period for every function at
     /// once. Pinned, so adding an indicator can never move it.</summary>
@@ -102,5 +104,5 @@ internal static class FuncUnstIds
     /// <summary>Size of the unstable-period table: one past the highest
     /// function id. <see cref="FuncUnstId.ALL"/> selects every slot and is
     /// not one. Mirrors C's TA_FUNC_UNST_COUNT.</summary>
-    public const int Count = 40;
+    public const int Count = 41;
 }

@@ -1670,7 +1670,7 @@ pub(crate) fn generate_c_stream_verify(
         s.push_str("            int P = pc[li]; int seen = 0, k;\n");
         s.push_str("            if( P < lb + 1 ) P = lb + 1;\n");
         s.push_str("            if( P > svN - 1 ) P = svN - 1;\n");
-        s.push_str("            if( P < 1 ) continue;\n");
+        s.push_str("            if( P < lb + 1 ) continue;\n");
         s.push_str("            for( k = 0; k < npref; k++ ) if( pref[k] == P ) seen = 1;\n");
         s.push_str("            if( !seen ) pref[npref++] = P;\n");
         s.push_str("        }\n");

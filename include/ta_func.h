@@ -21951,6 +21951,93 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Advance( TA_ULTOSC_Stream *stream );
 TA_LIB_API TA_RetCode TA_ULTOSC_Clone( const TA_ULTOSC_Stream *stream, TA_ULTOSC_Stream **clone );
 
 /*
+ * TA_UNIOSC - Ehlers Universal Oscillator
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 2000)
+ *    Band edge
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
+                                 int    endIdx,
+                                            const double inReal[],
+                                            int           optInTimePeriod, /* From 2 to 2000 */
+                                            int          *outBegIdx,
+                                            int          *outNBElement,
+                                            double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_UNIOSC( int    startIdx,
+                                   int    endIdx,
+                                              const float  inReal[],
+                                              int           optInTimePeriod, /* From 2 to 2000 */
+                                              int          *outBegIdx,
+                                              int          *outNBElement,
+                                              double        outReal[] );
+
+TA_LIB_API int TA_UNIOSC_Lookback( int           optInTimePeriod );  /* From 2 to 2000 */
+TA_LIB_API int TA_UNIOSC_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_UNIOSC: incremental per-bar evaluation.
+ */
+typedef struct TA_UNIOSC_Stream TA_UNIOSC_Stream;
+
+TA_LIB_API TA_RetCode TA_UNIOSC_Open( TA_UNIOSC_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_UNIOSC_Update( TA_UNIOSC_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_UNIOSC_Peek( const TA_UNIOSC_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_UNIOSC_Close( TA_UNIOSC_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_UNIOSC( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC_OpenAndFill( TA_UNIOSC_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_UNIOSC_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC_Value( const TA_UNIOSC_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_UNIOSC reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_UNIOSC_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC_OutRange( const TA_UNIOSC_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_UNIOSC_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC_Advance( TA_UNIOSC_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_UNIOSC_Clone( const TA_UNIOSC_Stream *stream, TA_UNIOSC_Stream **clone );
+
+/*
  * TA_VAR - Variance
  * 
  * Input  = double

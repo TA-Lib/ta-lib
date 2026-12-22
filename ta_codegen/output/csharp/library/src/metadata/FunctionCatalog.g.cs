@@ -330,6 +330,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeUlcer(),
             MakeUlcerRoll(),
             MakeUltosc(),
+            MakeUniosc(),
             MakeVar(),
             MakeVhf(),
             MakeVidya(),
@@ -6369,6 +6370,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Ultosc(
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.RealOut(0)));
+
+    private static FuncInfo MakeUniosc() => new(
+        name: "UNIOSC",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Ehlers Universal Oscillator",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.UNIOSC,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Band edge", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 2000, 20, 5, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.UnioscLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.UnioscDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Uniosc(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeVar() => new(
         name: "VAR",

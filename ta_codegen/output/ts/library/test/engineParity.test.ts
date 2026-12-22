@@ -25,7 +25,7 @@ type Row = {
 };
 type Range = { begIdx: number; count: number };
 
-const UNSTABLE_SLOTS = 40;
+const UNSTABLE_SLOTS = 41;
 const CANDLE_SLOTS = 11;
 
 const ROWS: Row[] = [

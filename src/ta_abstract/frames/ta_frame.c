@@ -6579,6 +6579,30 @@ int TA_ULTOSC_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_ULTOSC_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, params->optIn[2].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_UNIOSC_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_UNIOSC(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_UNIOSC_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_UNIOSC_Lookback(params->optIn[0].data.optInInteger /* optInTimePeriod*/ );
+}
+int TA_UNIOSC_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_UNIOSC_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_VAR_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

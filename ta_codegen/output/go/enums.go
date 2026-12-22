@@ -77,10 +77,11 @@ const (
 	FuncUnstIdSSF          FuncUnstId = 37
 	FuncUnstIdLRSI         FuncUnstId = 38
 	FuncUnstIdROOFING      FuncUnstId = 39
+	FuncUnstIdUNIOSC       FuncUnstId = 40
 	FuncUnstIdALL          FuncUnstId = 65535
 )
 
-const funcUnstCount = 40
+const funcUnstCount = 41
 
 // EMAVariation selects how the EMA family is seeded; see
 // [Core.SetEMAVariation].

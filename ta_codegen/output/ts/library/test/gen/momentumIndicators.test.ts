@@ -35,10 +35,10 @@ import {
   sqzmomOpenAndFill, stc, stcOpen, stcOpenAndFill, stoch, stochOpen,
   stochOpenAndFill, stochf, stochfOpen, stochfOpenAndFill, stochrsi,
   stochrsiOpen, stochrsiOpenAndFill, trix, trixOpen, trixOpenAndFill, tsi,
-  tsiOpen, tsiOpenAndFill, ultosc, ultoscOpen, ultoscOpenAndFill, vhf, vhfOpen,
-  vhfOpenAndFill, vortex, vortexOpen, vortexOpenAndFill, wad, wadOpen,
-  wadOpenAndFill, wavetrend, wavetrendOpen, wavetrendOpenAndFill, willr,
-  willrOpen, willrOpenAndFill
+  tsiOpen, tsiOpenAndFill, ultosc, ultoscOpen, ultoscOpenAndFill, uniosc,
+  unioscOpen, unioscOpenAndFill, vhf, vhfOpen, vhfOpenAndFill, vortex,
+  vortexOpen, vortexOpenAndFill, wad, wadOpen, wadOpenAndFill, wavetrend,
+  wavetrendOpen, wavetrendOpenAndFill, willr, willrOpen, willrOpenAndFill
 } from 'ta-lib';
 
 test('AC: ac example', () => {
@@ -3697,6 +3697,50 @@ test('ULTOSC: ultoscOpenAndFill example', () => {
     timePeriod2: 14,
     timePeriod3: 28,
   });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('UNIOSC: uniosc example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = uniosc(series, { timePeriod: 20 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('UNIOSC: unioscOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = unioscOpen(series, { timePeriod: 20 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('UNIOSC: unioscOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = unioscOpenAndFill(series, {
+    timePeriod: 20,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = uniosc(series, { timePeriod: 20 });
   assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
   assert.ok(values.length > 0);

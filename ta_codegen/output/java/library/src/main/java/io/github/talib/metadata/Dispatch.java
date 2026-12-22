@@ -57,9 +57,9 @@ final class Dispatch {
       "STC", "STDDEV", "STOCH", "STOCHF", "STOCHRSI", "SUB", "SUM", "SUPERTREND",
       "SWAK_2PHP", "SWAK_BP", "SWAK_BUTTER", "SWAK_GAUSS", "SWAK_HP", "SWMA", "T3", "TAN",
       "TANH", "TEMA", "TRANGE", "TRIMA", "TRIX", "TSF", "TSI", "TYPPRICE",
-      "ULCER", "ULCER_ROLL", "ULTOSC", "VAR", "VHF", "VIDYA", "VORTEX", "VWAP",
-      "VWMA", "WAD", "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG", "ZLEMA",
-      "ZSCORE",
+      "ULCER", "ULCER_ROLL", "ULTOSC", "UNIOSC", "VAR", "VHF", "VIDYA", "VORTEX",
+      "VWAP", "VWMA", "WAD", "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG",
+      "ZLEMA", "ZSCORE",
    };
 
    /* A function's arm in every entry below is its index in NAMES. ParamHolder
@@ -870,45 +870,45 @@ final class Dispatch {
          case 242: // ULTOSC
             return core.ultosc(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0));
-         case 243: // VAR
+         case 243: // UNIOSC
+            return core.uniosc(
+               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
+         case 244: // VAR
             return core.var(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 244: // VHF
+         case 245: // VHF
             return core.vhf(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 245: // VIDYA
+         case 246: // VIDYA
             return core.vidya(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 246: // VORTEX
+         case 247: // VORTEX
             return core.vortex(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0), h.realOutput(1));
-         case 247: // VWAP
+         case 248: // VWAP
             return core.vwap(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 248: // VWMA
+         case 249: // VWMA
             return core.vwma(
                startIdx, endIdx, h.realInput(0), h.price(1, 4), h.intOpt(0), h.realOutput(0));
-         case 249: // WAD
+         case 250: // WAD
             return core.wad(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 250: // WAVETREND
+         case 251: // WAVETREND
             return core.wavetrend(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0), h.realOutput(1));
-         case 251: // WCLPRICE
+         case 252: // WCLPRICE
             return core.wclprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 252: // WILLR
+         case 253: // WILLR
             return core.willr(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 253: // WMA
+         case 254: // WMA
             return core.wma(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 254: // ZIGZAG
+         case 255: // ZIGZAG
             return core.zigzag(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOpt(0), h.intOpt(1), h.realOutput(0), h.intOutput(1), h.intOutput(2));
-         case 255: // ZLEMA
-            return core.zlema(
-               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -917,7 +917,10 @@ final class Dispatch {
    private static OutRange call4(ParamHolder h, int startIdx, int endIdx) {
       Core core = h.core();
       switch (h.route()) {
-         case 256: // ZSCORE
+         case 256: // ZLEMA
+            return core.zlema(
+               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
+         case 257: // ZSCORE
             return core.zscore(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
@@ -1458,32 +1461,32 @@ final class Dispatch {
             return core.ulcerRollLookback(h.intOpt(0));
          case 242: // ULTOSC
             return core.ultoscLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 243: // VAR
+         case 243: // UNIOSC
+            return core.unioscLookback(h.intOpt(0));
+         case 244: // VAR
             return core.varLookback(h.intOpt(0), h.realOpt(1));
-         case 244: // VHF
+         case 245: // VHF
             return core.vhfLookback(h.intOpt(0));
-         case 245: // VIDYA
+         case 246: // VIDYA
             return core.vidyaLookback(h.intOpt(0), h.intOpt(1));
-         case 246: // VORTEX
+         case 247: // VORTEX
             return core.vortexLookback(h.intOpt(0));
-         case 247: // VWAP
+         case 248: // VWAP
             return core.vwapLookback();
-         case 248: // VWMA
+         case 249: // VWMA
             return core.vwmaLookback(h.intOpt(0));
-         case 249: // WAD
+         case 250: // WAD
             return core.wadLookback();
-         case 250: // WAVETREND
+         case 251: // WAVETREND
             return core.wavetrendLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 251: // WCLPRICE
+         case 252: // WCLPRICE
             return core.wclpriceLookback();
-         case 252: // WILLR
+         case 253: // WILLR
             return core.willrLookback(h.intOpt(0));
-         case 253: // WMA
+         case 254: // WMA
             return core.wmaLookback(h.intOpt(0));
-         case 254: // ZIGZAG
+         case 255: // ZIGZAG
             return core.zigzagLookback(h.realOpt(0), h.intOpt(1));
-         case 255: // ZLEMA
-            return core.zlemaLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -1492,7 +1495,9 @@ final class Dispatch {
    private static int lookback4(ParamHolder h) {
       Core core = h.core();
       switch (h.route()) {
-         case 256: // ZSCORE
+         case 256: // ZLEMA
+            return core.zlemaLookback(h.intOpt(0));
+         case 257: // ZSCORE
             return core.zscoreLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
@@ -2029,32 +2034,32 @@ final class Dispatch {
             return core.ulcerRollDisplayShift(h.intOpt(0), outputIdx);
          case 242: // ULTOSC
             return core.ultoscDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 243: // VAR
+         case 243: // UNIOSC
+            return core.unioscDisplayShift(h.intOpt(0), outputIdx);
+         case 244: // VAR
             return core.varDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 244: // VHF
+         case 245: // VHF
             return core.vhfDisplayShift(h.intOpt(0), outputIdx);
-         case 245: // VIDYA
+         case 246: // VIDYA
             return core.vidyaDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 246: // VORTEX
+         case 247: // VORTEX
             return core.vortexDisplayShift(h.intOpt(0), outputIdx);
-         case 247: // VWAP
+         case 248: // VWAP
             return core.vwapDisplayShift(outputIdx);
-         case 248: // VWMA
+         case 249: // VWMA
             return core.vwmaDisplayShift(h.intOpt(0), outputIdx);
-         case 249: // WAD
+         case 250: // WAD
             return core.wadDisplayShift(outputIdx);
-         case 250: // WAVETREND
+         case 251: // WAVETREND
             return core.wavetrendDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 251: // WCLPRICE
+         case 252: // WCLPRICE
             return core.wclpriceDisplayShift(outputIdx);
-         case 252: // WILLR
+         case 253: // WILLR
             return core.willrDisplayShift(h.intOpt(0), outputIdx);
-         case 253: // WMA
+         case 254: // WMA
             return core.wmaDisplayShift(h.intOpt(0), outputIdx);
-         case 254: // ZIGZAG
+         case 255: // ZIGZAG
             return core.zigzagDisplayShift(h.realOpt(0), h.intOpt(1), outputIdx);
-         case 255: // ZLEMA
-            return core.zlemaDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -2063,7 +2068,9 @@ final class Dispatch {
    private static int displayShift4(ParamHolder h, int outputIdx) {
       Core core = h.core();
       switch (h.route()) {
-         case 256: // ZSCORE
+         case 256: // ZLEMA
+            return core.zlemaDisplayShift(h.intOpt(0), outputIdx);
+         case 257: // ZSCORE
             return core.zscoreDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);

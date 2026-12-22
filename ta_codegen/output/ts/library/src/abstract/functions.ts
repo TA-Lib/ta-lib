@@ -2707,6 +2707,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{"outputs":{"outReal":{"levels":[30,70]}}}', undefined, dispatch),
+    FuncInfo.of('UNIOSC', 'Momentum Indicators', 'Ehlers Universal Oscillator', 0x0A000004,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Band edge', defaultValue: 20.0, min: 2, max: 2000, suggestedStart: 5, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', FuncUnstId.UNIOSC, dispatch),
     FuncInfo.of('VAR', 'Statistic Functions', 'Variance', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

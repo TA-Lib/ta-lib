@@ -104,6 +104,7 @@ public final class Functions {
       Map.entry("SWAK_GAUSS", FuncUnstId.SWAK_GAUSS),
       Map.entry("SWAK_HP", FuncUnstId.SWAK_HP),
       Map.entry("T3", FuncUnstId.T3),
+      Map.entry("UNIOSC", FuncUnstId.UNIOSC),
       Map.entry("VIDYA", FuncUnstId.VIDYA)
    );
 
@@ -414,6 +415,7 @@ public final class Functions {
       put(m, f_ULCER());
       put(m, f_ULCER_ROLL());
       put(m, f_ULTOSC());
+      put(m, f_UNIOSC());
       put(m, f_VAR());
       put(m, f_VHF());
       put(m, f_VIDYA());
@@ -4687,6 +4689,23 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
+         ));
+   }
+
+   private static FuncInfo f_UNIOSC() {
+      return new FuncInfo(
+         "UNIOSC", "Momentum Indicators", "Ehlers Universal Oscillator", 0x0A000004,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Band edge", 20.0,
+               new OptInputDomain.IntegerRange(2, 2000, 5, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
          ));
    }
 

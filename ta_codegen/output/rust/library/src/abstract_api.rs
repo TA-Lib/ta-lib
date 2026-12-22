@@ -561,11 +561,13 @@ pub enum FuncId {
     LRSI,
     /// Ehlers Roofing Filter — [`Core::roofing`](crate::Core::roofing).
     ROOFING,
+    /// Ehlers Universal Oscillator — [`Core::uniosc`](crate::Core::uniosc).
+    UNIOSC,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 257;
+    pub const COUNT: usize = 258;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -943,7 +945,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 257] = [
+static FUNC_TABLE: [FuncInfo; 258] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3771,10 +3773,21 @@ static FUNC_TABLE: [FuncInfo; 257] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
         unst_id: Some(FuncUnstId::ROOFING),
     },
+    FuncInfo {
+        id: FuncId::UNIOSC,
+        name: "UNIOSC",
+        group: Group::MomentumIndicators,
+        hint: "Ehlers Universal Oscillator",
+        flags: FuncFlags(0x0a000004),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Band edge", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 2000, default: 20, suggested: (5, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: Some(FuncUnstId::UNIOSC),
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 257] = [
+static ATTRIBUTES: [&str; 258] = [
     "{}",
     "{}",
     "{}",
@@ -4031,6 +4044,7 @@ static ATTRIBUTES: [&str; 257] = [
     "{}",
     "{}",
     "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}",
+    "{}",
     "{}",
 ];
 
@@ -4307,6 +4321,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "SWMA" => FuncId::SWMA,
         "LRSI" => FuncId::LRSI,
         "ROOFING" => FuncId::ROOFING,
+        "UNIOSC" => FuncId::UNIOSC,
         _ => return None,
     })
 }
@@ -4829,6 +4844,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::SWMA => self.core.swma_lookback(),
             FuncId::LRSI => self.core.lrsi_lookback(self.real_opt[0]),
             FuncId::ROOFING => self.core.roofing_lookback(self.int_opt[0], self.int_opt[1]),
+            FuncId::UNIOSC => self.core.uniosc_lookback(self.int_opt[0]),
         }
     }
 
@@ -5099,6 +5115,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::SWMA => self.core.swma_display_shift(output_idx),
             FuncId::LRSI => self.core.lrsi_display_shift(self.real_opt[0], output_idx),
             FuncId::ROOFING => self.core.roofing_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
+            FuncId::UNIOSC => self.core.uniosc_display_shift(self.int_opt[0], output_idx),
         }
     }
 
@@ -8666,6 +8683,18 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.roofing(start_idx, end_idx, i0, self.int_opt[0], self.int_opt[1], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::UNIOSC => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.uniosc(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

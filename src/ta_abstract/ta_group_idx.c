@@ -254,6 +254,7 @@ extern const TA_FuncDef TA_DEF_TYPPRICE;
 extern const TA_FuncDef TA_DEF_ULCER;
 extern const TA_FuncDef TA_DEF_ULCER_ROLL;
 extern const TA_FuncDef TA_DEF_ULTOSC;
+extern const TA_FuncDef TA_DEF_UNIOSC;
 extern const TA_FuncDef TA_DEF_VAR;
 extern const TA_FuncDef TA_DEF_VHF;
 extern const TA_FuncDef TA_DEF_VIDYA;
@@ -431,6 +432,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_TRIX,
 &TA_DEF_TSI,
 &TA_DEF_ULTOSC,
+&TA_DEF_UNIOSC,
 &TA_DEF_VHF,
 &TA_DEF_VORTEX,
 &TA_DEF_WAD,

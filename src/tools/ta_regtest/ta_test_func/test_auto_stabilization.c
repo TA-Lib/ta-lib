@@ -199,6 +199,8 @@ static int awRule( const char *name, int K, int X, int p0, int p1, double r0, do
       return r0 > 0.0 ? (int)ceil( ((double)(K+13) * (1.0 + r0)) / (2.0 * (1.0 - r0)) ) : 0;
    if( !strcmp(name,"ROOFING") )
       return awCeilDiv( 5*((K+5) * (p0 > p1 ? p0 : p1) + 2 * (p0 > p1 ? p1 : p0)), 22 );
+   if( !strcmp(name,"UNIOSC") )
+      return awCeilDiv( 7*(K+5)*p0, 31 ) + 150;
    /* STC: p0 = fast, p1 = slow; on top of the EMA count it inherits. */
    if( !strcmp(name,"STC") ) return awCeilDiv( 5*K, 2 ) + 3*( (p0 > p1 ? p0 : p1) + 1 );
    return -1;
@@ -466,6 +468,7 @@ static TA_FuncUnstId awOwnId( const char *name )
       { "SSF", TA_FUNC_UNST_SSF },
       { "LRSI", TA_FUNC_UNST_LRSI },
       { "ROOFING", TA_FUNC_UNST_ROOFING },
+      { "UNIOSC", TA_FUNC_UNST_UNIOSC },
    };
    unsigned int i;
    for( i=0; i < sizeof(own)/sizeof(own[0]); i++ )

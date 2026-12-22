@@ -981,6 +981,7 @@ static ErrorNumber testEnumValueContract( void )
       { "TA_FUNC_UNST_SSF",          37, TA_FUNC_UNST_SSF },
       { "TA_FUNC_UNST_LRSI",         38, TA_FUNC_UNST_LRSI },
       { "TA_FUNC_UNST_ROOFING",      39, TA_FUNC_UNST_ROOFING },
+      { "TA_FUNC_UNST_UNIOSC",       40, TA_FUNC_UNST_UNIOSC },
       /* Pinned so adding an indicator can never move it (#144). */
       { "TA_FUNC_UNST_ALL",       65535, TA_FUNC_UNST_ALL }
    };

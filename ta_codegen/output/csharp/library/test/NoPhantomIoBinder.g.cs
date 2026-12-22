@@ -1548,6 +1548,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["UNIOSC"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UnioscImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["VAR"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.VarImpl(
@@ -3095,6 +3101,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["UNIOSC"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UnioscImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["VAR"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.VarImpl(
@@ -3427,6 +3439,7 @@ internal static class NoPhantomIoBinder
         ["ULCER"] = static (core, c) => core.UlcerOpen(c.Series(0), c.IntOpt(0)),
         ["ULCER_ROLL"] = static (core, c) => core.UlcerRollOpen(c.Series(0), c.IntOpt(0)),
         ["ULTOSC"] = static (core, c) => core.UltoscOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
+        ["UNIOSC"] = static (core, c) => core.UnioscOpen(c.Series(0), c.IntOpt(0)),
         ["VAR"] = static (core, c) => core.VarOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1)),
         ["VHF"] = static (core, c) => core.VhfOpen(c.Series(0), c.IntOpt(0)),
         ["VIDYA"] = static (core, c) => core.VidyaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),

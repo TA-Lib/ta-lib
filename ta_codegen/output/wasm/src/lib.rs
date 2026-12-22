@@ -6,7 +6,7 @@ mod runtime;
 use runtime::{answer, entered, enum_param, input, output, refusal, span, CORE, DECLINED};
 use ta_lib::{CandleSettingType, FuncUnstId};
 
-const UNSTABLE_SLOTS: usize = 40;
+const UNSTABLE_SLOTS: usize = 41;
 const CANDLE_SLOTS: usize = 11;
 
 fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
@@ -51,6 +51,7 @@ fn func_unst_id_from_int(id: usize) -> Option<FuncUnstId> {
         37 => Some(FuncUnstId::SSF),
         38 => Some(FuncUnstId::LRSI),
         39 => Some(FuncUnstId::ROOFING),
+        40 => Some(FuncUnstId::UNIOSC),
         _ => None,
     }
 }

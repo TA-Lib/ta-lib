@@ -91,7 +91,7 @@ fn classification_matches_the_measured_library() {
         .filter(|f| f.flags.iter().any(|x| x == "unstable_period"))
         .map(|f| f.name.as_str())
         .collect();
-    assert_eq!(declared.len(), 36, "the measured set of self-declaring functions is 36");
+    assert_eq!(declared.len(), 37, "the measured set of self-declaring functions is 37");
     for f in &funcs {
         assert_eq!(
             st[&f.name].intrinsic,

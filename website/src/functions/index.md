@@ -115,6 +115,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [TRIX](/functions/trix.md) — 1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 - [TSI](/functions/tsi.md) — True Strength Index
 - [ULTOSC](/functions/ultosc.md) — Ultimate Oscillator
+- [UNIOSC](/functions/uniosc.md) — Ehlers Universal Oscillator
 - [VHF](/functions/vhf.md) — Vertical Horizontal Filter
 - [VORTEX](/functions/vortex.md) — Vortex Indicator
 - [WAD](/functions/wad.md) — Williams' Accumulation/Distribution
