@@ -197,6 +197,8 @@ static int awRule( const char *name, int K, int X, int p0, int p1, double r0, do
    if( !strcmp(name,"SSF") ) return p0 > 1 ? awCeilDiv( 7*(K+2)*p0, 31 ) : 0;
    if( !strcmp(name,"LRSI") )
       return r0 > 0.0 ? (int)ceil( ((double)(K+13) * (1.0 + r0)) / (2.0 * (1.0 - r0)) ) : 0;
+   if( !strcmp(name,"ROOFING") )
+      return awCeilDiv( 5*((K+5) * (p0 > p1 ? p0 : p1) + 2 * (p0 > p1 ? p1 : p0)), 22 );
    /* STC: p0 = fast, p1 = slow; on top of the EMA count it inherits. */
    if( !strcmp(name,"STC") ) return awCeilDiv( 5*K, 2 ) + 3*( (p0 > p1 ? p0 : p1) + 1 );
    return -1;
@@ -397,6 +399,10 @@ static int awBuildVectors( const TA_FuncInfo *funcInfo, AwVector *vec )
    {
       vec[n] = def; vec[n].label = "fast above slow"; vec[n].val[0] = 20.0; vec[n].val[1] = 5.0; n++;
    }
+   if( !strcmp( funcInfo->name, "ROOFING" ) )
+   {
+      vec[n] = def; vec[n].label = "low-pass longer"; vec[n].val[0] = 48.0; vec[n].val[1] = 10.0; n++;
+   }
    if( !strcmp( funcInfo->name, "KVO" ) )
    {
       /* The offset is sized at the longest of three periods; at the defaults
@@ -459,6 +465,7 @@ static TA_FuncUnstId awOwnId( const char *name )
       { "SWAK_BP", TA_FUNC_UNST_SWAK_BP },
       { "SSF", TA_FUNC_UNST_SSF },
       { "LRSI", TA_FUNC_UNST_LRSI },
+      { "ROOFING", TA_FUNC_UNST_ROOFING },
    };
    unsigned int i;
    for( i=0; i < sizeof(own)/sizeof(own[0]); i++ )

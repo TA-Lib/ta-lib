@@ -276,6 +276,86 @@ print('LRSI: violations %s; smallest c per K %s: %s'%([k for k,n in lrsi_n.items
 for h in (20,50,80,99):
     print('  gamma=%.2f  need at K=10,19: %4d %4d  rule: %4d %4d'%(h/100.0,lrsi_n[(10,h)],lrsi_n[(19,h)],lrsi_rule(10,h/100.0),lrsi_rule(19,h/100.0)))
 
+# ROOFING: a double pole at 1-alpha1 (HP), then SSF's complex pair (LP), so past the seed the
+# difference of two starts is q^j*(A + B*j) + r^j*(C*cos(th*j) + D*sin(th*j)), any A..D: the four
+# slots start apart. The worst one for an age m is a small linear program, largest |f(m)| over
+# |f(j)| <= 1 at every age, solved exactly by exchanging one of four support ages at a time. A
+# shifted f is one of the same family, so that largest value never grows with m and the need is
+# a bisection. 40 digits: at short periods the four modes are far apart. Rule
+# m = ceil(5*((K+5)*max(LP,HP) + 2*min(LP,HP))/22).
+from decimal import Decimal, getcontext
+getcontext().prec=40
+D_PI=Decimal('3.1415926535897932384626433832795028841972')
+def d_trig(v,k):                         # cos (k=0) or sin (k=1)
+    t=v**k; s=t
+    while abs(t)>Decimal(10)**-45: t=-t*v*v/((k+1)*(k+2)); k+=2; s+=t
+    return s
+def roof_modes(LP,HP,N):
+    t=2*Decimal('0.707')*D_PI/HP; q=1-(d_trig(t,0)+d_trig(t,1)-1)/d_trig(t,0)
+    r=(-Decimal('1.414')*Decimal('3.14159')/LP).exp(); th=Decimal('1.414')*D_PI/LP
+    c,s,k=d_trig(th,0),d_trig(th,1),-q.ln(); out=[]; qj=C=Decimal(1); S=Decimal(0)
+    for j in range(N):
+        out.append((qj,j*k*qj,C,S)); qj*=q; C,S=r*(C*c-S*s),r*(C*s+S*c)
+    return out
+def solve4(A,b):
+    M=[[x/max(map(abs,row)) for x in list(row)+[y]] for row,y in zip(A,b)]
+    for c in range(4):
+        p=max(range(c,4),key=lambda i:abs(M[i][c])); M[c],M[p]=M[p],M[c]
+        for i in range(4):
+            if i!=c and M[i][c]:
+                f=M[i][c]/M[c][c]; M[i]=[x-f*y for x,y in zip(M[i],M[c])]
+    return [M[i][4]/M[i][i] for i in range(4)]
+def roof_worst(P,m,ages):
+    while True:
+        B=[[P[a][k] for a in ages] for k in range(4)]; w=solve4(B,P[m]); s=[1 if x>=0 else -1 for x in w]
+        c=solve4([P[a] for a in ages],[Decimal(x) for x in s])
+        v=[c[0]*p[0]+c[1]*p[1]+c[2]*p[2]+c[3]*p[3] for p in P]
+        jm=max(range(len(P)),key=lambda j:abs(v[j]))
+        if abs(v[jm])<=1+Decimal(10)**-15: return sum(map(abs,w)),ages
+        d=solve4(B,[x if v[jm]>0 else -x for x in P[jm]])
+        i=min((abs(w[i])/(d[i]*s[i]),i) for i in range(4) if d[i]*s[i]>0)[1]
+        ages=sorted(ages[:i]+ages[i+1:]+[jm])
+def roof_rule(K,LP,HP,a=5,b=2): return (5*((K+a)*max(LP,HP)+b*min(LP,HP))+21)//22
+roof_n={}
+for LP in (2,3,5,8,10,20,30,48,80):
+    for HP in (3,5,8,10,20,30,48,80,125):
+        e=max(LP,HP)/4.44221; P=roof_modes(LP,HP,int(e*(max(Ks)+9))+14); ages=[0,int(e*.5)+1,int(e*1.6)+2,int(e*4)+3]
+        for K in Ks:
+            lim=(-Decimal(K)).exp(); lo,hi=0,int(e*(K+8.5))+12
+            while hi-lo>1:
+                m=(lo+hi)//2; g,ages=roof_worst(P,m,ages); lo,hi=(lo,m) if g<=lim else (m,hi)
+            roof_n[(K,LP,HP)]=hi
+print('ROOFING: %d cells, violations %d; with 4 for 5: %d, with 1 for 2: %d'%((len(roof_n),)+tuple(
+      sum(n>roof_rule(*k,a,b) for k,n in roof_n.items()) for a,b in ((5,2),(4,2),(5,1)))))
+for LP,HP in ((10,48),(20,125),(5,20),(48,10)):
+    print('  LP=%3d HP=%3d  need at K=10,19: %4d %4d  rule: %4d %4d'%(LP,HP,roof_n[(10,LP,HP)],roof_n[(19,LP,HP)],roof_rule(10,LP,HP),roof_rule(19,LP,HP)))
+
+# To the period cap: any four ages bound every start, |f(m)| <= sum |w_i| with f(m) = sum w_i f(a_i),
+# so one set of ages under e^-K proves a cell. Descent over a coarse grid of ages finds one.
+def roof_at(LP,HP,ages):
+    t=2*Decimal('0.707')*D_PI/HP; k=-(1-(d_trig(t,0)+d_trig(t,1)-1)/d_trig(t,0)).ln(); out=[]
+    for j in ages:
+        x=(Decimal('1.414')*D_PI/LP*j)%(2*D_PI) or Decimal(10)**-60; qj=(-k*j).exp()
+        r=(-Decimal('1.414')*Decimal('3.14159')/LP*j).exp(); out.append((qj,j*k*qj,r*d_trig(x,0),r*d_trig(x,1)))
+    return out
+def roof_bound(P,T,ages):
+    try: return sum(map(abs,solve4([[P[i][k] for i in ages] for k in range(4)],T)))
+    except ArithmeticError: return Decimal(10)**9               # a singular set bounds nothing
+def roof_proved(K,LP,HP):
+    a,b=max(LP,HP)/4.44221,min(LP,HP)/4.44221; lim=(-Decimal(K)).exp()
+    grid=sorted({0,1,2,3}|{int(e*z/8)+1 for e in (a,b) for z in range(1,49)})
+    P=roof_at(LP,HP,grid+[roof_rule(K,LP,HP)]); T=P.pop(); ages=[0]
+    for x in (b*.5+1,a*1.6+2,a*4+3): ages.append(max(ages[-1]+1,min(range(len(grid)),key=lambda i:abs(grid[i]-x))))
+    best=roof_bound(P,T,ages); moved=True
+    while best>lim and moved:
+        moved=False
+        for z in range(4):
+            v,c=min((roof_bound(P,T,c),c) for c in (sorted(ages[:z]+ages[z+1:]+[i]) for i in range(len(grid)) if i not in ages))
+            if v<best: best,ages,moved=v,c,True
+    return best<=lim
+roof_w=[(K,LP,HP) for LP in (2,3,5,20,50,200,1000,3000,10000) for HP in (3,5,20,50,200,1000,3000,10000) for K in (10,19)]
+print('  to 10000: %d cells, not proved: %s'%(len(roof_w),[c for c in roof_w if not roof_proved(*c)]))
+
 # T3: six EMA stages of one pole p = (n-1)/(n+1), stepped together; the output is a weighted
 # sum of stages 3 to 6. The state difference of two starts moves as p times a unipotent
 # matrix on any input, so the output difference at age j is p^j * q(j), q a polynomial of

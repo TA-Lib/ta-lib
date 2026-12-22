@@ -5379,6 +5379,32 @@ int TA_ROGERSSATCHELL_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx
 {
    return TA_ROGERSSATCHELL_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, outputIdx );
 }
+TA_RetCode TA_ROOFING_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_ROOFING(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInLPPeriod*/
+               params->optIn[1].data.optInInteger, /* optInHPPeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_ROOFING_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_ROOFING_Lookback(params->optIn[0].data.optInInteger, /* optInLPPeriod*/
+                    params->optIn[1].data.optInInteger /* optInHPPeriod*/ );
+}
+int TA_ROOFING_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_ROOFING_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_RSI_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

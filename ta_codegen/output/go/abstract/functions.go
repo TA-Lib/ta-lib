@@ -2198,6 +2198,18 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
 		"{}", lookbackROGERSSATCHELL, displayShiftROGERSSATCHELL, callROGERSSATCHELL},
+	{"ROOFING", GroupCycleIndicators, "Ehlers Roofing Filter", 0x0A000004, talib.FuncUnstIdROOFING,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInLPPeriod", "Low-Pass Period", "SuperSmoother critical period", 0x00000000, 10.0, IntegerRange{2, 10000, 10, 5, 50, 1}},
+			{OptIntegerRange, "optInHPPeriod", "High-Pass Period", "High-pass critical period", 0x00000000, 48.0, IntegerRange{3, 10000, 48, 20, 250, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackROOFING, displayShiftROOFING, callROOFING},
 	{"RSI", GroupMomentumIndicators, "Relative Strength Index", 0x0A000000, talib.FuncUnstIdRSI,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -5245,6 +5257,18 @@ func displayShiftROGERSSATCHELL(c *talib.Core, h *ParamHolder, outputIdx int) (i
 
 func callROGERSSATCHELL(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.ROGERSSATCHELL(startIdx, endIdx, h.prices[0][0], h.prices[0][1], h.prices[0][2], h.prices[0][3], h.intOpts[0], h.realOpts[1], h.realOuts[0])
+}
+
+func lookbackROOFING(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.ROOFINGLookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftROOFING(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.ROOFINGDisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callROOFING(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.ROOFING(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], h.realOuts[0])
 }
 
 func lookbackRSI(c *talib.Core, h *ParamHolder) (int, error) {

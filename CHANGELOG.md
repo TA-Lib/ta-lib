@@ -14,6 +14,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - ZSCORE: Z-Score, how many standard deviations the value sits from its trailing mean (#685)
   - SWMA: Symmetrically Weighted Moving Average, Ehlers' four-bar 1-2-2-1 smoother (#740)
   - LRSI: Ehlers' Laguerre RSI, an RSI across the four taps of a Laguerre filter (#749)
+  - ROOFING: Ehlers' Roofing Filter, the band between a high-pass and a SuperSmoother (#750)
 
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):

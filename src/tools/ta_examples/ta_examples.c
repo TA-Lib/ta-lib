@@ -4204,6 +4204,24 @@ static int example_ROGERSSATCHELL( void )
    return 0;
 }
 
+static int example_ROOFING( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_ROOFING( 0, n - 1, series, 10, 48, &outBegIdx, &outNBElement, out );
+   if( !check( "ROOFING", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "ROOFING", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_RSI( void )
 {
    int n = 252;
@@ -5550,6 +5568,7 @@ int main( void )
    example_ROCR();
    example_ROCR100();
    example_ROGERSSATCHELL();
+   example_ROOFING();
    example_RSI();
    example_RVI();
    example_RVIR();
@@ -5608,6 +5627,6 @@ int main( void )
    example_ZIGZAG();
    example_ZLEMA();
    example_ZSCORE();
-   printf( "ta_examples: %d examples, %d failures\n", 256, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 257, failures );
    return failures == 0 ? 0 : 1;
 }

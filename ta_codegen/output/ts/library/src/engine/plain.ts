@@ -802,6 +802,10 @@ export { rogerssatchellLookback, rogerssatchellDisplayShift } from '../func/shar
 export type { RogerssatchellOptions, RogerssatchellResult } from '../func/shared/rogerssatchell.ts';
 export { rogerssatchell } from '../func/batch/rogerssatchell.ts';
 export { rogerssatchellOpen, rogerssatchellOpenAndFill, RogerssatchellStream } from '../func/stream/rogerssatchell.ts';
+export { roofingLookback, roofingDisplayShift } from '../func/shared/roofing.ts';
+export type { RoofingOptions, RoofingResult } from '../func/shared/roofing.ts';
+export { roofing } from '../func/batch/roofing.ts';
+export { roofingOpen, roofingOpenAndFill, RoofingStream } from '../func/stream/roofing.ts';
 export { rsiLookback, rsiDisplayShift } from '../func/shared/rsi.ts';
 export type { RsiOptions, RsiResult } from '../func/shared/rsi.ts';
 export { rsi } from '../func/batch/rsi.ts';

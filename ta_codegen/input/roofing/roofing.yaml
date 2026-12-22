@@ -1,0 +1,26 @@
+name: ROOFING
+group: Cycle Indicators
+hint: Ehlers Roofing Filter
+flags: [unstable_period, stream, uses_transcendental]
+inputs:
+  - name: inReal
+    type: real
+optional_inputs:
+  - name: optInLPPeriod
+    type: integer
+    display_name: Low-Pass Period
+    hint: SuperSmoother critical period
+    range: [2, 10000]
+    default: 10
+    suggested: [5, 50, 1]
+  - name: optInHPPeriod
+    type: integer
+    display_name: High-Pass Period
+    hint: High-pass critical period
+    range: [3, 10000]
+    default: 48
+    suggested: [20, 250, 1]
+outputs:
+  - name: outReal
+    type: real
+    flags: [line, zero, positive, negative]

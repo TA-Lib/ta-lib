@@ -209,6 +209,7 @@ import * as m_rocp from '../src/func/rocp.ts';
 import * as m_rocr from '../src/func/rocr.ts';
 import * as m_rocr100 from '../src/func/rocr100.ts';
 import * as m_rogerssatchell from '../src/func/rogerssatchell.ts';
+import * as m_roofing from '../src/func/roofing.ts';
 import * as m_rsi from '../src/func/rsi.ts';
 import * as m_rvi from '../src/func/rvi.ts';
 import * as m_rvir from '../src/func/rvir.ts';
@@ -3733,6 +3734,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'ROOFING',
+    batch: m_roofing.roofingPositional,
+    body: m_roofing.roofingImpl,
+    lookback: m_roofing.roofingLookbackPositional,
+    open: m_roofing.roofingOpenPositional,
+    fill: m_roofing.roofingOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 3],
+    ],
+  },
+  {
     name: 'RSI',
     batch: m_rsi.rsiPositional,
     body: m_rsi.rsiImpl,
@@ -4670,7 +4685,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 256;
+const CORPUS = 257;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

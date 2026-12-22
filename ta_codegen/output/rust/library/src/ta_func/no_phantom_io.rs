@@ -17204,6 +17204,64 @@ fn legs_ROGERSSATCHELL(r: &mut Report) {
     r.legs_done("ROGERSSATCHELL", 4);
 }
 
+const V_ROOFING: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 3i32),
+];
+
+fn sub_ROOFING(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInLPPeriod, optInHPPeriod) in V_ROOFING {
+        let Ok(lb) = core.roofing_lookback(optInLPPeriod, optInHPPeriod) else { continue; };
+        r.control("ROOFING", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.roofing_impl(0, lb, &inReal, optInLPPeriod, optInHPPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("ROOFING", label); continue; }
+        r.quiet("ROOFING", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.roofing_impl(0, lb - 1, &inReal, optInLPPeriod, optInHPPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_ROOFING(r: &mut Report) {
+    let core = Core::new();
+    let optInLPPeriod = i32::MIN;
+    let optInHPPeriod = i32::MIN;
+    let Ok(lb) = core.roofing_lookback(optInLPPeriod, optInHPPeriod) else { r.no_legs("ROOFING"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("ROOFING", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.roofing_impl(startIdx, endIdx, &inReal, optInLPPeriod, optInHPPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("ROOFING", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.roofing_impl(startIdx, endIdx, &inReal, optInLPPeriod, optInHPPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("ROOFING", 1);
+}
+
 const V_RSI: &[(&str, i32)] = &[
     ("defaults", i32::MIN),
     ("minimums", 2i32),
@@ -21533,6 +21591,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("ROCR", sub_ROCR, legs_ROCR),
     ("ROCR100", sub_ROCR100, legs_ROCR100),
     ("ROGERSSATCHELL", sub_ROGERSSATCHELL, legs_ROGERSSATCHELL),
+    ("ROOFING", sub_ROOFING, legs_ROOFING),
     ("RSI", sub_RSI, legs_RSI),
     ("RVI", sub_RVI, legs_RVI),
     ("RVIR", sub_RVIR, legs_RVIR),
@@ -21629,7 +21688,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 256, "probe count");
+    assert_eq!(PROBES.len(), 257, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

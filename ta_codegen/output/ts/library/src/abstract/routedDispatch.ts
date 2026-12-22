@@ -203,6 +203,7 @@ import * as ROCP from '../engine/func/rocp.ts';
 import * as ROCR from '../engine/func/rocr.ts';
 import * as ROCR100 from '../engine/func/rocr100.ts';
 import * as ROGERSSATCHELL from '../func/rogerssatchell.ts';
+import * as ROOFING from '../func/roofing.ts';
 import * as RSI from '../engine/func/rsi.ts';
 import * as RVI from '../engine/func/rvi.ts';
 import * as RVIR from '../engine/func/rvir.ts';
@@ -1253,6 +1254,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => ROGERSSATCHELL.rogerssatchellLookbackPositional(h.opts[0], h.opts[1], h.core),
     displayShift: (h, o) => ROGERSSATCHELL.rogerssatchellDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
     call: (h, s, e) => ROGERSSATCHELL.rogerssatchellPositional(s, e, h.prices[0]![0]!, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['ROOFING', {
+    lookback: (h) => ROOFING.roofingLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => ROOFING.roofingDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => ROOFING.roofingPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
   }],
   ['RSI', {
     lookback: (h) => RSI.rsiLookbackPositional(h.opts[0], h.core),

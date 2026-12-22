@@ -223,6 +223,7 @@
 #include "ta_ROCR.c"
 #include "ta_ROCR100.c"
 #include "ta_ROGERSSATCHELL.c"
+#include "ta_ROOFING.c"
 #include "ta_RSI.c"
 #include "ta_RVI.c"
 #include "ta_RVIR.c"
@@ -3594,6 +3595,22 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("ROGERSSATCHELL %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "ROOFING") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_ROOFING(0, g_nPoints - 1, g_close, 10, 48, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("ROOFING %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "RSI") ) {

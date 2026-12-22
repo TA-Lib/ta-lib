@@ -26,9 +26,9 @@ enum FuncUnstId {
     NATR, PLUS_DI, PLUS_DM, RSI, UNUSED_22, T3,
     RMA, HA, RVI, FRAMA, MCGD, VIDYA,
     STC, SWAK_GAUSS, SWAK_BUTTER, SWAK_HP, SWAK_2PHP, SWAK_BP,
-    FISHER, SSF, LRSI,
+    FISHER, SSF, LRSI, ROOFING,
     ALL;
-    static final int COUNT = 39;
+    static final int COUNT = 40;
     int value() { return this == ALL ? 65535 : ordinal(); }
 }
 
@@ -211674,6 +211674,916 @@ class Core {
      *
      * Change history:
      *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #750).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#roofing} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int roofingLookback( int optInLPPeriod, int optInHPPeriod )
+       {
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return -1;
+          }
+          int structural;
+          /* SSF's lookback for the last stage. The seed bar's 0 is never an output.
+           *
+           * Auto: the high-pass has a double pole at 1 - alpha1 and the SuperSmoother a
+           * complex pair at radius exp(-1.414*3.14159/LP); either one's e-fold costs at
+           * most its own period over 4.4422 bars, taken as 5/22 of it. The slower stage
+           * sets the per-level part. The four slots start apart, so the difference of
+           * two starts is any mix of the four modes: against the largest it ever shows,
+           * the worst mix costs 5 more e-folds of the longer period and 2 of the
+           * shorter, sized at K = 37 (rules_check.py).
+           */
+          structural = optInLPPeriod - 1;
+          if( structural < 3 ) {
+             structural = 3;
+          }
+          if( optInLPPeriod > optInHPPeriod ) {
+             return structural + this.unstableCount(FuncUnstId.ROOFING.ordinal(), (5 * ((10 + 5) * optInLPPeriod + 2 * optInHPPeriod) + 21) / 22, (5 * ((19 + 5) * optInLPPeriod + 2 * optInHPPeriod) + 21) / 22) ;
+          }
+          return structural + this.unstableCount(FuncUnstId.ROOFING.ordinal(), (5 * ((10 + 5) * optInHPPeriod + 2 * optInLPPeriod) + 21) / 22, (5 * ((19 + 5) * optInHPPeriod + 2 * optInLPPeriod) + 21) / 22) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#roofing}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int roofingDisplayShift( int optInLPPeriod, int optInHPPeriod, int outputIdx )
+       {
+          if( roofingLookback( optInLPPeriod, optInHPPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode roofingImpl( int startIdx,
+                            int endIdx,
+                            double inReal[],
+                            int optInLPPeriod,
+                            int optInHPPeriod,
+                            MInteger outBegIdx,
+                            MInteger outNBElement,
+                            double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0;
+          double x1;
+          double x2;
+          double hp;
+          double y;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* hp1, hp2, y1 and y2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* Ehlers' high-pass alpha, (cos t + sin t - 1) / cos t at t = .707*360/HP
+           * degrees, so a full-precision pi in the angle.
+           *
+           * Keep it in the half angle h = t/2: cos t + sin t - 1 cancels more digits
+           * the longer the period, and the cutoff drifts with them.
+           */
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          /* Start in the steady state of a constant input equal to the first bar: the
+           * high-pass answers 0 for a constant, so both stages start at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x1 = inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          /* Skip the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode roofingImpl( int startIdx,
+                            int endIdx,
+                            float inReal[],
+                            int optInLPPeriod,
+                            int optInHPPeriod,
+                            MInteger outBegIdx,
+                            MInteger outNBElement,
+                            double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0;
+          double x1;
+          double x2;
+          double hp;
+          double y;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          today = startIdx - lookbackTotal;
+          x1 = (double)inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Roofing Filter: a two-pole high-pass followed by a
+        * SuperSmoother, which keeps the cycles between two periods. The trend and
+        * the bar-to-bar noise are both removed. Read it as an oscillator around
+        * zero, not as price. A flat market answers 0 and a steady trend settles at
+        * 0, so what is left is the swing. Ehlers uses it as the first stage of his
+        * later oscillators. Keep the high-pass period above the low-pass one: at
+        * equal periods at most half of a cycle's amplitude comes through, and less
+        * as the high-pass period falls further.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/roofing">ta-lib.org/functions/roofing</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>This is the filter of 2013. Ehlers' later listings replace the high-pass with a two-pole Butterworth one of the same period, a different curve.</li>
+        * <li>The one-pole roofing filter is {@code TA_SSF} over {@code TA_SWAK_HP}, apart from the first bars.</li>
+        * <li>Implementations with an exact {@code sqrt(2)} and {@code pi} in place of Ehlers' constants differ from this function in about the fourth significant digit.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#roofingLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to filter; Ehlers uses the close.
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal The band between the two periods, centred on zero. Must
+        *        hold at least {@code endIdx - max(startIdx, roofingLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#swak2php
+        * @see Core#swakHp
+        * @see Core#swakBp
+        */
+       public OutRange roofing( int startIdx,
+                                int endIdx,
+                                double inReal[],
+                                int optInLPPeriod,
+                                int optInHPPeriod,
+                                double outReal[] )
+       {
+          requireIndexRange("ROOFING", startIdx, endIdx);
+          int guardStart = clampedStart("ROOFING", startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ROOFING", "inReal", inReal, guardInLen);
+          requireLength("ROOFING", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = roofingImpl(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ROOFING", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Roofing Filter: a two-pole high-pass followed by a
+        * SuperSmoother, which keeps the cycles between two periods. The trend and
+        * the bar-to-bar noise are both removed. Read it as an oscillator around
+        * zero, not as price. A flat market answers 0 and a steady trend settles at
+        * 0, so what is left is the swing. Ehlers uses it as the first stage of his
+        * later oscillators. Keep the high-pass period above the low-pass one: at
+        * equal periods at most half of a cycle's amplitude comes through, and less
+        * as the high-pass period falls further.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/roofing">ta-lib.org/functions/roofing</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>This is the filter of 2013. Ehlers' later listings replace the high-pass with a two-pole Butterworth one of the same period, a different curve.</li>
+        * <li>The one-pole roofing filter is {@code TA_SSF} over {@code TA_SWAK_HP}, apart from the first bars.</li>
+        * <li>Implementations with an exact {@code sqrt(2)} and {@code pi} in place of Ehlers' constants differ from this function in about the fourth significant digit.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#roofingLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to filter; Ehlers uses the close.
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal The band between the two periods, centred on zero. Must
+        *        hold at least {@code endIdx - max(startIdx, roofingLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#swak2php
+        * @see Core#swakHp
+        * @see Core#swakBp
+        */
+       public OutRange roofing( int startIdx,
+                                int endIdx,
+                                float inReal[],
+                                int optInLPPeriod,
+                                int optInHPPeriod,
+                                double outReal[] )
+       {
+          requireIndexRange("ROOFING", startIdx, endIdx);
+          int guardStart = clampedStart("ROOFING", startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ROOFING", "inReal", inReal, guardInLen);
+          requireLength("ROOFING", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = roofingImpl(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ROOFING", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live ROOFING stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#roofing} over the same series.
+        * Open with {@link Core#roofingOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class RoofingStream {
+          private Core core;
+          private int optInLPPeriod;
+          private int optInHPPeriod;
+          private double c0;
+          private double x1;
+          private double x2;
+          private double hp1;
+          private double a1;
+          private double y1;
+          private double c2;
+          private double hp2;
+          private double a2;
+          private double y2;
+          private double c3;
+          private double c1h;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private RoofingStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#roofing} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ROOFING advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private RoofingStream( RoofingStream other ) {
+             this.core = other.core;
+             this.optInLPPeriod = other.optInLPPeriod;
+             this.optInHPPeriod = other.optInHPPeriod;
+             this.c0 = other.c0;
+             this.x1 = other.x1;
+             this.x2 = other.x2;
+             this.hp1 = other.hp1;
+             this.a1 = other.a1;
+             this.y1 = other.y1;
+             this.c2 = other.c2;
+             this.hp2 = other.hp2;
+             this.a2 = other.a2;
+             this.y2 = other.y2;
+             this.c3 = other.c3;
+             this.c1h = other.c1h;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ROOFING update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ROOFING update", "inReal");
+             core.roofingStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ROOFING peek", "inReal");
+             RoofingStream sp = this;
+             double x0;
+             double hp;
+             double y;
+             double cur_outReal;
+             double hp1 = sp.hp1;
+             double hp2 = sp.hp2;
+             double x1 = sp.x1;
+             double x2 = sp.x2;
+             double y1 = sp.y1;
+             double y2 = sp.y2;
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal;
+             hp = Math.fma(sp.a1, hp1, Math.fma(sp.a2, hp2, sp.c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(sp.c2, y1, Math.fma(sp.c3, y2, sp.c1h * (hp + hp1)));
+             cur_outReal = y;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public RoofingStream clone() {
+             return new RoofingStream(this);
+          }
+       }
+       private void roofingStepImpl( RoofingStream sp, double inReal )
+       {
+          double x0;
+          double hp;
+          double y;
+          /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+           * its stage, so that keeps the bar rate at one fused step.
+           */
+          x0 = inReal;
+          hp = Math.fma(sp.a1, sp.hp1, Math.fma(sp.a2, sp.hp2, sp.c0 * (x0 - 2.0 * sp.x1 + sp.x2)));
+          y = Math.fma(sp.c2, sp.y1, Math.fma(sp.c3, sp.y2, sp.c1h * (hp + sp.hp1)));
+          sp.x2 = sp.x1;
+          sp.x1 = x0;
+          sp.hp2 = sp.hp1;
+          sp.hp1 = hp;
+          sp.y2 = sp.y1;
+          sp.y1 = y;
+          sp.cur_outReal = y;
+       }
+       private RetCode roofingOpenImpl( RoofingStream sp, double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0 = 0;
+          double x1;
+          double x2;
+          double hp = 0;
+          double y = 0;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* hp1, hp2, y1 and y2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* Ehlers' high-pass alpha, (cos t + sin t - 1) / cos t at t = .707*360/HP
+           * degrees, so a full-precision pi in the angle.
+           *
+           * Keep it in the half angle h = t/2: cos t + sin t - 1 cancels more digits
+           * the longer the period, and the cutoff drifts with them.
+           */
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          /* Start in the steady state of a constant input equal to the first bar: the
+           * high-pass answers 0 for a constant, so both stages start at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x1 = inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          /* Skip the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx * outStride] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInLPPeriod = optInLPPeriod;
+          sp.optInHPPeriod = optInHPPeriod;
+          sp.c0 = c0;
+          sp.x1 = x1;
+          sp.x2 = x2;
+          sp.hp1 = hp1;
+          sp.a1 = a1;
+          sp.y1 = y1;
+          sp.c2 = c2;
+          sp.hp2 = hp2;
+          sp.a2 = a2;
+          sp.y2 = y2;
+          sp.c3 = c3;
+          sp.c1h = c1h;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* roofingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       RoofingStream roofingOpenAndFillInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          RoofingStream sp = new RoofingStream(this);
+          RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ROOFING openAndFill", inReal.length, startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          }
+          throw streamFailure("ROOFING openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind roofingOpen (composition seam). */
+       RoofingStream roofingOpenInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod )
+       {
+          RoofingStream sp = new RoofingStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ROOFING open", inReal.length, startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          }
+          throw streamFailure("ROOFING open", retCode);
+       }
+       /**
+        * Open a live ROOFING stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#roofing} at that bar.
+        * <p>The history must hold at least {@code roofingLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public RoofingStream roofingOpen( double inReal[], int optInLPPeriod, int optInHPPeriod )
+       {
+          requireArgument("ROOFING open", "inReal", inReal);
+          requireHistory("ROOFING open", inReal.length);
+          return roofingOpenInternal(inReal, 0, optInLPPeriod, optInHPPeriod);
+       }
+       /**
+        * {@link Core#roofingOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#roofing} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link RoofingStream#outRange()}.
+        */
+       public RoofingStream roofingOpenAndFill( double inReal[], int optInLPPeriod, int optInHPPeriod, double outReal[] )
+       {
+          requireArgument("ROOFING openAndFill", "inReal", inReal);
+          requireHistory("ROOFING openAndFill", inReal.length);
+          int guardOutLen = openFillCount("ROOFING openAndFill", inReal.length, roofingLookback(optInLPPeriod, optInHPPeriod));
+          requireLength("ROOFING openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("ROOFING openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return roofingOpenAndFillInternal(inReal, 0, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
      *  MMDDYY BY    Description
      *  -------------------------------------------------------------------
      *  112400 MF    Template creation.
@@ -271849,7 +272759,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "16265e752d8f6103";
+    static final String SPLICED_GENCODE_DIGEST = "2548d3d7fa9b1bed";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -272326,6 +273236,7 @@ public class TaCodegenServe {
         "TA_ROCR",
         "TA_ROCR100",
         "TA_ROGERSSATCHELL",
+        "TA_ROOFING",
         "TA_RSI",
         "TA_RVI",
         "TA_RVIR",
@@ -272588,64 +273499,65 @@ public class TaCodegenServe {
             case 195: return handle_ROCR(json);
             case 196: return handle_ROCR100(json);
             case 197: return handle_ROGERSSATCHELL(json);
-            case 198: return handle_RSI(json);
-            case 199: return handle_RVI(json);
-            case 200: return handle_RVIR(json);
-            case 201: return handle_RVOL(json);
-            case 202: return handle_SAR(json);
-            case 203: return handle_SAREXT(json);
-            case 204: return handle_SHARPE(json);
-            case 205: return handle_SI(json);
-            case 206: return handle_SIN(json);
-            case 207: return handle_SINH(json);
-            case 208: return handle_SKEW(json);
-            case 209: return handle_SMA(json);
-            case 210: return handle_SMI(json);
-            case 211: return handle_SORTINO(json);
-            case 212: return handle_SQRT(json);
-            case 213: return handle_SQZMOM(json);
-            case 214: return handle_SSF(json);
-            case 215: return handle_STC(json);
-            case 216: return handle_STDDEV(json);
-            case 217: return handle_STOCH(json);
-            case 218: return handle_STOCHF(json);
-            case 219: return handle_STOCHRSI(json);
-            case 220: return handle_SUB(json);
-            case 221: return handle_SUM(json);
-            case 222: return handle_SUPERTREND(json);
-            case 223: return handle_SWAK_2PHP(json);
-            case 224: return handle_SWAK_BP(json);
-            case 225: return handle_SWAK_BUTTER(json);
-            case 226: return handle_SWAK_GAUSS(json);
-            case 227: return handle_SWAK_HP(json);
-            case 228: return handle_SWMA(json);
-            case 229: return handle_T3(json);
-            case 230: return handle_TAN(json);
-            case 231: return handle_TANH(json);
-            case 232: return handle_TEMA(json);
-            case 233: return handle_TRANGE(json);
-            case 234: return handle_TRIMA(json);
-            case 235: return handle_TRIX(json);
-            case 236: return handle_TSF(json);
-            case 237: return handle_TSI(json);
-            case 238: return handle_TYPPRICE(json);
-            case 239: return handle_ULCER(json);
-            case 240: return handle_ULCER_ROLL(json);
-            case 241: return handle_ULTOSC(json);
-            case 242: return handle_VAR(json);
-            case 243: return handle_VHF(json);
-            case 244: return handle_VIDYA(json);
-            case 245: return handle_VORTEX(json);
-            case 246: return handle_VWAP(json);
-            case 247: return handle_VWMA(json);
-            case 248: return handle_WAD(json);
-            case 249: return handle_WAVETREND(json);
-            case 250: return handle_WCLPRICE(json);
-            case 251: return handle_WILLR(json);
-            case 252: return handle_WMA(json);
-            case 253: return handle_ZIGZAG(json);
-            case 254: return handle_ZLEMA(json);
-            case 255: return handle_ZSCORE(json);
+            case 198: return handle_ROOFING(json);
+            case 199: return handle_RSI(json);
+            case 200: return handle_RVI(json);
+            case 201: return handle_RVIR(json);
+            case 202: return handle_RVOL(json);
+            case 203: return handle_SAR(json);
+            case 204: return handle_SAREXT(json);
+            case 205: return handle_SHARPE(json);
+            case 206: return handle_SI(json);
+            case 207: return handle_SIN(json);
+            case 208: return handle_SINH(json);
+            case 209: return handle_SKEW(json);
+            case 210: return handle_SMA(json);
+            case 211: return handle_SMI(json);
+            case 212: return handle_SORTINO(json);
+            case 213: return handle_SQRT(json);
+            case 214: return handle_SQZMOM(json);
+            case 215: return handle_SSF(json);
+            case 216: return handle_STC(json);
+            case 217: return handle_STDDEV(json);
+            case 218: return handle_STOCH(json);
+            case 219: return handle_STOCHF(json);
+            case 220: return handle_STOCHRSI(json);
+            case 221: return handle_SUB(json);
+            case 222: return handle_SUM(json);
+            case 223: return handle_SUPERTREND(json);
+            case 224: return handle_SWAK_2PHP(json);
+            case 225: return handle_SWAK_BP(json);
+            case 226: return handle_SWAK_BUTTER(json);
+            case 227: return handle_SWAK_GAUSS(json);
+            case 228: return handle_SWAK_HP(json);
+            case 229: return handle_SWMA(json);
+            case 230: return handle_T3(json);
+            case 231: return handle_TAN(json);
+            case 232: return handle_TANH(json);
+            case 233: return handle_TEMA(json);
+            case 234: return handle_TRANGE(json);
+            case 235: return handle_TRIMA(json);
+            case 236: return handle_TRIX(json);
+            case 237: return handle_TSF(json);
+            case 238: return handle_TSI(json);
+            case 239: return handle_TYPPRICE(json);
+            case 240: return handle_ULCER(json);
+            case 241: return handle_ULCER_ROLL(json);
+            case 242: return handle_ULTOSC(json);
+            case 243: return handle_VAR(json);
+            case 244: return handle_VHF(json);
+            case 245: return handle_VIDYA(json);
+            case 246: return handle_VORTEX(json);
+            case 247: return handle_VWAP(json);
+            case 248: return handle_VWMA(json);
+            case 249: return handle_WAD(json);
+            case 250: return handle_WAVETREND(json);
+            case 251: return handle_WCLPRICE(json);
+            case 252: return handle_WILLR(json);
+            case 253: return handle_WMA(json);
+            case 254: return handle_ZIGZAG(json);
+            case 255: return handle_ZLEMA(json);
+            case 256: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -300583,6 +301495,137 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideRogerssatchell(core, json, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_ROOFING(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInLPPeriod = jsonInt(json, "optInLPPeriod");
+        int optInHPPeriod = jsonInt(json, "optInHPPeriod");
+        core.unstablePeriod[39] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.roofingLookback(optInLPPeriod, optInHPPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.roofing(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.roofingOpen(_warm_inReal, optInLPPeriod, optInHPPeriod);
+            } else {
+                Core.RoofingStream _wh = core.roofingOpenAndFill(_warm_inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.roofing(startIdx, endIdx, f_inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -344636,6 +345679,186 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_ROOFING(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInLPPeriod = json.contains("\"optInLPPeriod\"") ? jsonInt(json, "optInLPPeriod") : 10;
+        int optInHPPeriod = json.contains("\"optInHPPeriod\"") ? jsonInt(json, "optInHPPeriod") : 48;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[39] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.roofing(0, svN - 1, fz_c, optInLPPeriod, optInHPPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.roofingLookback(optInLPPeriod, optInHPPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.roofingOpen(fz_c, optInLPPeriod, optInHPPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.RoofingStream _fh = c2.roofingOpenAndFill(fz_c, optInLPPeriod, optInHPPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.roofingOpenAndFill(fz_c, optInLPPeriod, optInHPPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.RoofingStream st;
+                try { st = c2.roofingOpen(java.util.Arrays.copyOf(fz_c, p), optInLPPeriod, optInHPPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.RoofingStream sA = c2.roofingOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInLPPeriod, optInHPPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.RoofingStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.roofingOpen(java.util.Arrays.copyOf(fz_c, lb), optInLPPeriod, optInHPPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.roofingOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInLPPeriod, optInHPPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.RoofingStream sD = c2.roofingOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.RoofingStream sE = c2.roofingOpen(fz_c, 10, 48);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.roofing(Sidx, svN - 1, fz_c, optInLPPeriod, optInHPPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.RoofingStream stA = c2.roofingOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInLPPeriod, optInHPPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_RSI(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -355493,6 +356716,7 @@ public class TaCodegenServe {
         case "TA_ROCR": return sv_ROCR(json);
         case "TA_ROCR100": return sv_ROCR100(json);
         case "TA_ROGERSSATCHELL": return sv_ROGERSSATCHELL(json);
+        case "TA_ROOFING": return sv_ROOFING(json);
         case "TA_RSI": return sv_RSI(json);
         case "TA_RVI": return sv_RVI(json);
         case "TA_RVIR": return sv_RVIR(json);
@@ -382748,6 +383972,139 @@ public class TaCodegenServe {
                     boolean cmp;
                     if (peek) { try { pv = st2.peek(inOpen[t], inHigh[t], inLow[t], inClose[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
                     double uv = st2.update(inOpen[t], inHigh[t], inLow[t], inClose[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideRoofing(Core core, String json, int endIdx, double[] inReal, int optInLPPeriod, int optInHPPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyRoofing(Core core, String json, int endIdx, double[] inReal, int optInLPPeriod, int optInHPPeriod, RideResult r) {
+        try { r.lb = core.roofingLookback(optInLPPeriod, optInHPPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_ROOFING");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInLPPeriod);
+        hash = rideMix(hash, optInHPPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.roofing(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.roofingOpen(java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.roofingOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.RoofingStream st = core.roofingOpen(java.util.Arrays.copyOf(inReal, oh), optInLPPeriod, optInHPPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.RoofingStream st2 = core.roofingOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInLPPeriod, optInHPPeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
                     cmp = true;
                     if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
                     if (cmp) r.fillBars++;

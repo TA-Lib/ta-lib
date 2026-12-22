@@ -32,6 +32,7 @@ An Auto level sets the unstable period by precision instead of by bars: for each
 | `SWAK_GAUSS`, `SWAK_BUTTER`, `SWAK_2PHP` | `ceil((K+3)*(n+2)/9)` | proof |
 | `SWAK_BP` | `ceil((K+1)*n/(6*delta))` | proof |
 | `SSF` | `ceil(7*(K+2)*n/31)` | proof, to a period of 2000 |
+| `ROOFING` | `ceil(5*((K+5)*max(LP,HP) + 2*min(LP,HP))/22)` | proof |
 | `LRSI` | `ceil((K+13)*(1+gamma)/(2*(1-gamma)))`, 0 at a `gamma` of 0 | proof, ratio |
 | `FISHER` | `ceil(5*(K+6)/2)` | proof, limiter |
 | `T3` | `ceil(11*(X+4)*n/8)` | measurement |
@@ -55,7 +56,7 @@ The `E`, `W`, `K*n`, `T3`, `KAMA`, `VIDYA` and `SSF` rows give 0 at a period of 
 A level targets `X` significant digits: past the count, the first `X` significant digits of a value no longer depend on where the series starts. Like [rD2](/spec/versions/#rd2), it is a target, not a promise.
 
 - An output that stays away from zero is measured against its value: the moving averages and every output on the price scale, ATR, NATR, RSI, the DI and DM pairs, ADX, RVI, STC, the Hilbert period and trendline.
-- An output that reaches zero has no leading digit to keep there, and is measured against the size of its swing, two starts differing by about `10^-X` of it: CMO, DX, LRSI, SWAK_HP, SWAK_2PHP, SWAK_BP, HT_PHASOR, HT_SINE, HT_DCPHASE, and the oscillators centred on zero such as MACD, APO, PPO, TRIX and FISHER.
+- An output that reaches zero has no leading digit to keep there, and is measured against the size of its swing, two starts differing by about `10^-X` of it: CMO, DX, LRSI, SWAK_HP, SWAK_2PHP, SWAK_BP, ROOFING, HT_PHASOR, HT_SINE, HT_DCPHASE, and the oscillators centred on zero such as MACD, APO, PPO, TRIX and FISHER.
 
 At `PREC_8`, where the rounding of a function's own arithmetic is larger than the level, the last digits keep moving.
 

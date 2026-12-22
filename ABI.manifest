@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3372
+function-count 3385
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -78,6 +78,7 @@ enum TA_FuncUnstId TA_FUNC_UNST_SWAK_BP = 35
 enum TA_FuncUnstId TA_FUNC_UNST_FISHER = 36
 enum TA_FuncUnstId TA_FUNC_UNST_SSF = 37
 enum TA_FuncUnstId TA_FUNC_UNST_LRSI = 38
+enum TA_FuncUnstId TA_FUNC_UNST_ROOFING = 39
 enum TA_FuncUnstId TA_FUNC_UNST_ALL = 65535
 enum TA_InputParameterType sizeof=4
 enum TA_InputParameterType TA_Input_Price = 0
@@ -2204,6 +2205,16 @@ function TA_RetCode TA_ROGERSSATCHELL_OutRange(const TA_ROGERSSATCHELL_Stream *,
 function TA_RetCode TA_ROGERSSATCHELL_Peek(const TA_ROGERSSATCHELL_Stream *, double, double, double, double, double *)
 function TA_RetCode TA_ROGERSSATCHELL_Update(TA_ROGERSSATCHELL_Stream *, double, double, double, double, double *)
 function TA_RetCode TA_ROGERSSATCHELL_Value(const TA_ROGERSSATCHELL_Stream *, double *)
+function TA_RetCode TA_ROOFING(int, int, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_ROOFING_Advance(TA_ROOFING_Stream *)
+function TA_RetCode TA_ROOFING_Clone(const TA_ROOFING_Stream *, TA_ROOFING_Stream **)
+function TA_RetCode TA_ROOFING_Close(TA_ROOFING_Stream *)
+function TA_RetCode TA_ROOFING_Open(TA_ROOFING_Stream **, const double *, int, int, int, double *)
+function TA_RetCode TA_ROOFING_OpenAndFill(TA_ROOFING_Stream **, const double *, int, int, int, int *, int *, double *)
+function TA_RetCode TA_ROOFING_OutRange(const TA_ROOFING_Stream *, int *, int *)
+function TA_RetCode TA_ROOFING_Peek(const TA_ROOFING_Stream *, double, double *)
+function TA_RetCode TA_ROOFING_Update(TA_ROOFING_Stream *, double, double *)
+function TA_RetCode TA_ROOFING_Value(const TA_ROOFING_Stream *, double *)
 function TA_RetCode TA_RSI(int, int, const double *, int, int *, int *, double *)
 function TA_RetCode TA_RSI_Advance(TA_RSI_Stream *)
 function TA_RetCode TA_RSI_Clone(const TA_RSI_Stream *, TA_RSI_Stream **)
@@ -2713,6 +2724,7 @@ function TA_RetCode TA_S_ROCP(int, int, const float *, int, int *, int *, double
 function TA_RetCode TA_S_ROCR(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ROCR100(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ROGERSSATCHELL(int, int, const float *, const float *, const float *, const float *, int, double, int *, int *, double *)
+function TA_RetCode TA_S_ROOFING(int, int, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_RSI(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_RVI(int, int, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_RVIR(int, int, const float *, const float *, int, int, int *, int *, double *)
@@ -3458,6 +3470,8 @@ function int TA_ROC_DisplayShift(int, int)
 function int TA_ROC_Lookback(int)
 function int TA_ROGERSSATCHELL_DisplayShift(int, double, int)
 function int TA_ROGERSSATCHELL_Lookback(int, double)
+function int TA_ROOFING_DisplayShift(int, int, int)
+function int TA_ROOFING_Lookback(int, int)
 function int TA_RSI_DisplayShift(int, int)
 function int TA_RSI_Lookback(int)
 function int TA_RVIR_DisplayShift(int, int, int)

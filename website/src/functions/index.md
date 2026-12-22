@@ -12,6 +12,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [HT_PHASOR](/functions/ht_phasor.md) — Hilbert Transform - Phasor Components
 - [HT_SINE](/functions/ht_sine.md) — Hilbert Transform - SineWave
 - [HT_TRENDMODE](/functions/ht_trendmode.md) — Hilbert Transform - Trend vs Cycle Mode
+- [ROOFING](/functions/roofing.md) — Ehlers Roofing Filter
 - [SWAK_2PHP](/functions/swak_2php.md) — Swiss Army Knife - Two-Pole High-Pass Filter
 - [SWAK_BP](/functions/swak_bp.md) — Swiss Army Knife - Band-Pass Filter
 - [SWAK_HP](/functions/swak_hp.md) — Swiss Army Knife - High-Pass Filter

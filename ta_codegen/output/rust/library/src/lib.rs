@@ -148,13 +148,14 @@
 //! entry carries that row's own one-line hint. Follow a link for the function's
 //! formula, arguments, ranges and a runnable example.
 //!
-//! ## Cycle Indicators (8)
+//! ## Cycle Indicators (9)
 //!
 //! * [`HT_DCPERIOD`](Core::ht_dcperiod) — Hilbert Transform - Dominant Cycle Period
 //! * [`HT_DCPHASE`](Core::ht_dcphase) — Hilbert Transform - Dominant Cycle Phase
 //! * [`HT_PHASOR`](Core::ht_phasor) — Hilbert Transform - Phasor Components
 //! * [`HT_SINE`](Core::ht_sine) — Hilbert Transform - SineWave
 //! * [`HT_TRENDMODE`](Core::ht_trendmode) — Hilbert Transform - Trend vs Cycle Mode
+//! * [`ROOFING`](Core::roofing) — Ehlers Roofing Filter
 //! * [`SWAK_2PHP`](Core::swak_2php) — Swiss Army Knife - Two-Pole High-Pass Filter
 //! * [`SWAK_BP`](Core::swak_bp) — Swiss Army Knife - Band-Pass Filter
 //! * [`SWAK_HP`](Core::swak_hp) — Swiss Army Knife - High-Pass Filter

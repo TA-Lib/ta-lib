@@ -8500,6 +8500,48 @@ static const TA_VOptSpec TA_VOpt_ROGERSSATCHELL[] = {
    { "optInAnnualization", TA_VOPT_REAL, 0.0, 3.00000000000000022e37, 252.0 },
 };
 
+static TA_RetCode TA_ROOFING_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROOFING(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROOFING_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_ROOFING(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_ROOFING[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_ROOFING[] = { 0 };
+static const TA_VOptSpec TA_VOpt_ROOFING[] = {
+   { "optInLPPeriod", TA_VOPT_INT, 2.0, 10000.0, 10.0 },
+   { "optInHPPeriod", TA_VOPT_INT, 3.0, 10000.0, 48.0 },
+};
+
 static TA_RetCode TA_RSI_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11348,6 +11390,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ROCR100, 1, TA_VOpt_ROCR100, 1, TA_VOutIsInt_ROCR100, 0 },
    { "ROGERSSATCHELL", TA_ROGERSSATCHELL_VFrameD, TA_ROGERSSATCHELL_VFrameS,
      4, TA_VIn_ROGERSSATCHELL, 2, TA_VOpt_ROGERSSATCHELL, 1, TA_VOutIsInt_ROGERSSATCHELL, 0 },
+   { "ROOFING", TA_ROOFING_VFrameD, TA_ROOFING_VFrameS,
+     1, TA_VIn_ROOFING, 2, TA_VOpt_ROOFING, 1, TA_VOutIsInt_ROOFING, 0 },
    { "RSI", TA_RSI_VFrameD, TA_RSI_VFrameS,
      1, TA_VIn_RSI, 1, TA_VOpt_RSI, 1, TA_VOutIsInt_RSI, 0 },
    { "RVI", TA_RVI_VFrameD, TA_RVI_VFrameS,
@@ -11466,6 +11510,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 256
+#define TA_VARIANT_TABLE_SIZE 257
 
 #endif /* TA_VARIANT_FRAME_H */

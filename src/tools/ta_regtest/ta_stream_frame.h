@@ -8038,6 +8038,44 @@ static TA_RetCode TA_ROGERSSATCHELL_SFrameClose( void *stream )
    return TA_ROGERSSATCHELL_Close( (TA_ROGERSSATCHELL_Stream *)stream );
 }
 
+static TA_RetCode TA_ROOFING_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROOFING_Open(
+               (TA_ROOFING_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROOFING_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROOFING_OpenAndFill(
+               (TA_ROOFING_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROOFING_SFrameClose( void *stream )
+{
+   return TA_ROOFING_Close( (TA_ROOFING_Stream *)stream );
+}
+
 static TA_RetCode TA_RSI_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10703,6 +10741,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ROCR100, 1, TA_VOpt_ROCR100, 1, TA_VOutIsInt_ROCR100, 0, { -1, -1, -1 } },
    { "ROGERSSATCHELL", TA_ROGERSSATCHELL_SFrameOpen, TA_ROGERSSATCHELL_SFrameFill, TA_ROGERSSATCHELL_SFrameClose,
      4, TA_VIn_ROGERSSATCHELL, 2, TA_VOpt_ROGERSSATCHELL, 1, TA_VOutIsInt_ROGERSSATCHELL, 0, { -1, -1, -1 } },
+   { "ROOFING", TA_ROOFING_SFrameOpen, TA_ROOFING_SFrameFill, TA_ROOFING_SFrameClose,
+     1, TA_VIn_ROOFING, 2, TA_VOpt_ROOFING, 1, TA_VOutIsInt_ROOFING, 0, { -1, -1, -1 } },
    { "RSI", TA_RSI_SFrameOpen, TA_RSI_SFrameFill, TA_RSI_SFrameClose,
      1, TA_VIn_RSI, 1, TA_VOpt_RSI, 1, TA_VOutIsInt_RSI, 0, { -1, -1, -1 } },
    { "RVI", TA_RVI_SFrameOpen, TA_RVI_SFrameFill, TA_RVI_SFrameClose,
@@ -10821,6 +10861,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 256
+#define TA_STREAM_TABLE_SIZE 257
 
 #endif /* TA_STREAM_FRAME_H */

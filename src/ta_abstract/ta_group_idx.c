@@ -209,6 +209,7 @@ extern const TA_FuncDef TA_DEF_ROCP;
 extern const TA_FuncDef TA_DEF_ROCR;
 extern const TA_FuncDef TA_DEF_ROCR100;
 extern const TA_FuncDef TA_DEF_ROGERSSATCHELL;
+extern const TA_FuncDef TA_DEF_ROOFING;
 extern const TA_FuncDef TA_DEF_RSI;
 extern const TA_FuncDef TA_DEF_RVI;
 extern const TA_FuncDef TA_DEF_RVIR;
@@ -444,6 +445,7 @@ const TA_FuncDef *TA_PerGroupFunc_5[] = {
 &TA_DEF_HT_PHASOR,
 &TA_DEF_HT_SINE,
 &TA_DEF_HT_TRENDMODE,
+&TA_DEF_ROOFING,
 &TA_DEF_SWAK_2PHP,
 &TA_DEF_SWAK_BP,
 &TA_DEF_SWAK_HP,

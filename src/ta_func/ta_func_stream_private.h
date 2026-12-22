@@ -217,6 +217,7 @@ struct TA_ROCP_Stream;
 struct TA_ROCR_Stream;
 struct TA_ROCR100_Stream;
 struct TA_ROGERSSATCHELL_Stream;
+struct TA_ROOFING_Stream;
 struct TA_RSI_Stream;
 struct TA_RVI_Stream;
 struct TA_RVIR_Stream;
@@ -473,6 +474,7 @@ TA_RetCode TA_ROCP_OpenInternal( struct TA_ROCP_Stream **stream, const double in
 TA_RetCode TA_ROCR_OpenInternal( struct TA_ROCR_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_ROCR100_OpenInternal( struct TA_ROCR100_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_ROGERSSATCHELL_OpenInternal( struct TA_ROGERSSATCHELL_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod, double optInAnnualization, double *outReal );
+TA_RetCode TA_ROOFING_OpenInternal( struct TA_ROOFING_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInLPPeriod, int optInHPPeriod, double *outReal );
 TA_RetCode TA_RSI_OpenInternal( struct TA_RSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_RVI_OpenInternal( struct TA_RVI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInStdDevPeriod, double *outReal );
 TA_RetCode TA_RVIR_OpenInternal( struct TA_RVIR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int optInStdDevPeriod, double *outReal );
@@ -730,6 +732,7 @@ TA_RetCode TA_ROCP_OpenAndFillInternal( struct TA_ROCP_Stream **stream, const do
 TA_RetCode TA_ROCR_OpenAndFillInternal( struct TA_ROCR_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_ROCR100_OpenAndFillInternal( struct TA_ROCR100_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_ROGERSSATCHELL_OpenAndFillInternal( struct TA_ROGERSSATCHELL_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod, double optInAnnualization, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_ROOFING_OpenAndFillInternal( struct TA_ROOFING_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInLPPeriod, int optInHPPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_RSI_OpenAndFillInternal( struct TA_RSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_RVI_OpenAndFillInternal( struct TA_RVI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInStdDevPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_RVIR_OpenAndFillInternal( struct TA_RVIR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int optInStdDevPeriod, int *outBegIdx, int *outNBElement, double outReal[] );

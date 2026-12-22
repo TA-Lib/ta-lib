@@ -17807,6 +17807,99 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Advance( TA_ROGERSSATCHELL_Stream *strea
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Clone( const TA_ROGERSSATCHELL_Stream *stream, TA_ROGERSSATCHELL_Stream **clone );
 
 /*
+ * TA_ROOFING - Ehlers Roofing Filter
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInLPPeriod:(From 2 to 10000)
+ *    SuperSmoother critical period
+ * 
+ * optInHPPeriod:(From 3 to 10000)
+ *    High-pass critical period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_ROOFING( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInLPPeriod, /* From 2 to 10000 */
+                                             int           optInHPPeriod, /* From 3 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_ROOFING( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInLPPeriod, /* From 2 to 10000 */
+                                               int           optInHPPeriod, /* From 3 to 10000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_ROOFING_Lookback( int           optInLPPeriod, /* From 2 to 10000 */
+                                             int           optInHPPeriod );  /* From 3 to 10000 */
+TA_LIB_API int TA_ROOFING_DisplayShift( int optInLPPeriod, int optInHPPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_ROOFING: incremental per-bar evaluation.
+ */
+typedef struct TA_ROOFING_Stream TA_ROOFING_Stream;
+
+TA_LIB_API TA_RetCode TA_ROOFING_Open( TA_ROOFING_Stream **stream, const double inReal[], int historyLen, int optInLPPeriod, int optInHPPeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ROOFING_Update( TA_ROOFING_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ROOFING_Peek( const TA_ROOFING_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_ROOFING_Close( TA_ROOFING_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_ROOFING( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_ROOFING_OpenAndFill( TA_ROOFING_Stream **stream, const double inReal[], int historyLen, int optInLPPeriod, int optInHPPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_ROOFING_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_ROOFING_Value( const TA_ROOFING_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_ROOFING reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_ROOFING_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_ROOFING_OutRange( const TA_ROOFING_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_ROOFING_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_ROOFING_Advance( TA_ROOFING_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_ROOFING_Clone( const TA_ROOFING_Stream *stream, TA_ROOFING_Stream **clone );
+
+/*
  * TA_RSI - Relative Strength Index
  * 
  * Input  = double

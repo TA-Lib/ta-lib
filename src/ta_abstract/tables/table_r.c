@@ -237,6 +237,81 @@ DEF_FUNCTION( ROGERSSATCHELL,
              );
 /* ROGERSSATCHELL END */
 
+/* ROOFING BEGIN */
+static const TA_IntegerRange TA_DEF_ROOFING_LPPeriod =
+{
+   2,
+   10000,
+   5,
+   50,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_ROOFING_LPPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInLPPeriod",
+   0,
+
+   "Low-Pass Period",
+   (const void *)&TA_DEF_ROOFING_LPPeriod,
+   10,
+   "SuperSmoother critical period",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_ROOFING_HPPeriod =
+{
+   3,
+   10000,
+   20,
+   250,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_ROOFING_HPPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInHPPeriod",
+   0,
+
+   "High-Pass Period",
+   (const void *)&TA_DEF_ROOFING_HPPeriod,
+   48,
+   "High-pass critical period",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROOFING_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo    *TA_ROOFING_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_ROOFING_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_ROOFING_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_ROOFING_OptInputs[] =
+{ &TA_DEF_UI_D_ROOFING_LPPeriod,
+  &TA_DEF_UI_D_ROOFING_HPPeriod,
+  NULL
+};
+
+DEF_FUNCTION( ROOFING,
+              TA_GroupId_CycleIndicators,
+              "Ehlers Roofing Filter",
+              TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL
+             );
+/* ROOFING END */
+
 /* RSI BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_RSI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
@@ -452,6 +527,7 @@ const TA_FuncDef *TA_DEF_TableR[] =
    ADD_TO_TABLE(ROCR),
    ADD_TO_TABLE(ROCR100),
    ADD_TO_TABLE(ROGERSSATCHELL),
+   ADD_TO_TABLE(ROOFING),
    ADD_TO_TABLE(RSI),
    ADD_TO_TABLE(RVI),
    ADD_TO_TABLE(RVIR),

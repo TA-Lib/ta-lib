@@ -95,6 +95,7 @@ ErrorNumber test_func_stc     ( TA_History *history );
 ErrorNumber test_func_swak    ( TA_History *history );
 ErrorNumber test_func_ssf     ( TA_History *history );
 ErrorNumber test_func_lrsi    ( TA_History *history );
+ErrorNumber test_func_roofing ( TA_History *history );
 ErrorNumber test_func_fractal ( TA_History *history );
 ErrorNumber test_func_ha      ( TA_History *history );
 ErrorNumber test_func_tsi     ( TA_History *history );

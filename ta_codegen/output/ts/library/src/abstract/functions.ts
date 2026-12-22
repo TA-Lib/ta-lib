@@ -2182,6 +2182,18 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('ROOFING', 'Cycle Indicators', 'Ehlers Roofing Filter', 0x0A000004,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInLPPeriod', key: 'lpPeriod', flags: 0x00000000, displayName: 'Low-Pass Period', hint: 'SuperSmoother critical period', defaultValue: 10.0, min: 2, max: 10000, suggestedStart: 5, suggestedEnd: 50, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInHPPeriod', key: 'hpPeriod', flags: 0x00000000, displayName: 'High-Pass Period', hint: 'High-pass critical period', defaultValue: 48.0, min: 3, max: 10000, suggestedStart: 20, suggestedEnd: 250, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', FuncUnstId.ROOFING, dispatch),
     FuncInfo.of('RSI', 'Momentum Indicators', 'Relative Strength Index', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

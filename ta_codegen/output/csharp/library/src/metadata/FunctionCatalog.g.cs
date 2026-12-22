@@ -285,6 +285,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeRocr(),
             MakeRocr100(),
             MakeRogerssatchell(),
+            MakeRoofing(),
             MakeRsi(),
             MakeRvi(),
             MakeRvir(),
@@ -5222,6 +5223,32 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Rogerssatchell(
                 startIdx, endIdx, c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.RealOpt(1), c.RealOut(0)));
+
+    private static FuncInfo MakeRoofing() => new(
+        name: "ROOFING",
+        group: FunctionGroup.CycleIndicators,
+        hint: "Ehlers Roofing Filter",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.ROOFING,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInLPPeriod", "Low-Pass Period", "SuperSmoother critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 10, 5, 50, 1)),
+            new OptInputInfo("optInHPPeriod", "High-Pass Period", "High-pass critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(3, 10000, 48, 20, 250, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.RoofingLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.RoofingDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Roofing(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
 
     private static FuncInfo MakeRsi() => new(
         name: "RSI",

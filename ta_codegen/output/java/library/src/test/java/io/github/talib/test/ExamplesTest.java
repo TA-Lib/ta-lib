@@ -3066,6 +3066,18 @@ public class ExamplesTest {
         check("ROGERSSATCHELL", allFinite(out, r.count()));
     }
 
+    static void roofing() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.roofing(0, series.length - 1, series, 10, 48, out);
+        if (!check("ROOFING", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("ROOFING", allFinite(out, r.count()));
+    }
+
     static void rsi() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -4069,6 +4081,7 @@ public class ExamplesTest {
         rocr();
         rocr100();
         rogerssatchell();
+        roofing();
         rsi();
         rvi();
         rvir();

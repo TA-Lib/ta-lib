@@ -12498,6 +12498,70 @@ public static class FunctionDescription
 	</FinancialFunction>
 
 
+	<!-- ROOFING -->
+	<FinancialFunction>
+		<Abbreviation>ROOFING</Abbreviation>
+		<ShortDescription>Ehlers Roofing Filter</ShortDescription>
+		<GroupId>Cycle Indicators</GroupId>
+		<Flags>
+			<Flag>Unstable Period</Flag>
+			<Flag>Streaming</Flag>
+			<Flag>Uses Transcendental</Flag>
+		</Flags>
+		<RequiredInputArguments>
+			<RequiredInputArgument>
+				<Type>Double Array</Type>
+				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
+			</RequiredInputArgument>
+		</RequiredInputArguments>
+		<OptionalInputArguments>
+			<OptionalInputArgument>
+				<Name>Low-Pass Period</Name>
+				<ShortDescription>SuperSmoother critical period</ShortDescription>
+				<Type>Integer</Type>
+				<Range>
+					<Minimum>2</Minimum>
+					<Maximum>10000</Maximum>
+					<SuggestedStart>5</SuggestedStart>
+					<SuggestedEnd>50</SuggestedEnd>
+					<SuggestedIncrement>1</SuggestedIncrement>
+				</Range>
+				<DefaultValue>10</DefaultValue>
+			</OptionalInputArgument>
+			<OptionalInputArgument>
+				<Name>High-Pass Period</Name>
+				<ShortDescription>High-pass critical period</ShortDescription>
+				<Type>Integer</Type>
+				<Range>
+					<Minimum>3</Minimum>
+					<Maximum>10000</Maximum>
+					<SuggestedStart>20</SuggestedStart>
+					<SuggestedEnd>250</SuggestedEnd>
+					<SuggestedIncrement>1</SuggestedIncrement>
+				</Range>
+				<DefaultValue>48</DefaultValue>
+			</OptionalInputArgument>
+		</OptionalInputArguments>
+		<OutputArguments>
+			<OutputArgument>
+				<Type>Double Array</Type>
+				<Name>outReal</Name>
+				<Flags>
+					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
+			</OutputArgument>
+		</OutputArguments>
+	</FinancialFunction>
+
+
 	<!-- RSI -->
 	<FinancialFunction>
 		<Abbreviation>RSI</Abbreviation>

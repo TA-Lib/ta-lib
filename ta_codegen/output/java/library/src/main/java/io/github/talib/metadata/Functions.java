@@ -93,6 +93,7 @@ public final class Functions {
       Map.entry("PLUS_DI", FuncUnstId.PLUS_DI),
       Map.entry("PLUS_DM", FuncUnstId.PLUS_DM),
       Map.entry("RMA", FuncUnstId.RMA),
+      Map.entry("ROOFING", FuncUnstId.ROOFING),
       Map.entry("RSI", FuncUnstId.RSI),
       Map.entry("RVI", FuncUnstId.RVI),
       Map.entry("SSF", FuncUnstId.SSF),
@@ -368,6 +369,7 @@ public final class Functions {
       put(m, f_ROCR());
       put(m, f_ROCR100());
       put(m, f_ROGERSSATCHELL());
+      put(m, f_ROOFING());
       put(m, f_RSI());
       put(m, f_RVI());
       put(m, f_RVIR());
@@ -3794,6 +3796,27 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
+         ));
+   }
+
+   private static FuncInfo f_ROOFING() {
+      return new FuncInfo(
+         "ROOFING", "Cycle Indicators", "Ehlers Roofing Filter", 0x0A000004,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInLPPeriod", 0x00000000,
+               "Low-Pass Period", "SuperSmoother critical period", 10.0,
+               new OptInputDomain.IntegerRange(2, 10000, 5, 50, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInHPPeriod", 0x00000000,
+               "High-Pass Period", "High-pass critical period", 48.0,
+               new OptInputDomain.IntegerRange(3, 10000, 20, 250, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
          ));
    }
 

@@ -107,6 +107,7 @@ static const UnstableLookup UNSTABLE_MAP[] = {
     {"SWAK_HP",      TA_FUNC_UNST_SWAK_HP},
     {"SSF",          TA_FUNC_UNST_SSF},
     {"LRSI",         TA_FUNC_UNST_LRSI},
+    {"ROOFING",      TA_FUNC_UNST_ROOFING},
     {"T3",           TA_FUNC_UNST_T3},
 };
 #define NUM_UNSTABLE_MAP (sizeof(UNSTABLE_MAP) / sizeof(UNSTABLE_MAP[0]))
