@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	84471d00a1f94bfd386f53938b46033878b3eb1f
-#generated	2026-12-23T11:57:27Z
+#commit	2236bd2a6dec2afb72c686d305c01a589b7306a0
+#generated	2026-12-23T16:56:38Z
 AC	batch	0	625190
 AC	open	0	564093
 AC	openfill	0	604575
@@ -830,7 +830,7 @@ MCGD	peek	0	40976
 MCGD	update	0	49166
 MEDIAN	batch	0	4197887
 MEDIAN	open	0	4287130
-MEDIAN	openfill	0	4289038
+MEDIAN	openfill	0	4288975
 MEDIAN	peek	0	104018
 MEDIAN	update	0	283838
 MEDPRICE	batch	0	35114
