@@ -218,7 +218,7 @@ SuperSmoother, Super Smoother, Ehlers SuperSmoother, SuperSmoother Filter
 
 ## See Also
 
-[EMA](/functions/ema.md) · [SWAK_BUTTER](/functions/swak_butter.md) · [SWAK_GAUSS](/functions/swak_gauss.md) · [MA](/functions/ma.md)
+[EMA](/functions/ema.md) · [USF](/functions/usf.md) · [SWAK_BUTTER](/functions/swak_butter.md) · [SWAK_GAUSS](/functions/swak_gauss.md) · [MA](/functions/ma.md)
 
 ## References
 

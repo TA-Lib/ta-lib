@@ -15,6 +15,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [HT_PHASOR](/functions/ht_phasor.md) — Hilbert Transform - Phasor Components
 * [HT_SINE](/functions/ht_sine.md) — Hilbert Transform - SineWave
 * [HT_TRENDMODE](/functions/ht_trendmode.md) — Hilbert Transform - Trend vs Cycle Mode
+* [ROOFING](/functions/roofing.md) — Ehlers Roofing Filter
 * [SWAK_2PHP](/functions/swak_2php.md) — Swiss Army Knife - Two-Pole High-Pass Filter
 * [SWAK_BP](/functions/swak_bp.md) — Swiss Army Knife - Band-Pass Filter
 * [SWAK_HP](/functions/swak_hp.md) — Swiss Army Knife - High-Pass Filter
@@ -87,6 +88,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [KDJ](/functions/kdj.md) — KDJ Stochastic
 * [KST](/functions/kst.md) — Know Sure Thing (Pring)
 * [KSTEXT](/functions/kstext.md) — Know Sure Thing with controllable MA type
+* [LRSI](/functions/lrsi.md) — Ehlers Laguerre RSI
 * [MACD](/functions/macd.md) — Moving Average Convergence/Divergence
 * [MACDEXT](/functions/macdext.md) — MACD with controllable MA type
 * [MACDFIX](/functions/macdfix.md) — Moving Average Convergence/Divergence Fix 12/26
@@ -116,6 +118,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [TRIX](/functions/trix.md) — 1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 * [TSI](/functions/tsi.md) — True Strength Index
 * [ULTOSC](/functions/ultosc.md) — Ultimate Oscillator
+* [UNIOSC](/functions/uniosc.md) — Ehlers Universal Oscillator
 * [VHF](/functions/vhf.md) — Vertical Horizontal Filter
 * [VORTEX](/functions/vortex.md) — Vortex Indicator
 * [WAD](/functions/wad.md) — Williams' Accumulation/Distribution
@@ -159,6 +162,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [T3](/functions/t3.md) — Triple Exponential Moving Average (T3)
 * [TEMA](/functions/tema.md) — Triple Exponential Moving Average
 * [TRIMA](/functions/trima.md) — Triangular Moving Average
+* [USF](/functions/usf.md) — Ehlers Ultimate Smoother
 * [VIDYA](/functions/vidya.md) — Variable Index Dynamic Average
 * [VWMA](/functions/vwma.md) — Volume Weighted Moving Average
 * [WMA](/functions/wma.md) — Weighted Moving Average

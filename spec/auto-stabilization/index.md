@@ -22,7 +22,7 @@ An Auto level sets the unstable period by precision instead of by bars: for each
 
 <a id="how"></a>**How a level works.** A function with an unstable period seeds its state from its first bars, so its values depend on where the series starts until that seed has faded. A level discards those leading bars ([rL6](/spec/lookback/#rl6)): under `PREC_4`, ATR(14) starts 135 bars later.
 
-<a id="rz1"></a>**rZ1** Under an Auto level, the function that owns an id adds the count of its row to its lookback. Each row is integer arithmetic, except `SWAK_BP` and `MAMA`: theirs is the `double` expression as written, rounded up. `X` is the level's digit count and `K` the exponent of its bound: a `proof` row leaves at most `e^-K` of the seed's weight in the function's state, for any input. `PREC_4` is `X = 4`, `K = 10`; `PREC_8` is `X = 8`, `K = 19`. `n` is the function's period, `isqrt` the integer square root, `E(n) = ceil(K*n/2)`, `W(n) = ceil(K*(2*n-1)/2)` and `H = 80 + 50*X`.
+<a id="rz1"></a>**rZ1** Under an Auto level, the function that owns an id adds the count of its row to its lookback. Each row is integer arithmetic, except `SWAK_BP`, `LRSI` and `MAMA`: theirs is the `double` expression as written, rounded up. `X` is the level's digit count and `K` the exponent of its bound: a `proof` row leaves at most `e^-K` of the seed's weight in the function's state, for any input. `PREC_4` is `X = 4`, `K = 10`; `PREC_8` is `X = 8`, `K = 19`. `n` is the function's period, `isqrt` the integer square root, `E(n) = ceil(K*n/2)`, `W(n) = ceil(K*(2*n-1)/2)` and `H = 80 + 50*X`.
 
 | Id | Bars added | Sized by |
 |---|---|---|
@@ -34,7 +34,10 @@ An Auto level sets the unstable period by precision instead of by bars: for each
 | `SWAK_HP` | `ceil(K*n/6)` | proof |
 | `SWAK_GAUSS`, `SWAK_BUTTER`, `SWAK_2PHP` | `ceil((K+3)*(n+2)/9)` | proof |
 | `SWAK_BP` | `ceil((K+1)*n/(6*delta))` | proof |
-| `SSF` | `ceil(7*(K+2)*n/31)` | proof, to a period of 2000 |
+| `SSF`, `USF` | `ceil(7*(K+2)*n/31)` | proof, to a period of 2000 |
+| `ROOFING` | `ceil(5*((K+5)*max(LP,HP) + 2*min(LP,HP))/22)` | proof |
+| `UNIOSC` | `ceil(7*(K+5)*n/31) + 150` | measurement |
+| `LRSI` | `ceil((K+13)*(1+gamma)/(2*(1-gamma)))`, 0 at a `gamma` of 0 | proof, ratio |
 | `FISHER` | `ceil(5*(K+6)/2)` | proof, limiter |
 | `T3` | `ceil(11*(X+4)*n/8)` | measurement |
 | `KAMA` | `25*X*isqrt(n)` | measurement |
@@ -46,7 +49,7 @@ An Auto level sets the unstable period by precision instead of by bars: for each
 | `MAMA` | `H + ceil(2*K/max(fast, slow))`, `fast` and `slow` its two limits | measurement |
 | `STC` | `ceil(5*K/2) + 3*(s+1)`, `s = max(fast, slow)`, on top of the `E(s)` it inherits | measurement |
 
-The `E`, `W`, `K*n`, `T3`, `KAMA`, `VIDYA` and `SSF` rows give 0 at a period of 1, where the function does no smoothing.
+The `E`, `W`, `K*n`, `T3`, `KAMA`, `VIDYA`, `SSF` and `USF` rows give 0 at a period of 1, where the function does no smoothing.
 
 `measurement`: the count is a formula sized on measured series, with margin; it is not a bound ([a longer count](/spec/auto-stabilization/#fixed-count)). `ratio` marks an output that divides by a smoothed value or by a price, `limiter` a state snapped at a limit ([no level](/spec/auto-stabilization/#no-level)).
 
@@ -57,7 +60,7 @@ The `E`, `W`, `K*n`, `T3`, `KAMA`, `VIDYA` and `SSF` rows give 0 at a period of 
 A level targets `X` significant digits: past the count, the first `X` significant digits of a value no longer depend on where the series starts. Like [rD2](/spec/versions/#rd2), it is a target, not a promise.
 
 * An output that stays away from zero is measured against its value: the moving averages and every output on the price scale, ATR, NATR, RSI, the DI and DM pairs, ADX, RVI, STC, the Hilbert period and trendline.
-* An output that reaches zero has no leading digit to keep there, and is measured against the size of its swing, two starts differing by about `10^-X` of it: CMO, DX, SWAK_HP, SWAK_2PHP, SWAK_BP, HT_PHASOR, HT_SINE, HT_DCPHASE, and the oscillators centred on zero such as MACD, APO, PPO, TRIX and FISHER.
+* An output that reaches zero has no leading digit to keep there, and is measured against the size of its swing, two starts differing by about `10^-X` of it: CMO, DX, LRSI, SWAK_HP, SWAK_2PHP, SWAK_BP, ROOFING, HT_PHASOR, HT_SINE, HT_DCPHASE, and the oscillators centred on zero such as MACD, APO, PPO, TRIX, UNIOSC and FISHER.
 
 At `PREC_8`, where the rounding of a function's own arithmetic is larger than the level, the last digits keep moving.
 
@@ -74,10 +77,11 @@ Outside the cases below, a level is expected to meet its [target](/spec/auto-sta
 * KAMA, FRAMA and VIDYA are sized for a market that trends or wanders. They slow down by design in a range-bound market and then need several times their count. `99*K` bars hold FRAMA's level on any input; VIDYA has no such bound (below).
 * T3 can need a fifth more than its count. A count of `20*n` covers it at either level.
 * MCGD is sized for a line that tracks the price: its rate falls as the line trails. In a steady rise the count runs short once the period times the rise per bar, as a fraction of the price, passes about 0.06: at a period of 100 on daily bars, a year that gains 16%.
+* UNIOSC divides by its recent peak. A start just after a move more than about 4 times what follows misses that peak, and reads too far from 0 until it has decayed: 255 bars for a move 10 times larger.
 
 <a id="no-level"></a>**No level, and no count, covers these.**
 
-* A flat market. RSI, CMO, the DI pair, DX, RVI, TSI, SMI and STC divide one smoothed series by another, and ADX averages such a ratio. When prices stop moving both series shrink together, and the ratio keeps its dependence on the start.
+* A flat market. RSI, CMO, the DI pair, DX, RVI, TSI, SMI and STC divide one smoothed series by another, and ADX averages such a ratio. When prices stop moving both series shrink together, and the ratio keeps its dependence on the start. LRSI does the same until it answers 0.5.
 * A limiter. FISHER replaces a smoothed position beyond 0.99 by 0.999. Two starts on either side of 0.99 differ again by a visible amount, at any bar, and the count restarts from there. While the price holds close to the top or the bottom of its channel without resting on it, the two do not meet.
 * A Hilbert input that rests on one value for a whole dominant cycle, as an oscillator pinned at 0 or 100 does. The phase is undefined: HT_DCPHASE, HT_SINE and HT_TRENDMODE from two starts can differ by any amount on those bars, and MAMA does not converge. When the input moves again, every Hilbert function starts over.
 * A price worth a few thousand ticks or less, for MAMA. On a bar where its in-phase component is zero to rounding, two starts can take different alphas: the difference reopens by up to the distance from the price to the line, and stays open where that keeps happening. A trending series shows none.

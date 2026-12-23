@@ -221,6 +221,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Linear Regression (LINEARREG)](https://ta-lib.org/functions/linearreg.md): Least-squares straight-line fit over the last optInTimePeriod bars, reported as the fitted line value at the window endpoint (b + m*(period-1)).
 - [Vector Log Natural (LN)](https://ta-lib.org/functions/ln.md): Element-wise natural logarithm of the input series.
 - [Vector Log10 (LOG10)](https://ta-lib.org/functions/log10.md): Element-wise base-10 logarithm of the input series.
+- [Ehlers Laguerre RSI (LRSI)](https://ta-lib.org/functions/lrsi.md): John Ehlers' Laguerre RSI: an RSI taken across the four taps of a Laguerre filter instead of across a window of closes.
 - [Moving average (MA)](https://ta-lib.org/functions/ma.md): Generic moving-average dispatcher that forwards the job to the MA implementation selected by optInMAType.
 - [Moving Average Convergence/Divergence (MACD)](https://ta-lib.org/functions/macd.md): Moving Average Convergence/Divergence: the difference between a fast and a slow EMA of the input, plus an EMA-smoothed signal line and their histogram.
 - [MACD with controllable MA type (MACDEXT)](https://ta-lib.org/functions/macdext.md): MACD variant where the fast, slow, and signal moving averages each use a user-selectable MA type.
@@ -269,6 +270,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Rate of change ratio: (price/prevPrice) (ROCR)](https://ta-lib.org/functions/rocr.md): Rate of Change Ratio: the ratio of the current price to the price optInTimePeriod bars ago. A momentum measure centered at 1.
 - [Rate of change ratio 100 scale: (price/prevPrice)*100 (ROCR100)](https://ta-lib.org/functions/rocr100.md): Rate-of-change ratio scaled by 100: current price as a percentage of the price optInTimePeriod bars ago.
 - [Rogers-Satchell Volatility (ROGERSSATCHELL)](https://ta-lib.org/functions/rogerssatchell.md): Rogers-Satchell volatility: a range-based estimator that reads one bar's open, high, low and close as a single unbiased estimate of that bar's variance…
+- [Ehlers Roofing Filter (ROOFING)](https://ta-lib.org/functions/roofing.md): John Ehlers' Roofing Filter: a two-pole high-pass followed by a SuperSmoother, which keeps the cycles between two periods.
 - [Relative Strength Index (RSI)](https://ta-lib.org/functions/rsi.md): Wilder's Relative Strength Index, a momentum oscillator bounded 0-100 from the ratio of average gains to average losses over the period.
 - [Relative Volatility Index (RVI)](https://ta-lib.org/functions/rvi.md): Relative Volatility Index: Donald Dorsey's volatility oscillator, built exactly like RSI except that the quantity routed to the up and down buckets is…
 - [Relative Volatility Index, refined high/low form (RVIR)](https://ta-lib.org/functions/rvir.md): Relative Volatility Index, refined form: Donald Dorsey's 1995 revision of his own indicator, which runs the 1993 RVI over the daily highs and again over…
@@ -313,6 +315,8 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Ulcer Index, rolling high (ULCER_ROLL)](https://ta-lib.org/functions/ulcer_roll.md): The Ulcer Index over a rolling high: the root mean square of the last N percent drawdowns, each taken from the highest value of the N bars ending there.
 - [Ulcer Index (ULCER)](https://ta-lib.org/functions/ulcer.md): Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from the highest earlier value in each N-bar window.
 - [Ultimate Oscillator (ULTOSC)](https://ta-lib.org/functions/ultosc.md): Ultimate Oscillator: momentum indicator combining buying-pressure/true-range ratios over three time periods into one 0-100 weighted average.
+- [Ehlers Universal Oscillator (UNIOSC)](https://ta-lib.org/functions/uniosc.md): John Ehlers' Universal Oscillator: the two-bar price change, smoothed by his SuperSmoother and divided by its own recent peak.
+- [Ehlers Ultimate Smoother (USF)](https://ta-lib.org/functions/usf.md): John Ehlers' Ultimate Smoother: the price minus its fast part, which a two-pole high-pass filter extracts.
 - [Variance (VAR)](https://ta-lib.org/functions/var.md): Rolling population variance of a real series over a given period. Measures dispersion of values around their mean.
 - [Vertical Horizontal Filter (VHF)](https://ta-lib.org/functions/vhf.md): Vertical Horizontal Filter: Adam White's trend-versus-range filter, the range a window covered divided by the path it actually travelled. Bounded in [0,1].
 - [Variable Index Dynamic Average (VIDYA)](https://ta-lib.org/functions/vidya.md): Variable Index Dynamic Average (Tushar Chande): an EMA whose smoothing factor is scaled every bar by the absolute value of the Chande Momentum Oscillator.
