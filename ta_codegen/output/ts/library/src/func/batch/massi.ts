@@ -449,9 +449,10 @@ export function massiPositional(
  *   the length of both exponential averages, `slowPeriod` the length of the
  *   summation window. Some implementations reorder them when the summation window
  *   is the shorter of the two; this one does not.
- * - A window in which every bar is exactly flat, high equal to low, leaves both
- *   averages at zero. The ratio is reported as 1 there, its continuous limit, so a
- *   flat market yields exactly `slowPeriod` rather than a spurious zero.
+ * - When every bar so far is exactly flat, high equal to low, both averages are
+ *   zero. The ratio is reported as 1 there, so MASSI is exactly `slowPeriod`.
+ *   After any movement, a flat stretch makes the first average decay faster than
+ *   the second, and MASSI falls towards 0.
  * - Implementations disagree on how the exponential averages are seeded. TA-Lib
  *   uses its own EMA convention, the simple average of the first `fastPeriod`
  *   inputs, where Tulip Indicators, ta4j and trading-signals seed from a single

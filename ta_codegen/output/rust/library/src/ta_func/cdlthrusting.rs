@@ -262,7 +262,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -287,7 +287,7 @@ impl Core {
                             u32::from(_w11[_wk + 1] < _w8[_wk])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -307,7 +307,7 @@ impl Core {
                             u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -331,7 +331,7 @@ impl Core {
                         u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                         outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                             (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                             -100, 0);
                         outIdx += 1;
                     } else {
@@ -459,7 +459,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -484,7 +484,7 @@ impl Core {
                             u32::from(_w11[_wk + 1] < _w8[_wk])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -504,7 +504,7 @@ impl Core {
                             u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -528,7 +528,7 @@ impl Core {
                         u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                         outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                             (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                             -100, 0);
                         outIdx += 1;
                     } else {
@@ -552,7 +552,7 @@ impl Core {
         }
     }
     /// A two-candle pattern: a long black candle followed by a white candle that opens below the
-    /// prior low and closes back into the prior body but below its midpoint. It is a bearish
+    /// prior low and closes back into the prior body, at or below its midpoint. It is a bearish
     /// continuation signal. A hit is bearish: the failed white push back into the black body
     /// signals continuation of the down move.
     ///
@@ -793,7 +793,7 @@ impl Core {
         {
             if (sp.lag1_inClose - sp.lag1_inOpen).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { sp.BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (sp.lag1_inClose - sp.lag1_inOpen).abs(), 1 => sp.lag1_inHigh - sp.lag1_inLow, 2 => (sp.lag1_inHigh - (if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inClose } else { sp.lag1_inOpen })) + ((if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inOpen } else { sp.lag1_inClose }) - sp.lag1_inLow), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 })) && // long
                inClose > sp.lag1_inClose + (Equal_factor * (if Equal_avgPeriod != 0 { sp.EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (sp.lag1_inClose - sp.lag1_inOpen).abs(), 1 => sp.lag1_inHigh - sp.lag1_inLow, 2 => (sp.lag1_inHigh - (if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inClose } else { sp.lag1_inOpen })) + ((if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inOpen } else { sp.lag1_inClose }) - sp.lag1_inLow), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 })) && // close into prior body
-               inClose <= fmadd!((sp.lag1_inClose - sp.lag1_inOpen).abs(), 0.5, sp.lag1_inClose) // under the midpoint
+               inClose <= fmadd!((sp.lag1_inClose - sp.lag1_inOpen).abs(), 0.5, sp.lag1_inClose) // at or under the midpoint
             {
                 *outInteger = -100;
             } else {
@@ -1045,7 +1045,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -1092,7 +1092,7 @@ impl Core {
                 u32::from(inOpen[i] < inLow[i - 1])) == 3) {     // open below prior low
                 outInteger[0] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                     (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                    (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                    (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                     -100, 0);
                 outIdx += 1;
             } else {
@@ -1264,7 +1264,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -1311,7 +1311,7 @@ impl Core {
                 u32::from(inOpen[i] < inLow[i - 1])) == 3) {     // open below prior low
                 outInteger[0] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                     (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                    (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                    (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                     -100, 0);
                 outIdx += 1;
             } else {
@@ -1542,7 +1542,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -1567,7 +1567,7 @@ impl Core {
                             u32::from(_w11[_wk + 1] < _w8[_wk])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -1589,7 +1589,7 @@ impl Core {
                             u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -1613,7 +1613,7 @@ impl Core {
                         u32::from(inOpen[i] < inLow[i - 1])) == 3) {     // open below prior low
                         outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match 0 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 0 == 2 { 0.5 } else { 1.0 }))) & // long
                             (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match 1 { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if 1 == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                             -100, 0);
                         outIdx += 1;
                     } else {
@@ -1788,7 +1788,7 @@ impl Core {
             // Proceed with the calculation for the requested range.
             // Must have:
             // - first candle: long black candle
-            // - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+            // - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
             // to differentiate it from in-neck the close should not be equal to the black candle's close
             // The meaning of "equal" is specified with TA_SetCandleSettings
             outIdx = 0;
@@ -1813,7 +1813,7 @@ impl Core {
                             u32::from(_w11[_wk + 1] < _w8[_wk])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -1835,7 +1835,7 @@ impl Core {
                             u32::from(inOpen[i] < inLow[i - 1])) == 3) { // open below prior low
                             outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                                 (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                                (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                                 -100, 0);
                             outIdx += 1;
                         } else {
@@ -1859,7 +1859,7 @@ impl Core {
                         u32::from(inOpen[i] < inLow[i - 1])) == 3) {     // open below prior low
                         outInteger[outIdx] = std::hint::select_unpredictable((((inClose[i - 1] - inOpen[i - 1]).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 }))) & // long
                             (inClose[i] > inClose[i - 1] + (Equal_factor * (if Equal_avgPeriod != 0 { EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (inClose[i - 1] - inOpen[i - 1]).abs(), 1 => inHigh[i - 1] - inLow[i - 1], 2 => (inHigh[i - 1] - c_color_max!(inClose[i - 1], inOpen[i - 1])) + (c_color_min!(inClose[i - 1], inOpen[i - 1]) - inLow[i - 1]), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 }))) & // close into prior body
-                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // under the midpoint
+                            (inClose[i] <= fmadd!((inClose[i - 1] - inOpen[i - 1]).abs(), 0.5, inClose[i - 1]))), // at or under the midpoint
                             -100, 0);
                         outIdx += 1;
                     } else {
@@ -2117,7 +2117,7 @@ impl CdlthrustingStream {
             {
                 if (sp.lag1_inClose - sp.lag1_inOpen).abs() > (BodyLong_factor * (if BodyLong_avgPeriod != 0 { sp.BodyLongPeriodTotal / (BodyLong_avgPeriod as f64) } else { match BodyLong_rangeType { 0 => (sp.lag1_inClose - sp.lag1_inOpen).abs(), 1 => sp.lag1_inHigh - sp.lag1_inLow, 2 => (sp.lag1_inHigh - (if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inClose } else { sp.lag1_inOpen })) + ((if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inOpen } else { sp.lag1_inClose }) - sp.lag1_inLow), _ => 0.0 } }) * (if BodyLong_rangeType == 2 { 0.5 } else { 1.0 })) && // long
                    inClose > sp.lag1_inClose + (Equal_factor * (if Equal_avgPeriod != 0 { sp.EqualPeriodTotal / (Equal_avgPeriod as f64) } else { match Equal_rangeType { 0 => (sp.lag1_inClose - sp.lag1_inOpen).abs(), 1 => sp.lag1_inHigh - sp.lag1_inLow, 2 => (sp.lag1_inHigh - (if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inClose } else { sp.lag1_inOpen })) + ((if sp.lag1_inClose >= sp.lag1_inOpen { sp.lag1_inOpen } else { sp.lag1_inClose }) - sp.lag1_inLow), _ => 0.0 } }) * (if Equal_rangeType == 2 { 0.5 } else { 1.0 })) && // close into prior body
-                   inClose <= fmadd!((sp.lag1_inClose - sp.lag1_inOpen).abs(), 0.5, sp.lag1_inClose) // under the midpoint
+                   inClose <= fmadd!((sp.lag1_inClose - sp.lag1_inOpen).abs(), 0.5, sp.lag1_inClose) // at or under the midpoint
                 {
                     *outInteger = -100;
                 } else {

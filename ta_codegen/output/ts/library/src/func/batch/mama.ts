@@ -662,6 +662,11 @@ export function mamaPositional(
  * Formula and more info at
  * [ta-lib.org/functions/mama](https://ta-lib.org/functions/mama).
  *
+ * **Notes**
+ * - Both lines start from 0, as in Ehlers' listing, so the first values can lie
+ *   far below the price, more so with low limits.
+ *   `CoreBuilder.unstablePeriod(FuncUnstId.MAMA, ...)` discards them.
+ *
  * `outMama[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
  * before {@link mamaLookback} is a success with empty outputs.

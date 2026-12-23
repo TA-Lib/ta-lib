@@ -831,6 +831,10 @@
     * FAMA is bullish; crossing below is bearish.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/mama">ta-lib.org/functions/mama</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>Both lines start from 0, as in Ehlers' listing, so the first values can lie far below the price, more so with low limits. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_MAMA, ...)} discards them.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -900,6 +904,10 @@
     * FAMA is bullish; crossing below is bearish.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/mama">ta-lib.org/functions/mama</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>Both lines start from 0, as in Ehlers' listing, so the first values can lie far below the price, more so with low limits. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_MAMA, ...)} discards them.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.

@@ -283,7 +283,7 @@ function cdlpiercingOpenImpl(
   /* Proceed with the calculation for the requested range.
    * Must have:
    * - first candle: long black candle
-   * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+   * - second candle: long white candle with open below previous day low and close above 50% of previous day
    * real body
    * The meaning of "long" is specified with TA_SetCandleSettings
    */
@@ -404,7 +404,7 @@ function cdlpiercingOpenSinkFrame(
   /* Proceed with the calculation for the requested range.
    * Must have:
    * - first candle: long black candle
-   * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+   * - second candle: long white candle with open below previous day low and close above 50% of previous day
    * real body
    * The meaning of "long" is specified with TA_SetCandleSettings
    */

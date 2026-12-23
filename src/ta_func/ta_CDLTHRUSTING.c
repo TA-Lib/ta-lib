@@ -134,7 +134,7 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+    * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
     * to differentiate it from in-neck the close should not be equal to the black candle's close
     * The meaning of "equal" is specified with TA_SetCandleSettings
     */
@@ -147,7 +147,7 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING( int    startIdx,
       {
          outInteger[outIdx++] = ((-100) & -(int)(((fabs(inClose[i - 1] - inOpen[i - 1]) > TA_CANDLEAVERAGE_OF(TA_RangeType_RealBody,BodyLong_avgPeriod,BodyLong_factor,BodyLongPeriodTotal,i - 1)) & /* long */
              (inClose[i] > inClose[i - 1] + TA_CANDLEAVERAGE_OF(TA_RangeType_HighLow,Equal_avgPeriod,Equal_factor,EqualPeriodTotal,i - 1)) & /* close into prior body */
-             (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* under the midpoint */
+             (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* at or under the midpoint */
       } else 
       {
          outInteger[outIdx++] = 0;
@@ -190,7 +190,7 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+    * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
     * to differentiate it from in-neck the close should not be equal to the black candle's close
     * The meaning of "equal" is specified with TA_SetCandleSettings
     */
@@ -203,7 +203,7 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING( int    startIdx,
       {
          outInteger[outIdx++] = ((-100) & -(int)(((fabs(inClose[i - 1] - inOpen[i - 1]) > TA_CANDLEAVERAGE_OF(BodyLong_rangeType,BodyLong_avgPeriod,BodyLong_factor,BodyLongPeriodTotal,i - 1)) & /* long */
              (inClose[i] > inClose[i - 1] + TA_CANDLEAVERAGE_OF(Equal_rangeType,Equal_avgPeriod,Equal_factor,EqualPeriodTotal,i - 1)) & /* close into prior body */
-             (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* under the midpoint */
+             (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* at or under the midpoint */
       } else 
       {
          outInteger[outIdx++] = 0;
@@ -405,7 +405,7 @@ static TA_FMA_STEP_INLINE void TA_CDLTHRUSTING_StepImpl( struct TA_CDLTHRUSTING_
    {
       if( fabs(sp->lag1_inClose - sp->lag1_inOpen) > TA_STREAM_CANDLEAVERAGE(BodyLong,sp->BodyLongPeriodTotal,sp->lag1_inOpen,sp->lag1_inHigh,sp->lag1_inLow,sp->lag1_inClose) && /* long */
           inClose > sp->lag1_inClose + TA_STREAM_CANDLEAVERAGE(Equal,sp->EqualPeriodTotal,sp->lag1_inOpen,sp->lag1_inHigh,sp->lag1_inLow,sp->lag1_inClose) && /* close into prior body */
-          inClose <= fma(fabs(sp->lag1_inClose - sp->lag1_inOpen), 0.5, sp->lag1_inClose) ) /* under the midpoint */
+          inClose <= fma(fabs(sp->lag1_inClose - sp->lag1_inOpen), 0.5, sp->lag1_inClose) ) /* at or under the midpoint */
       {
          *outInteger= -100;
       } else 
@@ -516,7 +516,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLTHRUSTING_OpenImpl( struct TA_CDLTHRU
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+       * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
        * to differentiate it from in-neck the close should not be equal to the black candle's close
        * The meaning of "equal" is specified with TA_SetCandleSettings
        */
@@ -529,7 +529,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLTHRUSTING_OpenImpl( struct TA_CDLTHRU
          {
             outInteger[outIdx++ * outStride] = ((-100) & -(int)(((fabs(inClose[i - 1] - inOpen[i - 1]) > TA_CANDLEAVERAGE_OF(TA_RangeType_RealBody,BodyLong_avgPeriod,BodyLong_factor,BodyLongPeriodTotal,i - 1)) & /* long */
                 (inClose[i] > inClose[i - 1] + TA_CANDLEAVERAGE_OF(TA_RangeType_HighLow,Equal_avgPeriod,Equal_factor,EqualPeriodTotal,i - 1)) & /* close into prior body */
-                (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* under the midpoint */
+                (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* at or under the midpoint */
          } else 
          {
             outInteger[outIdx++ * outStride] = 0;
@@ -611,7 +611,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLTHRUSTING_OpenImpl( struct TA_CDLTHRU
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+       * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
        * to differentiate it from in-neck the close should not be equal to the black candle's close
        * The meaning of "equal" is specified with TA_SetCandleSettings
        */
@@ -624,7 +624,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLTHRUSTING_OpenImpl( struct TA_CDLTHRU
          {
             outInteger[outIdx++ * outStride] = ((-100) & -(int)(((fabs(inClose[i - 1] - inOpen[i - 1]) > TA_CANDLEAVERAGE_OF(BodyLong_rangeType,BodyLong_avgPeriod,BodyLong_factor,BodyLongPeriodTotal,i - 1)) & /* long */
                 (inClose[i] > inClose[i - 1] + TA_CANDLEAVERAGE_OF(Equal_rangeType,Equal_avgPeriod,Equal_factor,EqualPeriodTotal,i - 1)) & /* close into prior body */
-                (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* under the midpoint */
+                (inClose[i] <= fma(fabs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]))))); /* at or under the midpoint */
          } else 
          {
             outInteger[outIdx++ * outStride] = 0;
@@ -775,7 +775,7 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING_Peek( const TA_CDLTHRUSTING_Stream *stream
    {
       if( fabs(sp->lag1_inClose - sp->lag1_inOpen) > TA_STREAM_CANDLEAVERAGE(BodyLong,sp->BodyLongPeriodTotal,sp->lag1_inOpen,sp->lag1_inHigh,sp->lag1_inLow,sp->lag1_inClose) && /* long */
           inClose > sp->lag1_inClose + TA_STREAM_CANDLEAVERAGE(Equal,sp->EqualPeriodTotal,sp->lag1_inOpen,sp->lag1_inHigh,sp->lag1_inLow,sp->lag1_inClose) && /* close into prior body */
-          inClose <= fma(fabs(sp->lag1_inClose - sp->lag1_inOpen), 0.5, sp->lag1_inClose) ) /* under the midpoint */
+          inClose <= fma(fabs(sp->lag1_inClose - sp->lag1_inOpen), 0.5, sp->lag1_inClose) ) /* at or under the midpoint */
       {
          *outInteger= -100;
       } else 

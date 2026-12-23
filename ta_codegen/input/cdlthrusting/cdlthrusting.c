@@ -77,7 +77,7 @@ TA_RetCode cdlthrusting(int startIdx, int endIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+    * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
     * to differentiate it from in-neck the close should not be equal to the black candle's close
     * The meaning of "equal" is specified with TA_SetCandleSettings
     */
@@ -90,7 +90,7 @@ TA_RetCode cdlthrusting(int startIdx, int endIdx,
       ) {
          if( ta_realbody(inClose[i-1], inOpen[i-1]) > ta_candleaverage(BodyLong_rangeType, BodyLong_avgPeriod, BodyLong_factor, BodyLongPeriodTotal, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1]) &&     //  long
             inClose[i] > inClose[i-1] + ta_candleaverage(Equal_rangeType, Equal_avgPeriod, Equal_factor, EqualPeriodTotal, inOpen[i-1], inHigh[i-1], inLow[i-1], inClose[i-1]) &&  //  close into prior body
-            inClose[i] <= inClose[i-1] + ta_realbody(inClose[i-1], inOpen[i-1]) * 0.5                                 //   under the midpoint
+            inClose[i] <= inClose[i-1] + ta_realbody(inClose[i-1], inOpen[i-1]) * 0.5                                 //   at or under the midpoint
          ) {
             outInteger[outIdx++] = -100;
          }

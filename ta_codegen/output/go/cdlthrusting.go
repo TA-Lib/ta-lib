@@ -204,9 +204,10 @@ func (c *Core) CDLTHRUSTINGDisplayShift(outputIdx int) (int, error) {
 // endIdx.
 //
 // A two-candle pattern: a long black candle followed by a white candle that
-// opens below the prior low and closes back into the prior body but below its
-// midpoint. It is a bearish continuation signal. A hit is bearish: the failed
-// white push back into the black body signals continuation of the down move.
+// opens below the prior low and closes back into the prior body, at or below
+// its midpoint. It is a bearish continuation signal. A hit is bearish: the
+// failed white push back into the black body signals continuation of the down
+// move.
 //
 // Formula and more info at https://ta-lib.org/functions/cdlthrusting.
 //

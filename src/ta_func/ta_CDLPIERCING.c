@@ -123,7 +123,7 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+    * - second candle: long white candle with open below previous day low and close above 50% of previous day
     * real body
     * The meaning of "long" is specified with TA_SetCandleSettings
     */
@@ -175,7 +175,7 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+    * - second candle: long white candle with open below previous day low and close above 50% of previous day
     * real body
     * The meaning of "long" is specified with TA_SetCandleSettings
     */
@@ -227,7 +227,7 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+    * - second candle: long white candle with open below previous day low and close above 50% of previous day
     * real body
     * The meaning of "long" is specified with TA_SetCandleSettings
     */
@@ -279,7 +279,7 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING( int    startIdx,
    /* Proceed with the calculation for the requested range.
     * Must have:
     * - first candle: long black candle
-    * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+    * - second candle: long white candle with open below previous day low and close above 50% of previous day
     * real body
     * The meaning of "long" is specified with TA_SetCandleSettings
     */
@@ -640,7 +640,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLPIERCING_OpenImpl( struct TA_CDLPIERC
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+       * - second candle: long white candle with open below previous day low and close above 50% of previous day
        * real body
        * The meaning of "long" is specified with TA_SetCandleSettings
        */
@@ -718,7 +718,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLPIERCING_OpenImpl( struct TA_CDLPIERC
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+       * - second candle: long white candle with open below previous day low and close above 50% of previous day
        * real body
        * The meaning of "long" is specified with TA_SetCandleSettings
        */
@@ -796,7 +796,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLPIERCING_OpenImpl( struct TA_CDLPIERC
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+       * - second candle: long white candle with open below previous day low and close above 50% of previous day
        * real body
        * The meaning of "long" is specified with TA_SetCandleSettings
        */
@@ -874,7 +874,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CDLPIERCING_OpenImpl( struct TA_CDLPIERC
       /* Proceed with the calculation for the requested range.
        * Must have:
        * - first candle: long black candle
-       * - second candle: long white candle with open below previous day low and close at least at 50% of previous day
+       * - second candle: long white candle with open below previous day low and close above 50% of previous day
        * real body
        * The meaning of "long" is specified with TA_SetCandleSettings
        */

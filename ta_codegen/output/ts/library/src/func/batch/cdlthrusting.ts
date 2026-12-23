@@ -97,7 +97,7 @@ export function cdlthrustingImpl(
   /* Proceed with the calculation for the requested range.
    * Must have:
    * - first candle: long black candle
-   * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+   * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
    * to differentiate it from in-neck the close should not be equal to the black candle's close
    * The meaning of "equal" is specified with TA_SetCandleSettings
    */
@@ -108,7 +108,7 @@ export function cdlthrustingImpl(
         inOpen[i] < inLow[i - 1] &&                            /* open below prior low */
         Math.abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
         inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* close into prior body */
-        inClose[i] <= fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* under the midpoint */
+        inClose[i] <= fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* at or under the midpoint */
     {
       outInteger[outIdx++] = -100;
     } else {
@@ -200,9 +200,9 @@ export function cdlthrustingPositional(
 
 /**
  * A two-candle pattern: a long black candle followed by a white candle that opens
- * below the prior low and closes back into the prior body but below its midpoint.
- * It is a bearish continuation signal. A hit is bearish: the failed white push
- * back into the black body signals continuation of the down move.
+ * below the prior low and closes back into the prior body, at or below its
+ * midpoint. It is a bearish continuation signal. A hit is bearish: the failed
+ * white push back into the black body signals continuation of the down move.
  *
  * Formula and more info at
  * [ta-lib.org/functions/cdlthrusting](https://ta-lib.org/functions/cdlthrusting).
