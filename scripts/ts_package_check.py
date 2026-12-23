@@ -41,8 +41,9 @@
      every code subpath, a pattern one for every function, and each file a
      "types" names at any depth of its conditions, each exported value and the
      whole module the packed one exports must type-check where the published
-     one's type is expected. A name listed under `// breaks accepted since the
-     last publish` may fail that, and must, and VERSION must then be a MINOR
+     one's type is expected, an enum's appended members aside. A name listed
+     under `// breaks accepted since the last publish` may fail that, and must,
+     and VERSION must then be a MINOR
      above the pinned version, as it must when the snapshot's sections differ
      from the publish's. Two breaks planted in copies of the declarations, a
      required option and a narrowed stream-method parameter, must each fail
@@ -574,6 +575,37 @@ def methods_as_properties(lines):
     return out
 
 
+ENUM_DECL = re.compile(r"^export declare const (\w+): Readonly<\{\n(.*?)^\}>;$", re.M | re.S)
+ENUM_MEMBER = re.compile(r"^\s+readonly (\w+): -?\d+;$", re.M)
+
+
+def enums(entries, path):
+    """{name: {member: its line}} for each enum packed .d.ts `path` declares: a
+    constant of numbers whose type of the same name is the union of them."""
+    text = dts_text(entries, path)
+    return {name: {m.group(1): m.group(0) for m in ENUM_MEMBER.finditer(body)}
+            for name, body in ENUM_DECL.findall(text)
+            if "export type %s = (typeof %s)[keyof typeof %s];" % (name, name, name) in text}
+
+
+def with_appended_members(shipped, entries):
+    """`shipped`, its enums given the members only `entries` has: a new function
+    may append one, and tsc would then refuse every signature that takes a Core.
+    A shipped member keeps its own line, so one removed or renumbered still fails."""
+    out = dict(shipped)
+    for path in shipped:
+        if not (path.endswith(".d.ts") and path in entries):
+            continue
+        packed = enums(entries, path)
+        for name, members in enums(shipped, path).items():
+            added = [line for member, line in packed.get(name, {}).items() if member not in members]
+            if added:
+                opener = "export declare const %s: Readonly<{\n" % name
+                out[path] = out[path].decode("utf-8").replace(
+                    opener, opener + "\n".join(added) + "\n", 1).encode("utf-8")
+    return out
+
+
 def write_compat_package(entries, dest, name):
     """A #private line makes two copies of a class unrelated: drop it."""
     for entry, data in entries.items():
@@ -696,7 +728,8 @@ def compatibility(shipped, entries, proj, unlisted=frozenset()):
     that did not resolve, or a file of a package with an error. The whole
     module is checked because a name list can miss an export; by name, to say
     which broke; and less the names that broke, so that one hides no other."""
-    write_compat_package(shipped, os.path.join(proj, "node_modules", "ta-lib-shipped"), "ta-lib-shipped")
+    write_compat_package(with_appended_members(shipped, entries),
+                         os.path.join(proj, "node_modules", "ta-lib-shipped"), "ta-lib-shipped")
     write_compat_package(entries, os.path.join(proj, "node_modules", "ta-lib"), "ta-lib")
     with open(os.path.join(CONSUMER_DIR, "tsconfig.json")) as f:
         options = json.load(f)["compilerOptions"]
