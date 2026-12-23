@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (issue #474).
  *  102326 MF,CC  #554 TA_CMOU's branch-free split and zero run, rare reset.
+ *  122326 MF,CC  Cap the smoothing factor at alpha: past it the recursion
+ *                diverges.
  */
 
    /**
@@ -147,10 +149,14 @@
       }
       alpha = 2.0 / (double)(optInTimePeriod + 1);
       /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-       * that from the first full window on VIDYA equals the composite of TA_CMOU
-       * bit for bit. The recursion is seeded on the window's first price and
-       * steps through the warm-up with the CMO of the changes seen so far. The
+       * that from the first full window on VIDYA equals the composite of TA_CMOU,
+       * capped at 100, bit for bit. The recursion is seeded on the window's first
+       * price and steps through the warm-up with the CMO of the changes seen so far. The
        * unstable period enters it that many bars before startIdx.
+       *
+       * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
+       * changes shrink below their rounding, so the ratio is capped at 1. While
+       * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
        */
       today = startIdx - lookbackTotal;
       trailingIdx = today + 1;
@@ -206,8 +212,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -240,8 +253,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -381,8 +401,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -415,8 +442,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -744,8 +778,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = sp.alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = sp.alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = sp.alpha * k;
             } else {
                k = 0.0;
             }
@@ -804,8 +845,15 @@
          k = 0.0;
       } else {
          sum = sp.upSum + sp.downSum;
-         if( sum > 0.0 ) {
-            k = sp.alpha * (Math.abs(100.0 * (sp.upSum - sp.downSum) / sum) / 100.0);
+         diff = Math.abs(sp.upSum - sp.downSum);
+         if( sum > diff ) {
+            k = sp.alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 ) {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 ) {
+               k = 1.0;
+            }
+            k = sp.alpha * k;
          } else {
             k = 0.0;
          }
@@ -909,10 +957,14 @@
       }
       alpha = 2.0 / (double)(optInTimePeriod + 1);
       /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-       * that from the first full window on VIDYA equals the composite of TA_CMOU
-       * bit for bit. The recursion is seeded on the window's first price and
-       * steps through the warm-up with the CMO of the changes seen so far. The
+       * that from the first full window on VIDYA equals the composite of TA_CMOU,
+       * capped at 100, bit for bit. The recursion is seeded on the window's first
+       * price and steps through the warm-up with the CMO of the changes seen so far. The
        * unstable period enters it that many bars before startIdx.
+       *
+       * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
+       * changes shrink below their rounding, so the ratio is capped at 1. While
+       * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
        */
       today = startIdx - lookbackTotal;
       trailingIdx = today + 1;
@@ -968,8 +1020,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -1002,8 +1061,15 @@
             k = 0.0;
          } else {
             sum = upSum + downSum;
-            if( sum > 0.0 ) {
-               k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+            diff = Math.abs(upSum - downSum);
+            if( sum > diff ) {
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 ) {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 ) {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else {
                k = 0.0;
             }
@@ -1140,8 +1206,15 @@
          k = 0.0;
       } else {
          sum = sp.upSum + sp.downSum;
-         if( sum > 0.0 ) {
-            k = sp.alpha * (Math.abs(100.0 * (sp.upSum - sp.downSum) / sum) / 100.0);
+         diff = Math.abs(sp.upSum - sp.downSum);
+         if( sum > diff ) {
+            k = sp.alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 ) {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 ) {
+               k = 1.0;
+            }
+            k = sp.alpha * k;
          } else {
             k = 0.0;
          }
@@ -1183,8 +1256,15 @@
          k = 0.0;
       } else {
          sum = upSum + downSum;
-         if( sum > 0.0 ) {
-            k = sp.alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+         diff = Math.abs(upSum - downSum);
+         if( sum > diff ) {
+            k = sp.alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 ) {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 ) {
+               k = 1.0;
+            }
+            k = sp.alpha * k;
          } else {
             k = 0.0;
          }

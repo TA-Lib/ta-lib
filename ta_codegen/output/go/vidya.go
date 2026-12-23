@@ -184,8 +184,15 @@ func (c *Core) vidyaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 				k = 0.0
 			} else {
 				sum = upSum + downSum
-				if sum > 0.0 {
-					k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+				diff = math.Abs(upSum - downSum)
+				if sum > diff {
+					k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
+				} else if sum > 0.0 {
+					k = float64(100.0*diff) / sum / 100.0
+					if k > 1.0 {
+						k = 1.0
+					}
+					k = float64(alpha * k)
 				} else {
 					k = 0.0
 				}
@@ -224,8 +231,15 @@ func (c *Core) vidyaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 				k = 0.0
 			} else {
 				sum = upSum + downSum
-				if sum > 0.0 {
-					k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+				diff = math.Abs(upSum - downSum)
+				if sum > diff {
+					k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
+				} else if sum > 0.0 {
+					k = float64(100.0*diff) / sum / 100.0
+					if k > 1.0 {
+						k = 1.0
+					}
+					k = float64(alpha * k)
 				} else {
 					k = 0.0
 				}
@@ -444,8 +458,15 @@ func (sp *VIDYAStream) Update(inReal float64) (float64, error) {
 		k = 0.0
 	} else {
 		sum = sp.upSum + sp.downSum
-		if sum > 0.0 {
-			k = float64(sp.alpha * (math.Abs(float64(100.0*(sp.upSum-sp.downSum))/sum) / 100.0))
+		diff = math.Abs(sp.upSum - sp.downSum)
+		if sum > diff {
+			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
+		} else if sum > 0.0 {
+			k = float64(100.0*diff) / sum / 100.0
+			if k > 1.0 {
+				k = 1.0
+			}
+			k = float64(sp.alpha * k)
 		} else {
 			k = 0.0
 		}
@@ -504,8 +525,15 @@ func (sp *VIDYAStream) Peek(inReal float64) (float64, error) {
 		k = 0.0
 	} else {
 		sum = upSum + downSum
-		if sum > 0.0 {
-			k = float64(sp.alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+		diff = math.Abs(upSum - downSum)
+		if sum > diff {
+			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
+		} else if sum > 0.0 {
+			k = float64(100.0*diff) / sum / 100.0
+			if k > 1.0 {
+				k = 1.0
+			}
+			k = float64(sp.alpha * k)
 		} else {
 			k = 0.0
 		}
@@ -661,8 +689,15 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 			k = 0.0
 		} else {
 			sum = upSum + downSum
-			if sum > 0.0 {
-				k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+			diff = math.Abs(upSum - downSum)
+			if sum > diff {
+				k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
+			} else if sum > 0.0 {
+				k = float64(100.0*diff) / sum / 100.0
+				if k > 1.0 {
+					k = 1.0
+				}
+				k = float64(alpha * k)
 			} else {
 				k = 0.0
 			}
@@ -696,8 +731,15 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 			k = 0.0
 		} else {
 			sum = upSum + downSum
-			if sum > 0.0 {
-				k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+			diff = math.Abs(upSum - downSum)
+			if sum > diff {
+				k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
+			} else if sum > 0.0 {
+				k = float64(100.0*diff) / sum / 100.0
+				if k > 1.0 {
+					k = 1.0
+				}
+				k = float64(alpha * k)
 			} else {
 				k = 0.0
 			}
@@ -854,8 +896,15 @@ func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 		k = 0.0
 	} else {
 		sum = sp.upSum + sp.downSum
-		if sum > 0.0 {
-			k = float64(sp.alpha * (math.Abs(float64(100.0*(sp.upSum-sp.downSum))/sum) / 100.0))
+		diff = math.Abs(sp.upSum - sp.downSum)
+		if sum > diff {
+			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
+		} else if sum > 0.0 {
+			k = float64(100.0*diff) / sum / 100.0
+			if k > 1.0 {
+				k = 1.0
+			}
+			k = float64(sp.alpha * k)
 		} else {
 			k = 0.0
 		}
@@ -898,8 +947,15 @@ func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 		k = 0.0
 	} else {
 		sum = upSum + downSum
-		if sum > 0.0 {
-			k = float64(sp.alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+		diff = math.Abs(upSum - downSum)
+		if sum > diff {
+			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
+		} else if sum > 0.0 {
+			k = float64(100.0*diff) / sum / 100.0
+			if k > 1.0 {
+				k = 1.0
+			}
+			k = float64(sp.alpha * k)
 		} else {
 			k = 0.0
 		}

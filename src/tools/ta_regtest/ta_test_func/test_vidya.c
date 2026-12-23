@@ -14,6 +14,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (issue #474).
+ *  122326 MF,CC  Decaying input: the output stays inside the input's range.
  */
 
 /* Description:
@@ -40,6 +41,8 @@
  *        seed has decayed; LEAN 2.5.18090 (Wilder CMO, seeded on x[P-1]) for
  *        its first bar only; and ta4j 0.22.6 CMOIndicator, the CMO VIDYA is
  *        driven by.
+ *     9. An input that decays towards 0 leaves only rounding in the CMO's
+ *        sums: the output still stays inside the input's range.
  */
 
 /**** Headers ****/
@@ -143,6 +146,7 @@ static ErrorNumber test_vidya_goldens( void );
 static ErrorNumber test_vidya_composite( void );
 static ErrorNumber test_vidya_lookback( void );
 static ErrorNumber test_vidya_flat( void );
+static ErrorNumber test_vidya_decay( void );
 static ErrorNumber test_vidya_ramp( void );
 static ErrorNumber test_vidya_matype( void );
 static ErrorNumber test_vidya_range( const TA_Real *in );
@@ -160,6 +164,8 @@ ErrorNumber test_func_vidya( TA_History *history )
    err = test_vidya_goldens();
    if( err == TA_TEST_PASS )
       err = test_vidya_oracles();
+   if( err == TA_TEST_PASS )
+      err = test_vidya_decay();
    if( err == TA_TEST_PASS )
       err = test_vidya_composite();
    if( err == TA_TEST_PASS )
@@ -395,7 +401,8 @@ static ErrorNumber vidyaComposite( const char *tag, const double *c, int nb,
    }
    for( j = 0; j < cmNb; j++ )
    {
-      double k = (2.0/((double)(n+1))) * (fabs(cm[j]) / 100.0);
+      double r = fabs(cm[j]) / 100.0;
+      double k = (2.0/((double)(n+1))) * (r > 1.0 ? 1.0 : r);
       v = fma( c[a+j] - v, k, v );
       ref[j] = v;
    }
@@ -591,6 +598,56 @@ static ErrorNumber test_vidya_flat( void )
    }
 
    return TA_TEST_PASS;
+}
+
+/* (9) Each step moves the line towards the input by at most alpha, so it cannot
+ * leave the input's range: uncapped, this series ends in NaN or past 1e90. The
+ * second pass runs the decay inside the skipped unstable period, which has its
+ * own copy of the step. */
+static ErrorNumber test_vidya_decay( void )
+{
+   static double x[400], out[400];
+   TA_Integer begIdx, nbElement;
+   TA_RetCode rc;
+   int i, im, u, overshoot = 0;
+   ErrorNumber e;
+
+   for( i = 0; i < 400; i++ )
+      x[i] = i < 60 ? floor( (50.0 + 45.0*sin(i*1.71))*100.0 + 0.5 ) / 100.0 : x[i-1] * 0.5;
+
+   for( im = 0; im < 4; im++ )
+   {
+      int m = vidyaGridM[im];
+
+      e = vidyaCall( "decay", x, 400, 3, m, out, &begIdx, &nbElement );
+      if( e != TA_TEST_PASS )
+         return e;
+
+      for( u = 0; u <= 300; u += 300 )
+      {
+         TA_SetUnstablePeriod( TA_FUNC_UNST_VIDYA, (unsigned int)u );
+         rc = TA_VIDYA( 0, 399, x, 3, m, &begIdx, &nbElement, out );
+         TA_SetUnstablePeriod( TA_FUNC_UNST_VIDYA, 0 );
+         if( rc != TA_SUCCESS || begIdx != m + u )
+            return TA_TESTUTIL_TFRR_BAD_BEGIDX;
+         for( i = 0; i < nbElement; i++ )
+            if( !( out[i] >= -1e-6 && out[i] <= 95.0 + 1e-6 ) )
+            {
+               printf( "VIDYA decay Fail [3,%d unst %d] at bar %d: %.17g outside [0,95]\n",
+                       m, u, begIdx+i, out[i] );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+      }
+
+      rc = TA_CMOU( 0, 399, x, m, &begIdx, &nbElement, out );
+      if( rc != TA_SUCCESS )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nbElement; i++ )
+         overshoot += fabs( out[i] ) > 101.0;
+   }
+
+   /* The series is only a test while its CMO leaves [-100,100]. */
+   return overshoot > 0 ? TA_TEST_PASS : TA_VIDYA_VACUOUS;
 }
 
 /* (5) On a strictly rising series |CMO| is 100 over every window, the partial
