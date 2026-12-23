@@ -51,6 +51,9 @@ public partial class Core
     *  122026 MF,CC  Fix #747. An identical-price window's sum is its price times the
     *                period: a plain sum's residue grew with the period and passed
     *                the flatness band from a period of about 360.
+    *  122126 MF,CC  A window where no typical price moved by more than rounding
+    *                from the one before is 0: prices equal on paper but an ulp
+    *                apart left a residue above the band at long periods.
     */
    /// <summary>
    /// Number of leading input bars <c>Cci</c> consumes before it can produce its
@@ -116,9 +119,11 @@ public partial class Core
       double periodTotal;
       double periodPeak;
       double prevValue;
+      double periodReal;
       int i;
       int j;
       int k;
+      int m;
       int outIdx;
       int lookbackTotal;
       int flatRun;
@@ -146,6 +151,7 @@ public partial class Core
        * to calculate at least one output.
        */
       lookbackTotal = optInTimePeriod - 1;
+      periodReal = optInTimePeriod;
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -223,8 +229,9 @@ public partial class Core
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= optInTimePeriod - 1 ) {
-            periodTotal = prevValue * optInTimePeriod;
+            periodTotal = prevValue * periodReal;
             periodPeak = Math.Abs(periodTotal);
+            theAverage = periodTotal / periodReal;
          } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
@@ -236,9 +243,11 @@ public partial class Core
             }
             periodTotal = tempReal;
             periodPeak = Math.Abs(tempReal);
+            theAverage = tempReal / periodReal;
+         } else {
+            theAverage = periodTotal / periodReal;
          }
          prevValue = lastValue;
-         theAverage = periodTotal / optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
           * for the whole period, then its mean.
           */
@@ -250,7 +259,7 @@ public partial class Core
          for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 ) {
             tempReal2 += Math.Abs(circBuffer[j] - theAverage);
          }
-         tempReal2 /= optInTimePeriod;
+         tempReal2 /= periodReal;
          /* And finally, the CCI... */
          tempReal = lastValue - theAverage;
          /* The third test is the divisor itself, and it is not implied by the
@@ -268,10 +277,37 @@ public partial class Core
           * output. The band is still wide enough (~90 ulp of the average) to
           * absorb the sub-epsilon residue an identical-price window leaves in the
           * average, which is what it was widened for in the first place (#7).
+          * That residue grows with the period and the band does not, so a window
+          * of bars within the band of each other is answered by the scan below.
           */
          tempReal3 = Math.Abs(theAverage);
-         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) && !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) && 0.015 * tempReal2 != 0.0 ) {
-            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         /* Test this bar's own deviation first: on a flat window it settles the
+          * output without waiting on the mean deviation.
+          * The gate on the mean deviation must hold that of every window whose
+          * bars are each within the band of the one before, or such a window
+          * keeps its residue as its value. Keep it wider than the band: a window
+          * inside the band but above the gate would divide instead of returning 0.
+          */
+         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) ) {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 ) {
+               k = 0;
+               if( !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) ) {
+                  for( m = 1; m < optInTimePeriod; m += 1 ) {
+                     if( m != circBuffer_Idx + 1 && !(Math.Abs(circBuffer[m] - circBuffer[m - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[m]))) ) {
+                        k += 1;
+                     }
+                  }
+                  if( circBuffer_Idx + 1 != optInTimePeriod && !(Math.Abs(circBuffer[0] - circBuffer[optInTimePeriod - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[0]))) ) {
+                     k += 1;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 ) {
+               outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+            } else {
+               outReal[outIdx++] = 0.0;
+            }
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -306,9 +342,11 @@ public partial class Core
       double periodTotal;
       double periodPeak;
       double prevValue;
+      double periodReal;
       int i;
       int j;
       int k;
+      int m;
       int outIdx;
       int lookbackTotal;
       int flatRun;
@@ -330,6 +368,7 @@ public partial class Core
          return RetCode.BadParam ;
       }
       lookbackTotal = optInTimePeriod - 1;
+      periodReal = optInTimePeriod;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
@@ -377,8 +416,9 @@ public partial class Core
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= optInTimePeriod - 1 ) {
-            periodTotal = prevValue * optInTimePeriod;
+            periodTotal = prevValue * periodReal;
             periodPeak = Math.Abs(periodTotal);
+            theAverage = periodTotal / periodReal;
          } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
@@ -390,9 +430,11 @@ public partial class Core
             }
             periodTotal = tempReal;
             periodPeak = Math.Abs(tempReal);
+            theAverage = tempReal / periodReal;
+         } else {
+            theAverage = periodTotal / periodReal;
          }
          prevValue = lastValue;
-         theAverage = periodTotal / optInTimePeriod;
          tempReal2 = 0;
          for( j = 0; j < circBuffer_Idx; j += 1 ) {
             tempReal2 += Math.Abs(circBuffer[j] - theAverage);
@@ -401,11 +443,29 @@ public partial class Core
          for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 ) {
             tempReal2 += Math.Abs(circBuffer[j] - theAverage);
          }
-         tempReal2 /= optInTimePeriod;
+         tempReal2 /= periodReal;
          tempReal = lastValue - theAverage;
          tempReal3 = Math.Abs(theAverage);
-         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) && !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) && 0.015 * tempReal2 != 0.0 ) {
-            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) ) {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 ) {
+               k = 0;
+               if( !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) ) {
+                  for( m = 1; m < optInTimePeriod; m += 1 ) {
+                     if( m != circBuffer_Idx + 1 && !(Math.Abs(circBuffer[m] - circBuffer[m - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[m]))) ) {
+                        k += 1;
+                     }
+                  }
+                  if( circBuffer_Idx + 1 != optInTimePeriod && !(Math.Abs(circBuffer[0] - circBuffer[optInTimePeriod - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[0]))) ) {
+                     k += 1;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 ) {
+               outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+            } else {
+               outReal[outIdx++] = 0.0;
+            }
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -610,6 +670,7 @@ public partial class Core
       internal double periodTotal;
       internal double periodPeak;
       internal double prevValue;
+      internal double periodReal;
       internal int flatRun;
       internal int circBuffer_Idx;
       internal int maxIdx_circBuffer;
@@ -660,6 +721,7 @@ public partial class Core
          this.periodTotal = other.periodTotal;
          this.periodPeak = other.periodPeak;
          this.prevValue = other.prevValue;
+         this.periodReal = other.periodReal;
          this.flatRun = other.flatRun;
          this.circBuffer_Idx = other.circBuffer_Idx;
          this.maxIdx_circBuffer = other.maxIdx_circBuffer;
@@ -724,11 +786,15 @@ public partial class Core
          double theAverage;
          double lastValue;
          int j;
+         int k;
+         int m;
          double cur_outReal;
          int flatRun = sp.flatRun;
          double periodPeak = sp.periodPeak;
          double periodTotal = sp.periodTotal;
          double prevValue = sp.prevValue;
+         int pkSlot0;
+         double pkVal0;
          lastValue = (inHigh + inLow + inClose) / 3;
          if( lastValue == prevValue ) {
             if( flatRun < sp.optInTimePeriod ) {
@@ -752,11 +818,14 @@ public partial class Core
          if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
             periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
          }
+         pkSlot0 = sp.circBuffer_Idx;
+         pkVal0 = lastValue;
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= sp.optInTimePeriod - 1 ) {
-            periodTotal = prevValue * sp.optInTimePeriod;
+            periodTotal = prevValue * sp.periodReal;
             periodPeak = Math.Abs(periodTotal);
+            theAverage = periodTotal / sp.periodReal;
          } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
             for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
@@ -766,10 +835,11 @@ public partial class Core
             for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
             }
-            periodTotal = tempReal;
             periodPeak = Math.Abs(tempReal);
+            theAverage = tempReal / sp.periodReal;
+         } else {
+            theAverage = periodTotal / sp.periodReal;
          }
-         theAverage = periodTotal / sp.optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
           * for the whole period, then its mean.
           */
@@ -781,7 +851,7 @@ public partial class Core
          for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
             tempReal2 += Math.Abs(sp.cb_circBuffer[j] - theAverage);
          }
-         tempReal2 /= sp.optInTimePeriod;
+         tempReal2 /= sp.periodReal;
          /* And finally, the CCI... */
          tempReal = lastValue - theAverage;
          /* The third test is the divisor itself, and it is not implied by the
@@ -799,10 +869,37 @@ public partial class Core
           * output. The band is still wide enough (~90 ulp of the average) to
           * absorb the sub-epsilon residue an identical-price window leaves in the
           * average, which is what it was widened for in the first place (#7).
+          * That residue grows with the period and the band does not, so a window
+          * of bars within the band of each other is answered by the scan below.
           */
          tempReal3 = Math.Abs(theAverage);
-         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) && !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) && 0.015 * tempReal2 != 0.0 ) {
-            cur_outReal = tempReal / (0.015 * tempReal2);
+         /* Test this bar's own deviation first: on a flat window it settles the
+          * output without waiting on the mean deviation.
+          * The gate on the mean deviation must hold that of every window whose
+          * bars are each within the band of the one before, or such a window
+          * keeps its residue as its value. Keep it wider than the band: a window
+          * inside the band but above the gate would divide instead of returning 0.
+          */
+         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) ) {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * sp.periodReal * tempReal3 ) {
+               k = 0;
+               if( !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) ) {
+                  for( m = 1; m < sp.optInTimePeriod; m += 1 ) {
+                     if( m != sp.circBuffer_Idx + 1 && !(Math.Abs(((m != pkSlot0) ? sp.cb_circBuffer[m] : pkVal0) - ((m - 1 != pkSlot0) ? sp.cb_circBuffer[m - 1] : pkVal0)) <= 0.00000000000001 * (Math.Abs((m != pkSlot0) ? sp.cb_circBuffer[m] : pkVal0))) ) {
+                        k += 1;
+                     }
+                  }
+                  if( sp.circBuffer_Idx + 1 != sp.optInTimePeriod && !(Math.Abs(((0 != pkSlot0) ? sp.cb_circBuffer[0] : pkVal0) - ((sp.optInTimePeriod - 1 != pkSlot0) ? sp.cb_circBuffer[sp.optInTimePeriod - 1] : pkVal0)) <= 0.00000000000001 * (Math.Abs((0 != pkSlot0) ? sp.cb_circBuffer[0] : pkVal0))) ) {
+                     k += 1;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 ) {
+               cur_outReal = tempReal / (0.015 * tempReal2);
+            } else {
+               cur_outReal = 0.0;
+            }
          } else {
             cur_outReal = 0.0;
          }
@@ -834,6 +931,8 @@ public partial class Core
       double theAverage;
       double lastValue;
       int j;
+      int k;
+      int m;
       lastValue = (inHigh + inLow + inClose) / 3;
       if( lastValue == sp.prevValue ) {
          if( sp.flatRun < sp.optInTimePeriod ) {
@@ -861,8 +960,9 @@ public partial class Core
       tempReal = Math.Abs(sp.periodTotal);
       sp.periodPeak = MaxGt(tempReal, sp.periodPeak);
       if( sp.flatRun >= sp.optInTimePeriod - 1 ) {
-         sp.periodTotal = sp.prevValue * sp.optInTimePeriod;
+         sp.periodTotal = sp.prevValue * sp.periodReal;
          sp.periodPeak = Math.Abs(sp.periodTotal);
+         theAverage = sp.periodTotal / sp.periodReal;
       } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) ) {
          tempReal = 0;
          for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
@@ -874,9 +974,11 @@ public partial class Core
          }
          sp.periodTotal = tempReal;
          sp.periodPeak = Math.Abs(tempReal);
+         theAverage = tempReal / sp.periodReal;
+      } else {
+         theAverage = sp.periodTotal / sp.periodReal;
       }
       sp.prevValue = lastValue;
-      theAverage = sp.periodTotal / sp.optInTimePeriod;
       /* Do the summation of the ABS(TypePrice-average)
        * for the whole period, then its mean.
        */
@@ -888,7 +990,7 @@ public partial class Core
       for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
          tempReal2 += Math.Abs(sp.cb_circBuffer[j] - theAverage);
       }
-      tempReal2 /= sp.optInTimePeriod;
+      tempReal2 /= sp.periodReal;
       /* And finally, the CCI... */
       tempReal = lastValue - theAverage;
       /* The third test is the divisor itself, and it is not implied by the
@@ -906,10 +1008,37 @@ public partial class Core
        * output. The band is still wide enough (~90 ulp of the average) to
        * absorb the sub-epsilon residue an identical-price window leaves in the
        * average, which is what it was widened for in the first place (#7).
+       * That residue grows with the period and the band does not, so a window
+       * of bars within the band of each other is answered by the scan below.
        */
       tempReal3 = Math.Abs(theAverage);
-      if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) && !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) && 0.015 * tempReal2 != 0.0 ) {
-         sp.cur_outReal = tempReal / (0.015 * tempReal2);
+      /* Test this bar's own deviation first: on a flat window it settles the
+       * output without waiting on the mean deviation.
+       * The gate on the mean deviation must hold that of every window whose
+       * bars are each within the band of the one before, or such a window
+       * keeps its residue as its value. Keep it wider than the band: a window
+       * inside the band but above the gate would divide instead of returning 0.
+       */
+      if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) ) {
+         k = 1;
+         if( tempReal2 <= 0.00000000000002 * sp.periodReal * tempReal3 ) {
+            k = 0;
+            if( !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) ) {
+               for( m = 1; m < sp.optInTimePeriod; m += 1 ) {
+                  if( m != sp.circBuffer_Idx + 1 && !(Math.Abs(sp.cb_circBuffer[m] - sp.cb_circBuffer[m - 1]) <= 0.00000000000001 * (Math.Abs(sp.cb_circBuffer[m]))) ) {
+                     k += 1;
+                  }
+               }
+               if( sp.circBuffer_Idx + 1 != sp.optInTimePeriod && !(Math.Abs(sp.cb_circBuffer[0] - sp.cb_circBuffer[sp.optInTimePeriod - 1]) <= 0.00000000000001 * (Math.Abs(sp.cb_circBuffer[0]))) ) {
+                  k += 1;
+               }
+            }
+         }
+         if( k != 0 && 0.015 * tempReal2 != 0.0 ) {
+            sp.cur_outReal = tempReal / (0.015 * tempReal2);
+         } else {
+            sp.cur_outReal = 0.0;
+         }
       } else {
          sp.cur_outReal = 0.0;
       }
@@ -932,9 +1061,11 @@ public partial class Core
       double periodTotal;
       double periodPeak;
       double prevValue;
+      double periodReal;
       int i;
       int j = 0;
       int k;
+      int m = 0;
       int outIdx;
       int lookbackTotal;
       int flatRun;
@@ -966,6 +1097,7 @@ public partial class Core
        * to calculate at least one output.
        */
       lookbackTotal = optInTimePeriod - 1;
+      periodReal = optInTimePeriod;
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -1043,8 +1175,9 @@ public partial class Core
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= optInTimePeriod - 1 ) {
-            periodTotal = prevValue * optInTimePeriod;
+            periodTotal = prevValue * periodReal;
             periodPeak = Math.Abs(periodTotal);
+            theAverage = periodTotal / periodReal;
          } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
@@ -1056,9 +1189,11 @@ public partial class Core
             }
             periodTotal = tempReal;
             periodPeak = Math.Abs(tempReal);
+            theAverage = tempReal / periodReal;
+         } else {
+            theAverage = periodTotal / periodReal;
          }
          prevValue = lastValue;
-         theAverage = periodTotal / optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
           * for the whole period, then its mean.
           */
@@ -1070,7 +1205,7 @@ public partial class Core
          for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 ) {
             tempReal2 += Math.Abs(circBuffer[j] - theAverage);
          }
-         tempReal2 /= optInTimePeriod;
+         tempReal2 /= periodReal;
          /* And finally, the CCI... */
          tempReal = lastValue - theAverage;
          /* The third test is the divisor itself, and it is not implied by the
@@ -1088,10 +1223,37 @@ public partial class Core
           * output. The band is still wide enough (~90 ulp of the average) to
           * absorb the sub-epsilon residue an identical-price window leaves in the
           * average, which is what it was widened for in the first place (#7).
+          * That residue grows with the period and the band does not, so a window
+          * of bars within the band of each other is answered by the scan below.
           */
          tempReal3 = Math.Abs(theAverage);
-         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) && !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) && 0.015 * tempReal2 != 0.0 ) {
-            outReal[outIdx++ * outStride] = tempReal / (0.015 * tempReal2);
+         /* Test this bar's own deviation first: on a flat window it settles the
+          * output without waiting on the mean deviation.
+          * The gate on the mean deviation must hold that of every window whose
+          * bars are each within the band of the one before, or such a window
+          * keeps its residue as its value. Keep it wider than the band: a window
+          * inside the band but above the gate would divide instead of returning 0.
+          */
+         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (tempReal3)) ) {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 ) {
+               k = 0;
+               if( !(Math.Abs(tempReal2) <= 0.00000000000001 * (tempReal3)) ) {
+                  for( m = 1; m < optInTimePeriod; m += 1 ) {
+                     if( m != circBuffer_Idx + 1 && !(Math.Abs(circBuffer[m] - circBuffer[m - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[m]))) ) {
+                        k += 1;
+                     }
+                  }
+                  if( circBuffer_Idx + 1 != optInTimePeriod && !(Math.Abs(circBuffer[0] - circBuffer[optInTimePeriod - 1]) <= 0.00000000000001 * (Math.Abs(circBuffer[0]))) ) {
+                     k += 1;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 ) {
+               outReal[outIdx++ * outStride] = tempReal / (0.015 * tempReal2);
+            } else {
+               outReal[outIdx++ * outStride] = 0.0;
+            }
          } else {
             outReal[outIdx++ * outStride] = 0.0;
          }
@@ -1113,6 +1275,7 @@ public partial class Core
       sp.periodTotal = periodTotal;
       sp.periodPeak = periodPeak;
       sp.prevValue = prevValue;
+      sp.periodReal = periodReal;
       sp.flatRun = flatRun;
       sp.circBuffer_Idx = circBuffer_Idx;
       sp.maxIdx_circBuffer = maxIdx_circBuffer;

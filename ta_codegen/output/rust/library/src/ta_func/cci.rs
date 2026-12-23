@@ -51,6 +51,9 @@
  *  122026 MF,CC  Fix #747. An identical-price window's sum is its price times the
  *                period: a plain sum's residue grew with the period and passed
  *                the flatness band from a period of about 360.
+ *  122126 MF,CC  A window where no typical price moved by more than rounding
+ *                from the one before is 0: prices equal on paper but an ulp
+ *                apart left a residue above the band at long periods.
  */
 
 // Import types from parent module
@@ -144,9 +147,11 @@ impl Core {
         let mut periodTotal: f64 = 0.0_f64;
         let mut periodPeak: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
+        let mut periodReal: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut k: usize = 0_usize;
+        let mut m: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut flatRun: usize = 0_usize;
@@ -159,6 +164,7 @@ impl Core {
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = (optInTimePeriod - 1) as usize;
+        periodReal = optInTimePeriod as f64;
         // Move up the start index if there is not
         // enough initial data.
         if startIdx < lookbackTotal {
@@ -237,8 +243,9 @@ impl Core {
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
             if flatRun >= ((optInTimePeriod - 1) as usize) {
-                periodTotal = prevValue * (optInTimePeriod as f64);
+                periodTotal = prevValue * periodReal;
                 periodPeak = periodTotal.abs();
+                theAverage = periodTotal / periodReal;
             } else if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
                 tempReal = 0.0;
                 j = 0;
@@ -260,9 +267,11 @@ impl Core {
                 }
                 periodTotal = tempReal;
                 periodPeak = tempReal.abs();
+                theAverage = tempReal / periodReal;
+            } else {
+                theAverage = periodTotal / periodReal;
             }
             prevValue = lastValue;
-            theAverage = periodTotal / (optInTimePeriod as f64);
             // Do the summation of the ABS(TypePrice-average)
             // for the whole period, then its mean.
             tempReal2 = 0.0;
@@ -284,7 +293,7 @@ impl Core {
                     j += 1;
                 }
             }
-            tempReal2 /= optInTimePeriod as f64;
+            tempReal2 /= periodReal;
             // And finally, the CCI...
             tempReal = lastValue - theAverage;
             // The third test is the divisor itself, and it is not implied by the
@@ -302,10 +311,52 @@ impl Core {
             // output. The band is still wide enough (~90 ulp of the average) to
             // absorb the sub-epsilon residue an identical-price window leaves in the
             // average, which is what it was widened for in the first place (#7).
+            // That residue grows with the period and the band does not, so a window
+            // of bars within the band of each other is answered by the scan below.
             tempReal3 = theAverage.abs();
-            if !(tempReal.abs() <= 1e-14 * tempReal3) && !(tempReal2.abs() <= 1e-14 * tempReal3) && 0.015 * tempReal2 != 0.0 {
-                outReal[outIdx] = tempReal / (0.015 * tempReal2);
-                outIdx += 1;
+            // Test this bar's own deviation first: on a flat window it settles the
+            // output without waiting on the mean deviation.
+            // The gate on the mean deviation must hold that of every window whose
+            // bars are each within the band of the one before, or such a window
+            // keeps its residue as its value. Keep it wider than the band: a window
+            // inside the band but above the gate would divide instead of returning 0.
+            if !(tempReal.abs() <= 1e-14 * tempReal3) {
+                k = 1;
+                if tempReal2 <= 0.00000000000002 * periodReal * tempReal3 {
+                    k = 0;
+                    if !(tempReal2.abs() <= 1e-14 * tempReal3) {
+                        m = 1;
+                        if m < (optInTimePeriod as usize) {
+                            let _wn: usize = (optInTimePeriod as usize) - m;
+                            if let Some(_w0) = circBuffer.get(m.wrapping_sub(1)..).and_then(|w| w.get(.._wn + 1)) {
+                                let _w0 = &_w0[.._wn + 1];
+                                for _wk in 0.._wn {
+                                    if m != circBuffer_Idx + 1 && !((_w0[_wk + 1] - _w0[_wk]).abs() <= 1e-14 * _w0[_wk + 1].abs()) {
+                                        k += 1;
+                                    }
+                                    m += 1;
+                                }
+                            } else {
+                                while m < (optInTimePeriod as usize) {
+                                    if m != circBuffer_Idx + 1 && !((circBuffer[m] - circBuffer[m - 1]).abs() <= 1e-14 * circBuffer[m].abs()) {
+                                        k += 1;
+                                    }
+                                    m += 1;
+                                }
+                            }
+                        }
+                        if circBuffer_Idx + 1 != (optInTimePeriod as usize) && !((circBuffer[0] - circBuffer[(optInTimePeriod - 1) as usize]).abs() <= 1e-14 * circBuffer[0].abs()) {
+                            k += 1;
+                        }
+                    }
+                }
+                if k != 0 && 0.015 * tempReal2 != 0.0 {
+                    outReal[outIdx] = tempReal / (0.015 * tempReal2);
+                    outIdx += 1;
+                } else {
+                    outReal[outIdx] = 0.0;
+                    outIdx += 1;
+                }
             } else {
                 outReal[outIdx] = 0.0;
                 outIdx += 1;
@@ -469,12 +520,13 @@ pub struct CciStream {
 struct CciStreamState {
     prevValue: f64,
     flatRun: usize,
-    periodTotal: f64,
+    periodReal: f64,
     circBuffer_Idx: usize,
-    periodPeak: f64,
+    periodTotal: f64,
     maxIdx_circBuffer: usize,
-    cur_outReal: f64,
+    periodPeak: f64,
     cb_circBuffer: Vec<f64>,
+    cur_outReal: f64,
     optInTimePeriod: i32,
 }
 
@@ -485,6 +537,7 @@ struct CciStreamState {
     periodTotal: f64,
     periodPeak: f64,
     prevValue: f64,
+    periodReal: f64,
     flatRun: usize,
     circBuffer_Idx: usize,
     maxIdx_circBuffer: usize,
@@ -502,6 +555,8 @@ impl Core {
         let mut theAverage: f64 = 0.0_f64;
         let mut lastValue: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
+        let mut k: usize = 0_usize;
+        let mut m: usize = 0_usize;
         lastValue = (inHigh + inLow + inClose) / 3_f64;
         if lastValue == sp.prevValue {
             if sp.flatRun < (sp.optInTimePeriod as usize) {
@@ -528,8 +583,9 @@ impl Core {
         tempReal = sp.periodTotal.abs();
         sp.periodPeak = if tempReal > sp.periodPeak { tempReal } else { sp.periodPeak };
         if sp.flatRun >= ((sp.optInTimePeriod - 1) as usize) {
-            sp.periodTotal = sp.prevValue * (sp.optInTimePeriod as f64);
+            sp.periodTotal = sp.prevValue * sp.periodReal;
             sp.periodPeak = sp.periodTotal.abs();
+            theAverage = sp.periodTotal / sp.periodReal;
         } else if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(sp.periodPeak <= 1.5 * tempReal) {
             tempReal = 0.0;
             // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
@@ -547,9 +603,11 @@ impl Core {
             }
             sp.periodTotal = tempReal;
             sp.periodPeak = tempReal.abs();
+            theAverage = tempReal / sp.periodReal;
+        } else {
+            theAverage = sp.periodTotal / sp.periodReal;
         }
         sp.prevValue = lastValue;
-        theAverage = sp.periodTotal / (sp.optInTimePeriod as f64);
         // Do the summation of the ABS(TypePrice-average)
         // for the whole period, then its mean.
         tempReal2 = 0.0;
@@ -566,7 +624,7 @@ impl Core {
             tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
             j += 1;
         }
-        tempReal2 /= sp.optInTimePeriod as f64;
+        tempReal2 /= sp.periodReal;
         // And finally, the CCI...
         tempReal = lastValue - theAverage;
         // The third test is the divisor itself, and it is not implied by the
@@ -584,9 +642,38 @@ impl Core {
         // output. The band is still wide enough (~90 ulp of the average) to
         // absorb the sub-epsilon residue an identical-price window leaves in the
         // average, which is what it was widened for in the first place (#7).
+        // That residue grows with the period and the band does not, so a window
+        // of bars within the band of each other is answered by the scan below.
         tempReal3 = theAverage.abs();
-        if !(tempReal.abs() <= 1e-14 * tempReal3) && !(tempReal2.abs() <= 1e-14 * tempReal3) && 0.015 * tempReal2 != 0.0 {
-            *outReal = tempReal / (0.015 * tempReal2);
+        // Test this bar's own deviation first: on a flat window it settles the
+        // output without waiting on the mean deviation.
+        // The gate on the mean deviation must hold that of every window whose
+        // bars are each within the band of the one before, or such a window
+        // keeps its residue as its value. Keep it wider than the band: a window
+        // inside the band but above the gate would divide instead of returning 0.
+        if !(tempReal.abs() <= 1e-14 * tempReal3) {
+            k = 1;
+            if tempReal2 <= 0.00000000000002 * sp.periodReal * tempReal3 {
+                k = 0;
+                if !(tempReal2.abs() <= 1e-14 * tempReal3) {
+                    // for( m = 1; m < ((sp.optInTimePeriod) as usize); m += 1 )
+                    m = 1;
+                    while m < (sp.optInTimePeriod as usize) {
+                        if m != sp.circBuffer_Idx + 1 && !((sp.cb_circBuffer[m] - sp.cb_circBuffer[m - 1]).abs() <= 1e-14 * sp.cb_circBuffer[m].abs()) {
+                            k += 1;
+                        }
+                        m += 1;
+                    }
+                    if sp.circBuffer_Idx + 1 != (sp.optInTimePeriod as usize) && !((sp.cb_circBuffer[0] - sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize]).abs() <= 1e-14 * sp.cb_circBuffer[0].abs()) {
+                        k += 1;
+                    }
+                }
+            }
+            if k != 0 && 0.015 * tempReal2 != 0.0 {
+                *outReal = tempReal / (0.015 * tempReal2);
+            } else {
+                *outReal = 0.0;
+            }
         } else {
             *outReal = 0.0;
         }
@@ -631,9 +718,11 @@ impl Core {
         let mut periodTotal: f64 = 0.0_f64;
         let mut periodPeak: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
+        let mut periodReal: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut k: usize = 0_usize;
+        let mut m: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut flatRun: usize = 0_usize;
@@ -645,6 +734,7 @@ impl Core {
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = (optInTimePeriod - 1) as usize;
+        periodReal = optInTimePeriod as f64;
         // Move up the start index if there is not
         // enough initial data.
         if startIdx < lookbackTotal {
@@ -716,8 +806,9 @@ impl Core {
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
             if flatRun >= ((optInTimePeriod - 1) as usize) {
-                periodTotal = prevValue * (optInTimePeriod as f64);
+                periodTotal = prevValue * periodReal;
                 periodPeak = periodTotal.abs();
+                theAverage = periodTotal / periodReal;
             } else if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
                 tempReal = 0.0;
                 // for( j = 0; j < circBuffer_Idx; j += 1 )
@@ -735,9 +826,11 @@ impl Core {
                 }
                 periodTotal = tempReal;
                 periodPeak = tempReal.abs();
+                theAverage = tempReal / periodReal;
+            } else {
+                theAverage = periodTotal / periodReal;
             }
             prevValue = lastValue;
-            theAverage = periodTotal / (optInTimePeriod as f64);
             // Do the summation of the ABS(TypePrice-average)
             // for the whole period, then its mean.
             tempReal2 = 0.0;
@@ -754,7 +847,7 @@ impl Core {
                 tempReal2 += (circBuffer[j] - theAverage).abs();
                 j += 1;
             }
-            tempReal2 /= optInTimePeriod as f64;
+            tempReal2 /= periodReal;
             // And finally, the CCI...
             tempReal = lastValue - theAverage;
             // The third test is the divisor itself, and it is not implied by the
@@ -772,9 +865,38 @@ impl Core {
             // output. The band is still wide enough (~90 ulp of the average) to
             // absorb the sub-epsilon residue an identical-price window leaves in the
             // average, which is what it was widened for in the first place (#7).
+            // That residue grows with the period and the band does not, so a window
+            // of bars within the band of each other is answered by the scan below.
             tempReal3 = theAverage.abs();
-            if !(tempReal.abs() <= 1e-14 * tempReal3) && !(tempReal2.abs() <= 1e-14 * tempReal3) && 0.015 * tempReal2 != 0.0 {
-                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = tempReal / (0.015 * tempReal2);
+            // Test this bar's own deviation first: on a flat window it settles the
+            // output without waiting on the mean deviation.
+            // The gate on the mean deviation must hold that of every window whose
+            // bars are each within the band of the one before, or such a window
+            // keeps its residue as its value. Keep it wider than the band: a window
+            // inside the band but above the gate would divide instead of returning 0.
+            if !(tempReal.abs() <= 1e-14 * tempReal3) {
+                k = 1;
+                if tempReal2 <= 0.00000000000002 * periodReal * tempReal3 {
+                    k = 0;
+                    if !(tempReal2.abs() <= 1e-14 * tempReal3) {
+                        // for( m = 1; m < ((optInTimePeriod) as usize); m += 1 )
+                        m = 1;
+                        while m < (optInTimePeriod as usize) {
+                            if m != circBuffer_Idx + 1 && !((circBuffer[m] - circBuffer[m - 1]).abs() <= 1e-14 * circBuffer[m].abs()) {
+                                k += 1;
+                            }
+                            m += 1;
+                        }
+                        if circBuffer_Idx + 1 != (optInTimePeriod as usize) && !((circBuffer[0] - circBuffer[(optInTimePeriod - 1) as usize]).abs() <= 1e-14 * circBuffer[0].abs()) {
+                            k += 1;
+                        }
+                    }
+                }
+                if k != 0 && 0.015 * tempReal2 != 0.0 {
+                    outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = tempReal / (0.015 * tempReal2);
+                } else {
+                    outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
+                }
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
             }
@@ -799,6 +921,7 @@ impl Core {
             periodTotal,
             periodPeak,
             prevValue,
+            periodReal,
             flatRun,
             circBuffer_Idx,
             maxIdx_circBuffer,
@@ -984,10 +1107,14 @@ impl CciStream {
             let mut theAverage: f64 = 0.0_f64;
             let mut lastValue: f64 = 0.0_f64;
             let mut j: usize = 0_usize;
+            let mut k: usize = 0_usize;
+            let mut m: usize = 0_usize;
             let mut flatRun = sp.flatRun;
             let mut periodPeak = sp.periodPeak;
             let mut periodTotal = sp.periodTotal;
             let prevValue = sp.prevValue;
+            let mut pkSlot0: usize = usize::MAX;
+            let mut pkVal0: f64 = 0.0_f64;
             lastValue = (inHigh + inLow + inClose) / 3_f64;
             if lastValue == prevValue {
                 if flatRun < (sp.optInTimePeriod as usize) {
@@ -1010,10 +1137,13 @@ impl CciStream {
             if sp.circBuffer_Idx != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
                 periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
             }
+            pkSlot0 = sp.circBuffer_Idx as usize;
+            pkVal0 = lastValue;
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
             if flatRun >= ((sp.optInTimePeriod - 1) as usize) {
-                periodTotal = prevValue * (sp.optInTimePeriod as f64);
+                periodTotal = prevValue * sp.periodReal;
+                theAverage = periodTotal / sp.periodReal;
             } else if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
                 tempReal = 0.0;
                 // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
@@ -1029,9 +1159,10 @@ impl CciStream {
                     tempReal += sp.cb_circBuffer[j];
                     j += 1;
                 }
-                periodTotal = tempReal;
+                theAverage = tempReal / sp.periodReal;
+            } else {
+                theAverage = periodTotal / sp.periodReal;
             }
-            theAverage = periodTotal / (sp.optInTimePeriod as f64);
             // Do the summation of the ABS(TypePrice-average)
             // for the whole period, then its mean.
             tempReal2 = 0.0;
@@ -1048,7 +1179,7 @@ impl CciStream {
                 tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
                 j += 1;
             }
-            tempReal2 /= sp.optInTimePeriod as f64;
+            tempReal2 /= sp.periodReal;
             // And finally, the CCI...
             tempReal = lastValue - theAverage;
             // The third test is the divisor itself, and it is not implied by the
@@ -1066,9 +1197,38 @@ impl CciStream {
             // output. The band is still wide enough (~90 ulp of the average) to
             // absorb the sub-epsilon residue an identical-price window leaves in the
             // average, which is what it was widened for in the first place (#7).
+            // That residue grows with the period and the band does not, so a window
+            // of bars within the band of each other is answered by the scan below.
             tempReal3 = theAverage.abs();
-            if !(tempReal.abs() <= 1e-14 * tempReal3) && !(tempReal2.abs() <= 1e-14 * tempReal3) && 0.015 * tempReal2 != 0.0 {
-                *outReal = tempReal / (0.015 * tempReal2);
+            // Test this bar's own deviation first: on a flat window it settles the
+            // output without waiting on the mean deviation.
+            // The gate on the mean deviation must hold that of every window whose
+            // bars are each within the band of the one before, or such a window
+            // keeps its residue as its value. Keep it wider than the band: a window
+            // inside the band but above the gate would divide instead of returning 0.
+            if !(tempReal.abs() <= 1e-14 * tempReal3) {
+                k = 1;
+                if tempReal2 <= 0.00000000000002 * sp.periodReal * tempReal3 {
+                    k = 0;
+                    if !(tempReal2.abs() <= 1e-14 * tempReal3) {
+                        // for( m = 1; m < ((sp.optInTimePeriod) as usize); m += 1 )
+                        m = 1;
+                        while m < (sp.optInTimePeriod as usize) {
+                            if m != sp.circBuffer_Idx + 1 && !(((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }) - (if ((m - 1) as usize) != pkSlot0 { sp.cb_circBuffer[m - 1] } else { pkVal0 })).abs() <= 1e-14 * ((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }).abs())) {
+                                k += 1;
+                            }
+                            m += 1;
+                        }
+                        if sp.circBuffer_Idx + 1 != (sp.optInTimePeriod as usize) && !(((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }) - (if ((sp.optInTimePeriod - 1) as usize) != pkSlot0 { sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize] } else { pkVal0 })).abs() <= 1e-14 * ((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }).abs())) {
+                            k += 1;
+                        }
+                    }
+                }
+                if k != 0 && 0.015 * tempReal2 != 0.0 {
+                    *outReal = tempReal / (0.015 * tempReal2);
+                } else {
+                    *outReal = 0.0;
+                }
             } else {
                 *outReal = 0.0;
             }

@@ -532,6 +532,198 @@ static ErrorNumber test_cci_long_flat( void )
 }
 
 
+/* Typical prices equal on paper but an ulp apart, at a long period: a bar of
+ * one price alternating with a bar whose high and low straddle it. Keep the
+ * highs and lows literal: computed as price+d, they no longer test the scan. */
+static ErrorNumber test_cci_near_flat( void )
+{
+   enum { NB_MAX = 2000+100 };
+   static const struct { double price, high, low; int period; } cases[] = {
+      { 10.1, 10.13, 10.07, 1000 }, { 3.07, 3.1, 3.04, 1000 }, { 3.07, 3.1, 3.04, 2000 }
+   };
+   static TA_Real high[NB_MAX], low[NB_MAX], close[NB_MAX], out[NB_MAX];
+   TA_Integer outBegIdx, outNbElement;
+   TA_RetCode retCode;
+   TA_CCI_Stream *stream;
+   TA_Real v;
+   int k, i, nbBars;
+
+   for( k = 0; k < (int)(sizeof(cases)/sizeof(cases[0])); k++ )
+   {
+      int period = cases[k].period;
+      nbBars = period+100;
+      for( i = 0; i < nbBars; i++ )
+      {
+         close[i] = cases[k].price;
+         high[i] = (i%2) ? cases[k].high : cases[k].price;
+         low[i] = (i%2) ? cases[k].low : cases[k].price;
+      }
+
+      retCode = TA_CCI( 0, nbBars-1, high, low, close, period,
+                        &outBegIdx, &outNbElement, out );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "Fail: CCI near flat returned retCode=%d (period %d)\n", (int)retCode, period );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = 0; i < outNbElement; i++ )
+      {
+         if( out[i] != 0.0 )
+         {
+            printf( "Fail: CCI price %g period %d near-flat window out[%d]=%.17g, expected 0.0\n",
+                    cases[k].price, period, i, out[i] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+
+      retCode = TA_CCI_Open( &stream, high, low, close, period, period, &v );
+      if( retCode != TA_SUCCESS || v != 0.0 )
+      {
+         printf( "Fail: CCI_Open near flat returned retCode=%d value %.17g (period %d)\n",
+                 (int)retCode, v, period );
+         if( retCode == TA_SUCCESS )
+            TA_CCI_Close( stream );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = period; i < nbBars; i++ )
+      {
+         TA_Real peeked = 1.0;
+         retCode = TA_CCI_Peek( stream, high[i], low[i], close[i], &peeked );
+         if( retCode == TA_SUCCESS )
+            retCode = TA_CCI_Update( stream, high[i], low[i], close[i], &v );
+         if( retCode != TA_SUCCESS || v != 0.0 || peeked != 0.0 )
+         {
+            printf( "Fail: CCI_Peek/Update near flat price %g period %d bar %d retCode=%d "
+                    "peek %.17g update %.17g, expected 0.0\n", cases[k].price, period, i,
+                    (int)retCode, peeked, v );
+            TA_CCI_Close( stream );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+      TA_CCI_Close( stream );
+
+      if( server_verify_active() )
+      {
+         ErrorNumber errNb = server_verify( "CCI", 0, nbBars-1, nbBars,
+                                TA_SUCCESS, outBegIdx, outNbElement,
+                                (const TA_Real*[]){ high, low, close, NULL },
+                                (double[]){ (double)period }, 1,
+                                (const TA_Real*[]){ out, NULL }, NULL );
+         if( errNb != TA_TEST_PASS )
+            return errNb;
+      }
+   }
+
+   /* A ramp whose every step is inside the band, at an odd period: the slot
+    * Peek's bar replaces is many steps from it, so a Peek that reads that slot
+    * instead of its own bar answers otherwise than Update.
+    */
+   {
+      enum { RAMP_PERIOD = 31, RAMP_BARS = 400 };
+      high[0] = 10.1;
+      for( i = 1; i < RAMP_BARS; i++ )
+         high[i] = high[i-1]*(1+0.9e-14);
+      retCode = TA_CCI_Open( &stream, high, high, high, RAMP_PERIOD, RAMP_PERIOD, &v );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "Fail: CCI_Open ramp returned retCode=%d\n", (int)retCode );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = RAMP_PERIOD; i < RAMP_BARS; i++ )
+      {
+         TA_Real peeked;
+         retCode = TA_CCI_Peek( stream, high[i], high[i], high[i], &peeked );
+         if( retCode == TA_SUCCESS )
+            retCode = TA_CCI_Update( stream, high[i], high[i], high[i], &v );
+         if( retCode != TA_SUCCESS || memcmp(&peeked, &v, sizeof(v)) != 0 )
+         {
+            printf( "Fail: CCI_Peek/Update ramp bar %d retCode=%d peek %.17g update %.17g\n",
+                    i, (int)retCode, peeked, v );
+            TA_CCI_Close( stream );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+      TA_CCI_Close( stream );
+
+      if( server_verify_active() )
+      {
+         retCode = TA_CCI( 0, RAMP_BARS-1, high, high, high, RAMP_PERIOD,
+                           &outBegIdx, &outNbElement, out );
+         if( retCode != TA_SUCCESS )
+            return TA_TESTUTIL_TFRR_BAD_RETCODE;
+         {
+            ErrorNumber errNb = server_verify( "CCI", 0, RAMP_BARS-1, RAMP_BARS,
+                                   TA_SUCCESS, outBegIdx, outNbElement,
+                                   (const TA_Real*[]){ high, high, high, NULL },
+                                   (double[]){ (double)RAMP_PERIOD }, 1,
+                                   (const TA_Real*[]){ out, NULL }, NULL );
+            if( errNb != TA_TEST_PASS )
+               return errNb;
+         }
+      }
+   }
+
+   return TA_TEST_PASS;
+}
+
+
+/* A one-cent move at the longest period is not flat: a band wide enough for
+ * the average's residue there zeroes it, in batch and through Update. */
+static ErrorNumber test_cci_long_tick( void )
+{
+   enum { PERIOD = 100000, NB = PERIOD+20, MOVED = PERIOD+5 };
+   static TA_Real high[NB], low[NB], close[NB], out[NB];
+   TA_Integer outBegIdx, outNbElement;
+   TA_RetCode retCode;
+   TA_CCI_Stream *stream;
+   TA_Real v;
+   int i;
+
+   for( i = 0; i < NB; i++ )
+      high[i] = low[i] = close[i] = 6000.13;
+   close[MOVED] = 6000.14;
+
+   retCode = TA_CCI( 0, NB-1, high, low, close, PERIOD, &outBegIdx, &outNbElement, out );
+   if( retCode != TA_SUCCESS || outBegIdx != PERIOD-1 || outNbElement != NB-PERIOD+1 )
+   {
+      printf( "Fail: CCI long tick retCode=%d outBegIdx=%d outNbElement=%d\n",
+              (int)retCode, (int)outBegIdx, (int)outNbElement );
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   }
+   /* Exact on every bar after the move, whatever its size: -N/(0.03*(N-1)). */
+   for( i = MOVED+1-outBegIdx; i < outNbElement; i++ )
+   {
+      if( fabs(out[i] + PERIOD/(0.03*(PERIOD-1))) > 1e-3 )
+      {
+         printf( "Fail: CCI long tick out[%d]=%.17g, expected about %.6g\n", i, out[i],
+                 -PERIOD/(0.03*(PERIOD-1)) );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   retCode = TA_CCI_Open( &stream, high, low, close, PERIOD, PERIOD, &v );
+   if( retCode != TA_SUCCESS )
+   {
+      printf( "Fail: CCI_Open long tick returned retCode=%d\n", (int)retCode );
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   }
+   for( i = PERIOD; i < NB; i++ )
+   {
+      retCode = TA_CCI_Update( stream, high[i], low[i], close[i], &v );
+      if( retCode != TA_SUCCESS || v != out[i-outBegIdx] )
+      {
+         printf( "Fail: CCI_Update long tick bar %d retCode=%d update %.17g batch %.17g\n",
+                 i, (int)retCode, v, out[i-outBegIdx] );
+         TA_CCI_Close( stream );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   TA_CCI_Close( stream );
+
+   return TA_TEST_PASS;
+}
+
+
 /* Issue #395: CCI divided by `0.015*meanDeviation` while its guard tested only
  * the deviation. The guard's band is RELATIVE (TA_EPSILON*|average|) and the
  * product's underflow is ABSOLUTE, so below |average| ~ 1.6e-308 the band admits
@@ -1122,6 +1314,20 @@ ErrorNumber test_func_per_hlc( TA_History *history )
    if( retValue != TA_TEST_PASS )
    {
       printf( "Failed CCI long flat-window test (Code=%d)\n", retValue );
+      return retValue;
+   }
+
+   retValue = test_cci_near_flat();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "Failed CCI near-flat window test (Code=%d)\n", retValue );
+      return retValue;
+   }
+
+   retValue = test_cci_long_tick();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "Failed CCI long-period tick test (Code=%d)\n", retValue );
       return retValue;
    }
 

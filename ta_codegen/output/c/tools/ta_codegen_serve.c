@@ -1414,6 +1414,7 @@ static int sv_steq_TA_CCI( const struct TA_CCI_Stream *a, const struct TA_CCI_St
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->periodTotal, b->periodTotal, z) ) { *w = "periodTotal"; return 1; }
    if( sv_xtier_ne(a->periodPeak, b->periodPeak, z) ) { *w = "periodPeak"; return 1; }
+   if( sv_xtier_ne(a->periodReal, b->periodReal, z) ) { *w = "periodReal"; return 1; }
    if( a->flatRun != b->flatRun ) { *w = "flatRun"; return 1; }
    if( a->circBuffer_Idx != b->circBuffer_Idx ) { *w = "circBuffer_Idx"; return 1; }
    if( a->maxIdx_circBuffer != b->maxIdx_circBuffer ) { *w = "maxIdx_circBuffer"; return 1; }

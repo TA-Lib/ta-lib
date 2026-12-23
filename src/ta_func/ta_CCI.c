@@ -53,6 +53,9 @@
  *  122026 MF,CC  Fix #747. An identical-price window's sum is its price times the
  *                period: a plain sum's residue grew with the period and passed
  *                the flatness band from a period of about 360.
+ *  122126 MF,CC  A window where no typical price moved by more than rounding
+ *                from the one before is 0: prices equal on paper but an ulp
+ *                apart left a residue above the band at long periods.
  */
 
 TA_LIB_API int TA_CCI_Lookback( int optInTimePeriod )
@@ -91,9 +94,11 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
    double periodTotal;
    double periodPeak;
    double prevValue;
+   double periodReal;
    int i;
    int j;
    int k;
+   int m;
    int outIdx;
    int lookbackTotal;
    int flatRun;
@@ -129,6 +134,7 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
     * to calculate at least one output.
     */
    lookbackTotal = optInTimePeriod - 1;
+   periodReal = optInTimePeriod;
    /* Move up the start index if there is not
     * enough initial data.
     */
@@ -228,8 +234,9 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
       if( flatRun >= optInTimePeriod - 1 )
       {
-         periodTotal = prevValue * optInTimePeriod;
+         periodTotal = prevValue * periodReal;
          periodPeak = fabs(periodTotal);
+         theAverage = periodTotal / periodReal;
       } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
       {
          tempReal = 0;
@@ -244,9 +251,12 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
          }
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
+         theAverage = tempReal / periodReal;
+      } else 
+      {
+         theAverage = periodTotal / periodReal;
       }
       prevValue = lastValue;
-      theAverage = periodTotal / optInTimePeriod;
       /* Do the summation of the ABS(TypePrice-average)
        * for the whole period, then its mean.
        */
@@ -260,7 +270,7 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       {
          tempReal2 += fabs(circBuffer[j] - theAverage);
       }
-      tempReal2 /= optInTimePeriod;
+      tempReal2 /= periodReal;
       /* And finally, the CCI... */
       tempReal = lastValue - theAverage;
       /* The third test is the divisor itself, and it is not implied by the
@@ -278,11 +288,45 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
        * output. The band is still wide enough (~90 ulp of the average) to
        * absorb the sub-epsilon residue an identical-price window leaves in the
        * average, which is what it was widened for in the first place (#7).
+       * That residue grows with the period and the band does not, so a window
+       * of bars within the band of each other is answered by the scan below.
        */
       tempReal3 = fabs(theAverage);
-      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+      /* Test this bar's own deviation first: on a flat window it settles the
+       * output without waiting on the mean deviation.
+       * The gate on the mean deviation must hold that of every window whose
+       * bars are each within the band of the one before, or such a window
+       * keeps its residue as its value. Keep it wider than the band: a window
+       * inside the band but above the gate would divide instead of returning 0.
+       */
+      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
       {
-         outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         k = 1;
+         if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
+         {
+            k = 0;
+            if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+            {
+               for( m = 1; m < optInTimePeriod; m += 1 )
+               {
+                  if( m != circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(circBuffer[m] - circBuffer[m - 1], fabs(circBuffer[m])) )
+                  {
+                     k += 1;
+                  }
+               }
+               if( circBuffer_Idx + 1 != optInTimePeriod && !TA_IS_ZERO_SCALED(circBuffer[0] - circBuffer[optInTimePeriod - 1], fabs(circBuffer[0])) )
+               {
+                  k += 1;
+               }
+            }
+         }
+         if( k != 0 && 0.015 * tempReal2 != 0.0 )
+         {
+            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         } else 
+         {
+            outReal[outIdx++] = 0.0;
+         }
       } else 
       {
          outReal[outIdx++] = 0.0;
@@ -318,9 +362,11 @@ TA_RetCode TA_S_CCI( int    startIdx,
    double periodTotal;
    double periodPeak;
    double prevValue;
+   double periodReal;
    int i;
    int j;
    int k;
+   int m;
    int outIdx;
    int lookbackTotal;
    int flatRun;
@@ -350,6 +396,7 @@ TA_RetCode TA_S_CCI( int    startIdx,
       return TA_BAD_PARAM;
 
    lookbackTotal = optInTimePeriod - 1;
+   periodReal = optInTimePeriod;
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
@@ -419,8 +466,9 @@ TA_RetCode TA_S_CCI( int    startIdx,
       periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
       if( flatRun >= optInTimePeriod - 1 )
       {
-         periodTotal = prevValue * optInTimePeriod;
+         periodTotal = prevValue * periodReal;
          periodPeak = fabs(periodTotal);
+         theAverage = periodTotal / periodReal;
       } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
       {
          tempReal = 0;
@@ -435,9 +483,12 @@ TA_RetCode TA_S_CCI( int    startIdx,
          }
          periodTotal = tempReal;
          periodPeak = fabs(tempReal);
+         theAverage = tempReal / periodReal;
+      } else 
+      {
+         theAverage = periodTotal / periodReal;
       }
       prevValue = lastValue;
-      theAverage = periodTotal / optInTimePeriod;
       tempReal2 = 0;
       for( j = 0; j < circBuffer_Idx; j += 1 )
       {
@@ -448,12 +499,37 @@ TA_RetCode TA_S_CCI( int    startIdx,
       {
          tempReal2 += fabs(circBuffer[j] - theAverage);
       }
-      tempReal2 /= optInTimePeriod;
+      tempReal2 /= periodReal;
       tempReal = lastValue - theAverage;
       tempReal3 = fabs(theAverage);
-      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
       {
-         outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         k = 1;
+         if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
+         {
+            k = 0;
+            if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+            {
+               for( m = 1; m < optInTimePeriod; m += 1 )
+               {
+                  if( m != circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(circBuffer[m] - circBuffer[m - 1], fabs(circBuffer[m])) )
+                  {
+                     k += 1;
+                  }
+               }
+               if( circBuffer_Idx + 1 != optInTimePeriod && !TA_IS_ZERO_SCALED(circBuffer[0] - circBuffer[optInTimePeriod - 1], fabs(circBuffer[0])) )
+               {
+                  k += 1;
+               }
+            }
+         }
+         if( k != 0 && 0.015 * tempReal2 != 0.0 )
+         {
+            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
+         } else 
+         {
+            outReal[outIdx++] = 0.0;
+         }
       } else 
       {
          outReal[outIdx++] = 0.0;
@@ -480,6 +556,8 @@ struct TA_CCI_Stream {
    int optInTimePeriod;
    double periodTotal;
    double periodPeak;
+   double pad_0;
+   double periodReal;
    int flatRun;
    int circBuffer_Idx;
    int maxIdx_circBuffer;
@@ -504,6 +582,8 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    double theAverage;
    double lastValue;
    int j;
+   int k;
+   int m;
    double periodTotal;
 
    periodTotal = sp->periodTotal;
@@ -539,8 +619,9 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    sp->periodPeak = (tempReal > sp->periodPeak) ? tempReal : sp->periodPeak;
    if( sp->flatRun >= sp->optInTimePeriod - 1 )
    {
-      periodTotal = sp->prevValue * sp->optInTimePeriod;
+      periodTotal = sp->prevValue * sp->periodReal;
       sp->periodPeak = fabs(periodTotal);
+      theAverage = periodTotal / sp->periodReal;
    } else if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(sp->periodPeak <= 1.5 * tempReal) )
    {
       tempReal = 0;
@@ -555,9 +636,12 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
       }
       periodTotal = tempReal;
       sp->periodPeak = fabs(tempReal);
+      theAverage = tempReal / sp->periodReal;
+   } else 
+   {
+      theAverage = periodTotal / sp->periodReal;
    }
    sp->prevValue = lastValue;
-   theAverage = periodTotal / sp->optInTimePeriod;
    /* Do the summation of the ABS(TypePrice-average)
     * for the whole period, then its mean.
     */
@@ -571,7 +655,7 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    {
       tempReal2 += fabs(sp->cb_circBuffer[j] - theAverage);
    }
-   tempReal2 /= sp->optInTimePeriod;
+   tempReal2 /= sp->periodReal;
    /* And finally, the CCI... */
    tempReal = lastValue - theAverage;
    /* The third test is the divisor itself, and it is not implied by the
@@ -589,11 +673,45 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
     * output. The band is still wide enough (~90 ulp of the average) to
     * absorb the sub-epsilon residue an identical-price window leaves in the
     * average, which is what it was widened for in the first place (#7).
+    * That residue grows with the period and the band does not, so a window
+    * of bars within the band of each other is answered by the scan below.
     */
    tempReal3 = fabs(theAverage);
-   if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+   /* Test this bar's own deviation first: on a flat window it settles the
+    * output without waiting on the mean deviation.
+    * The gate on the mean deviation must hold that of every window whose
+    * bars are each within the band of the one before, or such a window
+    * keeps its residue as its value. Keep it wider than the band: a window
+    * inside the band but above the gate would divide instead of returning 0.
+    */
+   if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
    {
-      *outReal= tempReal / (0.015 * tempReal2);
+      k = 1;
+      if( tempReal2 <= 0.00000000000002 * sp->periodReal * tempReal3 )
+      {
+         k = 0;
+         if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+         {
+            for( m = 1; m < sp->optInTimePeriod; m += 1 )
+            {
+               if( m != sp->circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(sp->cb_circBuffer[m] - sp->cb_circBuffer[m - 1], fabs(sp->cb_circBuffer[m])) )
+               {
+                  k += 1;
+               }
+            }
+            if( sp->circBuffer_Idx + 1 != sp->optInTimePeriod && !TA_IS_ZERO_SCALED(sp->cb_circBuffer[0] - sp->cb_circBuffer[sp->optInTimePeriod - 1], fabs(sp->cb_circBuffer[0])) )
+            {
+               k += 1;
+            }
+         }
+      }
+      if( k != 0 && 0.015 * tempReal2 != 0.0 )
+      {
+         *outReal= tempReal / (0.015 * tempReal2);
+      } else 
+      {
+         *outReal= 0.0;
+      }
    } else 
    {
       *outReal= 0.0;
@@ -628,9 +746,11 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
       double periodTotal = 0.0;
       double periodPeak = 0.0;
       double prevValue = 0.0;
+      double periodReal = 0.0;
       int i;
       int j;
       int k;
+      int m;
       int outIdx;
       int lookbackTotal;
       int flatRun = 0;
@@ -641,6 +761,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
        * to calculate at least one output.
        */
       lookbackTotal = optInTimePeriod - 1;
+      periodReal = optInTimePeriod;
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -740,8 +861,9 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
          if( flatRun >= optInTimePeriod - 1 )
          {
-            periodTotal = prevValue * optInTimePeriod;
+            periodTotal = prevValue * periodReal;
             periodPeak = fabs(periodTotal);
+            theAverage = periodTotal / periodReal;
          } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
          {
             tempReal = 0;
@@ -756,9 +878,12 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
             }
             periodTotal = tempReal;
             periodPeak = fabs(tempReal);
+            theAverage = tempReal / periodReal;
+         } else 
+         {
+            theAverage = periodTotal / periodReal;
          }
          prevValue = lastValue;
-         theAverage = periodTotal / optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
           * for the whole period, then its mean.
           */
@@ -772,7 +897,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
          {
             tempReal2 += fabs(circBuffer[j] - theAverage);
          }
-         tempReal2 /= optInTimePeriod;
+         tempReal2 /= periodReal;
          /* And finally, the CCI... */
          tempReal = lastValue - theAverage;
          /* The third test is the divisor itself, and it is not implied by the
@@ -790,11 +915,45 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
           * output. The band is still wide enough (~90 ulp of the average) to
           * absorb the sub-epsilon residue an identical-price window leaves in the
           * average, which is what it was widened for in the first place (#7).
+          * That residue grows with the period and the band does not, so a window
+          * of bars within the band of each other is answered by the scan below.
           */
          tempReal3 = fabs(theAverage);
-         if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+         /* Test this bar's own deviation first: on a flat window it settles the
+          * output without waiting on the mean deviation.
+          * The gate on the mean deviation must hold that of every window whose
+          * bars are each within the band of the one before, or such a window
+          * keeps its residue as its value. Keep it wider than the band: a window
+          * inside the band but above the gate would divide instead of returning 0.
+          */
+         if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
          {
-            outReal[outIdx++ * outStride] = tempReal / (0.015 * tempReal2);
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
+            {
+               k = 0;
+               if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+               {
+                  for( m = 1; m < optInTimePeriod; m += 1 )
+                  {
+                     if( m != circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(circBuffer[m] - circBuffer[m - 1], fabs(circBuffer[m])) )
+                     {
+                        k += 1;
+                     }
+                  }
+                  if( circBuffer_Idx + 1 != optInTimePeriod && !TA_IS_ZERO_SCALED(circBuffer[0] - circBuffer[optInTimePeriod - 1], fabs(circBuffer[0])) )
+                  {
+                     k += 1;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 )
+            {
+               outReal[outIdx++ * outStride] = tempReal / (0.015 * tempReal2);
+            } else 
+            {
+               outReal[outIdx++ * outStride] = 0.0;
+            }
          } else 
          {
             outReal[outIdx++ * outStride] = 0.0;
@@ -817,6 +976,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
       sp->periodTotal = periodTotal;
       sp->periodPeak = periodPeak;
       sp->prevValue = prevValue;
+      sp->periodReal = periodReal;
       sp->flatRun = flatRun;
       sp->circBuffer_Idx = circBuffer_Idx;
       sp->maxIdx_circBuffer = maxIdx_circBuffer;
@@ -931,11 +1091,15 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
    double theAverage;
    double lastValue;
    int j;
+   int k;
+   int m;
    int flatRun;
    double periodPeak;
    double periodTotal;
    double prevValue;
    double *cb_circBuffer;
+   int pkSlot0 = -1;
+   double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -971,12 +1135,15 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
    {
       periodTotal += lastValue - cb_circBuffer[sp->circBuffer_Idx];
    }
+   pkSlot0 = sp->circBuffer_Idx;
+   pkVal0 = lastValue;
    tempReal = fabs(periodTotal);
    periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
    if( flatRun >= sp->optInTimePeriod - 1 )
    {
-      periodTotal = prevValue * sp->optInTimePeriod;
+      periodTotal = prevValue * sp->periodReal;
       periodPeak = fabs(periodTotal);
+      theAverage = periodTotal / sp->periodReal;
    } else if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
    {
       tempReal = 0;
@@ -991,9 +1158,12 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
       }
       periodTotal = tempReal;
       periodPeak = fabs(tempReal);
+      theAverage = tempReal / sp->periodReal;
+   } else 
+   {
+      theAverage = periodTotal / sp->periodReal;
    }
    prevValue = lastValue;
-   theAverage = periodTotal / sp->optInTimePeriod;
    /* Do the summation of the ABS(TypePrice-average)
     * for the whole period, then its mean.
     */
@@ -1007,7 +1177,7 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
    {
       tempReal2 += fabs(cb_circBuffer[j] - theAverage);
    }
-   tempReal2 /= sp->optInTimePeriod;
+   tempReal2 /= sp->periodReal;
    /* And finally, the CCI... */
    tempReal = lastValue - theAverage;
    /* The third test is the divisor itself, and it is not implied by the
@@ -1025,11 +1195,45 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
     * output. The band is still wide enough (~90 ulp of the average) to
     * absorb the sub-epsilon residue an identical-price window leaves in the
     * average, which is what it was widened for in the first place (#7).
+    * That residue grows with the period and the band does not, so a window
+    * of bars within the band of each other is answered by the scan below.
     */
    tempReal3 = fabs(theAverage);
-   if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+   /* Test this bar's own deviation first: on a flat window it settles the
+    * output without waiting on the mean deviation.
+    * The gate on the mean deviation must hold that of every window whose
+    * bars are each within the band of the one before, or such a window
+    * keeps its residue as its value. Keep it wider than the band: a window
+    * inside the band but above the gate would divide instead of returning 0.
+    */
+   if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
    {
-      *outReal= tempReal / (0.015 * tempReal2);
+      k = 1;
+      if( tempReal2 <= 0.00000000000002 * sp->periodReal * tempReal3 )
+      {
+         k = 0;
+         if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+         {
+            for( m = 1; m < sp->optInTimePeriod; m += 1 )
+            {
+               if( m != sp->circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(((m != pkSlot0) ? cb_circBuffer[m] : pkVal0) - ((m - 1 != pkSlot0) ? cb_circBuffer[m - 1] : pkVal0), fabs((m != pkSlot0) ? cb_circBuffer[m] : pkVal0)) )
+               {
+                  k += 1;
+               }
+            }
+            if( sp->circBuffer_Idx + 1 != sp->optInTimePeriod && !TA_IS_ZERO_SCALED(((0 != pkSlot0) ? cb_circBuffer[0] : pkVal0) - ((sp->optInTimePeriod - 1 != pkSlot0) ? cb_circBuffer[sp->optInTimePeriod - 1] : pkVal0), fabs((0 != pkSlot0) ? cb_circBuffer[0] : pkVal0)) )
+            {
+               k += 1;
+            }
+         }
+      }
+      if( k != 0 && 0.015 * tempReal2 != 0.0 )
+      {
+         *outReal= tempReal / (0.015 * tempReal2);
+      } else 
+      {
+         *outReal= 0.0;
+      }
    } else 
    {
       *outReal= 0.0;
