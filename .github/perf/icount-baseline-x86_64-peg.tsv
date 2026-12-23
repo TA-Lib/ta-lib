@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=peg stream_iters=1024 trend_strength=0.500000
-#commit	004161432fe7fd3ea30c99a6be2536894061eec7
-#generated	2026-12-21T12:30:54Z
+#commit	84471d00a1f94bfd386f53938b46033878b3eb1f
+#generated	2026-12-23T11:57:41Z
 AC	batch	0	625190
 AC	open	0	564093
 AC	openfill	0	604575
@@ -753,6 +753,11 @@ LOG10	open	0	231
 LOG10	openfill	0	1940132
 LOG10	peek	0	124944
 LOG10	update	0	138257
+LRSI	batch	0	683625
+LRSI	open	0	663688
+LRSI	openfill	0	683729
+LRSI	peek	0	60884
+LRSI	update	0	76642
 MA	batch	0	140092
 MA	open	0	100388
 MA	openfill	0	140328
@@ -993,6 +998,11 @@ ROGERSSATCHELL	open	0	2844758
 ROGERSSATCHELL	openfill	0	2984687
 ROGERSSATCHELL	peek	0	188705
 ROGERSSATCHELL	update	0	191137
+ROOFING	batch	0	440387
+ROOFING	open	0	400489
+ROOFING	openfill	0	440500
+ROOFING	peek	0	45072
+ROOFING	update	0	62477
 RSI	batch	0	399979
 RSI	open	0	360096
 RSI	openfill	0	380079
@@ -1213,6 +1223,16 @@ ULTOSC	open	0	1264312
 ULTOSC	openfill	0	1303517
 ULTOSC	peek	0	64870
 ULTOSC	update	0	139836
+UNIOSC	batch	0	420109
+UNIOSC	open	0	400211
+UNIOSC	openfill	0	420212
+UNIOSC	peek	0	44048
+UNIOSC	update	0	62478
+USF	batch	0	340181
+USF	open	0	280288
+USF	openfill	0	340249
+USF	peek	0	43024
+USF	update	0	56334
 VAR	batch	0	562611
 VAR	open	0	563410
 VAR	openfill	0	583084
