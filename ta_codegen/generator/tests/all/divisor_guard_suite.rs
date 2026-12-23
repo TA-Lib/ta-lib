@@ -1189,12 +1189,11 @@ fn the_inline_arm_fires_on_an_inline_product_and_not_otherwise() {
         "CCI ships testing `0.015*tempReal2`; the inline arm should be silent on it"
     );
 
-    // Fires: drop that test and the deviation's own band is all that is left -- a guard
-    // on an OPERAND, which is exactly what the arm exists to separate from a guard on
-    // the divisor.
+    // Fires: swap that test for a band on the deviation alone -- a guard on an OPERAND,
+    // which is exactly what the arm exists to separate from a guard on the divisor.
     let mut broken = cci.clone();
-    drop_the_product_test(&mut broken.body);
-    drop_the_product_test(&mut broken.private_body);
+    band_the_operand_instead(&mut broken.body);
+    band_the_operand_instead(&mut broken.private_body);
     assert!(
         findings_for(&broken).iter().any(|f| f.divisor == "0.015*tempReal2"),
         "the sweep did not flag CCI once the test on its divisor was removed -- it \
@@ -1226,16 +1225,20 @@ fn is_product_test(e: &Expr) -> bool {
     }
 }
 
-/// Drop `&& 0.015*tempReal2 != 0.0`, leaving the deviation's band as the only guard.
-fn drop_the_product_test(body: &mut [Statement]) {
+/// Replace `0.015*tempReal2 != 0.0` with `!TA_IS_ZERO_SCALED(tempReal2, tempReal3)`.
+fn band_the_operand_instead(body: &mut [Statement]) {
+    fn band() -> Expr {
+        Expr::Not(Box::new(Expr::FuncCall(
+            "TA_IS_ZERO_SCALED".to_string(),
+            vec![Expr::Var("tempReal2".to_string()), Expr::Var("tempReal3".to_string())],
+        )))
+    }
     fn fix(e: &Expr) -> Expr {
+        if is_product_test(e) {
+            return band();
+        }
         if let Expr::BinOp(l, BinOp::And, r) = e {
-            if is_product_test(r) {
-                return (**l).clone();
-            }
-            if is_product_test(l) {
-                return (**r).clone();
-            }
+            return Expr::BinOp(Box::new(fix(l)), BinOp::And, Box::new(fix(r)));
         }
         e.clone()
     }
