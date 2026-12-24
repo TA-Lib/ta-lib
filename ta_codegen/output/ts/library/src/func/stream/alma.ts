@@ -45,6 +45,10 @@ export class AlmaStream {
   cb_weights: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -92,13 +96,13 @@ export class AlmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ALMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +almaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('ALMA update', 'real');
     }
-    almaStepImpl(this, real);
+    almaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -165,9 +169,40 @@ export class AlmaStream {
     c.win_j_inReal = this.win_j_inReal.slice();
     c.cb_weights = this.cb_weights.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
+  }
+}
+
+function almaUpdateEvent(sp: AlmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('ALMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ALMA update', 'real');
+  }
+  almaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function almaFastStepImpl(sp: AlmaStream, inReal: number): void {
+  let sum = 0;
+  let j = 0;
+  let w = 0;
+  sp.win_j_inReal[sp.winPos_j] = inReal;
+  sum = 0.0;
+  w = 0;
+  for (j = sp.lookbackTotal; j >= 0; j -= 1) {
+    sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+    w += 1;
+  }
+  sp.cur_outReal = sum;
+  sp.winPos_j = sp.winPos_j + 1;
+  if (sp.winPos_j >= sp.winCap_j) {
+    sp.winPos_j = 0;
   }
 }
 
@@ -364,6 +399,7 @@ export function almaOpenAndFillInternal(
   const retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -392,6 +428,7 @@ export function almaOpenInternal(
   const retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

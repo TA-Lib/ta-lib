@@ -103,10 +103,8 @@ TA_LIB_API TA_RetCode TA_ERI( int    startIdx,
     *
     * One fused loop, not ema() + a combine map: a composed form cannot
     * stream (raw bar inputs are outside check_map_step's provenance), which
-    * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-    * sequential seed sum from 0.0 then one divide, the unstable-period
-    * warm-up consumed bar by bar -- so the differential against shipped
-    * TA_EMA holds bitwise.
+    * is the same reason ACCBANDS is fused. The seed and the unstable period
+    * are TA_EMA's, so the two agree to rounding.
     *
     * No division in the per-bar map: no 0/0, no NaN path (#112 by
     * construction). Bull >= Bear on every bar since high >= low.
@@ -323,9 +321,11 @@ TA_RetCode TA_S_ERI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ERI_Stream {
-   /* The bars this handle has an output for (see TA_ERI_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_ERI_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_ERI_Value). */
    double cur_outBullPower;
    double cur_outBearPower;
@@ -339,36 +339,19 @@ struct TA_ERI_Stream {
 /* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_ERI_StepImpl( struct TA_ERI_Stream *sp, double inHigh, double inLow, double inClose, double *outBullPower, double *outBearPower )
 {
-   if( sp->optInTimePeriod == 1 )
-   {
-      double tempReal;
-      double tempHT;
-      double tempLT;
+   double tempHT;
+   double tempLT;
+   double prevMA;
 
-      tempHT = inHigh;
-      tempLT = inLow;
-      tempReal = inClose;
-      *outBullPower= tempHT - tempReal;
-      *outBearPower= tempLT - tempReal;
-      sp->cur_outBullPower = *outBullPower;
-      sp->cur_outBearPower = *outBearPower;
-   }
-   else
-   {
-      double tempHT;
-      double tempLT;
-      double prevMA;
-
-      prevMA = sp->prevMA;
-      prevMA = fma(sp->beta, prevMA, sp->k * inClose);
-      tempHT = inHigh;
-      tempLT = inLow;
-      *outBullPower= tempHT - prevMA;
-      *outBearPower= tempLT - prevMA;
-      sp->cur_outBullPower = *outBullPower;
-      sp->cur_outBearPower = *outBearPower;
-      sp->prevMA = prevMA;
-   }
+   prevMA = sp->prevMA;
+   prevMA = fma(sp->beta, prevMA, sp->k * inClose);
+   tempHT = inHigh;
+   tempLT = inLow;
+   *outBullPower= tempHT - prevMA;
+   *outBearPower= tempLT - prevMA;
+   sp->cur_outBullPower = *outBullPower;
+   sp->cur_outBearPower = *outBearPower;
+   sp->prevMA = prevMA;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_ERI_OpenImpl( struct TA_ERI_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outBullPower[], double outBearPower[], int outStride )
@@ -411,10 +394,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ERI_OpenImpl( struct TA_ERI_Stream **str
        *
        * One fused loop, not ema() + a combine map: a composed form cannot
        * stream (raw bar inputs are outside check_map_step's provenance), which
-       * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-       * sequential seed sum from 0.0 then one divide, the unstable-period
-       * warm-up consumed bar by bar -- so the differential against shipped
-       * TA_EMA holds bitwise.
+       * is the same reason ACCBANDS is fused. The seed and the unstable period
+       * are TA_EMA's, so the two agree to rounding.
        *
        * No division in the per-bar map: no 0/0, no NaN path (#112 by
        * construction). Bull >= Bear on every bar since high >= low.
@@ -458,7 +439,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ERI_OpenImpl( struct TA_ERI_Stream **str
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outBullPower = outBullPower[(*outNBElement - 1) * outStride];
       sp->cur_outBearPower = outBearPower[(*outNBElement - 1) * outStride];
       *stream = sp;
@@ -487,10 +468,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ERI_OpenImpl( struct TA_ERI_Stream **str
        *
        * One fused loop, not ema() + a combine map: a composed form cannot
        * stream (raw bar inputs are outside check_map_step's provenance), which
-       * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-       * sequential seed sum from 0.0 then one divide, the unstable-period
-       * warm-up consumed bar by bar -- so the differential against shipped
-       * TA_EMA holds bitwise.
+       * is the same reason ACCBANDS is fused. The seed and the unstable period
+       * are TA_EMA's, so the two agree to rounding.
        *
        * No division in the per-bar map: no 0/0, no NaN path (#112 by
        * construction). Bull >= Bear on every bar since high >= low.
@@ -572,7 +551,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ERI_OpenImpl( struct TA_ERI_Stream **str
       sp->k = k;
       sp->beta = beta;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outBullPower = outBullPower[(*outNBElement - 1) * outStride];
       sp->cur_outBearPower = outBearPower[(*outNBElement - 1) * outStride];
       *stream = sp;
@@ -651,16 +630,38 @@ TA_RetCode TA_ERI_OpenAndFillInternal( struct TA_ERI_Stream **stream, const doub
    return TA_FMA_AVAILABLE ? TA_ERI_OpenImplFma( stream, inHigh, inLow, inClose, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1 ) : TA_ERI_OpenImplPlain( stream, inHigh, inLow, inClose, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_ERI_UpdateEvent( struct TA_ERI_Stream *sp, double inHigh, double inLow, double inClose, double *outBullPower, double *outBearPower )
+{
+   double tempReal;
+   double tempHT;
+   double tempLT;
+
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outBullPower || !outBearPower ) return TA_BAD_PARAM;
+   if( !TA_BARS_ARE_FINITE( inHigh, inLow ) || !TA_BAR_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
+   tempHT = inHigh;
+   tempLT = inLow;
+   tempReal = inClose;
+   *outBullPower= tempHT - tempReal;
+   *outBearPower= tempLT - tempReal;
+   sp->cur_outBullPower = *outBullPower;
+   sp->cur_outBearPower = *outBearPower;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_ERI_Update( TA_ERI_Stream *stream, double inHigh, double inLow, double inClose, double *outBullPower, double *outBearPower )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_ERI_UpdateEvent( stream, inHigh, inLow, inClose, outBullPower, outBearPower );
    if( !outBullPower || !outBearPower ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
+   if( !TA_BARS_ARE_FINITE( inHigh, inLow ) || !TA_BAR_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    TA_ERI_StepImpl( stream, inHigh, inLow, inClose, outBullPower, outBearPower );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -670,7 +671,7 @@ TA_LIB_API TA_RetCode TA_ERI_Peek( const TA_ERI_Stream *stream, double inHigh, d
    const struct TA_ERI_Stream *sp = stream;
 
    if( !stream || !outBullPower || !outBearPower ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
+   if( !TA_BARS_ARE_FINITE( inHigh, inLow ) || !TA_BAR_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    if( sp->optInTimePeriod == 1 )
    {
       double tempReal;
@@ -717,16 +718,16 @@ TA_LIB_API TA_RetCode TA_ERI_OutRange( const TA_ERI_Stream *stream, int *outBegI
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ERI_Advance( TA_ERI_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

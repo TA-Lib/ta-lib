@@ -26,7 +26,7 @@
  *   this library, so none of them can catch a wrong formula. Two things do.
  *
  *   The COMPOSITION leg is the primary one: TA_DOSC must land on the same
- *   BITS as TA_RSI followed by two TA_EMA calls and a TA_SMA, entered
+ *   BITS as TA_RSI followed by two refEmaOneBar and a TA_SMA, entered
  *   L1 + L2 + Lg bars early, with the smoothed line read at [k + Lg] against
  *   the average at [k]. That +Lg offset is the trap -- a gate indexing the
  *   smoothed line at [k] fails a correct implementation. The leg sweeps the
@@ -301,7 +301,7 @@ static ErrorNumber test_dosc_golden( const TA_History *history )
    return TA_TEST_PASS;
 }
 
-/* (2) COMPOSITION, bit-exact: TA_RSI then TA_EMA then TA_EMA then TA_SMA.
+/* (2) COMPOSITION, bit-exact: TA_RSI, refEmaOneBar twice, then TA_SMA.
  *
  * The two inherited unstable periods are swept INDEPENDENTLY. Moving them
  * together would leave a stage that reads the wrong callee's lookback lined up
@@ -373,9 +373,9 @@ static ErrorNumber test_dosc_compose( const TA_History *history )
                goto restore_bad;
             }
 
-            rc = TA_EMA( 0, (int)nR - 1, r, fSet[set], &b1, &n1, e1 );
+            rc = refEmaOneBar( 0, (int)nR - 1, r, fSet[set], &b1, &n1, e1 );
             if( rc != TA_SUCCESS ) goto badrc;
-            rc = TA_EMA( 0, (int)n1 - 1, e1, sSet[set], &b2, &n2, e2 );
+            rc = refEmaOneBar( 0, (int)n1 - 1, e1, sSet[set], &b2, &n2, e2 );
             if( rc != TA_SUCCESS ) goto badrc;
             rc = TA_SMA( 0, (int)n2 - 1, e2, gSet[set], &bS, &nS, sg );
             if( rc != TA_SUCCESS ) goto badrc;

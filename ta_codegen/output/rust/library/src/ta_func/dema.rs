@@ -210,7 +210,8 @@ impl Core {
         //
         // The arithmetic order below is the bit-exactness contract
         // (do not reorder or fuse operations):
-        //  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+        //  - EMA recursion: k*x + beta*prev. Each pair must sum to
+        //    exactly 1.0, or a flat input drifts off its level.
         //  - Each EMA's default seed is the sum of its first 'period'
         //    inputs, accumulated from 0.0 in input order (0.0+x is
         //    not x for x=-0.0), divided by the period.
@@ -403,8 +404,6 @@ impl Core {
 #[doc(alias = "TA_DEMA_Stream")]
 pub struct DemaStream {
     state: DemaStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -419,12 +418,20 @@ struct DemaStreamState {
     prevEMA2: f64,
     _pad2: u64,
     cur_outReal: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct DemaStreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     prevEMA1: f64,
     prevEMA2: f64,
@@ -434,17 +441,22 @@ struct DemaStreamState {
 }
 
 impl Core {
+    #[inline]
     fn dema_step_impl(sp: &mut DemaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         sp.prevEMA1 = fmadd!(sp.emaBeta, sp.prevEMA1, (sp.optInK_1 as f64) * inReal);
         sp.prevEMA2 = fmadd!(sp.emaBeta, sp.prevEMA2, (sp.optInK_1 as f64) * sp.prevEMA1);
         *outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
+        sp.cur_outReal = *outReal;
+        *outReal
+    }
+
+    #[inline]
+    fn dema_rare_step_impl(sp: &mut DemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -495,6 +507,8 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = DemaStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 prevEMA1: 0.0_f64,
@@ -519,7 +533,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(DemaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(DemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
         }
         let mut prevEMA1: f64 = 0.0_f64;
         let mut prevEMA2: f64 = 0.0_f64;
@@ -572,7 +586,8 @@ impl Core {
         //
         // The arithmetic order below is the bit-exactness contract
         // (do not reorder or fuse operations):
-        //  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+        //  - EMA recursion: k*x + beta*prev. Each pair must sum to
+        //    exactly 1.0, or a flat input drifts off its level.
         //  - Each EMA's default seed is the sum of its first 'period'
         //    inputs, accumulated from 0.0 in input order (0.0+x is
         //    not x for x=-0.0), divided by the period.
@@ -649,6 +664,8 @@ impl Core {
 
         // Capture the live batch state into the handle.
         let state = DemaStreamState {
+            left: 0,
+            beg_idx: 0,
             optInTimePeriod,
             prevEMA1,
             prevEMA2,
@@ -662,7 +679,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(DemaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(DemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::dema_open`] (composition seam).
@@ -787,15 +804,25 @@ impl DemaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_DEMA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::dema_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::dema_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -812,8 +839,9 @@ impl DemaStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_DEMA_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
@@ -860,7 +888,8 @@ impl DemaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_DEMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -878,18 +907,31 @@ impl DemaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_DEMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: DemaStreamState, out: OutRange) -> DemaStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        DemaStream { state }
     }
 }
 
 impl DemaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let outReal = Core::dema_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        let outReal = if self.state.optInTimePeriod == 1 {
+            Core::dema_rare_step_impl(&mut self.state, inReal)
+        } else {
+            Core::dema_step_impl(&mut self.state, inReal)
+        };
+        self.state.left -= 1;
         outReal
     }
 

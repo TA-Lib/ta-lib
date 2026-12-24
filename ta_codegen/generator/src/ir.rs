@@ -29,6 +29,10 @@ pub struct FuncDef {
     pub has_explicit_private: bool,
     /// Optimizations this function's source turns off (`PRAGMA TA_OPT_OUT=`).
     pub opt_outs: Vec<OptOut>,
+    /// `PRAGMA TA_STREAM_ARM=<TA_MAType_x>`: the fast path guarded on that value
+    /// does not reproduce the general path's values, so the stream follows it
+    /// rather than composing past it.
+    pub stream_arm: Option<String>,
     /// File-level comment blocks that preceded the first function in the input
     /// `.c` (e.g. the `List of contributors` / `Change history` block). Emitted
     /// verbatim after the generated banner, before the function definitions.

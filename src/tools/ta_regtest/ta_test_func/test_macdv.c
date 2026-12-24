@@ -21,10 +21,11 @@
  *   Test TA_MACDV (MACD-V, volatility-normalised MACD).
  *
  *   Legs:
- *     1. COMPOSITE, bitwise, from several starts: the line is TA_EMA(fast)
- *        minus TA_EMA(slow) over TA_ATR(slow), times 100, the three entered
- *        lookback(signal) bars before the first output; the signal is TA_EMA
+ *     1. COMPOSITE, bitwise, from several starts: the line is EMA(fast)
+ *        minus EMA(slow) over TA_ATR(slow), times 100, the three entered
+ *        lookback(signal) bars before the first output; the signal is the EMA
  *        of that line. Cold, and under non-zero EMA and ATR unstable periods.
+ *        Every EMA here is refEmaOneBar, the step TA_MACDV inlines.
  *        At zero unstable periods, also TA_MACD(signal 1) over TA_ATR.
  *     2. LOOKBACK tier under each unstable period, and the fast/slow swap.
  *     3. ATR == 0: a moving prefix then a flat run, swept over startIdx until
@@ -35,6 +36,8 @@
  *        And closes outside their bars, under EMAs far above a tiny ATR.
  *        And low-volatility data, which must not be zeroed.
  *     4. SIGNAL PERIOD 1: the signal is the line, the histogram zero.
+ *        And the streams of TA_MACD, TA_MACDFIX and TA_MACDV there, where a
+ *        bar does not take the path of the other signal periods.
  *     5. ALIASING of each output over each input.
  *     6. The generic start/end range sweep, both unstable ids.
  *     7. GOLDEN rows from ta4j.
@@ -82,6 +85,7 @@ static ErrorNumber test_macdv_scale    ( const TA_History *history );
 static ErrorNumber test_macdv_odd_bars ( void );
 static ErrorNumber test_macdv_lowvol   ( const TA_History *history );
 static ErrorNumber test_macdv_signal1  ( const TA_History *history );
+static ErrorNumber test_macd_family_stream( const TA_History *history );
 static ErrorNumber test_macdv_aliasing ( const TA_History *history );
 static ErrorNumber test_macdv_range    ( const TA_History *history );
 static ErrorNumber test_macdv_golden   ( const TA_History *history );
@@ -98,7 +102,7 @@ static void mv_clear_unst( void )
    TA_SetUnstablePeriod( TA_FUNC_UNST_ATR, 0 );
 }
 
-/* The line as a caller composing TA_EMA and TA_ATR computes it, with the
+/* The line as a caller composing two EMAs and TA_ATR computes it, with the
  * neutral point MACDV answers where the spread or the ATR is zero at the
  * EMAs' rounding scale, or the ATR is subnormal. slow is after the swap.
  */
@@ -158,6 +162,10 @@ ErrorNumber test_func_macdv( TA_History *history )
    if( retValue != TA_TEST_PASS )
       return retValue;
 
+   retValue = test_macd_family_stream( history );
+   if( retValue != TA_TEST_PASS )
+      return retValue;
+
    retValue = test_macdv_aliasing( history );
    if( retValue != TA_TEST_PASS )
       return retValue;
@@ -190,8 +198,8 @@ static int mv_reference( const TA_Real *high, const TA_Real *low,
    if( slow < fast ) { t = slow; slow = fast; fast = t; }
    lineIdx = startIdx - TA_EMA_Lookback( signal );
 
-   if( TA_EMA( lineIdx, nb-1, close, fast, &b1, &n1, emaF ) != TA_SUCCESS
-       || TA_EMA( lineIdx, nb-1, close, slow, &b2, &n2, emaS ) != TA_SUCCESS
+   if( refEmaOneBar( lineIdx, nb-1, close, fast, &b1, &n1, emaF ) != TA_SUCCESS
+       || refEmaOneBar( lineIdx, nb-1, close, slow, &b2, &n2, emaS ) != TA_SUCCESS
        || TA_ATR( lineIdx, nb-1, high, low, close, slow, &b3, &n3, atr )
           != TA_SUCCESS
        || b1 != lineIdx || b2 != lineIdx || b3 != lineIdx
@@ -202,7 +210,7 @@ static int mv_reference( const TA_Real *high, const TA_Real *low,
    for( i = 0; i < nLine; i++ )
       refLine[i] = mv_line( emaF[i], emaS[i], atr[i], slow );
 
-   if( TA_EMA( startIdx-lineIdx, nLine-1, refLine, signal, &b4, &n4, refS )
+   if( refEmaOneBar( startIdx-lineIdx, nLine-1, refLine, signal, &b4, &n4, refS )
           != TA_SUCCESS
        || b4 != startIdx-lineIdx || n4 != nb-startIdx )
       return 0;
@@ -340,8 +348,8 @@ static ErrorNumber mv_macd_identity( const TA_History *history )
                    &b2, &n2, macd, msig, mhist ) != TA_SUCCESS
           || TA_ATR( a, nb-1, history->high, history->low, history->close,
                      slow, &b3, &n3, atr ) != TA_SUCCESS
-          || TA_EMA( a, nb-1, history->close, fast, &b4, &n4, emaF ) != TA_SUCCESS
-          || TA_EMA( a, nb-1, history->close, slow, &b4, &n4, emaS ) != TA_SUCCESS
+          || refEmaOneBar( a, nb-1, history->close, fast, &b4, &n4, emaF ) != TA_SUCCESS
+          || refEmaOneBar( a, nb-1, history->close, slow, &b4, &n4, emaS ) != TA_SUCCESS
           || b2 != a || b3 != a || b4 != a || n2 != n3 || n4 != n3
           || n2 != nbElement + (startIdx-a) )
       {
@@ -530,8 +538,8 @@ static ErrorNumber test_macdv_flat( const TA_History *history )
              || !mv_reference( high, low, close, MV_FLAT_N, startIdx,
                                fast, slow, signal, refLine, refL, refS, refH, &refNb )
              || refNb != nbElement
-             || TA_EMA( lineIdx, MV_FLAT_N-1, close, fast, &b1, &n1, emaF ) != TA_SUCCESS
-             || TA_EMA( lineIdx, MV_FLAT_N-1, close, slow, &b2, &n2, emaS ) != TA_SUCCESS
+             || refEmaOneBar( lineIdx, MV_FLAT_N-1, close, fast, &b1, &n1, emaF ) != TA_SUCCESS
+             || refEmaOneBar( lineIdx, MV_FLAT_N-1, close, slow, &b2, &n2, emaS ) != TA_SUCCESS
              || TA_ATR( lineIdx, MV_FLAT_N-1, high, low, close, slow,
                         &b3, &n3, atr ) != TA_SUCCESS
              || b1 != lineIdx || b2 != lineIdx || b3 != lineIdx )
@@ -933,6 +941,103 @@ static ErrorNumber test_macdv_odd_bars( void )
       }
    }
 
+   return TA_TEST_PASS;
+}
+
+/* The streams of the MACD family against their batch, bit for bit, at the
+ * signal period whose bars leave the step and at two that stay in it. Then the
+ * last bar a handle takes and the first it refuses. */
+typedef struct { int which; TA_MACD_Stream *a; TA_MACDFIX_Stream *b; TA_MACDV_Stream *c; } MfStream;
+
+static TA_RetCode mf_batch( int which, const TA_History *h, int nb, int signal,
+                            TA_Integer *beg, TA_Integer *n, TA_Real *l, TA_Real *s, TA_Real *d )
+{
+   if( which == 0 ) return TA_MACD( 0, nb-1, h->close, 12, 26, signal, beg, n, l, s, d );
+   if( which == 1 ) return TA_MACDFIX( 0, nb-1, h->close, signal, beg, n, l, s, d );
+   return TA_MACDV( 0, nb-1, h->high, h->low, h->close, 12, 26, signal, beg, n, l, s, d );
+}
+
+static TA_RetCode mf_open( MfStream *st, const TA_History *h, int len, int signal, TA_Real *o )
+{
+   if( st->which == 0 ) return TA_MACD_Open( &st->a, h->close, len, 12, 26, signal, &o[0], &o[1], &o[2] );
+   if( st->which == 1 ) return TA_MACDFIX_Open( &st->b, h->close, len, signal, &o[0], &o[1], &o[2] );
+   return TA_MACDV_Open( &st->c, h->high, h->low, h->close, len, 12, 26, signal, &o[0], &o[1], &o[2] );
+}
+
+static TA_RetCode mf_update( MfStream *st, const TA_History *h, int i, TA_Real *o )
+{
+   if( st->which == 0 ) return TA_MACD_Update( st->a, h->close[i], &o[0], &o[1], &o[2] );
+   if( st->which == 1 ) return TA_MACDFIX_Update( st->b, h->close[i], &o[0], &o[1], &o[2] );
+   return TA_MACDV_Update( st->c, h->high[i], h->low[i], h->close[i], &o[0], &o[1], &o[2] );
+}
+
+static TA_RetCode mf_advance( MfStream *st )
+{
+   if( st->which == 0 ) return TA_MACD_Advance( st->a );
+   if( st->which == 1 ) return TA_MACDFIX_Advance( st->b );
+   return TA_MACDV_Advance( st->c );
+}
+
+static void mf_close( MfStream *st )
+{
+   if( st->which == 0 ) TA_MACD_Close( st->a );
+   else if( st->which == 1 ) TA_MACDFIX_Close( st->b );
+   else TA_MACDV_Close( st->c );
+}
+
+static ErrorNumber test_macd_family_stream( const TA_History *history )
+{
+   static const int signals[3] = { 1, 2, 9 };
+   /* Counting a handle up to its last bar is 1e8 calls: one function a path. */
+   static const int toCeiling[3][3] = { { 0, 0, 0 }, { 0, 0, 1 }, { 1, 0, 0 } };
+   static TA_Real l[MV_CAP], s[MV_CAP], d[MV_CAP];
+   MfStream st;
+   TA_Integer beg, n;
+   TA_Real o[3];
+   TA_RetCode rc;
+   int which, k, i, bar, nb = (int)history->nbBars;
+
+   for( which = 0; which < 3; which++ )
+   for( k = 0; k < 3; k++ )
+   {
+      memset( &st, 0, sizeof(st) );
+      st.which = which;
+      if( mf_batch( which, history, nb, signals[k], &beg, &n, l, s, d ) != TA_SUCCESS || n < 100
+          || mf_open( &st, history, beg + 1, signals[k], o ) != TA_SUCCESS )
+      {
+         printf( "Fail: MACD family %d stream, signal %d: batch or Open failed\n", which, signals[k] );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = 0; i < n; i++ )
+      {
+         rc = i == 0 ? TA_SUCCESS : mf_update( &st, history, beg + i, o );
+         if( rc != TA_SUCCESS || memcmp( &o[0], &l[i], sizeof(TA_Real) ) != 0
+             || memcmp( &o[1], &s[i], sizeof(TA_Real) ) != 0
+             || memcmp( &o[2], &d[i], sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: MACD family %d stream, signal %d, bar %d: rc=%d %.17g %.17g %.17g, "
+                    "batch %.17g %.17g %.17g\n", which, signals[k], (int)beg + i, (int)rc,
+                    o[0], o[1], o[2], l[i], s[i], d[i] );
+            mf_close( &st );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+      if( toCeiling[which][k] )
+      {
+         for( bar = nb - 1; bar < TA_INDEX_MAX - 1; bar++ )
+            if( mf_advance( &st ) != TA_SUCCESS )
+               break;
+         if( bar != TA_INDEX_MAX - 1 || mf_update( &st, history, 0, o ) != TA_SUCCESS
+             || mf_update( &st, history, 0, o ) != TA_OUT_OF_RANGE_END_INDEX )
+         {
+            printf( "Fail: MACD family %d stream, signal %d: wrong last bar, near %d\n",
+                    which, signals[k], bar );
+            mf_close( &st );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+      }
+      mf_close( &st );
+   }
    return TA_TEST_PASS;
 }
 

@@ -31,10 +31,6 @@ export class TsiStream {
   /** @internal */
   optInSecondPeriod: number = 0;
   /** @internal */
-  kFirst: number = 0;
-  /** @internal */
-  kSecond: number = 0;
-  /** @internal */
   betaFirst: number = 0;
   /** @internal */
   betaSecond: number = 0;
@@ -135,23 +131,9 @@ export class TsiStream {
     let prevClose = sp.prevClose;
     mom = inReal - prevClose;
     absMom = Math.abs(mom);
+    /* In any other order Go 1.27 reloads one of these sums every bar. */
     {
-      const _a: number = sp.betaFirst, _b: number = emaFirstNum, _c: number = sp.kFirst * mom;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.betaFirst, _b: number = emaFirstDen, _c: number = sp.kFirst * absMom;
+      const _a: number = sp.betaFirst, _b: number = emaFirstDen, _c: number = absMom;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -166,7 +148,22 @@ export class TsiStream {
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = sp.betaSecond, _b: number = emaSecondNum, _c: number = sp.kSecond * emaFirstNum;
+      const _a: number = sp.betaFirst, _b: number = emaFirstNum, _c: number = mom;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = sp.betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -181,7 +178,7 @@ export class TsiStream {
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = sp.betaSecond, _b: number = emaSecondDen, _c: number = sp.kSecond * emaFirstDen;
+      const _a: number = sp.betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -196,7 +193,7 @@ export class TsiStream {
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     if (emaSecondDen >= 2.2250738585072014e-308) {
-      tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     } else {
       tsiValue = 0.0;
     }
@@ -219,8 +216,6 @@ export class TsiStream {
     const c = new TsiStream(this.core);
     c.optInFirstPeriod = this.optInFirstPeriod;
     c.optInSecondPeriod = this.optInSecondPeriod;
-    c.kFirst = this.kFirst;
-    c.kSecond = this.kSecond;
     c.betaFirst = this.betaFirst;
     c.betaSecond = this.betaSecond;
     c.emaFirstNum = this.emaFirstNum;
@@ -242,23 +237,9 @@ function tsiStepImpl(sp: TsiStream, inReal: number): void {
   mom = inReal - sp.prevClose;
   sp.prevClose = inReal;
   absMom = Math.abs(mom);
+  /* In any other order Go 1.27 reloads one of these sums every bar. */
   {
-    const _a: number = sp.betaFirst, _b: number = sp.emaFirstNum, _c: number = sp.kFirst * mom;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.betaFirst, _b: number = sp.emaFirstDen, _c: number = sp.kFirst * absMom;
+    const _a: number = sp.betaFirst, _b: number = sp.emaFirstDen, _c: number = absMom;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -273,7 +254,22 @@ function tsiStepImpl(sp: TsiStream, inReal: number): void {
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
-    const _a: number = sp.betaSecond, _b: number = sp.emaSecondNum, _c: number = sp.kSecond * sp.emaFirstNum;
+    const _a: number = sp.betaFirst, _b: number = sp.emaFirstNum, _c: number = mom;
+    const _p = _a * _b;
+    let _t = 134217729 * _a;
+    const _ah = _t - (_t - _a), _al = _a - _ah;
+    _t = 134217729 * _b;
+    const _bh = _t - (_t - _b), _bl = _b - _bh;
+    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+    const _v = _tl + _pl, _v2 = _v + _v;
+    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    sp.emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
+      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  }
+  {
+    const _a: number = sp.betaSecond, _b: number = sp.emaSecondNum, _c: number = sp.emaFirstNum;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -288,7 +284,7 @@ function tsiStepImpl(sp: TsiStream, inReal: number): void {
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
-    const _a: number = sp.betaSecond, _b: number = sp.emaSecondDen, _c: number = sp.kSecond * sp.emaFirstDen;
+    const _a: number = sp.betaSecond, _b: number = sp.emaSecondDen, _c: number = sp.emaFirstDen;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -303,7 +299,7 @@ function tsiStepImpl(sp: TsiStream, inReal: number): void {
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   if (sp.emaSecondDen >= 2.2250738585072014e-308) {
-    tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
+    tsiValue = 100.0 * (sp.emaSecondNum / sp.emaSecondDen);
   } else {
     tsiValue = 0.0;
   }
@@ -378,15 +374,14 @@ function tsiOpenImpl(
    * magnitude are carried through the same two EMA stages, then divided.
    *
    * Each stage seeds the way ema.c does -- by default a simple average of that
-   * stage's first 'period' inputs -- so the result is bit-identical to
-   * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+   * stage's first 'period' inputs -- so the result agrees, to rounding, with
+   * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
    * the callee LOOKBACK, not (period-1), so that a warm
    * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
    * seeds from the values the first would have published. The seed sums
-   * accumulate from 0.0 in production order and the recurrence is
-   * k*x + beta*prev with ema.c's k and beta; do
-   * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-   * bit-exactness contract against the composed reference.
+   * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+   * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+   * the scale cancels in the quotient.
    *
    * prevClose is carried in a scalar rather than re-read from inReal[t-1]
    * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -394,14 +389,8 @@ function tsiOpenImpl(
    */
   betaFirst = (optInFirstPeriod - 1) / (optInFirstPeriod + 1);
   kFirst = 1.0 - betaFirst;
-  if (betaFirst < 0.5) {
-    betaFirst = 1.0 - kFirst;
-  }
   betaSecond = (optInSecondPeriod - 1) / (optInSecondPeriod + 1);
   kSecond = 1.0 - betaSecond;
-  if (betaSecond < 0.5) {
-    betaSecond = 1.0 - kSecond;
-  }
   lookbackFirst = emaLookbackPositional(optInFirstPeriod, core);
   emaFirstNum = 0.0;
   emaFirstDen = 0.0;
@@ -423,11 +412,11 @@ function tsiOpenImpl(
       prevClose = inReal[today];
       absMom = Math.abs(mom);
       if (nBar === 0) {
-        emaFirstNum = mom;
-        emaFirstDen = absMom;
+        emaFirstNum = mom / kFirst;
+        emaFirstDen = absMom / kFirst;
       } else {
         {
-          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = kFirst * mom;
+          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -442,7 +431,7 @@ function tsiOpenImpl(
             : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
         {
-          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = kFirst * absMom;
+          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -459,11 +448,11 @@ function tsiOpenImpl(
       }
       if (nBar >= startIdx - lookbackTotal + lookbackFirst) {
         if (nBar === startIdx - lookbackTotal + lookbackFirst) {
-          emaSecondNum = emaFirstNum;
-          emaSecondDen = emaFirstDen;
+          emaSecondNum = emaFirstNum / kSecond;
+          emaSecondDen = emaFirstDen / kSecond;
         } else {
           {
-            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = kSecond * emaFirstNum;
+            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -478,7 +467,7 @@ function tsiOpenImpl(
               : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
           {
-            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = kSecond * emaFirstDen;
+            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -514,12 +503,12 @@ function tsiOpenImpl(
         sumFirstNum = sumFirstNum + mom;
         sumFirstDen = sumFirstDen + absMom;
         if (nBar === optInFirstPeriod - 1) {
-          emaFirstNum = sumFirstNum / optInFirstPeriod;
-          emaFirstDen = sumFirstDen / optInFirstPeriod;
+          emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+          emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
         }
       } else {
         {
-          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = kFirst * mom;
+          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -534,7 +523,7 @@ function tsiOpenImpl(
             : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
         {
-          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = kFirst * absMom;
+          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -567,12 +556,12 @@ function tsiOpenImpl(
           sumSecondNum = sumSecondNum + emaFirstNum;
           sumSecondDen = sumSecondDen + emaFirstDen;
           if (nSecond === optInSecondPeriod - 1) {
-            emaSecondNum = sumSecondNum / optInSecondPeriod;
-            emaSecondDen = sumSecondDen / optInSecondPeriod;
+            emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+            emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
           }
         } else {
           {
-            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = kSecond * emaFirstNum;
+            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -587,7 +576,7 @@ function tsiOpenImpl(
               : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
           {
-            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = kSecond * emaFirstDen;
+            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -616,7 +605,7 @@ function tsiOpenImpl(
    * subnormal floor the quotient is rounding noise.
    */
   if (emaSecondDen >= 2.2250738585072014e-308) {
-    tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+    tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
   } else {
     tsiValue = 0.0;
   }
@@ -627,23 +616,9 @@ function tsiOpenImpl(
     mom = inReal[today] - prevClose;
     prevClose = inReal[today];
     absMom = Math.abs(mom);
+    /* In any other order Go 1.27 reloads one of these sums every bar. */
     {
-      const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = kFirst * mom;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = kFirst * absMom;
+      const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -658,7 +633,22 @@ function tsiOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = kSecond * emaFirstNum;
+      const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      emaFirstNum = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -673,7 +663,7 @@ function tsiOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = kSecond * emaFirstDen;
+      const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -688,7 +678,7 @@ function tsiOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     if (emaSecondDen >= 2.2250738585072014e-308) {
-      tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     } else {
       tsiValue = 0.0;
     }
@@ -699,8 +689,6 @@ function tsiOpenImpl(
   outNBElement.value = outIdx;
   sp.optInFirstPeriod = optInFirstPeriod;
   sp.optInSecondPeriod = optInSecondPeriod;
-  sp.kFirst = kFirst;
-  sp.kSecond = kSecond;
   sp.betaFirst = betaFirst;
   sp.betaSecond = betaSecond;
   sp.emaFirstNum = emaFirstNum;

@@ -1,12 +1,14 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { MAType, MATypes } from '../../enums.ts';
+import { EMAVariation, MAType, MATypes } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
+import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
 import { PARAM_RANGES, apoLookbackPositional, apoOptionsOf } from '../shared/apo.ts';
@@ -38,6 +40,9 @@ export class ApoStream {
   sub0!: MaStream;
   /** @internal */
   sub1!: MaStream;
+  // Non-null where the fast path applies: the `sub` handles are then unset.
+  /** @internal */
+  arm: ApoArmStream | null = null;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -91,7 +96,13 @@ export class ApoStream {
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('APO update', 'real');
     }
-    apoStepImpl(this, real);
+    const arm = this.arm;
+    if (arm === null) {
+      apoStepImpl(this, real);
+    } else {
+      apoArmStepImpl(arm, real);
+      this.cur_outReal = arm.cur_outReal;
+    }
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -110,6 +121,10 @@ export class ApoStream {
     }
     const sp = this;
     const inReal = real;
+    const arm = sp.arm;
+    if (arm !== null) {
+      return arm.peek(inReal);
+    }
     let cur_tempBuffer = 0;
     let cur_outReal = 0;
     cur_tempBuffer = sp.sub0.peek(inReal);
@@ -135,8 +150,12 @@ export class ApoStream {
     c.optInSlowPeriod = this.optInSlowPeriod;
     c.optInMAType = this.optInMAType;
     c.cur_outReal = this.cur_outReal;
-    c.sub0 = this.sub0.clone();
-    c.sub1 = this.sub1.clone();
+    if (this.arm === null) {
+      c.sub0 = this.sub0.clone();
+      c.sub1 = this.sub1.clone();
+    } else {
+      c.arm = this.arm.clone();
+    }
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -198,6 +217,19 @@ function apoOpenImpl(
   }
   if (historyLen < apoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType as MAType, core) + 1) {
     return RetCode.INSUFFICIENT_HISTORY;
+  }
+  if (optInMAType === MAType.EMA) {
+    const arm = ApoArmStream.of(core);
+    const armCode = apoArmOpenImpl(arm, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
+    if (armCode !== RetCode.SUCCESS) {
+      return armCode;
+    }
+    sp.arm = arm;
+    sp.optInFastPeriod = optInFastPeriod;
+    sp.optInSlowPeriod = optInSlowPeriod;
+    sp.optInMAType = optInMAType;
+    sp.cur_outReal = arm.cur_outReal;
+    return RetCode.SUCCESS;
   }
   const sc_outReal = outStride === 1 ? outReal : new Float64Array(historyLen);
   /* Nothing to produce: the range ends before the lookback. Return before
@@ -437,4 +469,314 @@ export function apoOpenAndFill(real: ArrayLike<number>, options?: ApoOptions): A
   const stream = apoOpenAndFillPositional(real, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, core);
   const range = stream.outRange();
   return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
+}
+
+class ApoArmStream {
+  /** @internal */
+  core: Core;
+  /** @internal */
+  optInFastPeriod: number = 0;
+  /** @internal */
+  optInSlowPeriod: number = 0;
+  /** @internal */
+  optInMAType: number = 0;
+  /** @internal */
+  _eFastK: number = 0;
+  /** @internal */
+  _eSlowK: number = 0;
+  /** @internal */
+  _eFast: number = 0;
+  /** @internal */
+  _eSlow: number = 0;
+  /** @internal */
+  _eFastBeta: number = 0;
+  /** @internal */
+  _eSlowBeta: number = 0;
+  /** @internal */
+  cur_outReal: number = 0;
+
+  private constructor(core: Core) {
+    this.core = core;
+  }
+
+  /** @internal */
+  static of(core: Core): ApoArmStream {
+    return new ApoArmStream(core);
+  }
+
+  peek(real: number): number {
+    const sp = this;
+    const inReal = real;
+    let _eX = 0;
+    let _eFast = sp._eFast;
+    let _eSlow = sp._eSlow;
+    let cur_outReal = 0;
+    _eX = inReal;
+    _eFast = fma(sp._eFastBeta, _eFast, sp._eFastK * _eX);
+    _eSlow = fma(sp._eSlowBeta, _eSlow, sp._eSlowK * _eX);
+    cur_outReal = _eFast - _eSlow;
+    return cur_outReal;
+  }
+
+  clone(): ApoArmStream {
+    const c = new ApoArmStream(this.core);
+    c.optInFastPeriod = this.optInFastPeriod;
+    c.optInSlowPeriod = this.optInSlowPeriod;
+    c.optInMAType = this.optInMAType;
+    c._eFastK = this._eFastK;
+    c._eSlowK = this._eSlowK;
+    c._eFast = this._eFast;
+    c._eSlow = this._eSlow;
+    c._eFastBeta = this._eFastBeta;
+    c._eSlowBeta = this._eSlowBeta;
+    c.cur_outReal = this.cur_outReal;
+    return c;
+  }
+}
+
+function apoArmStepImpl(sp: ApoArmStream, inReal: number): void {
+  let _eX = 0;
+  _eX = inReal;
+  sp._eFast = fma(sp._eFastBeta, sp._eFast, sp._eFastK * _eX);
+  sp._eSlow = fma(sp._eSlowBeta, sp._eSlow, sp._eSlowK * _eX);
+  sp.cur_outReal = sp._eFast - sp._eSlow;
+}
+
+function apoArmOpenImpl(
+  sp: ApoArmStream,
+  inReal: Float64Array,
+  startIdx: number,
+  optInFastPeriod: number,
+  optInSlowPeriod: number,
+  optInMAType: number,
+  outBegIdx: MInteger,
+  outNBElement: MInteger,
+  outReal: Float64Array,
+  outStride: number,
+): RetCode {
+  const core = sp.core;
+  let tempInteger = 0;
+  let _eFastK = 0;
+  let _eSlowK = 0;
+  let _eFast = 0;
+  let _eSlow = 0;
+  let _eX = 0;
+  let _eFastBeta = 0;
+  let _eSlowBeta = 0;
+  let _eN = 0;
+  let _eToday = 0;
+  let _eFastToday = 0;
+  let _eSlowToday = 0;
+  let _eSlowStart = 0;
+  let _eOutIdx = 0;
+  const historyLen = inReal.length;
+  let endIdx = historyLen - 1;
+  if (historyLen > Core.INDEX_MAX + 1) {
+    return RetCode.OUT_OF_RANGE_END_INDEX;
+  }
+  if (optInFastPeriod === Core.INTEGER_DEFAULT) {
+    optInFastPeriod = 12;
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
+    optInSlowPeriod = 26;
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
+    return RetCode.BAD_PARAM;
+  }
+  if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
+    optInMAType = MAType.EMA;
+  } else if (optInMAType < MATypes.Min || optInMAType > MATypes.Max) {
+    return RetCode.BAD_PARAM;
+  }
+  if (startIdx >= historyLen) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* Nothing to produce: the range ends before the lookback. Return before
+   * touching anything.
+   *
+   * Without this the fast MA below runs first, and its lookback is SMALLER
+   * than apo's own — so it reads the whole range and computes a result the
+   * empty slow MA then discards. Observably identical (the slow MA's own early
+   * return already yields 0,0 here), but it is the difference between "a range
+   * that ends before the lookback reads nothing" being true of this function and
+   * being false: with a caller-supplied inReal that stops short of endIdx, that
+   * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
+   * probe over every guarded core.
+   */
+  if (maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core) > endIdx) {
+    outBegIdx.value = 0;
+    outNBElement.value = 0;
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  /* EMA fast path: both recursions in one loop, no buffer. Agrees
+   * with the general path, to rounding, only while each EMA is seeded on
+   * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+   * than the slow one, and a shared seed bar would change every output.
+   */
+  if (optInSlowPeriod < optInFastPeriod) {
+    tempInteger = optInSlowPeriod;
+    optInSlowPeriod = optInFastPeriod;
+    optInFastPeriod = tempInteger;
+  }
+  _eFastBeta = (optInFastPeriod - 1) / (optInFastPeriod + 1);
+  _eFastK = 1.0 - _eFastBeta;
+  if (_eFastBeta < 0.5) {
+    _eFastBeta = 1.0 - _eFastK;
+  }
+  _eSlowBeta = (optInSlowPeriod - 1) / (optInSlowPeriod + 1);
+  _eSlowK = 1.0 - _eSlowBeta;
+  if (_eSlowBeta < 0.5) {
+    _eSlowBeta = 1.0 - _eSlowK;
+  }
+  _eFastToday = emaLookbackPositional(optInFastPeriod, core);
+  if (_eFastToday < startIdx) {
+    _eFastToday = startIdx;
+  }
+  _eFastToday -= emaLookbackPositional(optInFastPeriod, core);
+  _eSlowStart = emaLookbackPositional(optInSlowPeriod, core);
+  if (_eSlowStart < startIdx) {
+    _eSlowStart = startIdx;
+  }
+  _eSlowToday = _eSlowStart - emaLookbackPositional(optInSlowPeriod, core);
+  /* The first-bar seed: both EMA start on inReal[0], as each does in
+   * the general path.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    _eFast = inReal[0];
+    _eSlow = inReal[0];
+    _eToday = 1;
+    while (_eToday <= _eSlowStart) {
+      _eX = inReal[_eToday++];
+      {
+        const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        _eFast = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      {
+        const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+    }
+  } else {
+    _eFast = 0.0;
+    for (_eN = 0; _eN < optInFastPeriod; _eN += 1) {
+      _eFast += inReal[_eFastToday++];
+    }
+    _eFast = _eFast / optInFastPeriod;
+    while (_eFastToday <= _eSlowStart) {
+      {
+        const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * inReal[_eFastToday++];
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        _eFast = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+    }
+    _eSlow = 0.0;
+    for (_eN = 0; _eN < optInSlowPeriod; _eN += 1) {
+      _eSlow += inReal[_eSlowToday++];
+    }
+    _eSlow = _eSlow / optInSlowPeriod;
+    while (_eSlowToday <= _eSlowStart) {
+      {
+        const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * inReal[_eSlowToday++];
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+    }
+  }
+  _eOutIdx = 0;
+  outReal[((_eOutIdx * outStride) | 0)] = _eFast - _eSlow;
+  _eOutIdx += 1;
+  _eToday = _eSlowStart + 1;
+  while (_eToday <= endIdx) {
+    _eX = inReal[_eToday++];
+    {
+      const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      _eFast = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      _eSlow = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    outReal[((_eOutIdx * outStride) | 0)] = _eFast - _eSlow;
+    _eOutIdx += 1;
+  }
+  outBegIdx.value = _eSlowStart;
+  outNBElement.value = _eOutIdx;
+  sp.optInFastPeriod = optInFastPeriod;
+  sp.optInSlowPeriod = optInSlowPeriod;
+  sp.optInMAType = optInMAType;
+  sp._eFastK = _eFastK;
+  sp._eSlowK = _eSlowK;
+  sp._eFast = _eFast;
+  sp._eSlow = _eSlow;
+  sp._eFastBeta = _eFastBeta;
+  sp._eSlowBeta = _eSlowBeta;
+  sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+  return RetCode.SUCCESS;
 }

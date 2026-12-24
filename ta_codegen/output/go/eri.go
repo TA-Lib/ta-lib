@@ -283,31 +283,30 @@ func (c *Core) ERI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [ERIStream.Clone] forks it.
 type ERIStream struct {
-	core             *Core
+	left             int32
+	outRangeBegIdx   int32
 	optInTimePeriod  int32
 	prevMA           float64
 	k                float64
 	beta             float64
 	cur_outBullPower float64
 	cur_outBearPower float64
-	outRangeBegIdx   int
-	outRangeCount    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ERI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *ERIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *ERIStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -316,14 +315,15 @@ func (sp *ERIStream) Advance() error {
 // that is not finite and [OutOfRangeEndIndex] once OutRange reaches bar
 // [IndexMax], both before anything changes.
 func (sp *ERIStream) Update(inHigh, inLow, inClose float64) (float64, float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, 0, OutOfRangeEndIndex
-	}
-	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
-		return 0, 0, BadParam
-	}
-	sp.outRangeCount++
-	if sp.optInTimePeriod == 1 {
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, 0, OutOfRangeEndIndex
+		}
+		if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
+			return 0, 0, BadParam
+		}
+		sp.left = left - 1
 		var tempReal float64
 		var tempHT float64
 		var tempLT float64
@@ -332,15 +332,19 @@ func (sp *ERIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 		tempReal = inClose
 		sp.cur_outBullPower = tempHT - tempReal
 		sp.cur_outBearPower = tempLT - tempReal
-	} else {
-		var tempHT float64
-		var tempLT float64
-		sp.prevMA = math.FMA(sp.beta, sp.prevMA, float64(sp.k*inClose))
-		tempHT = inHigh
-		tempLT = inLow
-		sp.cur_outBullPower = tempHT - sp.prevMA
-		sp.cur_outBearPower = tempLT - sp.prevMA
+		return sp.cur_outBullPower, sp.cur_outBearPower, nil
 	}
+	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
+		return 0, 0, BadParam
+	}
+	sp.left = left - 1
+	var tempHT float64
+	var tempLT float64
+	sp.prevMA = math.FMA(sp.beta, sp.prevMA, float64(sp.k*inClose))
+	tempHT = inHigh
+	tempLT = inLow
+	sp.cur_outBullPower = tempHT - sp.prevMA
+	sp.cur_outBearPower = tempLT - sp.prevMA
 	return sp.cur_outBullPower, sp.cur_outBearPower, nil
 }
 
@@ -382,7 +386,7 @@ func (sp *ERIStream) Value() (float64, float64) {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *ERIStream) Clone() *ERIStream {
 	cl := *sp
 	return &cl
@@ -515,25 +519,31 @@ func (c *Core) eriOpenImpl(sp *ERIStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) eriOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outBullPower, outBearPower []float64) (*ERIStream, error) {
-	sp := &ERIStream{core: c}
+	sp := &ERIStream{}
 	if retCode := c.eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) eriOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*ERIStream, error) {
-	sp := &ERIStream{core: c}
+	sp := &ERIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outBullPower [1]float64
 	var sink_outBearPower [1]float64
 	if retCode := c.eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outBullPower[:], sink_outBearPower[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 

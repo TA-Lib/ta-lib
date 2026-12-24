@@ -33,6 +33,7 @@ use super::c::{
     c_decl, emit_opt_param_validation, render_c_switch_label, render_expression,
     render_statement, render_statement_stream,
 };
+use super::countdown;
 use super::fma;
 use super::handle_layout;
 
@@ -404,8 +405,8 @@ pub fn open_internal_signature(func: &FuncDef) -> String {
     )
 }
 
-/// The per-bar finite-input rejection for `Update`/`Peek`: one `TA_IS_FINITE`
-/// per scalar bar input, before the handle is touched.
+/// The per-bar finite-input rejection for `Update`/`Peek`: every scalar bar
+/// input, before the handle is touched.
 ///
 /// This is the streaming tier's half of the boundary contract (see
 /// `docs/streaming-api-design.md`). Batch does not filter — it computes on
@@ -423,6 +424,27 @@ fn finite_bar_check(func: &FuncDef, indent: &str, fail: &str) -> String {
     }
     let conds: Vec<String> = bars.iter().map(|b| format!("!TA_IS_FINITE( {b} )")).collect();
     format!("{indent}if( {} ) return {fail};\n", conds.join(" || "))
+}
+
+/// Gives the functions whose `Update` leaves for a [`periodic::RareArm`] the
+/// shorter test of their bars. No other function: which register clang converts
+/// an integer through moves with this test, and a stale one makes every call
+/// wait for the call before it.
+fn shorten_bar_check(o: &mut String, func: &FuncDef, slots: bool) {
+    let bars = streaming::input_array_names(func);
+    let conds: Vec<String> = bars
+        .chunks(2)
+        .map(|pair| match pair {
+            [one] => format!("!TA_BAR_IS_FINITE( {one} )"),
+            two => format!("!TA_BARS_ARE_FINITE( {} )", two.join(", ")),
+        })
+        .collect();
+    let long = finite_bar_check(func, "   ", "TA_BAD_PARAM");
+    assert_eq!(o.matches(&long).count(), 3, "{}: Update, its event and Peek test the bar", func.name);
+    // Peek comes last. Over one bar it keeps isfinite, which is no slower on ARM64
+    // and up to 5% faster (SSF), but for an average in slots, which it slows by 3%.
+    let tests = if slots || bars.len() > 1 { 3 } else { 2 };
+    *o = o.replacen(&long, &format!("   if( {} ) return TA_BAD_PARAM;\n", conds.join(" || ")), tests);
 }
 
 /// Rule rS2 runs first, ahead of every presence check, answering
@@ -895,11 +917,10 @@ fn clone_owned_lines(
                      memcpy( sp->{buf}, stream->{buf}, sizeof(double) * copyN ); }}"
                 ));
             }
-            for (i, sub) in cp.subs.iter().enumerate() {
-                let pre = callee_prefix(&sub.callee);
-                disown.push(format!("   sp->sub{i} = NULL;"));
+            for (field, pre) in composed_sub_handles(cp) {
+                disown.push(format!("   sp->{field} = NULL;"));
                 dup.push(format!(
-                    "   if( stream->sub{i} )\n   {{ TA_RetCode subRc = {pre}_Clone( stream->sub{i}, &sp->sub{i} );\n     \
+                    "   if( stream->{field} )\n   {{ TA_RetCode subRc = {pre}_Clone( stream->{field}, &sp->{field} );\n     \
                      if( subRc != TA_SUCCESS ) {{ TA_{n}_Close( sp ); return subRc; }} }}"
                 ));
             }
@@ -1180,6 +1201,12 @@ pub fn generate(
     let plan = streaming::validate_streamable(func, registry)
         .unwrap_or_else(|e| panic!("streaming gate: {e}"));
 
+    // Rendered before the guard below installs this function's own sets.
+    let arm = match &plan {
+        StreamPlan::Composed(cp) => arm_stream_text(cp, enums, registry, helpers),
+        _ => String::new(),
+    };
+
     // Install this function's FMA fusion sets for the crate-public render entry
     // points (render_statement*/render_expression) used throughout this call, so
     // the streamed per-bar code fuses `a*b+c` at the same sites as the batch body
@@ -1212,11 +1239,13 @@ pub fn generate(
 
     let counter = Cell::new(0usize);
     let mut o = String::new();
+    let mut leaves = false;
 
     let _ = writeln!(o, "/**** Streaming API *****/\n");
     if let Some(m) = func.alt_marker(crate::ir::Tier::Stream, crate::ir::Lang::C) {
         let _ = writeln!(o, "/* {m} */\n");
     }
+    o.push_str(&arm);
 
     match &plan {
         StreamPlan::Loop(model) => {
@@ -1234,6 +1263,11 @@ pub fn generate(
                 o.push_str(&opened);
                 emit_update_event(&mut o, func);
                 emit_update_hot(&mut o, func);
+            } else if let Some(rare) = periodic::rare_exit(model, &CNames) {
+                leaves = true;
+                open_next_event(&mut o, open_at, &rare, registry, helpers, &counter);
+                emit_update_rare(&mut o, func, &rare, model, &[], enums, registry, helpers, &counter);
+                emit_update_hot(&mut o, func);
             } else {
                 emit_update(&mut o, func, false);
             }
@@ -1250,7 +1284,7 @@ pub fn generate(
             emit_composed(&mut o, func, cp, enums, registry, helpers, &counter);
         }
         StreamPlan::DualMode(dmp) => {
-            emit_dual_mode(&mut o, func, dmp, enums, registry, helpers, &counter);
+            leaves = emit_dual_mode(&mut o, func, dmp, enums, registry, helpers, &counter);
             if registry.in_tape_set(&func.name.to_lowercase()) {
                 emit_tape_entries(&mut o, func, &[&dmp.mode_a, &dmp.mode_b], Some(dmp), enums, registry, helpers, &counter);
             }
@@ -1272,9 +1306,93 @@ pub fn generate(
     emit_clone(&mut o, func, &plan, enums);
 
     mark_fma_multiversion(&mut o, func);
+    if !arm.is_empty() && arm.contains("fma(") {
+        // The arm's step and peek are inlined into these two.
+        for sig in [update_signature(func), peek_signature(func)] {
+            let line = def_line(&o, &sig).unwrap_or_else(|| panic!("no `{sig}`"));
+            o.insert_str(line, "TA_FMA_MULTIVERSION\n");
+        }
+    }
     split_open_body(&mut o, func);
+    if leaves {
+        let lag = countdown::lag_pair_of(&plan);
+        shorten_bar_check(&mut o, func, lag.is_some());
+        o = countdown::c(&o, &uname(func), lag.as_ref());
+    }
 
     o
+}
+
+/// `TA_<CALLEE>` or `TA_<N>_ARM`: the stream an arm runs.
+fn arm_prefix(arm: &streaming::StreamedArm) -> String {
+    match &arm.body {
+        streaming::ArmBody::Callee { callee, .. } => callee_prefix(callee),
+        streaming::ArmBody::Own(own) => format!("TA_{}", uname(own)),
+    }
+}
+
+/// The stream of an arm that has a loop of its own, file-static: only the
+/// entry points the public handle calls.
+fn arm_stream_text(cp: &streaming::ComposedPlan, enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> String {
+    let Some(streaming::ArmBody::Own(own)) = cp.arm.as_ref().map(|a| &a.body) else {
+        return String::new();
+    };
+    let n = uname(own);
+    let mut o = generate(own, enums, registry, helpers).replace("/**** Streaming API *****/\n\n", "").replace("TA_FMA_MULTIVERSION\n", "");
+    let sink = format!("TA_FMA_OPEN_CLONE static TA_RetCode TA_{n}_OpenSinkFma(");
+    for dropped in [sink, open_signature(own), open_and_fill_signature(own), value_signature(own), advance_signature(own)] {
+        let Some(line) = def_line(&o, &dropped) else {
+            assert!(dropped.contains("_OpenSinkFma("), "{n}: no `{dropped}`");
+            continue;
+        };
+        let end = line + o[line..].find("\n}\n").expect("a definition closes") + 3;
+        let end = end + usize::from(o[end..].starts_with('\n'));
+        o.replace_range(line..end, "");
+    }
+    // A static `target_clones` symbol would still be exported, so the callers
+    // carry the attribute and inline these two.
+    for hot in [update_signature(own), peek_signature(own)] {
+        let private = hot.replacen("TA_LIB_API ", "static TA_FMA_STEP_INLINE ", 1);
+        o = o.replacen(&hot, &private, 1);
+    }
+    for seam in [open_internal_signature(own), open_and_fill_internal_signature(own)] {
+        o = o.replacen(&format!("/* Private function, not in public API. */\n{seam}"), &format!("static {seam}"), 1);
+    }
+    let o = o.replace("TA_LIB_API ", "static ");
+    format!("typedef struct TA_{n}_Stream TA_{n}_Stream;\n\n{}", o.trim_start())
+}
+
+/// Opens the arm's stream into a handle that holds nothing else.
+fn emit_open_streamed_arm(o: &mut String, func: &FuncDef, arm: &streaming::StreamedArm, registry: &Registry, helpers: &HelperRegistry, counter: &Cell<usize>) {
+    let n = uname(func);
+    let pre = arm_prefix(arm);
+    let inputs = streaming::input_array_names(func).join(", ");
+    let opts: Vec<String> = match &arm.body {
+        streaming::ArmBody::Callee { opt_args, .. } => opt_args.iter().map(|a| render_expression(a, registry, helpers, counter)).collect(),
+        streaming::ArmBody::Own(own) => own.optional_inputs.iter().map(|p| p.name.clone()).collect(),
+    };
+    let opts = opts.join(", ");
+    let fills = func.outputs.iter().map(|x| x.name.clone()).collect::<Vec<_>>().join(", ");
+    let sig = open_core_signature(func).replacen("_OpenImpl(", "_OpenArm(", 1);
+    let _ = writeln!(o, "{sig}\n{{");
+    let _ = writeln!(o, "   struct TA_{n}_Stream *sp;\n   TA_RetCode retCode;\n");
+    let _ = writeln!(o, "   sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
+    let _ = writeln!(o, "   if( !sp ) return TA_ALLOC_ERR;");
+    let _ = writeln!(o, "   memset( sp, 0, sizeof(*sp) );");
+    for p in &func.optional_inputs {
+        let _ = writeln!(o, "   sp->{0} = {0};", p.name);
+    }
+    let _ = writeln!(o, "   if( {OUT_STRIDE} )");
+    let _ = writeln!(o, "      retCode = {pre}_OpenAndFillInternal( &sp->arm, {inputs}, startIdx, historyLen, {opts}, outBegIdx, outNBElement, {fills} );");
+    let _ = writeln!(o, "   else\n   {{");
+    let _ = writeln!(o, "      retCode = {pre}_OpenInternal( &sp->arm, {inputs}, startIdx, historyLen, {opts}, {fills} );");
+    let _ = writeln!(o, "      if( retCode == TA_SUCCESS )");
+    let _ = writeln!(o, "         retCode = {pre}_OutRange( sp->arm, outBegIdx, outNBElement );\n   }}");
+    let _ = writeln!(o, "   if( retCode != TA_SUCCESS )\n   {{");
+    let _ = writeln!(o, "      *outBegIdx = 0;\n      *outNBElement = 0;\n      TA_{n}_Close( sp );\n      return retCode;\n   }}");
+    emit_range_head_capture(o, "   ");
+    emit_cur_capture(o, "   ", func, true);
+    let _ = writeln!(o, "   *stream = sp;\n   return TA_SUCCESS;\n}}\n");
 }
 
 /// Every strided `_OpenImpl` not already behind FMA frames keeps only its
@@ -1483,14 +1601,19 @@ pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup, t
         StreamPlan::Composed(cp) => {
             let extra = composed_extra_fields(cp);
             match &cp.producer {
-                Some(model) => emit_state_struct_ex(&mut o, func, model, extra, &BTreeSet::new()),
+                Some(model) => emit_state_struct_ex(&mut o, func, model, extra, false, &BTreeSet::new()),
                 None => emit_composed_struct_noproducer(&mut o, func, extra),
             }
         }
-        StreamPlan::DualMode(dmp) => emit_dual_state_struct(&mut o, func, &dmp.mode_a, &dmp.mode_b),
+        StreamPlan::DualMode(dmp) => emit_dual_state_struct(&mut o, func, dmp),
         StreamPlan::PeriodBank(pbp) => emit_period_bank_struct(&mut o, func, pbp, tape_event(&pbp.callee)),
     }
-    o
+    let leaves = match &plan {
+        StreamPlan::Loop(m) => periodic::rare_exit(m, &CNames).is_some(),
+        StreamPlan::DualMode(d) => periodic::rare_mode(d, &CNames).is_some(),
+        _ => false,
+    };
+    if leaves { countdown::c_struct(&o, &uname(func), countdown::lag_pair_of(&plan).as_ref()) } else { o }
 }
 
 // ---------------------------------------------------------------------------
@@ -1735,8 +1858,8 @@ fn emit_composed_close(o: &mut String, func: &FuncDef, cp: &streaming::ComposedP
     let n = uname(func);
     let _ = writeln!(o, "{}\n{{", close_signature(func));
     let _ = writeln!(o, "   if( !stream ) return TA_SUCCESS;");
-    for (i, sub) in cp.subs.iter().enumerate() {
-        let _ = writeln!(o, "   {}_Close( stream->sub{i} );", callee_prefix(&sub.callee));
+    for (field, pre) in composed_sub_handles(cp) {
+        let _ = writeln!(o, "   {pre}_Close( stream->{field} );");
     }
     for k in 0..cp.lines.len() {
         let _ = writeln!(o, "   TA_Free( stream->{} );", streaming::lag_line_field(k, streaming::LineField::Buf));
@@ -1767,7 +1890,7 @@ fn emit_composed(
     let extra = composed_extra_fields(cp);
     match &cp.producer {
         Some(model) => {
-            emit_state_struct_ex(o, func, model, extra, &BTreeSet::new());
+            emit_state_struct_ex(o, func, model, extra, false, &BTreeSet::new());
             emit_release(o, func, model);
         }
         None => emit_composed_struct_noproducer(o, func, extra),
@@ -1802,7 +1925,7 @@ fn emit_composed(
     emit_open_and_fill_internal_wrapper(o, func);
 
     // --- Update / Peek / Close ---------------------------------------------------
-    emit_update(o, func, true);
+    emit_update_ex(o, func, true, cp.arm.as_ref());
     // Peek: the frame keeps every buffer behind the sub-handle pointers
     // read-only, and routes each sub-call to the callee's own `Peek`.
     {
@@ -1811,9 +1934,19 @@ fn emit_composed(
             &mut decls, &mut body, func, cp, &outputs, enums, registry, helpers, counter,
             StepFrame::Peek,
         );
+        if let Some(arm) = &cp.arm {
+            let args = arg_names(&format!("{}{}", bar_params_sig(func), out_params_sig(func)));
+            body.insert_str(0, &format!("   if( sp->arm ) return {}_Peek( sp->arm, {args} );\n", arm_prefix(arm)));
+        }
         emit_peek(o, func, &decls, &body, true);
     }
     emit_composed_close(o, func, cp);
+}
+
+/// Every stream a composed handle holds, as (field, callee prefix).
+fn composed_sub_handles(cp: &streaming::ComposedPlan) -> Vec<(String, String)> {
+    let subs = cp.subs.iter().enumerate().map(|(i, sub)| (format!("sub{i}"), callee_prefix(&sub.callee)));
+    subs.chain(cp.arm.iter().map(|a| ("arm".to_string(), arm_prefix(a)))).collect()
 }
 
 /// The trailing struct fields every composed tier carries after the producer's
@@ -1821,8 +1954,8 @@ fn emit_composed(
 fn composed_extra_fields(cp: &streaming::ComposedPlan) -> Vec<StructLine> {
     use streaming::{lag_line_field, LineField};
     let mut extra = Vec::new();
-    for (i, sub) in cp.subs.iter().enumerate() {
-        extra.push(StructLine::other(&format!("{}_Stream *", callee_prefix(&sub.callee)), &format!("sub{i}")));
+    for (field, pre) in composed_sub_handles(cp) {
+        extra.push(StructLine::other(&format!("{pre}_Stream *"), &field));
     }
     for (k, line) in cp.lines.iter().enumerate() {
         extra.push(StructLine::typed(&VarType::Integer, &lag_line_field(k, LineField::Pos), true));
@@ -1982,7 +2115,15 @@ fn emit_composed_open(
     emit_composed_open_body(
         &mut body, func, cp, outputs, cleanup, enums, registry, helpers, counter,
     );
-    emit_composed_open_head(o, func, cp, outputs, enums, &body);
+    let mut to_arm = String::new();
+    if let Some(arm) = &cp.arm {
+        emit_open_streamed_arm(o, func, arm, registry, helpers, counter);
+        let sig = open_core_signature(func);
+        let params = &sig[sig.find("( ").expect("a parameter list") + 2..sig.len() - 2];
+        let _ = writeln!(to_arm, "   if( {} )", render_expression(&arm.guard, registry, helpers, counter));
+        let _ = writeln!(to_arm, "      return TA_{}_OpenArm( {} );", uname(func), arg_names(params));
+    }
+    emit_composed_open_head(o, func, cp, outputs, enums, &body, &to_arm);
     o.push_str(&body);
 }
 
@@ -2017,6 +2158,7 @@ fn emit_composed_open_head(
     outputs: &[String],
     enums: &HashMap<String, EnumDef>,
     body: &str,
+    to_arm: &str,
 ) {
     let n = uname(func);
     let scaffold = open_scaffold(
@@ -2065,6 +2207,7 @@ fn emit_composed_open_head(
         let _ = writeln!(o, "   {} = {init};", name.trim_start_matches('*'));
     }
     let _ = writeln!(o, "{}", open_void_line(&scaffold));
+    o.push_str(to_arm);
     // Scratch output arrays: the batch tail writes REAL arrays (sub-call
     // out args, memmoves) — a last-value scalar cannot stand in here. When
     // the caller wants the whole range (OpenAndFill), its own output array
@@ -3285,12 +3428,16 @@ fn render_dual_pred(
 /// discriminator param each step (the Dispatch precedent — no `mode` tag), so
 /// each arm touches only its own fields; Open's memset leaves the inactive
 /// mode's buffer pointers NULL (Release/Peek guard on them).
-fn emit_dual_state_struct(o: &mut String, func: &FuncDef, ma: &StreamModel, mb: &StreamModel) {
+fn emit_dual_state_struct(o: &mut String, func: &FuncDef, dmp: &streaming::DualModePlan) {
+    let (ma, mb) = (&dmp.mode_a, &dmp.mode_b);
     let stepped: std::collections::BTreeSet<String> = streaming::assigned_per_bar(ma)
         .into_iter()
         .chain(streaming::assigned_per_bar(mb))
         .collect();
     let mut lines = handle_head_lines(func);
+    if periodic::rare_mode(dmp, &CNames).is_some() {
+        insert_rare_event(func, &mut lines);
+    }
     lines.extend(private_extra_lines(func));
     let union = |a: Vec<(String, VarType)>, b: Vec<(String, VarType)>, what: &str| {
         let mut seen: std::collections::BTreeMap<String, VarType> = std::collections::BTreeMap::new();
@@ -3521,14 +3668,15 @@ fn emit_dual_mode(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
-) {
+) -> bool {
     let n = uname(func);
     let ma = &dmp.mode_a;
     let mb = &dmp.mode_b;
     let union_circs = dual_union_circs(func, ma, mb);
 
     // --- state struct -------------------------------------------------------
-    emit_dual_state_struct(o, func, ma, mb);
+    let rare = periodic::rare_mode(dmp, &CNames);
+    emit_dual_state_struct(o, func, dmp);
     // ReleaseImpl (frees the union of both modes' buffers) for a
     // buffer-carrying dual mode (TRIMA rings, HMA rings + circ); inert for a
     // scalar mode (DI/DM). Emitted before Open, whose malloc-failure paths
@@ -3542,7 +3690,17 @@ fn emit_dual_mode(
         o,
         "/* Private function, not in public API. */\nstatic void TA_{n}_StepImpl( struct TA_{n}_Stream *sp, {bars}{outs} )\n{{"
     );
-    emit_dual_frame_body(o, func, dmp, enums, registry, helpers, counter, StepFrame::Commit, None);
+    if rare.is_some() {
+        let (mut decls, mut body) = (String::new(), String::new());
+        emit_step_inner(&mut decls, &mut body, mb, enums, registry, helpers, counter, 3, StepFrame::Commit, None, EventFrame::Whole);
+        o.push_str(&decls);
+        if !decls.is_empty() {
+            let _ = writeln!(o);
+        }
+        o.push_str(&body);
+    } else {
+        emit_dual_frame_body(o, func, dmp, enums, registry, helpers, counter, StepFrame::Commit, None);
+    }
     let _ = writeln!(o, "}}\n");
 
     // --- OpenImpl: shared head, then a predicate branch per mode ------------
@@ -3573,8 +3731,12 @@ fn emit_dual_mode(
     // them. Its identity fast path leaves the whole union memset, including the
     // buffers only the general arm dereferences; what keeps that arm from running
     // is the step's guard, hoisted above the mode predicate.
+    let open_at = o.len();
     emit_open_head(o, func, ma, &union_circs, registry, helpers, counter, enums, &arms);
     o.push_str(&arms);
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, rare, registry, helpers, counter);
+    }
     // Both arms return; keep the compiler happy about the fall-through.
     let _ = writeln!(
         o,
@@ -3588,13 +3750,19 @@ fn emit_dual_mode(
 
     // --- Update / Peek / Close (mode-fixed handle; Close releases the union of
     // both modes' buffers) ---------------------------------------------------
-    emit_update(o, func, false);
+    if let Some(rare) = &rare {
+        emit_update_rare(o, func, rare, ma, &ma.temps, enums, registry, helpers, counter);
+        emit_update_hot(o, func);
+    } else {
+        emit_update(o, func, false);
+    }
     {
         let mut body = String::new();
         emit_dual_frame_body(&mut body, func, dmp, enums, registry, helpers, counter, StepFrame::Peek, None);
         emit_peek(o, func, "", &body, false);
     }
     emit_close_from(o, func, ma.needs_release() || mb.needs_release());
+    rare.is_some()
 }
 
 /// A dual-mode frame's statements: the identity short-circuit, then one arm per
@@ -3835,6 +4003,16 @@ fn emit_cur_capture(o: &mut String, indent: &str, func: &FuncDef, strided: bool)
     }
 }
 
+/// `nextEvent` on a handle whose only event is its [`periodic::RareArm`]: right
+/// after the count it is compared with, which one ARM load then brings along.
+fn insert_rare_event(func: &FuncDef, lines: &mut Vec<StructLine>) {
+    let at = range_head_lines(func).len();
+    lines.splice(at..at, [
+        StructLine::Comment("/* The first outRangeCount Update cannot take its fast path at: 0 where a\n      period of 1 leaves the step, else the ceiling. */".to_string()),
+        StructLine::typed(&VarType::Integer, "nextEvent", false),
+    ]);
+}
+
 fn emit_state_struct(o: &mut String, func: &FuncDef, model: &StreamModel) {
     let mut extra = Vec::new();
     if event_cut(model).is_some() {
@@ -3843,7 +4021,8 @@ fn emit_state_struct(o: &mut String, func: &FuncDef, model: &StreamModel) {
         ));
         extra.push(StructLine::typed(&VarType::Integer, "nextEvent", false));
     }
-    emit_state_struct_ex(o, func, model, extra, &handle_layout::lead_fields(func, &[model]));
+    let rare = event_cut(model).is_none() && periodic::rare_exit(model, &CNames).is_some();
+    emit_state_struct_ex(o, func, model, extra, rare, &handle_layout::lead_fields(func, &[model]));
 }
 
 /// The struct's non-`model.state` fields, in declaration order, with the type
@@ -3909,9 +4088,12 @@ fn nonscalar_struct_fields(func: &FuncDef, model: &StreamModel) -> Vec<(String, 
 
 /// State struct with extra trailing fields (composed tier: typed sub handles
 /// appended after the producer's own fields).
-fn emit_state_struct_ex(o: &mut String, func: &FuncDef, model: &StreamModel, extra: Vec<StructLine>, lead: &BTreeSet<String>) {
+fn emit_state_struct_ex(o: &mut String, func: &FuncDef, model: &StreamModel, extra: Vec<StructLine>, rare: bool, lead: &BTreeSet<String>) {
     let stepped = streaming::assigned_per_bar(model);
     let mut lines = handle_head_lines(func);
+    if rare {
+        insert_rare_event(func, &mut lines);
+    }
     lines.extend(private_extra_lines(func));
     for (name, ty) in &model.state {
         lines.push(StructLine::typed(ty, name, stepped.contains(name)));
@@ -4029,7 +4211,8 @@ fn emit_step(
         "/* Private function, not in public API. */\nstatic void TA_{n}_StepImpl( struct TA_{n}_Stream *sp, {bars}{outs} )\n{{"
     );
     let (mut decls, mut body) = (String::new(), String::new());
-    let ev = if event_cut(model).is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    let hot = event_cut(model).is_some() || periodic::rare_exit(model, &CNames).is_some();
+    let ev = if hot { EventFrame::Hot } else { EventFrame::Whole };
     emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Commit, None, ev);
     o.push_str(&decls);
     if !decls.is_empty() {
@@ -6299,6 +6482,10 @@ fn build_open_body_from(model: &StreamModel, body: &[Statement]) -> Vec<Statemen
 }
 
 fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool) {
+    emit_update_ex(o, func, step_ret, None);
+}
+
+fn emit_update_ex(o: &mut String, func: &FuncDef, step_ret: bool, arm: Option<&streaming::StreamedArm>) {
     let n = uname(func);
     let bars: Vec<String> = streaming::input_array_names(func);
     let outs: Vec<String> = func.outputs.iter().map(|x| x.name.clone()).collect();
@@ -6315,7 +6502,15 @@ fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool) {
     // `step_ret` is the composed tier's fallible step (a sub-stream can reject a
     // non-finite intermediate); every other tier's step returns void.
     if step_ret {
-        let _ = writeln!(o, "   retCode = TA_{n}_StepImpl( stream, {} );", args.join(", "));
+        let args = args.join(", ");
+        match arm {
+            Some(arm) => {
+                let _ = writeln!(o, "   retCode = stream->arm ? {}_Update( stream->arm, {args} ) : TA_{n}_StepImpl( stream, {args} );", arm_prefix(arm));
+            }
+            None => {
+                let _ = writeln!(o, "   retCode = TA_{n}_StepImpl( stream, {args} );");
+            }
+        }
         let _ = writeln!(o, "   if( retCode != TA_SUCCESS ) return retCode;");
         emit_cur_retain(o, "   ", "stream", func);
         emit_range_head_advance(o, "   ", "stream");
@@ -6471,6 +6666,66 @@ fn emit_event_helpers(
         None => o.push_str(&body),
     }
     let _ = writeln!(o, "   sp->nextEvent = nextEvent;\n}}\n");
+}
+
+/// Has the open emitted from `at` set `nextEvent` wherever it sets the count.
+fn open_next_event(
+    o: &mut String,
+    at: usize,
+    rare: &periodic::RareArm,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let guard = render_expression(&rare.guard, registry, helpers, counter);
+    let opened = periodic::after_lines(&o.split_off(at), "sp->outRangeCount = ", &|pad| {
+        format!("{pad}sp->nextEvent = {guard} ? 0 : TA_INDEX_MAX + 1 - sp->outRangeBegIdx;\n")
+    });
+    o.push_str(&opened);
+}
+
+/// [`emit_update_event`] for a handle whose only event is its rare arm: past
+/// the ceiling test, no other handle reaches it.
+#[allow(clippy::too_many_arguments)]
+fn emit_update_rare(
+    o: &mut String,
+    func: &FuncDef,
+    rare: &periodic::RareArm,
+    model: &StreamModel,
+    temps: &[(String, VarType)],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let n = uname(func);
+    let _ = writeln!(
+        o,
+        "/* Private function, not in public API. */\nstatic TA_COLD TA_RetCode TA_{n}_UpdateEvent( struct TA_{n}_Stream *sp, {}{} )\n{{",
+        bar_params_sig(func),
+        out_params_sig(func)
+    );
+    let (mut decls, mut body) = (String::new(), String::new());
+    if let Some(arm) = &rare.body {
+        for (name, ty) in &streaming::temps_used(temps, arm) {
+            let _ = writeln!(decls, "   {};", c_decl(ty, name));
+        }
+        for s in arm {
+            body.push_str(&render_statement_stream(s, 3, enums, registry, helpers, counter));
+        }
+    } else {
+        emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Commit, None, EventFrame::Whole);
+    }
+    o.push_str(&decls);
+    if !decls.is_empty() {
+        let _ = writeln!(o);
+    }
+    o.push_str(&step_index_guard().replace("stream->", "sp->"));
+    o.push_str(&presence_guard(func, Frame::Step));
+    o.push_str(&finite_bar_check(func, "   ", "TA_BAD_PARAM"));
+    o.push_str(&body);
+    emit_range_head_advance(o, "   ", "sp");
+    let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
 }
 
 /// `Update`'s every check in its order, the step, then the events its count

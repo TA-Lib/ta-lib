@@ -37,6 +37,10 @@ export class EriStream {
   cur_outBullPower: number = 0;
   /** @internal */
   cur_outBearPower: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -89,8 +93,8 @@ export class EriStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: EriOut): EriOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ERI update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return eriUpdateEvent(this, high, low, close, out);
     }
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ERI update', 'EriOut');
@@ -98,7 +102,7 @@ export class EriStream {
     if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
       throw nonFiniteBar('ERI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
     }
-    eriStepImpl(this, high, low, close);
+    eriFastStepImpl(this, high, low, close);
     this.outRangeCount++;
     if (out === undefined) {
       out = new EriOut();
@@ -195,6 +199,7 @@ export class EriStream {
     c.beta = this.beta;
     c.cur_outBullPower = this.cur_outBullPower;
     c.cur_outBearPower = this.cur_outBearPower;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -212,6 +217,36 @@ export class EriOut {
   outBullPower: number = NaN;
   /** Low minus the EMA of close. */
   outBearPower: number = NaN;
+}
+
+function eriUpdateEvent(sp: EriStream, high: number, low: number, close: number, out?: EriOut): EriOut {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('ERI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('ERI update', 'EriOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ERI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  eriStepImpl(sp, high, low, close);
+  sp.outRangeCount++;
+  if (out === undefined) {
+    out = new EriOut();
+  }
+  out.outBullPower = sp.cur_outBullPower;
+  out.outBearPower = sp.cur_outBearPower;
+  return out;
+}
+
+function eriFastStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: number): void {
+  let tempHT = 0;
+  let tempLT = 0;
+  sp.prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
+  tempHT = inHigh;
+  tempLT = inLow;
+  sp.cur_outBullPower = tempHT - sp.prevMA;
+  sp.cur_outBearPower = tempLT - sp.prevMA;
 }
 
 function eriStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: number): void {
@@ -280,10 +315,8 @@ function eriOpenImpl(
      *
      * One fused loop, not ema() + a combine map: a composed form cannot
      * stream (raw bar inputs are outside check_map_step's provenance), which
-     * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-     * sequential seed sum from 0.0 then one divide, the unstable-period
-     * warm-up consumed bar by bar -- so the differential against shipped
-     * TA_EMA holds bitwise.
+     * is the same reason ACCBANDS is fused. The seed and the unstable period
+     * are TA_EMA's, so the two agree to rounding.
      *
      * No division in the per-bar map: no 0/0, no NaN path (#112 by
      * construction). Bull >= Bear on every bar since high >= low.
@@ -343,10 +376,8 @@ function eriOpenImpl(
      *
      * One fused loop, not ema() + a combine map: a composed form cannot
      * stream (raw bar inputs are outside check_map_step's provenance), which
-     * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-     * sequential seed sum from 0.0 then one divide, the unstable-period
-     * warm-up consumed bar by bar -- so the differential against shipped
-     * TA_EMA holds bitwise.
+     * is the same reason ACCBANDS is fused. The seed and the unstable period
+     * are TA_EMA's, so the two agree to rounding.
      *
      * No division in the per-bar map: no 0/0, no NaN path (#112 by
      * construction). Bull >= Bear on every bar since high >= low.
@@ -437,6 +468,7 @@ export function eriOpenAndFillInternal(
   const retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -466,6 +498,7 @@ export function eriOpenInternal(
   const retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outBullPower, sink_outBearPower, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

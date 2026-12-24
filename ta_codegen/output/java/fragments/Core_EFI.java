@@ -10,7 +10,10 @@
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#206).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
+
+/* Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#efi} consumes before it can
@@ -65,10 +68,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta;
-      double optInK_1;
-      double tempReal;
       double prevMA;
+      double emaBeta2;
+      double backMA;
+      double emaK;
+      double held;
+      double emaBackK;
+      double emaBeta;
+      double tempReal;
+      double tempK;
+      double newMA;
       double prevClose;
       double force;
       int i;
@@ -86,61 +95,15 @@
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
-       * close-to-close move weighted by that bar's volume, then smoothed with an
-       * EMA. Elder's 2-period reading is the short-term form and 13 the
-       * intermediate-term one -- that is the parameter, not a second formula.
-       *
-       *    force[t] = ( close[t] - close[t-1] ) * volume[t]
-       *    EFI      = EMA( force, optInTimePeriod )
-       *
-       * The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
-       * in exactly that shape on purpose: the seed accumulates from 0.0 in the
-       * same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-       * beta. That order IS the bit-exactness contract against the composed
-       * reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
-       * tidy it. TRIX carries the same warning.
-       *
-       * Nothing on the data path divides by an input, so issue #112 is satisfied
-       * structurally: a flat close gives force exactly 0.0 and output exactly
-       * 0.0, and zero volume likewise. The only division is by the period, a
-       * positive integer parameter.
-       *
-       * prevClose is carried in a scalar rather than re-read from inClose[t-1]
-       * because the C API allows outReal to alias an input: at bar t the slot
-       * holding close[t-1] may already have been overwritten by the output
-       * written a bar earlier. cmou.c carries its trailing value for the same
-       * reason.
-       */
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
       lookbackTotal = efiLookback(optInTimePeriod);
-      /* After the lookback call: a double live across a call is saved and
-       * restored around every fma call of the loops below, one more instruction
-       * per bar.
-       */
-      emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* No smoothing at a period of 1: the output is the raw Force Index.
-       * Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
-       * not keep the sign of a -0.0 force: a down bar on zero volume.
-       */
       if( optInTimePeriod == 1 ) {
          outBegIdx.value = startIdx;
          outIdx = 0;
@@ -156,6 +119,11 @@
          outNBElement.value = outIdx;
          return RetCode.SUCCESS ;
       }
+      emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       outBegIdx.value = startIdx;
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          prevClose = inClose[0];
@@ -164,10 +132,6 @@
          prevMA = force;
          today = 2;
       } else {
-         /* The first EMA value is a simple average of the first 'period' force
-          * values; it then seeds the recursion. This is ema.c's seeding applied
-          * to the force series rather than to the input array.
-          */
          today = startIdx - lookbackTotal + 1;
          prevClose = inClose[today - 1];
          i = optInTimePeriod;
@@ -180,21 +144,43 @@
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      held = emaBeta * prevMA;
+      backMA = emaBeta * 0.0;
       while( today <= startIdx ) {
-         force = (inClose[today] - prevClose) * inVolume[today];
+         tempReal = (inClose[today] - prevClose) * inVolume[today];
          prevClose = inClose[today];
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          today = today + 1;
       }
       outReal[0] = prevMA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         force = (inClose[today] - prevClose) * inVolume[today];
+      while( today < endIdx ) {
+         tempReal = (inClose[today] - prevClose) * inVolume[today];
          prevClose = inClose[today];
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
-         outReal[outIdx] = prevMA;
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+         prevClose = inClose[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         outReal[outIdx] = backMA;
+         outReal[outIdx + 1] = prevMA;
+         outIdx = outIdx + 2;
+         today = today + 2;
+      }
+      if( today <= endIdx ) {
+         tempReal = (inClose[today] - prevClose) * inVolume[today];
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         outReal[outIdx] = backMA;
          outIdx = outIdx + 1;
-         today = today + 1;
       }
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -208,10 +194,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta;
-      double optInK_1;
-      double tempReal;
       double prevMA;
+      double emaBeta2;
+      double backMA;
+      double emaK;
+      double held;
+      double emaBackK;
+      double emaBeta;
+      double tempReal;
+      double tempK;
+      double newMA;
       double prevClose;
       double force;
       int i;
@@ -230,11 +222,6 @@
          return RetCode.BAD_PARAM;
       }
       lookbackTotal = efiLookback(optInTimePeriod);
-      emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
@@ -258,6 +245,11 @@
          outNBElement.value = outIdx;
          return RetCode.SUCCESS ;
       }
+      emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       outBegIdx.value = startIdx;
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          prevClose = (double)inClose[0];
@@ -278,21 +270,43 @@
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      held = emaBeta * prevMA;
+      backMA = emaBeta * 0.0;
       while( today <= startIdx ) {
-         force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+         tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
          prevClose = (double)inClose[today];
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          today = today + 1;
       }
       outReal[0] = prevMA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+      while( today < endIdx ) {
+         tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
          prevClose = (double)inClose[today];
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
-         outReal[outIdx] = prevMA;
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = ((double)inClose[today + 1] - prevClose) * (double)inVolume[today + 1];
+         prevClose = (double)inClose[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         outReal[outIdx] = backMA;
+         outReal[outIdx + 1] = prevMA;
+         outIdx = outIdx + 2;
+         today = today + 2;
+      }
+      if( today <= endIdx ) {
+         tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         outReal[outIdx] = backMA;
          outIdx = outIdx + 1;
-         today = today + 1;
       }
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -461,17 +475,18 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class EfiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double prevClose;
-      private double emaBeta;
-      private double optInK_1;
-      private double prevMA;
-      private double cur_outReal;
       private int outRangeBegIdx;
-      private int outRangeCount;
+      private double emaBeta2;
+      private double emaK;
+      private double held;
+      private double cur_outReal;
+      private double prevClose;
+      private double backMA;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
 
-      private EfiStream( Core core ) { this.core = core; }
+      private EfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -487,7 +502,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -502,21 +517,20 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("EFI advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private EfiStream( EfiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.prevClose = other.prevClose;
-         this.emaBeta = other.emaBeta;
-         this.optInK_1 = other.optInK_1;
-         this.prevMA = other.prevMA;
-         this.cur_outReal = other.cur_outReal;
+         this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
+         this.prevClose = other.prevClose;
+         this.emaBeta2 = other.emaBeta2;
+         this.backMA = other.backMA;
+         this.emaK = other.emaK;
+         this.held = other.held;
+         this.cur_outReal = other.cur_outReal;
       }
 
       /**
@@ -538,12 +552,18 @@
        * start a new one.
        */
       public double update( double inClose, double inVolume ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("EFI update", RetCode.OUT_OF_RANGE_END_INDEX);
-         if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
-            throw nonFiniteBar("EFI update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.efiStepImpl(this, inClose, inVolume);
-         this.outRangeCount++;
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("EFI update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
+               throw nonFiniteBar("EFI update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
+            Core.efiRareStepImpl(this, inClose, inVolume);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
+         Core.efiStepImpl(this, inClose, inVolume);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -556,22 +576,22 @@
        * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
        */
       public double peek( double inClose, double inVolume ) {
-         if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
-            throw nonFiniteBar("EFI peek", !Double.isFinite(inClose) ? "inClose" : "inVolume");
          EfiStream sp = this;
          double cur_outReal = 0.0;
-         if( sp.optInTimePeriod == 1 ) {
-            double force;
+         {
+            double tempReal;
+            double tempK;
+            double newMA;
+            double backMA = sp.backMA;
+            double held = sp.held;
             double prevClose = sp.prevClose;
-            force = (inClose - prevClose) * inVolume;
-            cur_outReal = force;
-         } else {
-            double force;
-            double prevClose = sp.prevClose;
-            double prevMA = sp.prevMA;
-            force = (inClose - prevClose) * inVolume;
-            prevMA = Math.fma(sp.emaBeta, prevMA, sp.optInK_1 * force);
-            cur_outReal = prevMA;
+            tempReal = (inClose - prevClose) * inVolume;
+            if( !Double.isFinite(tempReal) )
+               efiRefuseBar("EFI peek", inClose, inVolume);
+            tempK = sp.emaK * tempReal;
+            newMA = held + tempK;
+            newMA = Math.fma(sp.emaBeta2, backMA, newMA);
+            cur_outReal = newMA;
          }
          return cur_outReal;
       }
@@ -588,9 +608,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -602,20 +620,33 @@
          return new EfiStream(this);
       }
    }
-   private void efiStepImpl( EfiStream sp, double inClose, double inVolume )
+   private static void efiRefuseBar( String where, double inClose, double inVolume )
    {
-      if( sp.optInTimePeriod == 1 ) {
-         double force;
-         force = (inClose - sp.prevClose) * inVolume;
-         sp.prevClose = inClose;
-         sp.cur_outReal = force;
-      } else {
-         double force;
-         force = (inClose - sp.prevClose) * inVolume;
-         sp.prevClose = inClose;
-         sp.prevMA = Math.fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * force);
-         sp.cur_outReal = sp.prevMA;
-      }
+      if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
+         throw nonFiniteBar(where, !Double.isFinite(inClose) ? "inClose" : "inVolume");
+   }
+   private static void efiStepImpl( EfiStream sp, double inClose, double inVolume )
+   {
+      double tempReal;
+      double tempK;
+      double newMA;
+      tempReal = (inClose - sp.prevClose) * inVolume;
+      if( !Double.isFinite(tempReal) )
+         efiRefuseBar("EFI update", inClose, inVolume);
+      sp.prevClose = inClose;
+      tempK = sp.emaK * tempReal;
+      newMA = sp.held + tempK;
+      sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+      newMA = Math.fma(sp.emaBeta2, sp.backMA, newMA);
+      sp.backMA = sp.cur_outReal;
+      sp.cur_outReal = newMA;
+   }
+   private static void efiRareStepImpl( EfiStream sp, double inClose, double inVolume )
+   {
+      double force;
+      force = (inClose - sp.prevClose) * inVolume;
+      sp.prevClose = inClose;
+      sp.cur_outReal = force;
    }
    private RetCode efiOpenImpl( EfiStream sp, double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -633,10 +664,16 @@
          return RetCode.BAD_PARAM;
       }
       if( optInTimePeriod == 1 ) {
-         double emaBeta;
-         double optInK_1;
-         double tempReal = 0;
          double prevMA = 0;
+         double emaBeta2 = 0;
+         double backMA = 0;
+         double emaK = 0;
+         double held = 0;
+         double emaBackK = 0;
+         double emaBeta = 0;
+         double tempReal = 0;
+         double tempK = 0;
+         double newMA = 0;
          double prevClose;
          double force = 0;
          int i = 0;
@@ -653,9 +690,9 @@
           *
           * The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
           * in exactly that shape on purpose: the seed accumulates from 0.0 in the
-          * same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-          * beta. That order IS the bit-exactness contract against the composed
-          * reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
+          * same order, and the step is ema.c's. That order IS the
+          * bit-exactness contract against the composed reference
+          * in test_composite.c -- MOM, then MULT, then EMA -- so do not
           * tidy it. TRIX carries the same warning.
           *
           * Nothing on the data path divides by an input, so issue #112 is satisfied
@@ -673,15 +710,6 @@
           * to calculate at least one output.
           */
          lookbackTotal = efiLookback(optInTimePeriod);
-         /* After the lookback call: a double live across a call is saved and
-          * restored around every fma call of the loops below, one more instruction
-          * per bar.
-          */
-         emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-         optInK_1 = 1.0 - emaBeta;
-         if( emaBeta < 0.5 ) {
-            emaBeta = 1.0 - optInK_1;
-         }
          /* Move up the start index if there is not
           * enough initial data.
           */
@@ -695,7 +723,7 @@
             return RetCode.INSUFFICIENT_HISTORY ;
          }
          /* No smoothing at a period of 1: the output is the raw Force Index.
-          * Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
+          * Explicit because the recursion, at a beta of 0.0, does
           * not keep the sign of a -0.0 force: a down bar on zero volume.
           */
          outBegIdx.value = startIdx;
@@ -711,18 +739,24 @@
          }
          outNBElement.value = outIdx;
          /* Capture the live batch state into the handle. */
-         sp.optInTimePeriod = optInTimePeriod;
          sp.prevClose = prevClose;
-         sp.emaBeta = emaBeta;
-         sp.optInK_1 = optInK_1;
-         sp.prevMA = prevMA;
+         sp.emaBeta2 = emaBeta2;
+         sp.backMA = backMA;
+         sp.emaK = emaK;
+         sp.held = held;
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       } else {
-         double emaBeta;
-         double optInK_1;
-         double tempReal = 0;
          double prevMA;
+         double emaBeta2;
+         double backMA;
+         double emaK;
+         double held;
+         double emaBackK;
+         double emaBeta;
+         double tempReal = 0;
+         double tempK = 0;
+         double newMA = 0;
          double prevClose;
          double force = 0;
          int i = 0;
@@ -739,9 +773,9 @@
           *
           * The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
           * in exactly that shape on purpose: the seed accumulates from 0.0 in the
-          * same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-          * beta. That order IS the bit-exactness contract against the composed
-          * reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
+          * same order, and the step is ema.c's. That order IS the
+          * bit-exactness contract against the composed reference
+          * in test_composite.c -- MOM, then MULT, then EMA -- so do not
           * tidy it. TRIX carries the same warning.
           *
           * Nothing on the data path divides by an input, so issue #112 is satisfied
@@ -759,15 +793,6 @@
           * to calculate at least one output.
           */
          lookbackTotal = efiLookback(optInTimePeriod);
-         /* After the lookback call: a double live across a call is saved and
-          * restored around every fma call of the loops below, one more instruction
-          * per bar.
-          */
-         emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-         optInK_1 = 1.0 - emaBeta;
-         if( emaBeta < 0.5 ) {
-            emaBeta = 1.0 - optInK_1;
-         }
          /* Move up the start index if there is not
           * enough initial data.
           */
@@ -781,9 +806,14 @@
             return RetCode.INSUFFICIENT_HISTORY ;
          }
          /* No smoothing at a period of 1: the output is the raw Force Index.
-          * Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
+          * Explicit because the recursion, at a beta of 0.0, does
           * not keep the sign of a -0.0 force: a down bar on zero volume.
           */
+         emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
+         emaBeta2 = emaBeta * emaBeta;
+         emaBackK = 1.0 - emaBeta2;
+         emaK = emaBackK / (1.0 + emaBeta);
+         emaBackK = emaBackK - emaK;
          outBegIdx.value = startIdx;
          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
             prevClose = inClose[0];
@@ -808,29 +838,44 @@
             }
             prevMA = tempReal / optInTimePeriod;
          }
+         held = emaBeta * prevMA;
+         /* 0, taken from emaBeta: Go hands out registers by what is still in use
+          * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+          */
+         backMA = emaBeta * 0.0;
          while( today <= startIdx ) {
-            force = (inClose[today] - prevClose) * inVolume[today];
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
-            prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = Math.fma(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             today = today + 1;
          }
          outReal[0 * outStride] = prevMA;
          outIdx = 1;
          while( today <= endIdx ) {
-            force = (inClose[today] - prevClose) * inVolume[today];
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
-            prevMA = Math.fma(emaBeta, prevMA, optInK_1 * force);
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = Math.fma(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             outReal[outIdx * outStride] = prevMA;
             outIdx = outIdx + 1;
             today = today + 1;
          }
          outNBElement.value = outIdx;
          /* Capture the live batch state into the handle. */
-         sp.optInTimePeriod = optInTimePeriod;
          sp.prevClose = prevClose;
-         sp.emaBeta = emaBeta;
-         sp.optInK_1 = optInK_1;
-         sp.prevMA = prevMA;
+         sp.emaBeta2 = emaBeta2;
+         sp.backMA = backMA;
+         sp.emaK = emaK;
+         sp.held = held;
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       }
@@ -838,10 +883,17 @@
    /* efiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    EfiStream efiOpenAndFillInternal( double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      EfiStream sp = new EfiStream(this);
+      EfiStream sp = new EfiStream();
       RetCode retCode = efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+      if( sp.left < 0 ) {
+         /* With these an ordinary bar returns its input, the sign of a zero included. */
+         sp.emaBeta2 = -0.0;
+         sp.held = -0.0;
+         sp.emaK = 1.0;
+         sp.backMA = 0.0;
+      }
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -853,13 +905,20 @@
    /* Internal startIdx-anchored open behind efiOpen (composition seam). */
    EfiStream efiOpenInternal( double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      EfiStream sp = new EfiStream(this);
+      EfiStream sp = new EfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+      if( sp.left < 0 ) {
+         /* With these an ordinary bar returns its input, the sign of a zero included. */
+         sp.emaBeta2 = -0.0;
+         sp.held = -0.0;
+         sp.emaK = 1.0;
+         sp.backMA = 0.0;
+      }
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }

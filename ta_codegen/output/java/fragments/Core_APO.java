@@ -338,11 +338,10 @@
          return RetCode.SUCCESS ;
       }
       if( optInMAType == MAType.EMA ) {
-         /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded on the bar TA_EMA seeds
-          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-          * starts earlier than the slow one, and a shared seed bar would change
-          * every output.
+         /* EMA fast path: both recursions in one loop, no buffer. Agrees
+          * with the general path, to rounding, only while each EMA is seeded on
+          * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+          * than the slow one, and a shared seed bar would change every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -383,7 +382,7 @@
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
          /* The first-bar seed: both EMA start on inReal[0], as each does in
-          * the general path, so the two stay bit-identical.
+          * the general path.
           */
          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
             _eFast = inReal[0];
@@ -935,6 +934,7 @@
       private double cur_outReal;
       private MaStream sub0;
       private MaStream sub1;
+      private ApoArmStream arm;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -980,8 +980,9 @@
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
-         this.sub0 = new MaStream(other.sub0);
-         this.sub1 = new MaStream(other.sub1);
+         this.sub0 = other.sub0 == null ? null : new MaStream(other.sub0);
+         this.sub1 = other.sub1 == null ? null : new MaStream(other.sub1);
+         this.arm = other.arm == null ? null : new ApoArmStream(other.arm);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -1009,7 +1010,12 @@
             throw failure("APO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("APO update", "inReal");
-         core.apoStepImpl(this, inReal);
+         if( this.arm != null ) {
+            core.apoArmStepImpl(this.arm, inReal);
+            this.cur_outReal = this.arm.cur_outReal;
+         } else {
+            core.apoStepImpl(this, inReal);
+         }
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1026,6 +1032,9 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("APO peek", "inReal");
          ApoStream sp = this;
+         if( sp.arm != null ) {
+            return sp.arm.peek(inReal);
+         }
          double cur_tempBuffer = 0.0;
          double cur_outReal = 0.0;
          /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -1073,15 +1082,22 @@
       cur_outReal = cur_tempBuffer - cur_outReal;
       sp.cur_outReal = cur_outReal;
    }
+   private RetCode apoOpenArm( ApoStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      ApoArmStream arm = new ApoArmStream();
+      RetCode retCode = apoArmOpenImpl(arm, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
+      if( retCode != RetCode.SUCCESS ) {
+         return retCode;
+      }
+      sp.arm = arm;
+      sp.optInFastPeriod = optInFastPeriod;
+      sp.optInSlowPeriod = optInSlowPeriod;
+      sp.optInMAType = optInMAType;
+      sp.cur_outReal = arm.cur_outReal;
+      return RetCode.SUCCESS;
+   }
    private RetCode apoOpenImpl( ApoStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double[] tempBuffer;
-      RetCode retCode;
-      int tempInteger = 0;
-      MInteger fastBeg = new MInteger();
-      MInteger fastNb = new MInteger();
-      int offset;
-      int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1108,6 +1124,16 @@
       if( historyLen < apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) + 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
+      if( optInMAType == MAType.EMA ) {
+         return apoOpenArm(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
+      }
+      double[] tempBuffer;
+      RetCode retCode;
+      int tempInteger = 0;
+      MInteger fastBeg = new MInteger();
+      MInteger fastNb = new MInteger();
+      int offset;
+      int i;
       double[] sc_outReal = outStride == 1 ? outReal : new double[historyLen];
       /* Nothing to produce: the range ends before the lookback. Return before
        * touching anything.
@@ -1243,4 +1269,194 @@
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return apoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+   }
+   private static final class ApoArmStream {
+      private int optInFastPeriod;
+      private int optInSlowPeriod;
+      private MAType optInMAType;
+      private double _eFastK;
+      private double _eSlowK;
+      private double _eFast;
+      private double _eSlow;
+      private double _eFastBeta;
+      private double _eSlowBeta;
+      private double cur_outReal;
+
+      private ApoArmStream() {}
+
+      private ApoArmStream( ApoArmStream other ) {
+         this.optInFastPeriod = other.optInFastPeriod;
+         this.optInSlowPeriod = other.optInSlowPeriod;
+         this.optInMAType = other.optInMAType;
+         this._eFastK = other._eFastK;
+         this._eSlowK = other._eSlowK;
+         this._eFast = other._eFast;
+         this._eSlow = other._eSlow;
+         this._eFastBeta = other._eFastBeta;
+         this._eSlowBeta = other._eSlowBeta;
+         this.cur_outReal = other.cur_outReal;
+      }
+
+      private double peek( double inReal ) {
+         ApoArmStream sp = this;
+         double _eX;
+         double _eFast = sp._eFast;
+         double _eSlow = sp._eSlow;
+         double cur_outReal;
+         _eX = inReal;
+         _eFast = Math.fma(sp._eFastBeta, _eFast, sp._eFastK * _eX);
+         _eSlow = Math.fma(sp._eSlowBeta, _eSlow, sp._eSlowK * _eX);
+         cur_outReal = _eFast - _eSlow;
+         return cur_outReal;
+      }
+   }
+   private void apoArmStepImpl( ApoArmStream sp, double inReal )
+   {
+      double _eX;
+      _eX = inReal;
+      sp._eFast = Math.fma(sp._eFastBeta, sp._eFast, sp._eFastK * _eX);
+      sp._eSlow = Math.fma(sp._eSlowBeta, sp._eSlow, sp._eSlowK * _eX);
+      sp.cur_outReal = sp._eFast - sp._eSlow;
+   }
+   private RetCode apoArmOpenImpl( ApoArmStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      int tempInteger = 0;
+      double _eFastK;
+      double _eSlowK;
+      double _eFast;
+      double _eSlow;
+      double _eX = 0;
+      double _eFastBeta;
+      double _eSlowBeta;
+      int _eN = 0;
+      int _eToday;
+      int _eFastToday;
+      int _eSlowToday;
+      int _eSlowStart;
+      int _eOutIdx;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInFastPeriod == Integer.MIN_VALUE ) {
+         optInFastPeriod = 12;
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInSlowPeriod == Integer.MIN_VALUE ) {
+         optInSlowPeriod = 26;
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.EMA;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      /* Nothing to produce: the range ends before the lookback. Return before
+       * touching anything.
+       *
+       * Without this the fast MA below runs first, and its lookback is SMALLER
+       * than apo's own — so it reads the whole range and computes a result the
+       * empty slow MA then discards. Observably identical (the slow MA's own early
+       * return already yields 0,0 here), but it is the difference between "a range
+       * that ends before the lookback reads nothing" being true of this function and
+       * being false: with a caller-supplied inReal that stops short of endIdx, that
+       * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
+       * probe over every guarded core.
+       */
+      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      /* EMA fast path: both recursions in one loop, no buffer. Agrees
+       * with the general path, to rounding, only while each EMA is seeded on
+       * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+       * than the slow one, and a shared seed bar would change every output.
+       */
+      if( optInSlowPeriod < optInFastPeriod ) {
+         tempInteger = optInSlowPeriod;
+         optInSlowPeriod = optInFastPeriod;
+         optInFastPeriod = tempInteger;
+      }
+      _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+      _eFastK = 1.0 - _eFastBeta;
+      if( _eFastBeta < 0.5 ) {
+         _eFastBeta = 1.0 - _eFastK;
+      }
+      _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+      _eSlowK = 1.0 - _eSlowBeta;
+      if( _eSlowBeta < 0.5 ) {
+         _eSlowBeta = 1.0 - _eSlowK;
+      }
+      _eFastToday = emaLookback(optInFastPeriod);
+      if( _eFastToday < startIdx ) {
+         _eFastToday = startIdx;
+      }
+      _eFastToday -= emaLookback(optInFastPeriod);
+      _eSlowStart = emaLookback(optInSlowPeriod);
+      if( _eSlowStart < startIdx ) {
+         _eSlowStart = startIdx;
+      }
+      _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
+      /* The first-bar seed: both EMA start on inReal[0], as each does in
+       * the general path.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         _eFast = inReal[0];
+         _eSlow = inReal[0];
+         _eToday = 1;
+         while( _eToday <= _eSlowStart ) {
+            _eX = inReal[_eToday++];
+            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+         }
+      } else {
+         _eFast = 0.0;
+         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+            _eFast += inReal[_eFastToday++];
+         }
+         _eFast = _eFast / optInFastPeriod;
+         while( _eFastToday <= _eSlowStart ) {
+            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
+         }
+         _eSlow = 0.0;
+         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+            _eSlow += inReal[_eSlowToday++];
+         }
+         _eSlow = _eSlow / optInSlowPeriod;
+         while( _eSlowToday <= _eSlowStart ) {
+            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+         }
+      }
+      _eOutIdx = 0;
+      outReal[_eOutIdx * outStride] = _eFast - _eSlow;
+      _eOutIdx += 1;
+      _eToday = _eSlowStart + 1;
+      while( _eToday <= endIdx ) {
+         _eX = inReal[_eToday++];
+         _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+         _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+         outReal[_eOutIdx * outStride] = _eFast - _eSlow;
+         _eOutIdx += 1;
+      }
+      outBegIdx.value = _eSlowStart;
+      outNBElement.value = _eOutIdx;
+      /* Capture the live batch state into the handle. */
+      sp.optInFastPeriod = optInFastPeriod;
+      sp.optInSlowPeriod = optInSlowPeriod;
+      sp.optInMAType = optInMAType;
+      sp._eFastK = _eFastK;
+      sp._eSlowK = _eSlowK;
+      sp._eFast = _eFast;
+      sp._eSlow = _eSlow;
+      sp._eFastBeta = _eFastBeta;
+      sp._eSlowBeta = _eSlowBeta;
+      sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
    }

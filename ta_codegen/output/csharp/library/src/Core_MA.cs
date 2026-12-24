@@ -1126,128 +1126,128 @@ public partial class Core
       {
       case MAType.SMA: {
          SmaStream sub = SmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.EMA: {
          EmaStream sub = EmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.WMA: {
          WmaStream sub = WmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.DEMA: {
          DemaStream sub = DemaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.TEMA: {
          TemaStream sub = TemaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.TRIMA: {
          TrimaStream sub = TrimaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.KAMA: {
          KamaStream sub = KamaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.MAMA: {
          MamaStream sub = MamaOpenInternal(inReal, startIdx, 0.5, 0.05);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outMAMA;
          break;
       }
       case MAType.T3: {
          T3Stream sub = T3OpenInternal(inReal, startIdx, optInTimePeriod, 0.7);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.HMA: {
          HmaStream sub = HmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.ZLEMA: {
          ZlemaStream sub = ZlemaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.RMA: {
          RmaStream sub = RmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.VIDYA: {
          VidyaStream sub = VidyaOpenInternal(inReal, startIdx, optInTimePeriod, (3 * optInTimePeriod + 2) / 4);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.ALMA: {
          AlmaStream sub = AlmaOpenInternal(inReal, startIdx, optInTimePeriod, 6.0, 0.85);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.SSF: {
          SsfStream sub = SsfOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.USF: {
          UsfStream sub = UsfOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.OutRange.BegIdx;
+         sp.outRangeCount = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
@@ -1307,128 +1307,128 @@ public partial class Core
       {
       case MAType.SMA: {
          SmaStream sub = SmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.EMA: {
          EmaStream sub = EmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.WMA: {
          WmaStream sub = WmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.DEMA: {
          DemaStream sub = DemaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.TEMA: {
          TemaStream sub = TemaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.TRIMA: {
          TrimaStream sub = TrimaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.KAMA: {
          KamaStream sub = KamaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.MAMA: {
          MamaStream sub = MamaOpenAndFill(inReal, 0.5, 0.05, outReal, new double[historyLen]);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outMAMA;
          break;
       }
       case MAType.T3: {
          T3Stream sub = T3OpenAndFill(inReal, optInTimePeriod, 0.7, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.HMA: {
          HmaStream sub = HmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.ZLEMA: {
          ZlemaStream sub = ZlemaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.RMA: {
          RmaStream sub = RmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.VIDYA: {
          VidyaStream sub = VidyaOpenAndFill(inReal, optInTimePeriod, (3 * optInTimePeriod + 2) / 4, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.ALMA: {
          AlmaStream sub = AlmaOpenAndFill(inReal, optInTimePeriod, 6.0, 0.85, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.SSF: {
          SsfStream sub = SsfOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;
       }
       case MAType.USF: {
          UsfStream sub = UsfOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx = sub.outRangeBegIdx;
-         outNBElement = sub.outRangeCount;
+         outBegIdx = sub.OutRange.BegIdx;
+         outNBElement = sub.OutRange.Count;
          sp.sub = sub;
          sp.cur_outReal = sub.cur_outReal;
          break;

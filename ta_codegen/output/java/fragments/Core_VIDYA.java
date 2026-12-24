@@ -598,24 +598,24 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class VidyaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInCMOPeriod;
-      private int nullRun;
-      private double upSum;
       private double downSum;
+      private double cur_outReal;
       private double prevValue;
       private double trailingValue;
       private double alpha;
       private double prevVIDYA;
+      private double upSum;
+      private int optInCMOPeriod;
+      private int nullRun;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
-      private double cur_outReal;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private VidyaStream( Core core ) { this.core = core; }
+      private VidyaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -631,7 +631,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -646,14 +646,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("VIDYA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private VidyaStream( VidyaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.optInCMOPeriod = other.optInCMOPeriod;
          this.nullRun = other.nullRun;
          this.upSum = other.upSum;
@@ -666,8 +666,6 @@
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -689,12 +687,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("VIDYA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("VIDYA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("VIDYA update", "inReal");
+            Core.vidyaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VIDYA update", "inReal");
-         core.vidyaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.vidyaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -722,7 +728,7 @@
          double prevVIDYA = sp.prevVIDYA;
          double prevValue = sp.prevValue;
          double upSum = sp.upSum;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -761,9 +767,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -775,7 +779,7 @@
          return new VidyaStream(this);
       }
    }
-   private void vidyaStepImpl( VidyaStream sp, double inReal )
+   private static void vidyaStepImpl( VidyaStream sp, double inReal )
    {
       int live;
       double sum;
@@ -785,10 +789,6 @@
       double k;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       tempReal = inReal;
       diff = tempReal - sp.prevValue;
       sp.prevValue = tempReal;
@@ -824,6 +824,10 @@
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
       ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   private static void vidyaRareStepImpl( VidyaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode vidyaOpenImpl( VidyaStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInCMOPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -871,7 +875,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInCMOPeriod = optInCMOPeriod;
          sp.nullRun = 0;
          sp.upSum = 0.0;
@@ -1026,7 +1029,6 @@
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInCMOPeriod = optInCMOPeriod;
       sp.nullRun = nullRun;
       sp.upSum = upSum;
@@ -1044,10 +1046,10 @@
    /* vidyaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VidyaStream vidyaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInCMOPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VidyaStream sp = new VidyaStream(this);
+      VidyaStream sp = new VidyaStream();
       RetCode retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1059,13 +1061,13 @@
    /* Internal startIdx-anchored open behind vidyaOpen (composition seam). */
    VidyaStream vidyaOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInCMOPeriod )
    {
-      VidyaStream sp = new VidyaStream(this);
+      VidyaStream sp = new VidyaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1152,7 +1154,7 @@
       up = (diff + Math.abs(diff)) * 0.5;
       sp.upSum -= up;
       sp.downSum -= up - diff;
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
    private double vidyaPeekTape( VidyaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

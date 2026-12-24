@@ -290,7 +290,7 @@ TA_LIB_API TA_RetCode TA_STC( int    startIdx,
    lastIdx = optInCyclePeriod - 1;
    /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
     * both EMAs advanced to lineStart, so that from lineStart on it is
-    * TA_EMA(fast) - TA_EMA(slow) bit for bit. That placement reads out of
+    * TA_EMA(fast) - TA_EMA(slow), to rounding. That placement reads out of
     * bounds or skips bars unless ema_lookback(n) - n never decreases as n
     * grows. The chain is fed from
     * lineStart, not from the EMA seed: TA_FUNC_UNST_EMA then reaches only the
@@ -1665,7 +1665,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_STC_OpenImpl( struct TA_STC_Stream **str
       lastIdx = optInCyclePeriod - 1;
       /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
        * both EMAs advanced to lineStart, so that from lineStart on it is
-       * TA_EMA(fast) - TA_EMA(slow) bit for bit. That placement reads out of
+       * TA_EMA(fast) - TA_EMA(slow), to rounding. That placement reads out of
        * bounds or skips bars unless ema_lookback(n) - n never decreases as n
        * grows. The chain is fed from
        * lineStart, not from the EMA seed: TA_FUNC_UNST_EMA then reaches only the

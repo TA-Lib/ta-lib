@@ -628,12 +628,11 @@ under each level.
 Stream against batch: `stream_verify`'s unstable-period leg runs one more pass
 per level, in each language server, on the default vector of a function an
 unstable id reaches, on every list-parameter vector and on the below-default boundary
-vectors. MACDEXT gains an all-EMA vector at periods (7, 8, 2): its batch
-delegates to MACD while its stream composes three MAs, each placed by its own
-lookback, and under a level the two agree only if MACD places its fast leg the
-same way: shorter periods forget a misplaced seed before the first bar
-compared at `PREC_8`. The default all-EMA vector reports too few bars on the 240-bar
-series to show it. A floor on the output bars compared under a level keeps
+vectors. MACDEXT gains an all-EMA vector at periods (7, 8, 2), since the
+default one leaves too few bars to compare on the 240-bar series. That MACD
+places each of its two averages at that average's own lookback is held by
+`test_stc.c`, which compares its line under each level with two separate
+averages. A floor on the output bars compared under a level keeps
 the passes from comparing nothing.
 
 Two starts: the second leg of `test_auto_stabilization.c`, in a bare run. It is the

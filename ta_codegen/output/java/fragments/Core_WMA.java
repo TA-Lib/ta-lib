@@ -416,25 +416,25 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class WmaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int barsUntilAnchor;
-      private double trailingValue;
-      private double periodSum;
       private double periodSub;
       private double divider;
-      private int lookbackTotal;
+      private double periodSum;
+      private double cur_outReal;
+      private double optInTimePeriod;
+      private double trailingValue;
+      private int barsUntilAnchor;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private double cur_outReal;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private WmaStream( Core core ) { this.core = core; }
+      private WmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -450,7 +450,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -465,20 +465,20 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("WMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private WmaStream( WmaStream other ) {
-         this.core = other.core;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.optInTimePeriod = other.optInTimePeriod;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.trailingValue = other.trailingValue;
          this.periodSum = other.periodSum;
          this.periodSub = other.periodSub;
          this.divider = other.divider;
-         this.lookbackTotal = other.lookbackTotal;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -486,8 +486,6 @@
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -509,12 +507,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("WMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("WMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("WMA update", "inReal");
+            Core.wmaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("WMA update", "inReal");
-         core.wmaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.wmaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -543,7 +549,7 @@
          int pkSlot0;
          double pkVal0;
          int pkIdx0;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -557,7 +563,7 @@
             windowSub = 0.0;
             windowSum = 0.0;
             weight = 1.0;
-            for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+            for( j = sp.winCap_j - 1; j >= 0; j -= 1 ) {
                pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
                tempReal = (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
                windowSub += tempReal;
@@ -591,9 +597,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -605,7 +609,7 @@
          return new WmaStream(this);
       }
    }
-   private void wmaStepImpl( WmaStream sp, double inReal )
+   private static void wmaStepImpl( WmaStream sp, double inReal )
    {
       int j;
       double tempReal;
@@ -614,21 +618,17 @@
       double windowSum;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       sp.win_j_inReal[sp.winPos_j] = inReal;
       sp.barsUntilAnchor -= 1;
       if( sp.barsUntilAnchor <= 0 ) {
-         sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
+         sp.barsUntilAnchor = (int) (6 * sp.optInTimePeriod);
          /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
           * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
           */
          windowSub = 0.0;
          windowSum = 0.0;
          weight = 1.0;
-         for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+         for( j = sp.winCap_j - 1; j >= 0; j -= 1 ) {
             tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
             windowSub += tempReal;
             windowSum += tempReal * weight;
@@ -659,6 +659,10 @@
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
       }
+   }
+   private static void wmaRareStepImpl( WmaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode wmaOpenImpl( WmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -704,7 +708,6 @@
          sp.periodSum = 0.0;
          sp.periodSub = 0.0;
          sp.divider = 0.0;
-         sp.lookbackTotal = 0;
          sp.ringPos_trailingIdx = 0;
          sp.ringCap_trailingIdx = 0;
          sp.ring_trailingIdx_inReal = new double[1];
@@ -809,7 +812,6 @@
       sp.periodSum = periodSum;
       sp.periodSub = periodSub;
       sp.divider = divider;
-      sp.lookbackTotal = lookbackTotal;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -822,10 +824,10 @@
    /* wmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WmaStream wmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WmaStream sp = new WmaStream(this);
+      WmaStream sp = new WmaStream();
       RetCode retCode = wmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -837,13 +839,13 @@
    /* Internal startIdx-anchored open behind wmaOpen (composition seam). */
    WmaStream wmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      WmaStream sp = new WmaStream(this);
+      WmaStream sp = new WmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = wmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -902,14 +904,14 @@
       double windowSum;
       sp.barsUntilAnchor -= 1;
       if( sp.barsUntilAnchor <= 0 ) {
-         sp.barsUntilAnchor = 6 * sp.optInTimePeriod;
+         sp.barsUntilAnchor = (int) (6 * sp.optInTimePeriod);
          /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
           * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
           */
          windowSub = 0.0;
          windowSum = 0.0;
          weight = 1.0;
-         for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+         for( j = sp.winCap_j - 1; j >= 0; j -= 1 ) {
             tempReal = tape[(tapeBase - j) & tapeMask];
             windowSub += tempReal;
             windowSum += tempReal * weight;
@@ -930,7 +932,7 @@
       /* Read before the store below: at outReal == inReal it can be the same slot. */
       sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
       sp.cur_outReal = windowSum / sp.divider;
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
    private double wmaPeekTape( WmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
@@ -957,7 +959,7 @@
          windowSub = 0.0;
          windowSum = 0.0;
          weight = 1.0;
-         for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+         for( j = sp.winCap_j - 1; j >= 0; j -= 1 ) {
             tempReal = (((tapeBase - j) & tapeMask) != pkSlot0) ? tape[(tapeBase - j) & tapeMask] : pkVal0;
             windowSub += tempReal;
             windowSum += tempReal * weight;

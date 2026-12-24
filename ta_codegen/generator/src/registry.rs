@@ -39,6 +39,8 @@ pub struct Registry {
     lookbacks: std::sync::Mutex<HashMap<String, Option<crate::streaming::CalleeLookback>>>,
     /// [`crate::streaming::composed_tuple_subs`] per language, on first request.
     tuple_subs: std::sync::Mutex<Vec<(Lang, std::collections::BTreeSet<String>)>>,
+    /// [`crate::streaming::rare_arm_composers`] for Rust, on first request.
+    rare_composers: std::sync::OnceLock<std::collections::BTreeSet<String>>,
 }
 
 impl Registry {
@@ -94,6 +96,7 @@ impl Registry {
             base_dir: base_dir.to_path_buf(),
             lookbacks: std::sync::Mutex::new(HashMap::new()),
             tuple_subs: std::sync::Mutex::new(Vec::new()),
+            rare_composers: std::sync::OnceLock::new(),
         };
         registry.tape_set =
             crate::streaming::tape_set(base_dir, &registry.indicators, &registry);
@@ -124,6 +127,14 @@ impl Registry {
         let held = set.contains(key);
         self.tuple_subs.lock().expect("tuple subs").push((lang, set));
         held
+    }
+
+    /// Whether a composed Rust stream steps both `key` (a dir-name) and a
+    /// function whose `update` leaves for a period of 1, or `key` is that stream.
+    pub fn is_near_rare_arm(&self, key: &str, names: &dyn crate::streaming::NameMap) -> bool {
+        self.rare_composers
+            .get_or_init(|| crate::streaming::rare_arm_composers(&self.base_dir, &self.indicators, self, Lang::Rust, names))
+            .contains(key)
     }
 
     /// The MAType labels the period bank `bank_dir` evaluates in window mode;

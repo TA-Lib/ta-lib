@@ -39,10 +39,9 @@
 //!
 //! Recorded so that a later reader does not re-optimize on intuition:
 //!
-//! - No `MethodImpl` attributes: the JIT's IL-size heuristic already inlines
-//!   the small steps and correctly declines the big candlestick ones. The one
-//!   exception is a periodic event's cold half, kept `NoInlining` so `Update`
-//!   stays small enough to inline.
+//! - `AggressiveInlining` on the steps of a function whose `Update` leaves for
+//!   a period of 1, and `NoInlining` on a periodic event's cold half; no other
+//!   `MethodImpl` attribute.
 //! - `Update`/`Peek`/`Value` stay thin — no validation, no logging. That is
 //!   what keeps them inlinable.
 //! - No unsafe indexing (`MemoryMarshal.GetArrayDataReference` + `Unsafe.Add`
@@ -69,6 +68,7 @@ use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common::{pascal_words, CANDLE_FNS};
+use super::countdown;
 use super::csharp::{
     cs_series_in, cs_series_out, cs_type_str, emit_opt_param_validation, opt_param_type_str,
     render_csharp_switch_label, render_expr, render_hoisted_blocks, render_statement_ctx,
@@ -472,7 +472,15 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers))
+    let text = super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers));
+    if text.contains(&format!("{RARE}StepImpl(")) {
+        let resolved = func.resolved_for(crate::ir::Lang::CSharp);
+        let plan = streaming::validate_streamable(&resolved, registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
+        let lag = countdown::lag_pair_of(&plan).is_some();
+        countdown::managed(&text, &stream_class_name(func), &countdown::CSHARP, lag)
+    } else {
+        text
+    }
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -594,13 +602,15 @@ fn emit_loop_shape(
         func, model, &CsStreamNames, &fields, &step_settings, stream_fma, enums, registry, helpers,
         counter, 9, &BTreeSet::new(), ev_frame,
     );
+    let rare = periodic::rare_exit(model, &CsStreamNames);
     let class_at = o.len();
     match &event {
+        None if rare.is_some() => emit_rare_handle_class(o, func, &fields, frame.as_deref()),
         Some(_) => emit_handle_class_with_members(
             o,
             func,
             &fields,
-            &SubMembers { copy: "         this.nextEvent = other.nextEvent;\n".to_string() },
+            &SubMembers::copying("         this.nextEvent = other.nextEvent;\n".to_string()),
             "      /* The first outRangeCount Update cannot take its fast path at: the step\n         to it lands on a re-sum, or it is the ceiling. */\n      internal int nextEvent;\n",
             frame.as_deref(),
         ),
@@ -610,7 +620,15 @@ fn emit_loop_shape(
         let class = o.split_off(class_at);
         o.push_str(&cs_event_methods(func, model, ev, &class, stream_fma, enums, registry, helpers, counter));
     }
-    emit_step(o, func, model, &step_settings, stream_fma, enums, registry, helpers, counter, ev_frame);
+    let step_frame = if rare.is_some() { EventFrame::Hot } else { ev_frame };
+    emit_step(o, func, "", model, &step_settings, stream_fma, enums, registry, helpers, counter, rare.is_some(), step_frame);
+    match rare.as_ref().map(|r| &r.body) {
+        Some(Some(body)) => emit_rare_step(o, func, body, &model.temps, stream_fma, enums, registry, helpers, counter),
+        Some(None) => emit_step(
+            o, func, RARE, model, &step_settings, stream_fma, enums, registry, helpers, counter, true, EventFrame::Whole,
+        ),
+        None => {}
+    }
     let open_at = o.len();
     let sink_frame = emit_open_body(
         o, func, model, body, &fields, &step_settings, stream_fma, enums, registry, helpers,
@@ -622,6 +640,121 @@ fn emit_loop_shape(
         let opened = o.split_off(open_at);
         o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}sp.RunEvents();\n")));
     }
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, func, rare, stream_fma, enums, registry, helpers, counter);
+    }
+}
+
+/// Before `StepImpl` in the name of the step `Update` runs past its limit.
+const RARE: &str = "Rare";
+
+/// The arm a period of 1 takes, and nothing else.
+#[allow(clippy::too_many_arguments)]
+fn emit_rare_step(
+    o: &mut String,
+    func: &FuncDef,
+    body: &[Statement],
+    temps: &[(String, VarType)],
+    stream_fma: &FmaVarSets,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    emit_step_sig(o, func, RARE, true);
+    for (name, ty) in &streaming::temps_used(temps, body) {
+        let (cty, _) = field_type_and_default(ty);
+        let _ = writeln!(o, "      {cty} {name};");
+    }
+    let empty = HashSet::new();
+    let ctx = stream_ctx(&empty, counter, stream_fma, enums);
+    for s in body {
+        o.push_str(&render_statement_ctx(s, 6, &ctx, enums, registry, helpers));
+    }
+    let _ = writeln!(o, "   }}");
+}
+
+/// The handle of a function whose only event is its [`periodic::RareArm`].
+///
+/// The shape of `Update` is for a caller that inlines it. The bar is tested once,
+/// ahead of the count: with a second test in the rare arm, RyuJIT gives `MA`'s step
+/// two more registers to save. The arm is no call either: no vector register
+/// survives one, so a caller's running total would go through memory every bar.
+/// And RyuJIT inlines no more than 128 bytes of IL into a cooler caller, as MA is,
+/// hence the one helper for both refusals.
+fn emit_rare_handle_class(o: &mut String, func: &FuncDef, fields: &[Field], frame: Option<&str>) {
+    let at = o.len();
+    emit_handle_class_with_members(
+        o,
+        func,
+        fields,
+        &SubMembers::copying("         this.nextEvent = other.nextEvent;\n".to_string()),
+        "      /* The first outRangeCount Update cannot take its fast path at: 0 where a\n         period of 1 leaves the step, else the ceiling. */\n      internal int nextEvent;\n",
+        frame,
+    );
+    let class = short_peek_check(&o.split_off(at), func);
+    let base = pascal_words(&base_name(func));
+    let vt = value_surface_type(func);
+    let (sig_bars, _) = bar_params(func);
+    let head = format!("      public {vt} Update( {sig_bars} )\n      {{\n");
+    let start = class.find(&head).expect("the handle's Update");
+    let end = class[start..].find("\n      }\n").expect("Update's end") + start + "\n      }\n".len();
+    let whole = &class[start + head.len()..end - "      }\n".len()];
+    let checks = out_range_ceiling_guard(func, "         ", "update") + &finite_bar_check(func, "         ", "update");
+    let rest: Vec<&str> = whole.strip_prefix(&checks).unwrap_or_else(|| panic!("{base}: Update checks its bar elsewhere")).lines().collect();
+    let [step, "         outRangeCount++;", back] = rest[..] else { panic!("{base}: Update does more than step: {rest:?}") };
+    let own = format!("core.{base}StepImpl(");
+    assert!(step.contains(&own), "{base}: {step}");
+    let n = base_name(func);
+    let refused = finite_bar_check(func, "         ", "update").replace(&format!("Core.NonFiniteBar(\"{n}\", \"update\", "), &format!("Core.RefusedBar(left, \"{n}\", "));
+    assert!(refused.contains("RefusedBar"), "{base}: {refused}");
+    o.push_str(&class[..start]);
+    o.push_str(&head);
+    let _ = write!(o, "         int left = this.left;\n{refused}         if( left > 0 )\n   {step}\n         else if( (left & 0x7FFFFFFF) != 0 )\n   ");
+    let _ = writeln!(o, "{}", step.replace(&own, &format!("core.{base}{RARE}StepImpl(")));
+    let _ = writeln!(o, "         else\n            throw Core.StreamFailure(\"{n}\", \"update\", RetCode.OutOfRangeEndIndex);");
+    let _ = writeln!(o, "         this.left = left - 1;\n{back}\n      }}");
+    o.push_str(&class[end..]);
+}
+
+/// `class` with a `Peek` of several bars testing them by v - v: RyuJIT gives
+/// each `IsFinite` a ten-byte constant and four instructions.
+fn short_peek_check(class: &str, func: &FuncDef) -> String {
+    let (bars, n) = (streaming::input_array_names(func), base_name(func));
+    if bars.len() < 2 {
+        return class.to_string();
+    }
+    let long: Vec<String> = bars.iter().map(|b| format!("!double.IsFinite({b})")).collect();
+    let long = format!("if( {} ) throw Core.NonFiniteBar(\"{n}\", \"peek\"", long.join(" || "));
+    let short: Vec<String> = bars
+        .chunks(2)
+        .map(|p| format!("double.IsNaN({})", p.iter().map(|b| format!("({b} - {b})")).collect::<Vec<_>>().join(" + ")))
+        .collect();
+    let short = format!("if( {} ) throw Core.NonFiniteBar(\"{n}\", \"peek\"", short.join(" || "));
+    assert_eq!(class.matches(&long).count(), 1, "{n}: Peek's finite test");
+    class.replace(&long, &short)
+}
+
+/// Has the opens emitted from `at` set `nextEvent` wherever they set the count.
+#[allow(clippy::too_many_arguments)]
+fn open_next_event(
+    o: &mut String,
+    at: usize,
+    func: &FuncDef,
+    rare: &periodic::RareArm,
+    stream_fma: &FmaVarSets,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let empty = HashSet::new();
+    let ctx = stream_ctx(&empty, counter, stream_fma, enums);
+    let guard = render_predicate(&params_on_state(func, &rare.guard), &ctx, registry, helpers);
+    let opened = periodic::after_lines(&o.split_off(at), "sp.outRangeCount = ", &|pad| {
+        format!("{pad}sp.nextEvent = {guard} ? 0 : Core.IndexMax + 1 - sp.outRangeBegIdx;\n")
+    });
+    o.push_str(&opened);
 }
 
 /// The periodic event a loop model's step and peek leave out.
@@ -993,11 +1126,16 @@ fn opt_param_desc(base: &str, opt: &OptInput, enums: &HashMap<String, EnumDef>) 
 struct SubMembers {
     /// Deep-copy statements for the copy constructor.
     copy: String,
+    /// What `Update` commits a bar with, where that is not the bare `StepImpl` call.
+    commit: Option<String>,
 }
 
 impl SubMembers {
     fn none() -> Self {
-        Self { copy: String::new() }
+        Self::copying(String::new())
+    }
+    fn copying(copy: String) -> Self {
+        Self { copy, commit: None }
     }
 }
 
@@ -1168,7 +1306,7 @@ fn emit_handle_class_with_members(
     let _ = writeln!(o, "         this.outRangeCount = other.outRangeCount;");
     let _ = writeln!(o, "      }}");
 
-    emit_update_peek_value_clone(o, func, frame);
+    emit_update_peek_value_clone(o, func, subs.commit.as_deref(), frame);
 
     let _ = writeln!(o, "   }}");
 }
@@ -1304,15 +1442,15 @@ fn finite_bar_check(func: &FuncDef, indent: &str, what: &str) -> String {
 }
 
 
-fn emit_update_peek_value_clone(o: &mut String, func: &FuncDef, frame: Option<&str>) {
-    emit_update_method(o, func);
+fn emit_update_peek_value_clone(o: &mut String, func: &FuncDef, commit: Option<&str>, frame: Option<&str>) {
+    emit_update_method(o, func, commit);
     emit_peek_method(o, func, frame);
     emit_value_property(o, func);
     emit_clone_method(o, func);
 }
 
 // --- Update ------------------------------------------------------------------
-fn emit_update_method(o: &mut String, func: &FuncDef) {
+fn emit_update_method(o: &mut String, func: &FuncDef, commit: Option<&str>) {
     let base = pascal_words(&base_name(func));
     let vt = value_surface_type(func);
     let (sig_bars, fwd_bars) = bar_params(func);
@@ -1348,7 +1486,12 @@ fn emit_update_method(o: &mut String, func: &FuncDef) {
     let _ = writeln!(o, "      {{");
     o.push_str(&out_range_ceiling_guard(func, "         ", "update"));
     o.push_str(&finite_bar_check(func, "         ", "update"));
-    let _ = writeln!(o, "         core.{base}StepImpl(this, {fwd_bars});");
+    match commit {
+        Some(commit) => o.push_str(commit),
+        None => {
+            let _ = writeln!(o, "         core.{base}StepImpl(this, {fwd_bars});");
+        }
+    }
     // The accepted bar's own bump; a rejected bar is not counted at all.
     o.push_str(&advance_out_range("         "));
     let _ = writeln!(o, "         return {};", fresh_value_expr(func, ""));
@@ -1803,6 +1946,7 @@ fn peek_frame_arm_named(
 fn emit_step(
     o: &mut String,
     func: &FuncDef,
+    kind: &str,
     model: &StreamModel,
     step_settings: &BTreeSet<String>,
     stream_fma: &FmaVarSets,
@@ -1810,9 +1954,10 @@ fn emit_step(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
+    inline: bool,
     ev: EventFrame,
 ) {
-    emit_step_sig(o, func);
+    emit_step_sig(o, func, kind, inline);
     emit_step_body(
         o, func, model, &CsStreamNames, step_settings, stream_fma, enums, registry, helpers,
         counter, 6, ev,
@@ -1822,11 +1967,18 @@ fn emit_step(
 
 /// The step signature line, shared by every tier (dispatch/period-bank steps
 /// hand-roll their bodies but keep the identical surface).
-fn emit_step_sig(o: &mut String, func: &FuncDef) {
+fn emit_step_sig(o: &mut String, func: &FuncDef, kind: &str, inline: bool) {
     let base = pascal_words(&base_name(func));
     let class = stream_class_name(func);
     let (sig_bars, _) = bar_params(func);
-    let _ = writeln!(o, "\n   private void {base}StepImpl( {class} sp, {sig_bars} )");
+    // Without a profile RyuJIT decides on the IL's size, and a few state fields
+    // put a step of a dozen instructions past it. Asked of every step, it more
+    // than doubles a candlestick's time and undoes STOCHF's, which inlines MA's.
+    let _ = writeln!(o);
+    if inline {
+        let _ = writeln!(o, "   [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+    }
+    let _ = writeln!(o, "   private void {base}{kind}StepImpl( {class} sp, {sig_bars} )");
     let _ = writeln!(o, "   {{");
 }
 
@@ -3553,34 +3705,47 @@ fn emit_dual_mode(
             f
         })
     };
-    emit_handle_class(o, func, &fields, &SubMembers::none(), dual_frame.as_deref());
+    let rare = periodic::rare_mode(dmp, &CsStreamNames);
+    if rare.is_some() {
+        emit_rare_handle_class(o, func, &fields, dual_frame.as_deref());
+    } else {
+        emit_handle_class(o, func, &fields, &SubMembers::none(), dual_frame.as_deref());
+    }
 
-    // --- step: one method, the mode re-derived from the stored param --------
-    emit_step_sig(o, func);
     let empty = HashSet::new();
     let ctx = stream_ctx(&empty, counter, stream_fma, enums);
-    // Identity (HMA period 1) short-circuits ahead of the predicate, as it does
-    // in the batch and in the opens: it is a property of the function, not of a
-    // mode.
-    emit_identity_step_branch(o, ma, &ctx, enums, registry, helpers, 6);
-    let pred_sp = params_on_state(func, &dmp.predicate);
-    let pred_sp = render_predicate(&pred_sp, &ctx, registry, helpers);
-    let _ = writeln!(o, "      if( {pred_sp} ) {{");
-    emit_step_body(
-        o, func, ma, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
-        9, EventFrame::Whole,
-    );
-    let _ = writeln!(o, "      }} else {{");
-    emit_step_body(
-        o, func, mb, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
-        9, EventFrame::Whole,
-    );
-    let _ = writeln!(o, "      }}");
-    let _ = writeln!(o, "   }}");
+    // --- step: one method, the mode re-derived from the stored param --------
+    if let Some(body) = rare.as_ref().and_then(|r| r.body.as_deref()) {
+        emit_step(
+            o, func, "", mb, &step_settings, stream_fma, enums, registry, helpers, counter, true, EventFrame::Whole,
+        );
+        emit_rare_step(o, func, body, &ma.temps, stream_fma, enums, registry, helpers, counter);
+    } else {
+        emit_step_sig(o, func, "", false);
+        // Identity (HMA period 1) short-circuits ahead of the predicate, as it does
+        // in the batch and in the opens: it is a property of the function, not of a
+        // mode.
+        emit_identity_step_branch(o, ma, &ctx, enums, registry, helpers, 6);
+        let pred_sp = params_on_state(func, &dmp.predicate);
+        let pred_sp = render_predicate(&pred_sp, &ctx, registry, helpers);
+        let _ = writeln!(o, "      if( {pred_sp} ) {{");
+        emit_step_body(
+            o, func, ma, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
+            9, EventFrame::Whole,
+        );
+        let _ = writeln!(o, "      }} else {{");
+        emit_step_body(
+            o, func, mb, &CsStreamNames, &step_settings, stream_fma, enums, registry, helpers, counter,
+            9, EventFrame::Whole,
+        );
+        let _ = writeln!(o, "      }}");
+        let _ = writeln!(o, "   }}");
+    }
 
     // --- open: shared head, then one predicate branch per mode, each
     // transcribing `prologue ++ its arm ++ epilogue` and capturing into the
     // union (both branches return; nothing follows the if/else) -------------
+    let open_at = o.len();
     {
         emit_open_body_sig(o, func, OutMode::Core);
         emit_out_meta_seed(o);
@@ -3642,6 +3807,9 @@ fn emit_dual_mode(
     emit_open_and_fill_internal_wrapper(o, func, true);
 
     emit_open_wrappers(o, func, true, false, false, enums);
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, func, rare, stream_fma, enums, registry, helpers, counter);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3797,7 +3965,7 @@ fn emit_dispatch(
     );
     let _ = writeln!(copy_extra, "            }}");
     let _ = writeln!(copy_extra, "         }}");
-    let subs = SubMembers { copy: copy_extra };
+    let subs = SubMembers::copying(copy_extra);
     // The peek frame: the same routing, into each callee's PUBLIC `Peek`.
     // Nothing here commits, so the dispatch tier needs no copy of the handle it
     // delegates to.
@@ -3807,7 +3975,7 @@ fn emit_dispatch(
     emit_handle_class_with_members(o, func, &fields, &subs, &extra_members, Some(&dispatch_frame));
 
     // --- step ---------------------------------------------------------------
-    emit_step_sig(o, func);
+    emit_step_sig(o, func, "", false);
     if let Some(idp) = &dp.identity {
         let cond = params_on_state(func, &idp.condition);
         let cond = render_predicate(&cond, &ctx, registry, helpers);
@@ -3926,8 +4094,8 @@ fn emit_dispatch(
                         );
                         // The arm's handle already resolved the range; this mode has
                         // no out-meta pair to read it from instead.
-                        let _ = writeln!(o, "         sp.outRangeBegIdx = sub.outRangeBegIdx;");
-                        let _ = writeln!(o, "         sp.outRangeCount = sub.outRangeCount;");
+                        let _ = writeln!(o, "         sp.outRangeBegIdx = sub.OutRange.BegIdx;");
+                        let _ = writeln!(o, "         sp.outRangeCount = sub.OutRange.Count;");
                     }
                     OutMode::Fill | OutMode::FillInternal => {
                         let fill_outs: String = arm
@@ -3963,8 +4131,8 @@ fn emit_dispatch(
                             o,
                             "         {cls} sub = {callee_base}OpenAndFill({bar_args}, {opts}{fill_outs});"
                         );
-                        let _ = writeln!(o, "         outBegIdx = sub.outRangeBegIdx;");
-                        let _ = writeln!(o, "         outNBElement = sub.outRangeCount;");
+                        let _ = writeln!(o, "         outBegIdx = sub.OutRange.BegIdx;");
+                        let _ = writeln!(o, "         outNBElement = sub.OutRange.Count;");
                     }
                 }
                 dispatch_store_sub(o, registry, arm, &outputs, "         ");
@@ -4083,7 +4251,16 @@ fn emit_tape_entries(
         "\n   private {vt} {base}StepTape( {class} sp, {TAPE_PARAMS}, {sig_bars} )\n   {{"
     );
     if detach.is_empty() {
-        let _ = writeln!(o, "      {base}StepImpl(sp, {fwd_bars});");
+        let rare = match dual {
+            Some(dmp) => periodic::rare_mode(dmp, &CsStreamNames),
+            None => periodic::rare_exit(models[0], &CsStreamNames),
+        };
+        if let Some(rare) = rare {
+            let guard = render_predicate(&params_on_state(func, &rare.guard), &ctx, registry, helpers);
+            let _ = writeln!(o, "      if( {guard} )\n         {base}{RARE}StepImpl(sp, {fwd_bars});\n      else\n         {base}StepImpl(sp, {fwd_bars});");
+        } else {
+            let _ = writeln!(o, "      {base}StepImpl(sp, {fwd_bars});");
+        }
     } else if let Some(pred) = &pred {
         let _ = writeln!(o, "      if( {pred} ) {{");
         for (k, m) in models.iter().enumerate() {
@@ -4422,7 +4599,7 @@ fn emit_period_bank(
     if event {
         let _ = writeln!(copy_extra, "         this.bankEventCountdown = other.bankEventCountdown;");
     }
-    let subs = SubMembers { copy: copy_extra };
+    let subs = SubMembers::copying(copy_extra);
     // The peek frame: only the SELECTED slot is peeked. The other slots' next
     // values are not this bar's answer and peeking is non-committing per
     // handle, so advancing them would be work thrown away — which is why the
@@ -4449,7 +4626,7 @@ fn emit_period_bank(
     emit_handle_class_with_members(o, func, &fields, &subs, &extra_members, Some(&bank_frame));
 
     // --- step: advance ALL slots, output the clamped-period slot ------------
-    emit_step_sig(o, func);
+    emit_step_sig(o, func, "", false);
     let _ = writeln!(o, "      int cp = (int){period};");
     let _ = writeln!(o, "      if( cp < sp.{min} ) {{");
     let _ = writeln!(o, "         cp = sp.{min};");
@@ -4845,7 +5022,7 @@ fn emit_composed_step(
     let mut sink = String::new();
     let o: &mut String = if frame { &mut sink } else { o };
     if !frame {
-        emit_step_sig(o, func);
+        emit_step_sig(o, func, "", false);
     }
     let cur_scalars = cp.cur_scalars();
 
@@ -5012,8 +5189,7 @@ fn build_composed_open_bodies(
     };
     // `cp.region`, NEVER `func.body[..tail_start]`: the region is an owned Vec
     // precisely because any leading parameter-guarded fast-path block is
-    // filtered out of it. The stream composes the general path, not the
-    // specialization, and a bypass here reintroduces the block.
+    // filtered out of it, and a bypass here reintroduces the block.
     let region: Vec<Statement> = cp.region.clone();
     let mut tail: Vec<Statement> = cp.tail.to_vec();
     if matches!(tail.last(), Some(Statement::Return { .. })) {
@@ -5076,6 +5252,9 @@ fn emit_composed_open(
         let _ = writeln!(o, "      if( historyLen < {lb_call} + 1 ) {{");
         let _ = writeln!(o, "         return RetCode.InsufficientHistory;");
         let _ = writeln!(o, "      }}");
+    }
+    if let Some(arm) = &cp.arm {
+        emit_open_streamed_arm(o, func, arm, &stream_ctx(&empty, counter, stream_fma, enums), registry, helpers);
     }
     emit_extras_and_candle(o, func, &combined, registry, helpers, counter, stream_fma, enums);
     // At stride 1 the caller's array is already the destination the transcribed
@@ -5427,6 +5606,159 @@ impl CsLagOpen<'_> {
     }
 }
 
+/// The arm's stream as (method and type prefix, output names).
+fn arm_callee(arm: &streaming::StreamedArm, registry: &Registry) -> (String, Vec<String>) {
+    match &arm.body {
+        streaming::ArmBody::Callee { callee, .. } => {
+            let key = callee.to_lowercase();
+            (pascal_words(&registry.name_of(&key)), registry.callee_outputs(&key).to_vec())
+        }
+        streaming::ArmBody::Own(own) => {
+            (pascal_words(&own.name), own.outputs.iter().map(|x| x.name.clone()).collect())
+        }
+    }
+}
+
+/// `Update`'s commit where the handle may hold the arm's stream.
+fn arm_commit(func: &FuncDef, arm: &streaming::StreamedArm, registry: &Registry) -> String {
+    let base = pascal_words(&base_name(func));
+    let (_, fwd_bars) = bar_params(func);
+    let (callee, outs) = arm_callee(arm, registry);
+    let mut o = String::from("         if( arm != null ) {\n");
+    if let [out] = func.outputs.as_slice() {
+        let _ = writeln!(o, "            cur_{} = arm.Update({fwd_bars});", out.name);
+    } else {
+        let _ = writeln!(o, "            {callee}Value armOut = arm.Update({fwd_bars});");
+        for (out, from) in func.outputs.iter().zip(&outs) {
+            let _ = writeln!(o, "            cur_{} = armOut.{};", out.name, value_member_name(from));
+        }
+    }
+    let _ = writeln!(o, "         }} else {{\n            core.{base}StepImpl(this, {fwd_bars});\n         }}");
+    o
+}
+
+/// The exit ahead of `Peek`'s frame where the handle holds the arm's stream.
+fn arm_peek(func: &FuncDef, arm: &streaming::StreamedArm, registry: &Registry) -> String {
+    let (_, fwd_bars) = bar_params(func);
+    let (callee, outs) = arm_callee(arm, registry);
+    let mut o = String::from("         if( sp.arm != null ) {\n");
+    if has_value_type(func) {
+        let _ = writeln!(o, "            {callee}Value armOut = sp.arm.Peek({fwd_bars});");
+        let args: Vec<String> = outs.iter().map(|x| format!("armOut.{}", value_member_name(x))).collect();
+        let _ = writeln!(o, "            return new {}({});", value_type_name(func), args.join(", "));
+    } else {
+        let _ = writeln!(o, "            return sp.arm.Peek({fwd_bars});");
+    }
+    o.push_str("         }\n");
+    o
+}
+
+/// The open's exit where the arm's guard holds. It sits below the lookback
+/// precheck, so the arm's opener never rejects under a name of its own.
+fn emit_open_streamed_arm(
+    o: &mut String,
+    func: &FuncDef,
+    arm: &streaming::StreamedArm,
+    ctx: &CsRenderCtx,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) {
+    let (callee, outs) = arm_callee(arm, registry);
+    let mut args = streaming::input_array_names(func);
+    args.push("startIdx".to_string());
+    match &arm.body {
+        streaming::ArmBody::Callee { opt_args, .. } => {
+            args.extend(opt_args.iter().map(|a| render_expr(a, ctx, registry, helpers)));
+        }
+        streaming::ArmBody::Own(own) => args.extend(own.optional_inputs.iter().map(|p| p.name.clone())),
+    }
+    let args = args.join(", ");
+    let fills: Vec<String> = func.outputs.iter().map(|x| x.name.clone()).collect();
+    let _ = writeln!(o, "      if( {} ) {{", render_predicate(&arm.guard, ctx, registry, helpers));
+    let _ = writeln!(o, "         {callee}Stream arm = outStride == 1");
+    let _ = writeln!(o, "            ? {callee}OpenAndFillInternal({args}, out outBegIdx, out outNBElement, {})", fills.join(", "));
+    let _ = writeln!(o, "            : {callee}OpenInternal({args});");
+    let (beg, count) = match &arm.body {
+        streaming::ArmBody::Callee { .. } => ("OutRange.BegIdx", "OutRange.Count"),
+        streaming::ArmBody::Own(_) => ("outRangeBegIdx", "outRangeCount"),
+    };
+    let _ = writeln!(o, "         outBegIdx = arm.{beg};");
+    let _ = writeln!(o, "         outNBElement = arm.{count};");
+    for p in &func.optional_inputs {
+        let _ = writeln!(o, "         sp.{0} = {0};", p.name);
+    }
+    let _ = writeln!(o, "         sp.arm = arm;");
+    for (out, from) in func.outputs.iter().zip(&outs) {
+        let _ = writeln!(o, "         sp.cur_{} = arm.cur_{from};", out.name);
+    }
+    let _ = writeln!(o, "         return RetCode.Success;\n      }}");
+}
+
+/// The stream of an arm that has a loop of its own, all internal and
+/// undocumented: only the entry points `func`'s handle calls.
+fn arm_stream_text(
+    func: &FuncDef,
+    own: &FuncDef,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) -> String {
+    let base = pascal_words(&base_name(own));
+    let class = stream_class_name(own);
+    let whole = generate_unpruned(own, enums, registry, helpers);
+    let dropped_lines = [
+        format!("   {SECTION_MARKER}"),
+        "      public OutRange OutRange ".to_string(),
+        format!("      public {} Value ", value_surface_type(own)),
+        format!("   /* {base}OpenAndFill anchored "),
+        "   /* Internal startIdx-anchored open ".to_string(),
+    ];
+    let dropped_methods = [
+        "      public void Advance(".to_string(),
+        format!("      public {class} Clone("),
+        format!("   public {class} {base}Open("),
+        format!("   public {class} {base}OpenAndFill("),
+    ];
+    let mut found = 0;
+    let mut o = String::new();
+    let mut until: Option<String> = None;
+    for line in whole.lines() {
+        if let Some(close) = &until {
+            if line == close {
+                until = None;
+            }
+            continue;
+        }
+        if line.trim_start().starts_with("///") {
+            continue;
+        }
+        if dropped_lines.iter().any(|d| line.starts_with(d.as_str())) {
+            found += 1;
+            continue;
+        }
+        if dropped_methods.iter().any(|d| line.starts_with(d.as_str())) {
+            found += 1;
+            until = Some(format!("{}}}", &line[..line.len() - line.trim_start().len()]));
+            continue;
+        }
+        if line.is_empty() && (o.is_empty() || o.ends_with("\n\n")) {
+            continue;
+        }
+        if line.trim() == "}" && o.ends_with("\n\n") {
+            o.pop();
+        }
+        o.push_str(line);
+        o.push('\n');
+    }
+    assert_eq!(found, dropped_lines.len() + dropped_methods.len(), "{}: arm stream layout", own.name);
+    // A rejection names the function the caller opened.
+    let o = o
+        .replace("public ", "internal ")
+        .replace(&format!("{base}Lookback("), &format!("{}Lookback(", pascal_words(&base_name(func))))
+        .replace(&format!("\"{}\"", own.name), &format!("\"{}\"", func.name));
+    format!("{}\n\n", o.trim_end())
+}
+
 /// The whole composed stream section.
 #[allow(clippy::too_many_arguments)]
 fn emit_composed(
@@ -5474,14 +5806,28 @@ fn emit_composed(
         let _ = writeln!(extra_members, "      internal {cls} sub{si} = null!;");
         let _ = writeln!(copy_extra, "         this.sub{si} = new {cls}(other.sub{si});");
     }
-    let subs = SubMembers { copy: copy_extra };
-    let frame = {
+    let mut subs = SubMembers::copying(copy_extra);
+    let mut frame = {
         let mut sink = String::new();
         emit_composed_step(
             &mut sink, func, cp, &step_settings, stream_fma, registry, &outputs, enums,
             helpers, counter, &fields, true,
         )
     };
+    if let Some(arm) = &cp.arm {
+        if let streaming::ArmBody::Own(own) = &arm.body {
+            o.push_str(&arm_stream_text(func, own, enums, registry, helpers));
+        }
+        let (callee, _) = arm_callee(arm, registry);
+        let _ = writeln!(extra_members, "      internal {callee}Stream? arm;");
+        subs.copy = format!(
+            "         if( other.arm != null ) {{\n            this.arm = new {callee}Stream(other.arm);\n         \
+             }} else {{\n{}         }}\n",
+            indent_block(&subs.copy, 3)
+        );
+        subs.commit = Some(arm_commit(func, arm, registry));
+        frame = frame.map(|f| arm_peek(func, arm, registry) + &f);
+    }
     emit_handle_class_with_members(o, func, &fields, &subs, &extra_members, frame.as_deref());
 
     emit_composed_step(

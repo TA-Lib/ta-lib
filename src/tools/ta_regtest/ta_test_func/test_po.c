@@ -763,12 +763,16 @@ static ErrorNumber test_dead_after_fractional( int pvo )
          s  = anchor[c] < lb ? lb : anchor[c];
          /* The MAs from the anchor PPO/PVO hand them: their running sums, and so
           * the bits, depend on where each one seeds. */
-         rc = TA_MA( anchor[c], n - 1, in, DW_FAST, types[k], &fBeg, &fNb, fast );
+         rc = windowed
+            ? TA_MA( anchor[c], n - 1, in, DW_FAST, types[k], &fBeg, &fNb, fast )
+            : refEmaOneBar( anchor[c], n - 1, in, DW_FAST, &fBeg, &fNb, fast );
          if( rc == TA_SUCCESS )
-            rc = TA_MA( anchor[c], n - 1, in, DW_SLOW, types[k], &sBeg, &sNb, slow );
+            rc = windowed
+               ? TA_MA( anchor[c], n - 1, in, DW_SLOW, types[k], &sBeg, &sNb, slow )
+               : refEmaOneBar( anchor[c], n - 1, in, DW_SLOW, &sBeg, &sNb, slow );
          if( rc != TA_SUCCESS || sBeg != s || fBeg > sBeg )
          {
-            printf( "%s dead-after-fractional [type %d case %d]: TA_MA retCode %d\n",
+            printf( "%s dead-after-fractional [type %d case %d]: MA retCode %d\n",
                     name, (int)types[k], c, (int)rc );
             return TA_TESTUTIL_TFRR_BAD_RETCODE;
          }
@@ -914,8 +918,9 @@ static ErrorNumber test_dead_after_fractional( int pvo )
 /* #459: the SMA and EMA fast paths of APO, PPO and PVO compute the fast and
  * the slow moving average in ONE pass over the input, where the general MA path
  * calls TA_MA twice and allocates the fast MA in full. This leg is their
- * oracle: the same output assembled from two TA_MA calls and the same
- * dead-window rule the general path applies to SMA (#454), compared BIT FOR BIT.
+ * oracle: the same output assembled from two TA_MA calls for SMA, two
+ * refEmaOneBar for EMA, and the same dead-window rule the general path applies
+ * to SMA (#454), compared BIT FOR BIT.
  * EMA runs at a zero and a nonzero unstable period, which move its seed bars.
  *
  * Exact equality is the point. Each running sum and each EMA seed is
@@ -1001,14 +1006,18 @@ static ErrorNumber test_ma_fusion_body( TA_MAType maType, int expectCmp )
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
 
-      /* The oracle: exactly what the general MA path computes. */
       if( slow < fast )
       {
          swap = slow; slow = fast; fast = swap;
       }
-      rc = TA_MA( starts[st], PO_FUSE_N-1, in, fast, maType, &fastBeg, &fastNb, fastBuf );
+      windowed = maType == TA_MAType_SMA;
+      rc = windowed
+         ? TA_MA( starts[st], PO_FUSE_N-1, in, fast, maType, &fastBeg, &fastNb, fastBuf )
+         : refEmaOneBar( starts[st], PO_FUSE_N-1, in, fast, &fastBeg, &fastNb, fastBuf );
       if( rc == TA_SUCCESS )
-         rc = TA_MA( starts[st], PO_FUSE_N-1, in, slow, maType, &slowBeg, &slowNb, slowBuf );
+         rc = windowed
+            ? TA_MA( starts[st], PO_FUSE_N-1, in, slow, maType, &slowBeg, &slowNb, slowBuf )
+            : refEmaOneBar( starts[st], PO_FUSE_N-1, in, slow, &slowBeg, &slowNb, slowBuf );
       if( rc != TA_SUCCESS )
       {
          printf( "%s fusion Fail [f=%d s=%d start=%d]: oracle rc=%d\n",
@@ -1024,7 +1033,6 @@ static ErrorNumber test_ma_fusion_body( TA_MAType maType, int expectCmp )
 
       offset = fastNb - slowNb;
       slowLookback = TA_MA_Lookback( slow, maType );
-      windowed = maType == TA_MAType_SMA;
       zeroRun = 0;
       for( k = slowBeg - slowLookback; k < slowBeg; k++ )
          zeroRun = fabs(in[k]) <= 0.0 ? zeroRun + 1 : 0;

@@ -665,8 +665,8 @@ pub struct ComposedPlan<'a> {
     /// loopless pipelines. Open transcribes this verbatim, then the tail.
     /// (For the producer case this equals `producer.body`.) Owned because any
     /// leading parameter-guarded fast-path block ([`is_fastpath_block`]) is
-    /// filtered out here — the stream composes the general path, not the
-    /// specialization.
+    /// filtered out here — the stream composes the general path; a
+    /// specialization `PRAGMA TA_STREAM_ARM` names has its own stream.
     pub region: Vec<Statement>,
     /// Non-returning frees of intermediate series (`if (bufferIsAllocated)
     /// free(tempBuffer)` or a bare `free(buf)`), replayed on the emitter's
@@ -690,6 +690,95 @@ pub struct ComposedPlan<'a> {
     pub snapshots: Vec<usize>,
     /// In emission order.
     pub open_actions: Vec<(OpenAt, OpenAction)>,
+    /// The fast path the stream takes instead of the composition.
+    pub arm: Option<StreamedArm>,
+}
+
+/// A fast path whose values the composition does not reproduce: where `guard`
+/// holds, the handle carries this stream alone and no sub-stream.
+#[derive(Debug, Clone)]
+pub struct StreamedArm {
+    /// Over the optional parameters, as the caller passed them.
+    pub guard: Expr,
+    pub body: ArmBody,
+}
+
+#[derive(Debug, Clone)]
+pub enum ArmBody {
+    /// `return callee( ... )`: the callee's own stream, opened with `opt_args`.
+    Callee { callee: String, opt_args: Vec<Expr> },
+    /// The block's own loop, as a function with this one's signature.
+    Own(Box<FuncDef>),
+}
+
+/// The function a streamed arm with its own loop is emitted as.
+pub fn own_arm(func: &FuncDef, lookup: &dyn CalleeLookup) -> Option<FuncDef> {
+    func.stream_arm.as_ref()?;
+    match validate_streamable(func, lookup) {
+        Ok(StreamPlan::Composed(cp)) => match cp.arm?.body {
+            ArmBody::Own(own) => Some(*own),
+            ArmBody::Callee { .. } => None,
+        },
+        _ => None,
+    }
+}
+
+fn streamed_arm(
+    func: &FuncDef,
+    region: &[Statement],
+    is_fast: &dyn Fn(&Statement) -> bool,
+    lookup: &dyn CalleeLookup,
+) -> Result<Option<StreamedArm>, StreamError> {
+    let Some(value) = &func.stream_arm else { return Ok(None) };
+    let refuse = |why: &str| Err(StreamError::Unsupported(format!("`PRAGMA TA_STREAM_ARM={value}`: {why}")));
+    let mut arms = region.iter().enumerate().filter_map(|(at, s)| match s {
+        Statement::If { condition, then_body, .. } if is_fast(s) => {
+            let mut names = BTreeSet::new();
+            expr_var_names(condition, &mut names);
+            names.contains(value).then_some((at, condition, then_body))
+        }
+        _ => None,
+    });
+    let (Some((at, condition, then_body)), None) = (arms.next(), arms.next()) else {
+        return refuse("exactly one fast path must be guarded on that value");
+    };
+    let code: Vec<&Statement> = then_body.iter().filter(|s| !matches!(s, Statement::Comment(_))).collect();
+    if let [Statement::Return { value: Some(Expr::FuncCall(callee, args)) }] = code.as_slice() {
+        let Some(sig) = lookup.callee(callee).filter(|c| c.streaming) else {
+            return refuse("the block returns a call to a function with no stream");
+        };
+        // The handle carries the callee's outputs as its own, slot for slot.
+        let series: Vec<&String> = func.inputs.iter().map(|i| &i.name).collect();
+        let outs: Vec<&String> = func.outputs.iter().map(|o| &o.name).collect();
+        let first_out = args.len().checked_sub(sig.n_outputs);
+        let same = |a: &[Expr], names: &[&String]| a.len() == names.len() && a.iter().zip(names).all(|(a, n)| matches!(a, Expr::Var(v) if v == *n));
+        let whole = args.len() == 2 + sig.n_inputs + sig.n_opts + 2 + sig.n_outputs
+            && same(&args[..2], &[&"startIdx".to_string(), &"endIdx".to_string()])
+            && same(&args[2..2 + sig.n_inputs], &series)
+            && first_out.is_some_and(|k| same(&args[k..], &outs));
+        if !whole {
+            return refuse("the block does not hand its callee the whole range");
+        }
+        let opt_args = args[2 + sig.n_inputs..2 + sig.n_inputs + sig.n_opts].to_vec();
+        return Ok(Some(StreamedArm { guard: condition.clone(), body: ArmBody::Callee { callee: callee.clone(), opt_args } }));
+    }
+    let mut body: Vec<Statement> = region[..at].iter().filter(|s| !is_fast(s)).cloned().collect();
+    body.extend(then_body.iter().cloned());
+    let mut used = BTreeSet::new();
+    for s in body.iter().filter(|s| !matches!(s, Statement::VarDecl { .. })) {
+        stmt_var_names_deep(s, &mut used);
+    }
+    body.retain(|s| !matches!(s, Statement::VarDecl { name, init: None, .. } if !used.contains(name)));
+    let mut own = func.clone();
+    own.name = format!("{}_ARM", func.name);
+    own.private_body.clone_from(&body);
+    own.body = body;
+    own.has_explicit_private = false;
+    own.resolved_stream_body = None;
+    own.alternates.clear();
+    own.stream_arm = None;
+    analyze_with(&own, lookup)?;
+    Ok(Some(StreamedArm { guard: condition.clone(), body: ArmBody::Own(Box::new(own)) }))
 }
 
 impl ComposedPlan<'_> {
@@ -926,6 +1015,25 @@ pub struct StreamModel<'a> {
     pub parity: Option<ParitySpec>,
     /// The countdown events carried on the output count; see [`periodic`].
     pub periodic: Vec<periodic::PeriodicSpec>,
+    /// The output whose retained `cur_<name>` is also a carried local, which
+    /// then has no field of its own and no entry in [`Self::state`]; see
+    /// [`merge_output_state`].
+    pub merged: Option<MergedState>,
+}
+
+/// One carried local that every step ends by writing to an output.
+#[derive(Debug, Clone)]
+pub struct MergedState {
+    pub local: String,
+    pub output: String,
+}
+
+impl MergedState {
+    /// The field, by the name [`NameMap::state`] takes.
+    #[must_use]
+    pub fn field(&self) -> String {
+        format!("cur_{}", self.output)
+    }
 }
 
 impl StreamModel<'_> {
@@ -1545,9 +1653,11 @@ fn check_return_paths(body: &[Statement], skip_idx: Option<usize>) -> Result<(),
         // (AVGDEV clamps startIdx into a local first). Either way a taken
         // guard means the batch emits zero outputs for the full range, so
         // Open maps its success return to BAD_PARAM (no last value exists).
+        // A fast path's block sits behind the lookback form, still unclamped.
         match cond {
             Expr::BinOp(l, BinOp::Greater, r) => {
-                matches!(l.as_ref(), Expr::Var(_))
+                (matches!(l.as_ref(), Expr::Var(_))
+                    || matches!(l.as_ref(), Expr::FuncCall(f, _) if f.ends_with("_lookback")))
                     && matches!(r.as_ref(), Expr::Var(v) if v == "endIdx")
             }
             Expr::BinOp(l, BinOp::Less, r) => {
@@ -2356,6 +2466,7 @@ pub fn analyze_region_scoped<'a>(
         identity_hoisted: false,
         parity,
         periodic,
+        merged: None,
     };
     // Drift-proof the cached tier: re-derive it from the FINAL model (through
     // the accessors) and confirm it matches. Catches any construction bug that
@@ -2719,8 +2830,8 @@ pub fn analyze_composed<'a>(
     let region = &body[..tail_start];
     let tail = &body[tail_start..];
     // A leading parameter-guarded fast-path block (BBANDS's SMA path) is a
-    // batch-only specialization: exclude it from the region Open transcribes, so
-    // the stream composes the general path below for every parameter value. The
+    // specialization: exclude it from the region Open transcribes, so the
+    // composition covers the general path alone. The
     // sub-calls that make it non-streamable in place are nested inside the block,
     // so the top-level `is_subcall` scan above never selected it as the tail
     // start (`tail` therefore has no fast-path block to filter).
@@ -2734,9 +2845,11 @@ pub fn analyze_composed<'a>(
         .filter(|p| matches!(p.param_type, ParamType::Enum(_)))
         .map(|p| p.name.clone())
         .collect();
+    let is_fast = |st: &Statement| is_fastpath_block(st, &params_pre, &enum_params, lookup);
+    let arm = streamed_arm(func, region, &is_fast, lookup)?;
     let region_open: Vec<Statement> = region
         .iter()
-        .filter(|st| !is_fastpath_block(st, &params_pre, &enum_params, lookup))
+        .filter(|st| !is_fast(st))
         .cloned()
         .collect();
     // Composed-shaped = the tail delegates to another indicator. A tail of
@@ -3128,6 +3241,7 @@ pub fn analyze_composed<'a>(
         lines: Vec::new(),
         snapshots: Vec::new(),
         open_actions: Vec::new(),
+        arm,
     };
     let cl = composed_lag::classify_plan(&cp, lookup)?;
     cp.alias_keys = cl.alias_keys;
@@ -4525,7 +4639,7 @@ fn own_writes(s: &Statement, f: &mut dyn FnMut(&Expr)) {
     });
 }
 
-fn for_each_stmt(stmts: &[Statement], f: &mut dyn FnMut(&Statement)) {
+pub(crate) fn for_each_stmt(stmts: &[Statement], f: &mut dyn FnMut(&Statement)) {
     for s in stmts {
         f(s);
         for body in nested_bodies(s).0 {
@@ -4534,7 +4648,7 @@ fn for_each_stmt(stmts: &[Statement], f: &mut dyn FnMut(&Statement)) {
     }
 }
 
-fn count_writes(stmts: &[Statement], pred: &dyn Fn(&Expr) -> bool) -> usize {
+pub(crate) fn count_writes(stmts: &[Statement], pred: &dyn Fn(&Expr) -> bool) -> usize {
     let mut n = 0;
     for_each_stmt(stmts, &mut |s| {
         own_writes(s, &mut |t| {
@@ -4939,15 +5053,17 @@ fn guard_frees_series(st: &Statement, series: &str) -> bool {
 }
 
 /// A parameter-guarded fast-path block `if( <param test> ) { ...; return; }`
-/// (empty else): a batch-only specialization EXCLUDED from the composed pipeline,
-/// so the stream composes the GENERAL path below for every parameter value.
+/// (empty else): a specialization EXCLUDED from the composed pipeline. The stream
+/// composes the GENERAL path below, for every parameter value `PRAGMA
+/// TA_STREAM_ARM` does not give the block's own stream.
 ///
 /// Qualifies when it ends in `return` and EITHER its body calls a sub-indicator
 /// (MACDEXT's all-EMA shortcut delegates to TA_MACD) OR its guard tests an
 /// MA-type (enum) optional parameter AND it returns success (BBANDS's fused SMA
 /// path, which inlines its work with no sub-call). The success-return requirement
 /// keeps an enum-guarded ERROR guard (`return TA_BAD_PARAM`) in the stream; that
-/// the inlined body reproduces the general path is proven by `stream_verify`. The
+/// the inlined body reproduces the general path, where no pragma names it, is
+/// proven by `stream_verify`. The
 /// enum rule never matches an `optInTimePeriod == 1` identity (integer guard), so
 /// those still stream in place.
 ///
@@ -5018,8 +5134,8 @@ fn is_fastpath_block(
     // no sub-call (BBANDS's fused SMA path). Require a SUCCESS return: an
     // enum-guarded ERROR guard (`return TA_BAD_PARAM`) must NOT be stripped, so the
     // streamed call still rejects the MA types the batch call rejects. That the
-    // inlined body actually reproduces the general path is proven bit-exact by
-    // stream_verify. An `optInTimePeriod == 1` identity has an integer guard, so
+    // inlined body actually reproduces the general path, where no pragma names it,
+    // is proven bit-exact by stream_verify. An `optInTimePeriod == 1` identity has an integer guard, so
     // the enum rule never touches it.
     refs_enum_param
         && matches!(
@@ -5482,21 +5598,57 @@ pub fn composed_tuple_subs(
         if !lookup.callee(dir).is_some_and(|s| s.streaming) {
             continue;
         }
-        let yaml = base_dir.join(dir).join(format!("{dir}.yaml"));
-        let src = base_dir.join(dir).join(format!("{dir}.c"));
-        if !yaml.exists() || !src.exists() {
-            continue;
-        }
-        let mut func = crate::parser::yaml::parse_yaml(&yaml);
-        let parsed = crate::parser::c_source::parse_c_source(&src);
-        crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
-        let func = func.resolved_for(lang);
+        let Some(func) = load_resolved(base_dir, dir, lang) else { continue };
         // Only a caller of a tuple callee pays for the stream analysis.
         if !find_indicator_calls(func.stream_source(), lookup).iter().any(tuple) {
             continue;
         }
         if let Ok(StreamPlan::Composed(cp)) = validate_streamable(&func, lookup) {
             set.extend(cp.subs.iter().filter(|s| s.dsts.len() >= 2).map(|s| s.callee.clone()));
+        }
+    }
+    set
+}
+
+fn load_resolved(base_dir: &std::path::Path, dir: &str, lang: crate::ir::Lang) -> Option<FuncDef> {
+    let yaml = base_dir.join(dir).join(format!("{dir}.yaml"));
+    let src = base_dir.join(dir).join(format!("{dir}.c"));
+    if !yaml.exists() || !src.exists() {
+        return None;
+    }
+    let mut func = crate::parser::yaml::parse_yaml(&yaml);
+    let parsed = crate::parser::c_source::parse_c_source(&src);
+    crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
+    Some(func.resolved_for(lang).into_owned())
+}
+
+/// Every composed stream, by dir-name, that steps a function with a
+/// [`periodic::RareArm`] of its own, and every function it steps.
+#[must_use]
+pub fn rare_arm_composers(
+    base_dir: &std::path::Path,
+    dirs: &[String],
+    lookup: &dyn CalleeLookup,
+    lang: crate::ir::Lang,
+    names: &dyn NameMap,
+) -> BTreeSet<String> {
+    let leaves = |dir: &str| {
+        load_resolved(base_dir, dir, lang).is_some_and(|f| match validate_streamable(&f, lookup) {
+            Ok(StreamPlan::Loop(m)) => periodic::rare_exit(&m, names).is_some_and(|r| r.body.is_some()),
+            _ => false,
+        })
+    };
+    let mut set = BTreeSet::new();
+    for dir in dirs.iter().filter(|d| lookup.callee(d).is_some_and(|s| s.streaming)) {
+        let Some(func) = load_resolved(base_dir, dir, lang) else { continue };
+        if find_indicator_calls(func.stream_source(), lookup).is_empty() {
+            continue;
+        }
+        if let Ok(StreamPlan::Composed(cp)) = validate_streamable(&func, lookup) {
+            if cp.subs.iter().any(|s| leaves(&s.callee)) {
+                set.insert(dir.clone());
+                set.extend(cp.subs.iter().map(|s| s.callee.clone()));
+            }
         }
     }
     set
@@ -5671,7 +5823,8 @@ pub fn window_evaluable(func: &FuncDef, lookup: &dyn CalleeLookup) -> Result<(),
     {
         return Err(format!("{name}: carries history other than lags of its input"));
     }
-    let mut persisted: BTreeSet<String> = m.state.iter().map(|(n, _)| n.clone()).collect();
+    let mut persisted: BTreeSet<String> =
+        m.state.iter().map(|(n, _)| n.clone()).chain(m.merged.iter().map(MergedState::field)).collect();
     for c in m.circs() {
         persisted.extend(circ_storages(c).into_iter().map(|(n, _)| n));
     }
@@ -5802,7 +5955,13 @@ fn plan_callees<'p>(plan: &'p StreamPlan) -> Vec<&'p str> {
             .filter(|a| a.supported && !a.callee.is_empty())
             .map(|a| a.callee.as_str())
             .collect(),
-        StreamPlan::Composed(cp) => cp.subs.iter().map(|s| s.callee.as_str()).collect(),
+        StreamPlan::Composed(cp) => {
+            let arm = cp.arm.as_ref().and_then(|a| match &a.body {
+                ArmBody::Callee { callee, .. } => Some(callee.as_str()),
+                ArmBody::Own(_) => None,
+            });
+            cp.subs.iter().map(|s| s.callee.as_str()).chain(arm).collect()
+        }
         StreamPlan::PeriodBank(pb) => vec![pb.callee.as_str()],
     }
 }
@@ -5859,6 +6018,10 @@ pub fn validate_streamable<'a>(
     lookup: &dyn CalleeLookup,
 ) -> Result<StreamPlan<'a>, String> {
     let plan = derive_stream_plan(func, lookup)?;
+    let armed = matches!(&plan, StreamPlan::Composed(cp) if cp.arm.is_some());
+    if let (Some(value), false) = (&func.stream_arm, armed) {
+        return Err(format!("{}: `PRAGMA TA_STREAM_ARM={value}` on a stream that composes nothing", func.name));
+    }
     reject_nonfinite_callees(func, &plan, lookup)?;
     Ok(plan)
 }
@@ -5918,7 +6081,8 @@ fn derive_stream_plan<'a>(
     // steady loop is never a dispatch, so the order only decides which error
     // is reported when both fail.
     let loop_err = match analyze_with(func, lookup) {
-        Ok(model) => {
+        Ok(mut model) => {
+            merge_output_state(&mut model);
             // The transition must BUILD, too — analysis success alone would
             // let a seeded function pass the gate and then panic in the
             // emitter.
@@ -5938,7 +6102,9 @@ fn derive_stream_plan<'a>(
     // dual-mode-shaped": fall through. Any other error means the shape matched
     // but an arm is unstreamable — surface it loudly (dispatch-strictness parity).
     match analyze_dual_mode_with(func, lookup) {
-        Ok(plan) => {
+        Ok(mut plan) => {
+            merge_output_state(&mut plan.mode_a);
+            merge_output_state(&mut plan.mode_b);
             build_transition(&plan.mode_a, &GateNames).map_err(|e| {
                 format!(
                     "{}: dual-mode mode-A streamable by analysis but the transition cannot be built: {e}",
@@ -6848,7 +7014,7 @@ pub fn assigned_per_bar(model: &StreamModel) -> BTreeSet<String> {
 
 /// Names written anywhere in the steady loop -- everything else a scalar leaf
 /// can name is loop-invariant (a parameter, a setting, a lookback constant).
-fn assigned_in(stmts: &[Statement]) -> BTreeSet<String> {
+pub(crate) fn assigned_in(stmts: &[Statement]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for st in stmts {
         walk_stmt_targets(st, &mut out);
@@ -8304,6 +8470,7 @@ fn transition_state_names(model: &StreamModel) -> BTreeSet<String> {
         .state
         .iter()
         .map(|(n, _)| n.clone())
+        .chain(model.merged.iter().map(MergedState::field))
         .chain(model.func.optional_inputs.iter().map(|p| p.name.clone()))
         .chain(
             model
@@ -8376,6 +8543,94 @@ fn identity_branch(model: &StreamModel, names: &dyn NameMap, retain: bool) -> Op
     })
 }
 
+/// Gives the newest value of a two-bars-back recurrence, which the step ends by
+/// writing to an output, that output's retained field: a second field for it
+/// costs every step a store, and on a CPU that pairs the two stores a wait on
+/// the next step's load.
+///
+/// The two hold one value between steps only if nothing moves the local after
+/// the last output is written, in Open as in the step. Keep out a local the
+/// step computes with: its new name can move a fused multiply-add or lose a
+/// select rule, and the stream then leaves its batch by a last digit.
+fn merge_output_state(model: &mut StreamModel) {
+    if model.extrema().is_some() || !model.out_feedback.is_empty() || !model.periodic.is_empty() {
+        return;
+    }
+    let candidate = model.func.outputs.iter().find_map(|o| {
+        let local = output_local(&model.steady_stmts, &o.name)?;
+        let real = |v: &str| model.state.iter().any(|(n, t)| n == v && *t == VarType::Real);
+        let shifted = only_moved_into(&model.steady_stmts, &local).is_some_and(|to| to.iter().any(|v| real(v)));
+        (o.param_type == ParamType::Real && real(&local) && shifted && open_ends_on(model.body, &o.name, &local))
+            .then(|| MergedState { local, output: o.name.clone() })
+    });
+    let Some(m) = candidate else { return };
+    let field = m.field();
+    model.steady_stmts = rewrite_stmts(
+        &model.steady_stmts,
+        &|e| match e {
+            Expr::Var(n) if n == m.local => Expr::Var(field.clone()),
+            other => other,
+        },
+        &Some,
+    );
+    model.state.retain(|(n, _)| *n != m.local);
+    model.merged = Some(m);
+}
+
+/// The local whose value `stmts` leaves in `out`: `out` is written once, at the
+/// top level, from a bare local nothing writes afterwards.
+fn output_local(stmts: &[Statement], out: &str) -> Option<String> {
+    let at = stmts.iter().position(|s| writes_array(std::slice::from_ref(s), out))?;
+    let Statement::Assign { value: Expr::Var(local), compound: false, .. } = &stmts[at] else { return None };
+    let after = &stmts[at + 1..];
+    (!writes_array(after, out) && !assigned_in(after).contains(local)).then(|| local.clone())
+}
+
+/// The locals `stmts` copy `local` into, or `None` where they read it any other
+/// way than as the whole right-hand side of a store.
+fn only_moved_into(stmts: &[Statement], local: &str) -> Option<Vec<String>> {
+    let is_local = |e: &Expr| matches!(e, Expr::Var(n) if n == local);
+    let (mut to, mut reads, mut moves) = (Vec::new(), 0usize, 0usize);
+    for s in stmts {
+        walk_stmt_exprs_deep(s, &mut |e| reads += usize::from(is_local(e)));
+    }
+    for_each_stmt(stmts, &mut |s| {
+        if let Statement::Assign { target, value, compound: false } = s {
+            // A target is walked as a read above.
+            moves += usize::from(is_local(value)) + usize::from(is_local(target));
+            if let (Expr::Var(n), true) = (target, is_local(value)) {
+                to.push(n.clone());
+            }
+        }
+    });
+    (reads == moves).then_some(to)
+}
+
+/// Whether Open leaves `local` equal to the last value of `out` when its steady
+/// loop runs no bar: what `out` was last given ahead of the loop is `local`,
+/// and nothing past that write but the loop itself moves `local`.
+fn open_ends_on(body: &[Statement], out: &str, local: &str) -> bool {
+    let Some(cut) = steady_loop_index(body) else { return false };
+    let from = match body[..cut].iter().rposition(|s| !periodic::is_exit_arm(s) && writes_array(std::slice::from_ref(s), out)) {
+        Some(i) => {
+            if !matches!(&body[i], Statement::Assign { value: Expr::Var(v), compound: false, .. } if v == local) {
+                return false;
+            }
+            i + 1
+        }
+        None => cut,
+    };
+    !assigned_in(&body[from..cut]).contains(local) && !assigned_in(&body[cut + 1..]).contains(local) && !writes_array(&body[cut + 1..], out)
+}
+
+fn writes_array(stmts: &[Statement], array: &str) -> bool {
+    let mut hit = false;
+    for_each_stmt(stmts, &mut |s| {
+        own_writes(s, &mut |t| hit |= matches!(t, Expr::ArrayAccess(n, _) if n == array));
+    });
+    hit
+}
+
 /// Build the transition statements: the steady-loop body with
 /// - `in[cursor]`            -> the bar parameter,
 /// - `in[cursor-k]`          -> the lag state field,
@@ -8444,6 +8699,11 @@ pub fn build_transition(model: &StreamModel, names: &dyn NameMap) -> Result<Vec<
     }
 
     let mut out = rewritten;
+    if let Some(m) = &model.merged {
+        // Where the output is the field itself, the step already stored it.
+        let (field, sink) = (Expr::Var(names.state(&m.field())), names.output(&m.output));
+        out.retain(|s| !matches!(s, Statement::Assign { target, value, .. } if *target == sink && *value == field && field == sink));
+    }
     insert_transition_prologue(&mut out, model, names, identity_branch, tape.as_ref());
     // Previous-output feedback: refresh lastOut_* AFTER the body computed
     // this bar's output (reads of out[idx-1] were rewritten to the state
@@ -8470,7 +8730,7 @@ pub fn build_transition(model: &StreamModel, names: &dyn NameMap) -> Result<Vec<
         }
         let target = Expr::Var(names.state(&format!("cur_{name}")));
         let sink = names.output(name);
-        if target == sink {
+        if target == sink || model.merged.as_ref().is_some_and(|m| m.output == *name) {
             continue;
         }
         out.push(Statement::Assign {
@@ -9825,6 +10085,15 @@ fn widest_peek(
     slot_cast: Option<VarType>,
     unshadowed: &[(Expr, Expr)],
 ) -> Result<PeekTransition, String> {
+    // A peek retains nothing. Said here for a merged field, whose reads keep the
+    // dead-store purge from seeing it.
+    let retained = |s: &Statement| {
+        model.merged.as_ref().is_some_and(|m| {
+            let (field, sink) = (Expr::Var(names.state(&m.field())), names.output(&m.output));
+            field != sink && matches!(s, Statement::Assign { target, value, .. } if *target == field && *value == sink)
+        })
+    };
+    let transition = &strip_stmts(transition, &retained)[..];
     // The buffer set is elected on the UNTRIMMED transition, deliberately. The
     // trim only removes statements, so it can only make `validate_peekable`
     // accept where it used to refuse — and an election that flipped would
@@ -11861,6 +12130,7 @@ mod tests {
             private_param_init: vec![],
             has_explicit_private: false,
             opt_outs: vec![],
+            stream_arm: None,
             header_comments: vec![],
             doc: None,
             streaming: false,

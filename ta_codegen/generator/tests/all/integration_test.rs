@@ -310,11 +310,8 @@ fn test_ema_from_c_has_logic_function() {
     let c_path = base.join("../../ta_codegen/input/ema/ema.c");
     let parsed = parser::c_source::parse_c_source(&c_path);
 
-    assert_eq!(parsed.functions.len(), 1, "Should have one function");
-    assert_eq!(
-        parsed.functions[0].name, "ema",
-        "Function name should be ema"
-    );
+    let names: Vec<&str> = parsed.functions.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["ema", "ema_ALT1"], "the base comes first");
     assert!(
         !parsed.functions[0].body.is_empty(),
         "Function body should not be empty"

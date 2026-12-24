@@ -227,7 +227,7 @@ fn no_throwing_sub_call_follows_the_cur_capture_in_a_managed_step() {
                 // the cur_* writes.
                 "go" if !s.contains(&format!("func {base}StepImpl(")) => format!("func (sp *{upper}Stream) Update("),
                 "go" => format!("func {base}StepImpl("),
-                _ => format!("void {base}StepImpl("),
+                _ => format!(" {base}StepImpl( "),
             };
             let body = body_of(&s, &def);
             // Only the multi-output handles hold a cache, and only they can

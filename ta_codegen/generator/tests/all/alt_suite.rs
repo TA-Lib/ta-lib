@@ -448,11 +448,11 @@ fn the_winning_alternate_is_named_in_the_output() {
     }
     // No marker where the base wins — otherwise 168 files gain a line that says
     // nothing, and the marker stops meaning "something was overridden here".
-    let ema = load_from(&input_dir(), "ema");
-    assert!(ema.alternates.is_empty(), "EMA must stay an example of a function with no alternate");
+    let atr = load_from(&input_dir(), "atr");
+    assert!(atr.alternates.is_empty(), "ATR must stay an example of a function with no alternate");
     let registry = common::make_registry();
-    let out = backends::c::generate(&ema, &enums(), registry, &HelperRegistry::empty());
-    assert!(!out.contains("TA_ALT="), "EMA declares no alternate and must carry no marker");
+    let out = backends::c::generate(&atr, &enums(), registry, &HelperRegistry::empty());
+    assert!(!out.contains("TA_ALT="), "ATR declares no alternate and must carry no marker");
 }
 
 /// ...and the marker must be telling the truth.

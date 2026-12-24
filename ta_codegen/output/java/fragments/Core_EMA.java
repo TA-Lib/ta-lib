@@ -14,7 +14,10 @@
  *  080926 MF,CC Explicit no-smoothing copy at a period of 1.
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
+
+/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#ema} consumes before it can
@@ -72,10 +75,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta;
-      double optInK_1;
-      double tempReal;
       double prevMA;
+      double emaBeta2;
+      double backMA;
+      double emaK;
+      double held;
+      double emaBackK;
+      double emaBeta;
+      double tempReal;
+      double tempK;
+      double newMA;
       int i;
       int today;
       int outIdx;
@@ -91,45 +100,20 @@
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* Identify the minimum number of price bar needed
-       * to calculate at least one output.
-       */
       lookbackTotal = emaLookback(optInTimePeriod);
-      /* After the lookback call: a double live across a call is saved and
-       * restored around every fma call of the loops below, one more instruction
-       * per bar.
-       *
-       * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-       * its level. Each subtraction is exact only from an operand in
-       * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
-       *
-       * Above it emaBeta stays as the divide wrote it: the second subtraction
-       * would not change a bit, and a register last written by a subtraction
-       * costs each FMA reading it one more cycle on Intel P-cores.
-       */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* No smoothing at period of 1: the output is a copy of the input
-       * (same convention as TA_MA for every MAType). Explicit because the
-       * recursion below, at a k of 1.0 and a beta of 0.0, does not keep the
-       * sign of a -0.0 input. The unstable period still delays the first
-       * output.
-       */
       if( optInTimePeriod == 1 ) {
          outBegIdx.value = startIdx;
          outIdx = 0;
@@ -141,8 +125,6 @@
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      /* Do the EMA calculation using tight loops. */
-      /* The first-bar seed does not move with startIdx. */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          prevMA = inReal[0];
          today = 1;
@@ -155,14 +137,36 @@
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      held = emaBeta * prevMA;
+      backMA = emaBeta * 0.0;
       while( today <= startIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+         tempReal = inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
       }
       outReal[0] = prevMA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
-         outReal[outIdx++] = prevMA;
+      while( today < endIdx ) {
+         tempReal = inReal[today];
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = inReal[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         outReal[outIdx] = backMA;
+         outReal[outIdx + 1] = prevMA;
+         outIdx += 2;
+         today += 2;
+      }
+      if( today <= endIdx ) {
+         tempK = emaK * inReal[today];
+         outReal[outIdx++] = Math.fma(emaBeta2, backMA, held + tempK);
       }
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -175,10 +179,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta;
-      double optInK_1;
-      double tempReal;
       double prevMA;
+      double emaBeta2;
+      double backMA;
+      double emaK;
+      double held;
+      double emaBackK;
+      double emaBeta;
+      double tempReal;
+      double tempK;
+      double newMA;
       int i;
       int today;
       int outIdx;
@@ -196,10 +206,10 @@
       }
       lookbackTotal = emaLookback(optInTimePeriod);
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
@@ -231,14 +241,36 @@
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      held = emaBeta * prevMA;
+      backMA = emaBeta * 0.0;
       while( today <= startIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (double)inReal[today++]);
+         tempReal = (double)inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
       }
       outReal[0] = prevMA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (double)inReal[today++]);
-         outReal[outIdx++] = prevMA;
+      while( today < endIdx ) {
+         tempReal = (double)inReal[today];
+         tempK = emaK * tempReal;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = (double)inReal[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         outReal[outIdx] = backMA;
+         outReal[outIdx + 1] = prevMA;
+         outIdx += 2;
+         today += 2;
+      }
+      if( today <= endIdx ) {
+         tempK = emaK * (double)inReal[today];
+         outReal[outIdx++] = Math.fma(emaBeta2, backMA, held + tempK);
       }
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -395,16 +427,17 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class EmaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double emaBeta;
-      private double optInK_1;
-      private double prevMA;
-      private double cur_outReal;
       private int outRangeBegIdx;
-      private int outRangeCount;
+      private double emaBeta2;
+      private double emaK;
+      private double held;
+      private double cur_outReal;
+      private double backMA;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
 
-      private EmaStream( Core core ) { this.core = core; }
+      private EmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -420,7 +453,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -435,20 +468,19 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("EMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private EmaStream( EmaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.emaBeta = other.emaBeta;
-         this.optInK_1 = other.optInK_1;
-         this.prevMA = other.prevMA;
-         this.cur_outReal = other.cur_outReal;
+         this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
+         this.emaBeta2 = other.emaBeta2;
+         this.backMA = other.backMA;
+         this.emaK = other.emaK;
+         this.held = other.held;
+         this.cur_outReal = other.cur_outReal;
       }
 
       /**
@@ -470,12 +502,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("EMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("EMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("EMA update", "inReal");
+            Core.emaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("EMA update", "inReal");
-         core.emaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.emaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -491,14 +531,17 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("EMA peek", "inReal");
          EmaStream sp = this;
+         double tempReal;
+         double tempK;
+         double newMA;
+         double backMA = sp.backMA;
          double cur_outReal;
-         double prevMA = sp.prevMA;
-         if( sp.optInTimePeriod == 1 ) {
-            cur_outReal = inReal;
-            return cur_outReal ;
-         }
-         prevMA = Math.fma(sp.emaBeta, prevMA, sp.optInK_1 * inReal);
-         cur_outReal = prevMA;
+         double held = sp.held;
+         tempReal = inReal;
+         tempK = sp.emaK * tempReal;
+         newMA = held + tempK;
+         newMA = Math.fma(sp.emaBeta2, backMA, newMA);
+         cur_outReal = newMA;
          return cur_outReal;
       }
 
@@ -514,9 +557,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -528,21 +569,35 @@
          return new EmaStream(this);
       }
    }
-   private void emaStepImpl( EmaStream sp, double inReal )
+   private static void emaStepImpl( EmaStream sp, double inReal )
    {
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
-      sp.prevMA = Math.fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * inReal);
-      sp.cur_outReal = sp.prevMA;
+      double tempReal;
+      double tempK;
+      double newMA;
+      tempReal = inReal;
+      tempK = sp.emaK * tempReal;
+      newMA = sp.held + tempK;
+      sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+      newMA = Math.fma(sp.emaBeta2, sp.backMA, newMA);
+      sp.backMA = sp.cur_outReal;
+      sp.cur_outReal = newMA;
+   }
+   private static void emaRareStepImpl( EmaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode emaOpenImpl( EmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double emaBeta;
-      double optInK_1;
-      double tempReal = 0;
       double prevMA;
+      double emaBeta2;
+      double backMA;
+      double emaK;
+      double held;
+      double emaBackK;
+      double emaBeta;
+      double tempReal = 0;
+      double tempK = 0;
+      double newMA = 0;
       int i = 0;
       int today;
       int outIdx;
@@ -568,10 +623,10 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
-         sp.emaBeta = 0.0;
-         sp.optInK_1 = 0.0;
-         sp.prevMA = 0.0;
+         sp.emaBeta2 = 0.0;
+         sp.backMA = 0.0;
+         sp.emaK = 0.0;
+         sp.held = 0.0;
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
          if( outStride == 0 ) {
@@ -592,19 +647,21 @@
        * restored around every fma call of the loops below, one more instruction
        * per bar.
        *
-       * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-       * its level. Each subtraction is exact only from an operand in
-       * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
+       * The EMA taken two bars back: beta^2 times the output before last, plus
+       * the last two inputs at weights emaBackK and emaK. Split 1 - beta^2 as
+       * rounded between them, one to beta: a flat input shows a sum that is off 1,
+       * and an input that alternates in sign a ratio that is off beta, many times
+       * over.
        *
-       * Above it emaBeta stays as the divide wrote it: the second subtraction
-       * would not change a bit, and a register last written by a subtraction
-       * costs each FMA reading it one more cycle on Intel P-cores.
+       * Keep tempK in a statement of its own: inside the sum it is one more fused
+       * operation a bar. Write held ahead of the fused step: where that is a
+       * library call, nothing then has to survive it.
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -618,7 +675,6 @@
          return RetCode.INSUFFICIENT_HISTORY ;
       }
       outBegIdx.value = startIdx;
-      /* Do the EMA calculation using tight loops. */
       /* The first-bar seed does not move with startIdx. */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
          prevMA = inReal[0];
@@ -632,31 +688,56 @@
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      /* Makes the first step the one-bar form, emaBeta*prevMA + emaK*x. */
+      held = emaBeta * prevMA;
+      /* 0, taken from emaBeta: Go hands out registers by what is still in use
+       * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+       */
+      backMA = emaBeta * 0.0;
       while( today <= startIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+         tempReal = inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
       }
       outReal[0 * outStride] = prevMA;
       outIdx = 1;
       while( today <= endIdx ) {
-         prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+         tempReal = inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = Math.fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          outReal[outIdx++ * outStride] = prevMA;
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.emaBeta = emaBeta;
-      sp.optInK_1 = optInK_1;
-      sp.prevMA = prevMA;
+      sp.emaBeta2 = emaBeta2;
+      sp.backMA = backMA;
+      sp.emaK = emaK;
+      sp.held = held;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* emaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    EmaStream emaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      EmaStream sp = new EmaStream(this);
+      EmaStream sp = new EmaStream();
       RetCode retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+      if( sp.left < 0 ) {
+         /* With these an ordinary bar returns its input, the sign of a zero included. */
+         sp.emaBeta2 = -0.0;
+         sp.held = -0.0;
+         sp.emaK = 1.0;
+         sp.backMA = 0.0;
+      }
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -668,13 +749,20 @@
    /* Internal startIdx-anchored open behind emaOpen (composition seam). */
    EmaStream emaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      EmaStream sp = new EmaStream(this);
+      EmaStream sp = new EmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+      if( sp.left < 0 ) {
+         /* With these an ordinary bar returns its input, the sign of a zero included. */
+         sp.emaBeta2 = -0.0;
+         sp.held = -0.0;
+         sp.emaK = 1.0;
+         sp.backMA = 0.0;
+      }
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -726,8 +814,11 @@
    }
    private double emaStepTape( EmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      emaStepImpl(sp, inReal);
-      sp.outRangeCount++;
+      if( sp.left < 0 )
+         emaRareStepImpl(sp, inReal);
+      else
+         emaStepImpl(sp, inReal);
+      sp.left--;
       return sp.cur_outReal;
    }
    private double emaPeekTape( EmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

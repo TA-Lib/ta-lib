@@ -367,8 +367,6 @@ impl Core {
 #[doc(alias = "TA_SSF_Stream")]
 pub struct SsfStream {
     state: SsfStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -386,12 +384,20 @@ struct SsfStreamState {
     y2: f64,
     _pad3: u64,
     cur_outReal: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SsfStreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     c1h: f64,
     c2: f64,
@@ -403,16 +409,12 @@ struct SsfStreamState {
 }
 
 impl Core {
+    #[inline]
     fn ssf_step_impl(sp: &mut SsfStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut x0: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         // c2*y1 stays the outermost term: y1 is the newest output, so that keeps
         // the bar rate at one fused step.
         x0 = inReal;
@@ -421,6 +423,15 @@ impl Core {
         sp.y2 = sp.y1;
         sp.y1 = y;
         *outReal = y;
+        sp.cur_outReal = *outReal;
+        *outReal
+    }
+
+    #[inline]
+    fn ssf_rare_step_impl(sp: &mut SsfStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -471,6 +482,8 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = SsfStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 c1h: 0.0_f64,
@@ -499,7 +512,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(SsfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(SsfStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
         }
         let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
@@ -574,6 +587,8 @@ impl Core {
 
         // Capture the live batch state into the handle.
         let state = SsfStreamState {
+            left: 0,
+            beg_idx: 0,
             optInTimePeriod,
             c1h,
             c2,
@@ -591,7 +606,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
         };
-        Ok(SsfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SsfStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::ssf_open`] (composition seam).
@@ -716,15 +731,25 @@ impl SsfStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SSF_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::ssf_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::ssf_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -741,8 +766,9 @@ impl SsfStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_SSF_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
@@ -794,7 +820,8 @@ impl SsfStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SSF_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -812,18 +839,31 @@ impl SsfStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SSF_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: SsfStreamState, out: OutRange) -> SsfStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        SsfStream { state }
     }
 }
 
 impl SsfStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let outReal = Core::ssf_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        let outReal = if self.state.optInTimePeriod == 1 {
+            Core::ssf_rare_step_impl(&mut self.state, inReal)
+        } else {
+            Core::ssf_step_impl(&mut self.state, inReal)
+        };
+        self.state.left -= 1;
         outReal
     }
 

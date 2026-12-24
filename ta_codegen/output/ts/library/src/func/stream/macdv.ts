@@ -248,24 +248,20 @@ export class MacdvStream {
     if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308) {
       lineValue = spread / prevATR * 100.0;
     }
-    if (sp.optInSignalPeriod === 1) {
-      prevSignal = lineValue;
-    } else {
-      {
-        const _a: number = sp.signalBeta, _b: number = prevSignal, _c: number = sp.signalK * lineValue;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+    {
+      const _a: number = sp.signalBeta, _b: number = prevSignal, _c: number = sp.signalK * lineValue;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     cur_outMACDV = lineValue;
     cur_outMACDVSignal = prevSignal;
@@ -430,24 +426,20 @@ function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: 
   if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(sp.prevATR) <= 0.00000000000001 * (bandScale)) && sp.prevATR >= 2.2250738585072014e-308) {
     lineValue = spread / sp.prevATR * 100.0;
   }
-  if (sp.optInSignalPeriod === 1) {
-    sp.prevSignal = lineValue;
-  } else {
-    {
-      const _a: number = sp.signalBeta, _b: number = sp.prevSignal, _c: number = sp.signalK * lineValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      sp.prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+  {
+    const _a: number = sp.signalBeta, _b: number = sp.prevSignal, _c: number = sp.signalK * lineValue;
+    const _p = _a * _b;
+    let _t = 134217729 * _a;
+    const _ah = _t - (_t - _a), _al = _a - _ah;
+    _t = 134217729 * _b;
+    const _bh = _t - (_t - _b), _bl = _b - _bh;
+    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+    const _v = _tl + _pl, _v2 = _v + _v;
+    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    sp.prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   sp.cur_outMACDV = lineValue;
   sp.cur_outMACDVSignal = sp.prevSignal;
@@ -543,7 +535,7 @@ function macdvOpenImpl(
     optInSlowPeriod = optInFastPeriod;
     optInFastPeriod = tempInteger;
   }
-  /* ema.c's k and beta for the three EMA, macd.c's spelling. */
+  /* macd.c's k and beta for the three EMA. */
   slowBeta = (optInSlowPeriod - 1) / (optInSlowPeriod + 1);
   slowK = 1.0 - slowBeta;
   if (slowBeta < 0.5) {
@@ -554,10 +546,10 @@ function macdvOpenImpl(
   if (fastBeta < 0.5) {
     fastBeta = 1.0 - fastK;
   }
-  /* A signal period of 1 disables signal-line smoothing: the signal IS the
-   * MACD-V line and the histogram is exactly zero. The recursion below, at a
-   * k of 1.0 and a beta of 0.0, does not keep the sign of a -0.0 line value;
-   * hence the explicit arm at each step.
+  /* At a signal period of 1 the recursion, with a beta of 0.0 and a k of 1.0,
+   * returns its input: the signal IS the MACD-V line and the histogram is
+   * exactly zero. It would lose the sign of a -0.0, which macd.c guards
+   * against; here the line is one only when the division underflows.
    */
   signalBeta = (optInSignalPeriod - 1) / (optInSignalPeriod + 1);
   signalK = 1.0 - signalBeta;
@@ -595,9 +587,10 @@ function macdvOpenImpl(
    * is the MACD-V line, and each line value is immediately fed into the
    * signal EMA. No temporary buffers.
    *
-   * The arithmetic order below is the bit-exactness contract with TA_EMA,
+   * The arithmetic order below is the bit-exactness contract with
    * TA_MACD and TA_ATR (do not reorder or fuse operations):
-   *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+   *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+   *    exactly 1.0, or a flat input drifts off its level.
    *  - True Range: start from high-low, then compare/replace with the two
    *    previous-close distances, in that order; Wilder smoothing in ONE
    *    statement.
@@ -942,24 +935,20 @@ function macdvOpenImpl(
     if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308) {
       lineValue = spread / prevATR * 100.0;
     }
-    if (optInSignalPeriod === 1) {
-      prevSignal = lineValue;
-    } else {
-      {
-        const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+    {
+      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     today += 1;
   }
@@ -1038,24 +1027,20 @@ function macdvOpenImpl(
     if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308) {
       lineValue = spread / prevATR * 100.0;
     }
-    if (optInSignalPeriod === 1) {
-      prevSignal = lineValue;
-    } else {
-      {
-        const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+    {
+      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outMACDV[((outIdx * outStride) | 0)] = lineValue;
     outMACDVSignal[((outIdx * outStride) | 0)] = prevSignal;

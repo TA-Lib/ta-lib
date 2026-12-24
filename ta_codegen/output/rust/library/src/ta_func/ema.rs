@@ -27,10 +27,13 @@
  *  080926 MF,CC Explicit no-smoothing copy at a period of 1.
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::ema`]: the number of leading input values consumed before the
@@ -138,51 +141,35 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
-        let mut emaBeta: f64 = 0.0_f64;
-        let mut optInK_1: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut prevMA: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut backMA: f64 = 0.0_f64;
+        let mut emaK: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut emaBackK: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
         lookbackTotal = self.ema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
-        // After the lookback call: a double live across a call is saved and
-        // restored around every fma call of the loops below, one more instruction
-        // per bar.
-        //
-        // emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-        // its level. Each subtraction is exact only from an operand in
-        // [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
-        //
-        // Above it emaBeta stays as the divide wrote it: the second subtraction
-        // would not change a bit, and a register last written by a subtraction
-        // costs each FMA reading it one more cycle on Intel P-cores.
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-        optInK_1 = 1.0 - emaBeta;
-        if emaBeta < 0.5 {
-            guard_arm!();
-            emaBeta = 1.0 - (optInK_1 as f64);
-        }
-        // Move up the start index if there is not
-        // enough initial data.
+        emaBeta2 = emaBeta * emaBeta;
+        emaBackK = 1.0 - emaBeta2;
+        emaK = emaBackK / (1.0 + emaBeta);
+        emaBackK = emaBackK - emaK;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        // No smoothing at period of 1: the output is a copy of the input
-        // (same convention as TA_MA for every MAType). Explicit because the
-        // recursion below, at a k of 1.0 and a beta of 0.0, does not keep the
-        // sign of a -0.0 input. The unstable period still delays the first
-        // output.
         if optInTimePeriod == 1 {
             *outBegIdx = startIdx;
             outIdx = 0;
@@ -195,8 +182,6 @@ impl Core {
             return RetCode::Success;
         }
         *outBegIdx = startIdx;
-        // Do the EMA calculation using tight loops.
-        // The first-bar seed does not move with startIdx.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevMA = inReal[0];
             today = 1;
@@ -209,16 +194,38 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
-        carry!(let prevMA_c = prevMA);
+        held = emaBeta * prevMA;
+        backMA = emaBeta * 0.0;
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            tempReal = inReal[{ let _v = today; today += 1; _v }];
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let backMA_c = backMA);
         carry!(let prevMA_c = prevMA);
-        while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
-            outReal[outIdx] = prevMA;
+        while today < endIdx {
+            tempReal = inReal[today];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            tempReal = inReal[today + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            outReal[outIdx] = backMA;
+            outReal[outIdx + 1] = prevMA;
+            outIdx += 2;
+            today += 2;
+        }
+        if today <= endIdx {
+            tempK = emaK * inReal[today];
+            outReal[outIdx] = fmadd!(emaBeta2, backMA, held + tempK);
             outIdx += 1;
         }
         *outNBElement = outIdx;
@@ -340,44 +347,64 @@ impl Core {
 #[doc(alias = "TA_EMA_Stream")]
 pub struct EmaStream {
     state: EmaStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct EmaStreamState {
-    emaBeta: f64,
-    optInK_1: f64,
-    _pad0: u64,
-    prevMA: f64,
-    _pad1: u64,
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
     cur_outReal: f64,
-    optInTimePeriod: i32,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
+    backMA: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
+#[repr(C)]
 #[derive(Debug, Clone)]
 struct EmaStreamState {
-    optInTimePeriod: i32,
-    emaBeta: f64,
-    optInK_1: f64,
-    prevMA: f64,
+    backMA: f64,
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     cur_outReal: f64,
 }
 
 impl Core {
+    #[inline]
     fn ema_step_impl(sp: &mut EmaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
-        sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * inReal);
-        *outReal = sp.prevMA;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
+        tempReal = inReal;
+        tempK = sp.emaK * tempReal;
+        newMA = sp.held + tempK;
+        sp.held = sp.emaBackK * tempReal;
+        newMA = fmadd!(sp.emaBeta2, sp.backMA, newMA);
+        sp.backMA = sp.cur_outReal;
+        sp.cur_outReal = newMA;
+        *outReal = sp.cur_outReal;
+        *outReal
+    }
+
+    #[inline]
+    fn ema_rare_step_impl(sp: &mut EmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -428,15 +455,14 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = EmaStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
-                optInTimePeriod: optInTimePeriod,
-                emaBeta: 0.0_f64,
-                optInK_1: 0.0_f64,
-                prevMA: 0.0_f64,
-                #[cfg(target_arch = "aarch64")]
-                _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
+                emaBeta2: 0.0_f64,
+                backMA: 0.0_f64,
+                emaK: 0.0_f64,
+                held: 0.0_f64,
+                emaBackK: 0.0_f64,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -449,12 +475,18 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(EmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(EmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1));
         }
-        let mut emaBeta: f64 = 0.0_f64;
-        let mut optInK_1: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut prevMA: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut backMA: f64 = 0.0_f64;
+        let mut emaK: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut emaBackK: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
@@ -466,19 +498,20 @@ impl Core {
         // restored around every fma call of the loops below, one more instruction
         // per bar.
         //
-        // emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-        // its level. Each subtraction is exact only from an operand in
-        // [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
+        // The EMA taken two bars back: beta^2 times the output before last, plus
+        // the last two inputs at weights emaBackK and emaK. Split 1 - beta^2 as
+        // rounded between them, one to beta: a flat input shows a sum that is off 1,
+        // and an input that alternates in sign a ratio that is off beta, many times
+        // over.
         //
-        // Above it emaBeta stays as the divide wrote it: the second subtraction
-        // would not change a bit, and a register last written by a subtraction
-        // costs each FMA reading it one more cycle on Intel P-cores.
+        // Keep tempK in a statement of its own: inside the sum it is one more fused
+        // operation a bar. Write held ahead of the fused step: where that is a
+        // library call, nothing then has to survive it.
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-        optInK_1 = 1.0 - emaBeta;
-        if emaBeta < 0.5 {
-            guard_arm!();
-            emaBeta = 1.0 - (optInK_1 as f64);
-        }
+        emaBeta2 = emaBeta * emaBeta;
+        emaBackK = 1.0 - emaBeta2;
+        emaK = emaBackK / (1.0 + emaBeta);
+        emaBackK = emaBackK - emaK;
         // Move up the start index if there is not
         // enough initial data.
         if startIdx < lookbackTotal {
@@ -491,7 +524,6 @@ impl Core {
             return Err(RetCode::InsufficientHistory);
         }
         *outBegIdx = startIdx;
-        // Do the EMA calculation using tight loops.
         // The first-bar seed does not move with startIdx.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevMA = inReal[0];
@@ -505,32 +537,46 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
-        carry!(let prevMA_c = prevMA);
+        // Makes the first step the one-bar form, emaBeta*prevMA + emaK*x.
+        held = emaBeta * prevMA;
+        // 0, taken from emaBeta: Go hands out registers by what is still in use
+        // here, and a plain 0.0 has the paired loop swap its two sums every pass.
+        backMA = emaBeta * 0.0;
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            tempReal = inReal[{ let _v = today; today += 1; _v }];
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
         }
         outReal[0] = prevMA;
         outIdx = 1;
-        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            tempReal = inReal[{ let _v = today; today += 1; _v }];
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;
         }
         *outNBElement = outIdx;
 
         // Capture the live batch state into the handle.
         let state = EmaStreamState {
-            optInTimePeriod,
-            emaBeta,
-            optInK_1,
-            prevMA,
+            left: 0,
+            beg_idx: 0,
+            emaBeta2,
+            backMA,
+            emaK,
+            held,
+            emaBackK,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(EmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(EmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1))
     }
 
     /// Internal startIdx-anchored open behind [`Core::ema_open`] (composition seam).
@@ -655,15 +701,25 @@ impl EmaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_EMA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::ema_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::ema_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -680,21 +736,25 @@ impl EmaStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_EMA_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut prevMA = sp.prevMA;
-            if sp.optInTimePeriod == 1 {
-                *outReal = inReal;
-                return Ok(*outReal);
-            }
-            prevMA = fmadd!(sp.emaBeta, prevMA, (sp.optInK_1 as f64) * inReal);
-            *outReal = prevMA;
+            let mut tempReal: f64 = 0.0_f64;
+            let mut tempK: f64 = 0.0_f64;
+            let mut newMA: f64 = 0.0_f64;
+            let backMA = sp.backMA;
+            let held = sp.held;
+            tempReal = inReal;
+            tempK = sp.emaK * tempReal;
+            newMA = held + tempK;
+            newMA = fmadd!(sp.emaBeta2, backMA, newMA);
+            *outReal = newMA;
         }
         Ok(outReal)
     }
@@ -726,7 +786,8 @@ impl EmaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_EMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -744,18 +805,36 @@ impl EmaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_EMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: EmaStreamState, out: OutRange, period_1: bool) -> EmaStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if period_1 {
+            state.left |= i32::MIN;
+            // With these an ordinary bar returns its input, the sign of a zero included.
+            state.emaBeta2 = -0.0;
+            state.held = -0.0;
+            state.emaK = 1.0;
+            state.backMA = 0.0;
+        }
+        EmaStream { state }
     }
 }
 
 impl EmaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let outReal = Core::ema_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        let outReal = if self.state.left < 0 {
+            Core::ema_rare_step_impl(&mut self.state, inReal)
+        } else {
+            Core::ema_step_impl(&mut self.state, inReal)
+        };
+        self.state.left -= 1;
         outReal
     }
 

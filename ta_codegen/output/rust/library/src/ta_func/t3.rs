@@ -484,8 +484,6 @@ impl Core {
 #[doc(alias = "TA_T3_Stream")]
 pub struct T3Stream {
     state: T3StreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -512,12 +510,20 @@ struct T3StreamState {
     e6: f64,
     _pad6: u64,
     cur_outReal: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct T3StreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     k: f64,
     one_minus_k: f64,
@@ -539,11 +545,6 @@ impl Core {
     fn t3_step_impl(sp: &mut T3StreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         sp.e1 = fmadd!(sp.one_minus_k, sp.e1, sp.k * inReal);
         sp.e2 = fmadd!(sp.one_minus_k, sp.e2, sp.k * sp.e1);
         sp.e3 = fmadd!(sp.one_minus_k, sp.e3, sp.k * sp.e2);
@@ -551,6 +552,15 @@ impl Core {
         sp.e5 = fmadd!(sp.one_minus_k, sp.e5, sp.k * sp.e4);
         sp.e6 = fmadd!(sp.one_minus_k, sp.e6, sp.k * sp.e5);
         *outReal = fmadd!(sp.c4, sp.e3, fmadd!(sp.c3, sp.e4, fmadd!(sp.c1, sp.e6, sp.c2 * sp.e5)));
+        sp.cur_outReal = *outReal;
+        *outReal
+    }
+
+    #[inline]
+    fn t3_rare_step_impl(sp: &mut T3StreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -606,6 +616,8 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = T3StreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 k: 0.0_f64,
@@ -646,7 +658,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(T3Stream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(T3Stream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
         }
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
@@ -825,6 +837,8 @@ impl Core {
 
         // Capture the live batch state into the handle.
         let state = T3StreamState {
+            left: 0,
+            beg_idx: 0,
             optInTimePeriod,
             k,
             one_minus_k,
@@ -854,7 +868,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad6: 0,
         };
-        Ok(T3Stream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(T3Stream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::t3_open`] (composition seam).
@@ -994,14 +1008,23 @@ impl T3Stream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::t3_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::t3_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -1018,8 +1041,9 @@ impl T3Stream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_T3_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
@@ -1074,7 +1098,8 @@ impl T3Stream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_T3_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1092,18 +1117,31 @@ impl T3Stream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_T3_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: T3StreamState, out: OutRange) -> T3Stream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        T3Stream { state }
     }
 }
 
 impl T3Stream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
-        let outReal = Core::t3_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        let outReal = if self.state.optInTimePeriod == 1 {
+            Core::t3_rare_step_impl(&mut self.state, inReal)
+        } else {
+            Core::t3_step_impl(&mut self.state, inReal)
+        };
+        self.state.left -= 1;
         outReal
     }
 

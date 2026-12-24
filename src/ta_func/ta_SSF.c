@@ -285,9 +285,11 @@ TA_RetCode TA_S_SSF( int    startIdx,
 
 struct TA_SSF_Stream {
    double x1;
-   /* The bars this handle has an output for (see TA_SSF_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_SSF_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_SSF_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -305,12 +307,6 @@ static TA_FMA_STEP_INLINE void TA_SSF_StepImpl( struct TA_SSF_Stream *sp, double
    double x0;
    double y;
 
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
    /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps
     * the bar rate at one fused step.
     */
@@ -376,7 +372,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SSF_OpenImpl( struct TA_SSF_Stream **str
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -474,7 +470,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SSF_OpenImpl( struct TA_SSF_Stream **str
       sp->y1 = y1;
       sp->y2 = y2;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -545,16 +541,29 @@ TA_RetCode TA_SSF_OpenAndFillInternal( struct TA_SSF_Stream **stream, const doub
    return TA_FMA_AVAILABLE ? TA_SSF_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_SSF_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_SSF_UpdateEvent( struct TA_SSF_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_SSF_Update( TA_SSF_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_SSF_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_SSF_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -603,7 +612,7 @@ void TA_SSF_StepTape( struct TA_SSF_Stream *sp, const double tape[], int tapeBas
    (void)tapeBase;
    (void)tapeMask;
    TA_SSF_StepImpl( sp, inReal, outReal );
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -633,16 +642,16 @@ TA_LIB_API TA_RetCode TA_SSF_OutRange( const TA_SSF_Stream *stream, int *outBegI
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SSF_Advance( TA_SSF_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

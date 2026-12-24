@@ -18,6 +18,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121526 MF,CC  Single-mode stream alternate (#690).
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122226 MF,CC  Fix #690. Faster: the last two averages carried unscaled.
  *
  */
 
@@ -44,6 +45,7 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
    double outWT2[])
 {
    double k1, beta1, k2, beta2;
+   double devScale, wt1Sum;
    double ap, esa, dev, d, ci, wt1;
    double prevAp, prevEsa, num, scaledDev;
    double sumEsa, sumD, sumCi, sumSignal, tempReal;
@@ -67,7 +69,7 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
     * an SMA and takes the mean deviation around that window's own SMA, where
     * this uses two exponential averages.
     *
-    * Bit-identical to the composed chain on moving data: each stage seeds as
+    * Agrees with the composed chain to rounding: each stage seeds as
     * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
     * never (period-1), or an EMA unstable period breaks it.
     */
@@ -99,23 +101,24 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
    lookbackChannel = ema_lookback( optInChannelPeriod );
    lookbackAverage = ema_lookback( optInAveragePeriod );
 
-   /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-    * level. Each subtraction is exact only from an operand in [0.5,1): at a
-    * period of 2 or less that is k, above it beta. Above it beta stays as the
-    * divide wrote it: a register last written by a subtraction costs each FMA
-    * reading it one more cycle on Intel P-cores.
+   /* k1 and beta1 sum to exactly 1.0. Each subtraction is exact only from an
+    * operand in [0.5,1): at a period of 2 or less that is k, above it beta.
+    * Above a period of 2 beta stays as the divide wrote it: a register last
+    * written by a subtraction costs each FMA reading it one more cycle on Intel
+    * P-cores.
     */
    beta1 = ((double)(optInChannelPeriod - 1)) / ((double)(optInChannelPeriod + 1));
    k1    = 1.0 - beta1;
    if( beta1 < 0.5 ) beta1 = 1.0 - k1;
    beta2 = ((double)(optInAveragePeriod - 1)) / ((double)(optInAveragePeriod + 1));
    k2    = 1.0 - beta2;
-   if( beta2 < 0.5 ) beta2 = 1.0 - k2;
+   devScale = 0.015 * k1;
 
    esa = 0.0;
    d = 0.0;
    ci = 0.0;
    wt1 = 0.0;
+   wt1Sum = 0.0;
    sumEsa = 0.0;
    sumD = 0.0;
    sumCi = 0.0;
@@ -150,22 +153,28 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
             dev = fabs( num );
 
             if( nAp == startIdx - lookbackTotal + lookbackChannel )
-               d = dev;
+               d = dev / k1;
             else
-               d = k1 * dev + beta1 * d;
+               d = beta1 * d + dev;
 
             if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
             {
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                   ci = num / scaledDev;
                else
                   ci = 0.0;
 
                if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
+               {
+                  wt1Sum = ci / k2;
                   wt1 = ci;
+               }
                else
-                  wt1 = k2 * ci + beta2 * wt1;
+               {
+                  wt1Sum = beta2 * wt1Sum + ci;
+                  wt1 = k2 * wt1Sum;
+               }
 
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
                {
@@ -235,10 +244,10 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
             {
                sumD = sumD + dev;
                if( nDev == optInChannelPeriod - 1 )
-                  d = sumD / optInChannelPeriod;
+                  d = (sumD / optInChannelPeriod) / k1;
             }
             else
-               d = k1 * dev + beta1 * d;
+               d = beta1 * d + dev;
 
             /* Stage 3: the oscillator, then its own smoothing. */
             if( nDev >= lookbackChannel )
@@ -251,7 +260,7 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
                 * average distance -- so the oscillator reads its neutral 0.0
                 * (#112), as tsi.c does.
                 */
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                   ci = num / scaledDev;
                else
@@ -261,10 +270,16 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
                {
                   sumCi = sumCi + ci;
                   if( nCi == optInAveragePeriod - 1 )
+                  {
                      wt1 = sumCi / optInAveragePeriod;
+                     wt1Sum = wt1 / k2;
+                  }
                }
                else
-                  wt1 = k2 * ci + beta2 * wt1;
+               {
+                  wt1Sum = beta2 * wt1Sum + ci;
+                  wt1 = k2 * wt1Sum;
+               }
 
                if( nCi >= lookbackAverage )
                {
@@ -303,15 +318,16 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
 
          dev = fabs( num );
 
-         d = k1 * dev + beta1 * d;
+         d = beta1 * d + dev;
 
-         scaledDev = 0.015 * d;
+         scaledDev = devScale * d;
          if( scaledDev > 0.0 )
             ci = num / scaledDev;
          else
             ci = 0.0;
 
-         wt1 = k2 * ci + beta2 * wt1;
+         wt1Sum = beta2 * wt1Sum + ci;
+         wt1 = k2 * wt1Sum;
 
          outWT1[outIdx] = wt1;
          outWT2[outIdx] = wt1;
@@ -343,15 +359,16 @@ TA_RetCode wavetrend(int startIdx, int endIdx,
 
             dev = fabs( num );
 
-            d = k1 * dev + beta1 * d;
+            d = beta1 * d + dev;
 
-            scaledDev = 0.015 * d;
+            scaledDev = devScale * d;
             if( scaledDev > 0.0 )
                ci = num / scaledDev;
             else
                ci = 0.0;
 
-            wt1 = k2 * ci + beta2 * wt1;
+            wt1Sum = beta2 * wt1Sum + ci;
+            wt1 = k2 * wt1Sum;
 
             /* sma.c's step. */
             sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
@@ -451,6 +468,7 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
    double outWT2[])
 {
    double k1, beta1, k2, beta2;
+   double devScale, wt1Sum;
    double ap, esa, dev, d, ci, wt1;
    double prevAp, prevEsa, num, scaledDev;
    double sumEsa, sumD, sumCi, sumSignal, sum, tempReal;
@@ -485,12 +503,13 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
    if( beta1 < 0.5 ) beta1 = 1.0 - k1;
    beta2 = ((double)(optInAveragePeriod - 1)) / ((double)(optInAveragePeriod + 1));
    k2    = 1.0 - beta2;
-   if( beta2 < 0.5 ) beta2 = 1.0 - k2;
+   devScale = 0.015 * k1;
 
    esa = 0.0;
    d = 0.0;
    ci = 0.0;
    wt1 = 0.0;
+   wt1Sum = 0.0;
    sumEsa = 0.0;
    sumD = 0.0;
    sumCi = 0.0;
@@ -521,22 +540,28 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
             dev = fabs( num );
 
             if( nAp == startIdx - lookbackTotal + lookbackChannel )
-               d = dev;
+               d = dev / k1;
             else
-               d = k1 * dev + beta1 * d;
+               d = beta1 * d + dev;
 
             if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
             {
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                   ci = num / scaledDev;
                else
                   ci = 0.0;
 
                if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
+               {
+                  wt1Sum = ci / k2;
                   wt1 = ci;
+               }
                else
-                  wt1 = k2 * ci + beta2 * wt1;
+               {
+                  wt1Sum = beta2 * wt1Sum + ci;
+                  wt1 = k2 * wt1Sum;
+               }
 
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
                {
@@ -584,16 +609,16 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
             {
                sumD = sumD + dev;
                if( nDev == optInChannelPeriod - 1 )
-                  d = sumD / optInChannelPeriod;
+                  d = (sumD / optInChannelPeriod) / k1;
             }
             else
-               d = k1 * dev + beta1 * d;
+               d = beta1 * d + dev;
 
             if( nDev >= lookbackChannel )
             {
                nCi = nDev - lookbackChannel;
 
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                   ci = num / scaledDev;
                else
@@ -603,10 +628,16 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
                {
                   sumCi = sumCi + ci;
                   if( nCi == optInAveragePeriod - 1 )
+                  {
                      wt1 = sumCi / optInAveragePeriod;
+                     wt1Sum = wt1 / k2;
+                  }
                }
                else
-                  wt1 = k2 * ci + beta2 * wt1;
+               {
+                  wt1Sum = beta2 * wt1Sum + ci;
+                  wt1 = k2 * wt1Sum;
+               }
 
                if( nCi >= lookbackAverage )
                {
@@ -706,15 +737,16 @@ TA_RetCode wavetrend_ALT1(int startIdx, int endIdx,
 
       dev = fabs( num );
 
-      d = k1 * dev + beta1 * d;
+      d = beta1 * d + dev;
 
-      scaledDev = 0.015 * d;
+      scaledDev = devScale * d;
       if( scaledDev > 0.0 )
          ci = num / scaledDev;
       else
          ci = 0.0;
 
-      wt1 = k2 * ci + beta2 * wt1;
+      wt1Sum = beta2 * wt1Sum + ci;
+      wt1 = k2 * wt1Sum;
 
       sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
       sumSignal = sum;

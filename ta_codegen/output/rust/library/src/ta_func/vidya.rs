@@ -452,8 +452,6 @@ impl Core {
 #[doc(alias = "TA_VIDYA_Stream")]
 pub struct VidyaStream {
     state: VidyaStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -473,6 +471,10 @@ struct VidyaStreamState {
     prevVIDYA: f64,
     _pad1: u64,
     cur_outReal: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     optInCMOPeriod: i32,
 }
@@ -480,6 +482,10 @@ struct VidyaStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct VidyaStreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     optInCMOPeriod: i32,
     nullRun: usize,
@@ -496,6 +502,7 @@ struct VidyaStreamState {
 }
 
 impl Core {
+    #[inline]
     fn vidya_step_impl(sp: &mut VidyaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
@@ -507,11 +514,6 @@ impl Core {
         let mut k: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         tempReal = inReal;
         diff = tempReal - sp.prevValue;
         sp.prevValue = tempReal;
@@ -551,6 +553,15 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
+    }
+
+    #[inline]
+    fn vidya_rare_step_impl(sp: &mut VidyaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
+        sp.cur_outReal = *outReal;
         *outReal
     }
 
@@ -648,6 +659,8 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = VidyaStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 optInCMOPeriod: optInCMOPeriod,
@@ -677,7 +690,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(VidyaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(VidyaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
         }
         let mut outIdx: usize = 0_usize;
         let mut today: usize = 0_usize;
@@ -834,6 +847,8 @@ impl Core {
         ring_trailingIdx_inReal[..cap_trailingIdx as usize]
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = VidyaStreamState {
+            left: 0,
+            beg_idx: 0,
             optInTimePeriod,
             optInCMOPeriod,
             nullRun,
@@ -852,7 +867,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
         };
-        Ok(VidyaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(VidyaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::vidya_open`] (composition seam).
@@ -977,15 +992,25 @@ impl VidyaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_VIDYA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::vidya_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::vidya_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -1002,8 +1027,9 @@ impl VidyaStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_VIDYA_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
@@ -1076,7 +1102,8 @@ impl VidyaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_VIDYA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1094,18 +1121,27 @@ impl VidyaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_VIDYA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: VidyaStreamState, out: OutRange) -> VidyaStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        VidyaStream { state }
     }
 }
 
 impl VidyaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let outReal = Core::vidya_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         outReal
     }
 

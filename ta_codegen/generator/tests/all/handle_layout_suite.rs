@@ -21,14 +21,23 @@ fn c_members(src: &str) -> Option<Vec<(String, bool)>> {
 /// The members ahead of the range head.
 fn c_lead(name: &str, members: &[(String, bool)]) -> BTreeSet<String> {
     let at = |field: &str| members.iter().position(|(m, _)| m == field).unwrap_or_else(|| panic!("{name}: no `{field}` in {members:?}"));
-    let counts = at("outRangeBegIdx");
-    assert_eq!(at("outRangeCount"), counts + 1, "{name}: {members:?}");
+    let counts = if members.iter().any(|(m, _)| m == "left") {
+        assert_eq!(at("outRangeBegIdx"), at("left") + 1, "{name}: {members:?}");
+        at("left")
+    } else {
+        assert_eq!(at("outRangeCount"), at("outRangeBegIdx") + 1, "{name}: {members:?}");
+        at("outRangeBegIdx")
+    };
     assert!(members[..counts].iter().all(|(_, d)| *d), "{name}: a member ahead of the range head is not a double: {members:?}");
     members[..counts].iter().map(|(m, _)| m.clone()).collect()
 }
 
 const AARCH64: &str = "#[cfg(target_arch = \"aarch64\")]\n";
 const NOT_AARCH64: &str = "#[cfg(not(target_arch = \"aarch64\"))]\n";
+
+/// The functions whose step moves its last two values along: one layout of
+/// their own, held by [`a_lag_pair_handle_parts_what_a_bar_stores`].
+const LAG_PAIRS: [&str; 3] = ["efi", "ema", "zlema"];
 
 type Members = Vec<(String, String)>;
 
@@ -70,7 +79,7 @@ fn rust_repr_c_members(name: &str, src: &str) -> Option<(Members, Members)> {
         // rustc keeps declaration order among members of one alignment, so this order is the x86-64 layout.
         let order: Vec<&str> = others.iter().map(|(m, _)| m.as_str()).collect();
         let want = [
-            "optInTimePeriod", "constMax", "constDiff", "sumROC1", "prevKAMA", "nullRun", "trailingValue", "lag1_inReal",
+            "left", "beg_idx", "optInTimePeriod", "constMax", "constDiff", "sumROC1", "prevKAMA", "nullRun", "trailingValue", "lag1_inReal",
             "ringPos_trailingIdx", "ringCap_trailingIdx", "ring_trailingIdx_inReal", "cur_outReal",
         ];
         assert_eq!(order, want, "{name}: member order off aarch64");
@@ -166,12 +175,15 @@ fn rust_step_access(src: &str) -> (BTreeSet<String>, BTreeSet<String>) {
 }
 
 /// The fields `<N>Stream` declares between `core` and the range counts,
-/// which close a handle with none.
+/// which close a handle with none, a limit on them aside.
 fn go_lead(name: &str, src: &str) -> BTreeSet<String> {
     let Some(at) = src.find("Stream struct {\n") else { return BTreeSet::new() };
     let fields: Vec<&str> = src[at..].lines().skip(1).take_while(|l| *l != "}").filter_map(|l| l.split_whitespace().next()).collect();
+    if let Some(at) = fields.iter().position(|f| *f == "left") {
+        return fields[..at].iter().map(|f| (*f).to_string()).collect();
+    }
     let counts = fields.iter().position(|f| *f == "outRangeBegIdx").unwrap_or_else(|| panic!("{name}: {fields:?}"));
-    if counts + 2 == fields.len() {
+    if fields[counts + 2..].iter().all(|f| *f == "nextEvent") {
         return BTreeSet::new();
     }
     fields[1..counts].iter().map(|f| (*f).to_string()).collect()
@@ -202,7 +214,7 @@ fn a_c_handle_declares_its_input_copies_ahead_of_its_range_head() {
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
         let src = backends::c::generate(&func, &enums, registry, helpers);
-        let Some(members) = c_members(&src) else { continue };
+        let Some(members) = c_members(&src).filter(|_| !LAG_PAIRS.contains(&name.as_str())) else { continue };
         let lead = c_lead(&name, &members);
         led += usize::from(!lead.is_empty());
         let all: Vec<&str> = members.iter().map(|(m, _)| m.as_str()).collect();
@@ -211,20 +223,270 @@ fn a_c_handle_declares_its_input_copies_ahead_of_its_range_head() {
     assert!(common::sweep_filtered() || led >= 80, "only {led} C handles lead with their input copies");
 }
 
+/// Apple's cores make a load wait for the bar before when it takes a field just
+/// stored in one 16-byte pair with any other. In C the integers part what a bar stores
+/// from the coefficients; in Rust on ARM64 and in Go the output and the older value, one
+/// chain from bar to bar, are no neighbours of each other or of another real a bar stores.
+#[test]
+fn a_lag_pair_handle_parts_what_a_bar_stores() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    for name in LAG_PAIRS {
+        let (func, enums) = common::load_indicator(name);
+        let is = |lang: &str, members: &[String], want: [&[&str]; 3]| {
+            let short = |m: &str| match m.split('_').next() {
+                _ if m == "outRangeBegIdx" || m == "beg_idx" => "begIdx".to_string(),
+                Some(ring) if ring.starts_with("ring") => ring.to_string(),
+                // `cur_outReal`, and the pads: `_` and `_pad0`.
+                Some(head) => head.to_string(),
+                None => m.to_string(),
+            };
+            let members: Vec<String> = members.iter().map(|m| short(m)).collect();
+            assert_eq!(members, want[LAG_PAIRS.iter().position(|n| *n == name).unwrap()], "{name}: {lang}");
+        };
+        let c = c_members(&backends::c::generate(&func, &enums, registry, helpers)).unwrap();
+        let c: Vec<String> = c.into_iter().map(|(m, _)| m).collect();
+        // C keeps EFI's period to part its second stored real from the coefficients.
+        is("C", &c, [
+            &["prevMASlots", "held", "left", "begIdx", "prevClose", "optInTimePeriod", "emaBeta2", "emaK", "emaBackK"],
+            &["prevMASlots", "held", "left", "begIdx", "emaBeta2", "emaK", "emaBackK"],
+            &["prevMASlots", "held", "left", "begIdx", "emaBeta2", "emaK", "ringPos", "ringCap", "ring"],
+        ]);
+        let go = backends::go::generate(&func, &enums, registry, helpers);
+        let at = go.find("Stream struct {\n").unwrap() + "Stream struct {\n".len();
+        let go: Vec<String> = go[at..at + go[at..].find("\n}").unwrap()].lines().map(|l| l.split_whitespace().next().unwrap().to_string()).collect();
+        // Go's size classes: 64, 64 and 80 bytes.
+        is("Go", &go, [
+            &["backMA", "left", "begIdx", "cur", "", "held", "prevClose", "emaBeta2", "emaK"],
+            &["held", "emaBeta2", "emaK", "emaBackK", "cur", "left", "begIdx", "backMA"],
+            &["backMA", "left", "begIdx", "cur", "ringPos", "ringCap", "held", "ring", "emaBeta2", "emaK"],
+        ]);
+        let src = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        let rust = |target: &str| {
+            let head = format!("{target}#[repr(C)]\n#[derive(Debug, Clone)]\nstruct ");
+            assert_eq!(src.matches(&head).count(), 1, "{name}: {target}");
+            let (_, members) = rust_struct(&src[src.find(&head).unwrap() + head.len()..]);
+            members.into_iter().map(|(m, _)| m).collect::<Vec<String>>()
+        };
+        is("Rust, ARM64", &rust(AARCH64), [
+            &["held", "emaBeta2", "emaK", "emaBackK", "prevClose", "left", "begIdx", "cur", "", "backMA"],
+            &["held", "emaBeta2", "emaK", "emaBackK", "cur", "left", "begIdx", "backMA"],
+            &["backMA", "left", "begIdx", "cur", "ringCap", "held", "emaBeta2", "emaK", "emaBackK", "ringPos", "ring"],
+        ]);
+        is("Rust, the others", &rust(NOT_AARCH64), [
+            &["backMA", "held", "emaBeta2", "emaK", "emaBackK", "left", "begIdx", "prevClose", "cur"],
+            &["backMA", "held", "emaBeta2", "emaK", "emaBackK", "left", "begIdx", "cur"],
+            &["backMA", "held", "emaBeta2", "emaK", "emaBackK", "left", "begIdx", "cur", "ringPos", "ringCap", "ring"],
+        ]);
+    }
+}
+
+/// HotSpot puts the first integer in the gap behind the header, then the reals. Some
+/// builds reorder fields of one size, which loses the gain and nothing else.
+#[test]
+fn a_java_lag_pair_keeps_what_a_bar_writes_together() {
+    let want: [(&str, &[&str]); 3] = [
+        ("efi", &["outRangeBegIdx", "emaBeta2", "emaK", "held", "cur_outReal", "prevClose", "backMA", "left"]),
+        ("ema", &["outRangeBegIdx", "emaBeta2", "emaK", "held", "cur_outReal", "backMA", "left"]),
+        (
+            "zlema",
+            &["outRangeBegIdx", "ringCap_trailingIdx", "emaBeta2", "emaK", "held", "cur_outReal", "backMA", "ringPos_trailingIdx", "left", "ring_trailingIdx_inReal"],
+        ),
+    ];
+    assert_eq!(want.map(|w| w.0), LAG_PAIRS);
+    let field = regex::Regex::new(r"(?m)^      private [\w\[\]]+ (\w+);$").unwrap();
+    for (name, want) in want {
+        let (func, enums) = common::load_indicator(name);
+        let text = backends::java_stream::generate(&func, &enums, common::make_registry(), common::make_helpers());
+        let fields: Vec<&str> = field.captures_iter(&text).map(|c| c.get(1).unwrap().as_str()).collect();
+        assert_eq!(fields, want, "{name}");
+    }
+}
+
+/// What a lag-pair handle stores at a period of 1, and the coefficient some leave
+/// out, are right for one step alone. With another the handle is the ordinary one.
+#[test]
+fn only_the_ema_step_is_kept_as_a_pair() {
+    let source = include_str!("../../../input/ema/ema.c");
+    let source = &source[..source.find("/* PRAGMA TA_ALT=").unwrap()];
+    let derived = "(1.0 - sp.emaBeta2 - sp.emaK)";
+    let edits: [(&str, &str); 8] = [
+        ("", ""),
+        ("newMA = held + tempK;", "newMA = held + tempK;\n      if( newMA < 0.0 ) newMA = 0.0;"),
+        ("int optInTimePeriod,", "int optInTimePeriod, int optInOther,"),
+        ("tempReal = inReal[today++];\n      tempK", "tempReal = inReal[today++];\n      tempReal = tempReal * 2.0;\n      tempK"),
+        ("newMA = held + tempK;", "newMA = held + tempK + 0.25 * emaBeta2;"),
+        ("emaBackK = emaBackK - emaK;", "emaBackK = emaBeta * emaK;"),
+        ("emaBackK = emaBackK - emaK;", "emaBackK = emaBackK - emaK;\n   emaBeta2 = emaBeta2 * 0.5;"),
+        ("emaBackK = emaBackK - emaK;", "emaBackK = emaBackK - emaK;\n   if( emaBeta < 0.5 ) emaBeta2 = emaBeta2 * 0.5;"),
+    ];
+    for (from, to) in edits {
+        assert!(source.contains(from), "{from}");
+        let (mut func, enums) = common::load_indicator_with_source("ema", &if from.is_empty() { source.to_string() } else { source.replace(from, to) });
+        func.streaming = true;
+        if to.contains("optInOther") {
+            let mut other = func.optional_inputs[0].clone();
+            other.name = "optInOther".to_string();
+            func.optional_inputs.push(other);
+        }
+        let (registry, helpers) = (common::make_registry(), common::make_helpers());
+        let pair = [
+            backends::c::generate(&func, &enums, registry, helpers).contains("prevMASlots["),
+            backends::rust_lang::generate(&func, &enums, registry, helpers).contains("period_1: bool"),
+            backends::go::generate(&func, &enums, registry, helpers).contains("sp.held, sp.backMA, sp.cur_outReal = "),
+            backends::java_stream::generate(&func, &enums, registry, helpers).contains(derived),
+            backends::csharp_stream::generate(&func, &enums, registry, helpers).contains("emaBeta2 = -0.0"),
+        ];
+        assert_eq!(pair, [from.is_empty(); 5], "{to}");
+    }
+}
+
+/// Beside the ring's test the period's own would run on every bar; the values are the same.
+#[test]
+fn a_zlema_peek_tests_the_period_only_under_an_empty_ring() {
+    let (func, enums) = common::load_indicator("zlema");
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let nested = regex::Regex::new(r"ringCap_trailingIdx == 0(?: \))?\s*\{\s*if[ (]+sp(?:->|\.)left < 0").unwrap();
+    for (lang, text) in [
+        ("c", backends::c::generate(&func, &enums, registry, helpers)),
+        ("rust", backends::rust_lang::generate(&func, &enums, registry, helpers)),
+        ("go", backends::go::generate(&func, &enums, registry, helpers)),
+        ("java", backends::java_stream::generate(&func, &enums, registry, helpers)),
+        ("csharp", backends::csharp_stream::generate(&func, &enums, registry, helpers)),
+    ] {
+        assert_eq!((nested.find_iter(&text).count(), text.matches("left < 0").count()), (1, 1), "{lang}");
+    }
+}
+
+/// Dropping the arm for a period of 1 from `Peek` needs its output to be the bar.
+#[test]
+fn an_efi_with_its_own_period_1_output_keeps_that_arm() {
+    let source = include_str!("../../../input/efi/efi.c");
+    let source = &source[..source.find("/* PRAGMA TA_ALT=").unwrap()];
+    let store = "outReal[outIdx] = force;";
+    for (to, kept) in [(store, false), ("outReal[outIdx] = force * 2.0;", true), ("if( force < 0.0 ) force = 0.0; outReal[outIdx] = force;", true)] {
+        assert!(source.contains(store));
+        let (mut func, enums) = common::load_indicator_with_source("efi", &source.replacen(store, to, 1));
+        func.streaming = true;
+        let (registry, helpers) = (common::make_registry(), common::make_helpers());
+        let c = backends::c::generate(&func, &enums, registry, helpers);
+        let peek = &c[c.find("TA_RetCode TA_EFI_Peek(").expect("the peek")..];
+        let arms = [
+            peek[..peek.find("\n}").unwrap()].contains("left < 0"),
+            backends::java_stream::generate(&func, &enums, registry, helpers).contains("if( sp.left < 0 ) {\n            double force;"),
+            backends::csharp_stream::generate(&func, &enums, registry, helpers).contains("if( sp.left < 0 ) {\n            double force;"),
+        ];
+        assert_eq!(arms, [kept; 3], "{to}");
+        // Java's test of the product stands in the arm this one leaves out.
+        assert_eq!(backends::java_stream::generate(&func, &enums, registry, helpers).contains("efiRefuseBar("), !kept, "{to}");
+    }
+}
+
+/// Go's SSF loses this in silence: it runs either way, and only a caller that
+/// inlines it, or one Apple core, pays for the other form.
+#[test]
+fn the_go_ssf_stores_its_input_first_and_parts_its_two_outputs() {
+    let (func, enums) = common::load_indicator("ssf");
+    let text = backends::go::generate(&func, &enums, common::make_registry(), common::make_helpers());
+    let update = &text[text.find(") Update(").expect("the step")..];
+    assert!(update[..update.find("\n}\n").unwrap()].contains("\tsp.x1, inReal = inReal, float64(sp.c1h*(inReal+sp.x1))\n"));
+    let fields = &text[text.find("type SSFStream struct {").expect("the handle")..];
+    let at = |n: &str| fields.find(&format!("\n\t{n} ")).unwrap_or_else(|| panic!("no field {n}"));
+    let order = ["y1", "c2", "c3", "y2"].map(at);
+    assert!(order.is_sorted(), "the two outputs are neighbours again");
+}
+
+/// Read after the store, a coefficient that is the stored input itself is the next
+/// bar's; one used twice would be declared twice.
+#[test]
+fn a_go_ssf_whose_coefficients_are_not_its_own_keeps_its_order() {
+    let source = include_str!("../../../input/ssf/ssf.c");
+    let step = "c2 * y1 + (c3 * y2 + c1h * (x0 + x1))";
+    assert!(source.contains(step));
+    for to in ["x1 * y1 + (c3 * y2 + c1h * (x0 + x1))", "c2 * y1 + (x1 * y2 + c1h * (x0 + x1))", "c2 * y1 + (c2 * y2 + c1h * (x0 + x1))"] {
+        let (mut func, enums) = common::load_indicator_with_source("ssf", &source.replace(step, to));
+        func.streaming = true;
+        let text = backends::go::generate(&func, &enums, common::make_registry(), common::make_helpers());
+        let update = &text[text.find(") Update(").expect("the step")..];
+        assert!(update[..update.find("\n}\n").unwrap()].contains("\ty := math.FMA("), "{to}");
+    }
+}
+
+/// A returned local that a later statement steps would not be what is stored.
+#[test]
+fn a_csharp_step_returns_a_copy_of_a_local_it_steps_later() {
+    let source = include_str!("../../../input/ssf/ssf.c");
+    let store = "outReal[outIdx] = y;";
+    for (to, returned) in [(store, "return y;"), ("outReal[outIdx] = y; c1h = c1h + 0.0 * (y++);", "return cur_outReal;")] {
+        let (mut func, enums) = common::load_indicator_with_source("ssf", &source.replace(store, to));
+        func.streaming = true;
+        let text = backends::csharp_stream::generate(&func, &enums, common::make_registry(), common::make_helpers());
+        let step = &text[text.find(" SsfStepImpl( ").unwrap()..];
+        assert!(step[..step.find("\n   }\n").unwrap()].ends_with(returned), "{to}");
+    }
+}
+
+/// Both paths spell the bar the same, but the ordinary one steps what it is made of
+/// first: `peek` needs the arm to answer a period of 1.
+#[test]
+fn an_ema_that_steps_what_its_bar_reads_keeps_its_period_1_arm() {
+    let source = include_str!("../../../input/ema/ema.c");
+    let source = &source[..source.find("/* PRAGMA TA_ALT=").unwrap()];
+    let edit = |text: &str, from: &str, to: &str| {
+        assert!(text.contains(from), "{from}");
+        text.replace(from, to)
+    };
+    // As in efi.c, after the arm: an open at a period of 1 then stores the weights
+    // that pass the bar through.
+    let from = source.rfind("   emaBeta  = ((double)").expect("the coefficients");
+    let last = "   emaBackK = emaBackK - emaK;\n";
+    let weights = &source[from..from + source[from..].find(last).unwrap() + last.len()];
+    let lagged = |ahead: &str| {
+        let s = edit(source, "int i, today, outIdx, lookbackTotal;", "int i, today, outIdx, lookbackTotal; double lag, force;");
+        let s = edit(
+            &s,
+            "while( today <= endIdx )\n         outReal[outIdx++] = inReal[today++];",
+            "lag = 0.0;\n while( today <= endIdx )\n {\n force = inReal[today] - lag;\n lag = inReal[today];\n outReal[outIdx] = force;\n outIdx = outIdx + 1;\n today = today + 1;\n }",
+        );
+        let s = edit(&s, weights, "");
+        let s = edit(&s, "   /* The first-bar seed", &format!("{weights}   /* The first-bar seed"));
+        let s = edit(&s, "backMA = emaBeta * 0.0;", "backMA = emaBeta * 0.0;\n lag = 0.0;");
+        edit(&s, "tempReal = inReal[today++];", &format!("{ahead}tempReal = inReal[today] - lag;\n lag = inReal[today];\n today = today + 1;"))
+    };
+    for (ahead, kept) in [("", false), ("lag = lag * 0.5;\n ", true)] {
+        let (mut func, enums) = common::load_indicator_with_source("ema", &lagged(ahead));
+        func.streaming = true;
+        let c = backends::c::generate(&func, &enums, common::make_registry(), common::make_helpers());
+        let peek = &c[c.find("TA_RetCode TA_EMA_Peek(").expect("the peek")..];
+        assert_eq!(peek[..peek.find("\n}").unwrap()].contains("left < 0"), kept, "{ahead}");
+    }
+}
+
+/// C#'s step returns what it stores, which a bar that stores nothing would not.
+#[test]
+#[should_panic(expected = "does not store cur_outReal at every bar")]
+fn a_csharp_step_that_may_not_store_its_output_is_refused() {
+    let source = include_str!("../../../input/ssf/ssf.c");
+    let store = "outReal[outIdx] = y;";
+    assert!(source.contains(store));
+    let (mut func, enums) = common::load_indicator_with_source("ssf", &source.replace(store, "if( y > 100.0 ) outReal[outIdx] = y;"));
+    func.streaming = true;
+    backends::csharp_stream::generate(&func, &enums, common::make_registry(), common::make_helpers());
+}
+
 /// Whole aarch64 orders: a lead with separators and pads, a composed state
 /// whose nested handles separate nothing, and a run of constants.
 fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
         "kama" => &[
             "lag1_inReal", "nullRun", "constMax", "constDiff", "ringPos_trailingIdx", "sumROC1", "ringCap_trailingIdx", "prevKAMA",
-            "ring_trailingIdx_inReal", "trailingValue", "_pad0", "cur_outReal", "optInTimePeriod",
+            "ring_trailingIdx_inReal", "trailingValue", "_pad0", "cur_outReal", "left", "beg_idx", "optInTimePeriod",
         ],
         "kc" => &[
             "optInNbDev", "_pad0", "cur_outRealUpperBand", "cur_outRealMiddleBand", "cur_outRealLowerBand", "sub0", "sub1", "sub2",
         ],
         "t3" => &[
             "k", "one_minus_k", "c1", "c2", "c3", "c4", "_pad0", "e1", "_pad1", "e2", "_pad2", "e3", "_pad3", "e4", "_pad4", "e5",
-            "_pad5", "e6", "_pad6", "cur_outReal", "optInTimePeriod",
+            "_pad5", "e6", "_pad6", "cur_outReal", "left", "beg_idx", "optInTimePeriod",
         ],
         _ => return None,
     })
@@ -246,7 +508,7 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
         let src = backends::rust_lang::generate(&func, &enums, registry, helpers);
-        if !src.contains("Stream {\n") {
+        if !src.contains("Stream {\n") || LAG_PAIRS.contains(&name.as_str()) {
             continue;
         }
         let (stored, read) = rust_step_access(&src);
@@ -357,7 +619,7 @@ fn every_backend_keeps_the_same_input_copies_apart() {
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
         let c = backends::c::generate(&func, &enums, registry, helpers);
-        let Some(members) = c_members(&c) else { continue };
+        let Some(members) = c_members(&c).filter(|_| !LAG_PAIRS.contains(&name.as_str())) else { continue };
         let lead = c_lead(&name, &members);
         let go = go_lead(&name, &backends::go::generate(&func, &enums, registry, helpers));
         let rust = rust_repr_c_members(&name, &backends::rust_lang::generate(&func, &enums, registry, helpers)).map(|(arm, _)| rust_first_run(&arm));

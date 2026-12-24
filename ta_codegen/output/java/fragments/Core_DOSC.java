@@ -185,10 +185,10 @@
        *    DS_t   = EMA(S1, s)_t
        *    DOSC_t = DS_t - SMA(DS, g)_t
        *
-       * The output must stay bit-identical to
-       * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-       * callee's operation order, and every stage boundary is the callee's
-       * LOOKBACK, not (period-1): a warm unstable period then folds in.
+       * That is TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, equal bit for bit
+       * but for the EMA stages, which take one bar a step where TA_EMA pairs
+       * them. Every stage boundary is the callee's LOOKBACK, not (period-1): a
+       * warm unstable period then folds in.
        *
        * Compare the counters BEFORE subtracting them: the Rust backend renders
        * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
@@ -834,7 +834,7 @@
     * href="https://ta-lib.org/functions/dosc">ta-lib.org/functions/dosc</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
+    * <li>Every stage is a function TA-Lib already ships, and the output is {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}, up to rounding. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
     * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The degenerate reading is whatever {@code TA_RSI} answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</li>
     * <li>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</li>
@@ -916,7 +916,7 @@
     * href="https://ta-lib.org/functions/dosc">ta-lib.org/functions/dosc</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
+    * <li>Every stage is a function TA-Lib already ships, and the output is {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}, up to rounding. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
     * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The degenerate reading is whatever {@code TA_RSI} answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</li>
     * <li>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</li>

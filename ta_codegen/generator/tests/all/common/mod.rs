@@ -716,3 +716,56 @@ pub fn without_cursor_steps(history: &[String]) -> Vec<String> {
     };
     history.iter().filter(|l| !is_step(l)).cloned().collect()
 }
+
+/// `text` of a stream that counts down to its ceiling, spelled as the others
+/// count up, so that one test reads both. Any other text comes back as it is.
+pub fn as_counting_up(lang: &str, text: &str) -> String {
+    let (at_end, past, step, up, limit, count) = match lang {
+        "c" => (
+            r"\((stream|sp)->left & 0x7FFFFFFF\) == 0",
+            "${1}->outRangeBegIdx + ${1}->outRangeCount > TA_INDEX_MAX",
+            r"(stream|sp)->left--",
+            "${1}->outRangeCount++",
+            r"stream->left <= 0",
+            "stream->outRangeCount >= stream->nextEvent",
+        ),
+        "rust" => (
+            r"self\.state\.(?:scalars\.)?left & 0x7FFF_FFFF == 0",
+            "self.out.beg_idx + self.out.count > Core::INDEX_MAX",
+            r"self\.state\.(?:scalars\.)?left -= 1",
+            "self.out.count += 1",
+            r"if self\.state\.(?:scalars\.)?left <= 0 \{\n +unlikely_arm\(\);",
+            "if self.out.count >= self.next_event {",
+        ),
+        "java" => (
+            r"\((?:this\.)?left & 0x7FFFFFFF\) == 0|\bthis\.left <= 0",
+            "this.outRangeBegIdx + this.outRangeCount > INDEX_MAX",
+            r"this\.left(?:--| = left - 1)",
+            "this.outRangeCount++",
+            r"int left = this\.left;\n +if\( left <= 0 \)",
+            "if( this.outRangeCount >= this.nextEvent )",
+        ),
+        "csharp" => (
+            r"\(left & 0x7FFFFFFF\) == 0",
+            "outRangeBegIdx + outRangeCount > Core.IndexMax",
+            r"\b(?:left--|this\.left = left - 1)",
+            "outRangeCount++",
+            r"int left = this\.left;\n +if\( left <= 0 \)",
+            "if( outRangeCount >= nextEvent )",
+        ),
+        "go" => (
+            r"\b(?:sp\.)?left(?:&0x7FFFFFFF)? == 0",
+            "sp.outRangeBegIdx+sp.outRangeCount > IndexMax",
+            r"sp\.left(?:--| = left - 1)",
+            "sp.outRangeCount++",
+            r"(?:left := sp\.left\n\t)?if (?:sp\.)?left <= 0",
+            "if sp.outRangeCount >= sp.nextEvent",
+        ),
+        _ => return text.to_string(),
+    };
+    let mut out = text.to_string();
+    for (from, to) in [(at_end, past), (step, up), (limit, count)] {
+        out = regex::Regex::new(from).unwrap().replace_all(&out, to).into_owned();
+    }
+    out
+}

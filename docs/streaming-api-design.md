@@ -356,7 +356,8 @@ One rule holds in every language, each enforcing it its own way:
    rather than on any authored tier: `Loop` (the ordinary steady-state
    transition), `DualMode` (a fixed-parameter choice settled at open),
    `Composed` (a producer region plus a strictly-parsed tail pipeline over other
-   functions' PUBLIC sub-streams), `Dispatch` (an enum parameter selecting a
+   functions' PUBLIC sub-streams, plus the stream of a fast path named by
+   `PRAGMA TA_STREAM_ARM`), `Dispatch` (an enum parameter selecting a
    callee's stream — the supported-arm set is derived from the callees' own
    stream flags at generation time) and `PeriodBank` (a bank of sub-streams
    advanced in lockstep, for a per-bar variable period).
@@ -378,7 +379,7 @@ One rule holds in every language, each enforcing it its own way:
    unchecked tape entries, so that one tape holds the price history they all
    read. Bit-exactness composes by induction: each sub-stream is bit-exact
    against its own batch over the full intermediate series, which is exactly what
-   the composed batch computes. `open` opens each sub-stream on its source series
+   the composed batch computes on the path the stream composes. `open` opens each sub-stream on its source series
    at the sub-call's own start argument, passed VERBATIM — the callee clamps it
    up to its own lookback, so the composer never computes a callee's lookback —
    immediately before the batch call that consumes it. The analyzer may still

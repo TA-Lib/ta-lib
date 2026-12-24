@@ -337,6 +337,18 @@ ta_codegen/input` lists every function that does. There is no opt-in: an
 optimization that pays only for a named set of functions is not general enough
 to ship. Give the measured reason after the value, and keep the list short.
 
+## Streaming a fast path — `PRAGMA TA_STREAM_ARM`
+
+```c
+/* PRAGMA TA_STREAM_ARM=TA_MAType_EMA */
+TA_RetCode ppo(int startIdx, int endIdx, ...
+```
+
+A stream that composes sub-streams ignores the batch fast paths, which is sound
+only while each gives the general path's bits. Name the value a fast path is
+guarded on when it does not: the handle then carries that path's own stream
+there, and the composition everywhere else.
+
 ## What the logic file is NOT
 
 - Not a macro template — no `#include`, no preprocessor `#if defined(_RUST)`, no

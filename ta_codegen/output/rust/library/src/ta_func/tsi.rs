@@ -26,6 +26,7 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 // Import types from parent module
@@ -195,31 +196,22 @@ impl Core {
         // magnitude are carried through the same two EMA stages, then divided.
         //
         // Each stage seeds the way ema.c does -- by default a simple average of that
-        // stage's first 'period' inputs -- so the result is bit-identical to
-        // TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+        // stage's first 'period' inputs -- so the result agrees, to rounding, with
+        // TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
         // the callee LOOKBACK, not (period-1), so that a warm
         // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
         // seeds from the values the first would have published. The seed sums
-        // accumulate from 0.0 in production order and the recurrence is
-        // k*x + beta*prev with ema.c's k and beta; do
-        // not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-        // bit-exactness contract against the composed reference.
+        // accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+        // x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+        // the scale cancels in the quotient.
         //
         // prevClose is carried in a scalar rather than re-read from inReal[t-1]
         // because outReal may alias inReal: the slot holding close[t-1] may already
         // hold an output written a bar earlier.
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
-        if betaFirst < 0.5 {
-            guard_arm!();
-            betaFirst = 1.0 - kFirst;
-        }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
-        if betaSecond < 0.5 {
-            guard_arm!();
-            betaSecond = 1.0 - kSecond;
-        }
         lookbackFirst = self.ema_lookback(optInFirstPeriod).unwrap_or(usize::MAX);
         emaFirstNum = 0.0;
         emaFirstDen = 0.0;
@@ -244,23 +236,23 @@ impl Core {
                 prevClose = inReal[today];
                 absMom = mom.abs();
                 if nBar == 0 {
-                    emaFirstNum = mom;
+                    emaFirstNum = mom / kFirst;
                     carry!(emaFirstNum_c = emaFirstNum);
-                    emaFirstDen = absMom;
+                    emaFirstDen = absMom / kFirst;
                     carry!(emaFirstDen_c = emaFirstDen);
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackFirst {
                     if nBar == startIdx - lookbackTotal + lookbackFirst {
-                        emaSecondNum = emaFirstNum;
+                        emaSecondNum = emaFirstNum / kSecond;
                         carry!(emaSecondNum_c = emaSecondNum);
-                        emaSecondDen = emaFirstDen;
+                        emaSecondDen = emaFirstDen / kSecond;
                         carry!(emaSecondDen_c = emaSecondDen);
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
                     }
                 }
                 nBar = nBar + 1;
@@ -286,14 +278,14 @@ impl Core {
                     sumFirstNum = sumFirstNum + mom;
                     sumFirstDen = sumFirstDen + absMom;
                     if nBar == ((optInFirstPeriod - 1) as usize) {
-                        emaFirstNum = sumFirstNum / (optInFirstPeriod as f64);
+                        emaFirstNum = sumFirstNum / (optInFirstPeriod as f64) / kFirst;
                         carry!(emaFirstNum_c = emaFirstNum);
-                        emaFirstDen = sumFirstDen / (optInFirstPeriod as f64);
+                        emaFirstDen = sumFirstDen / (optInFirstPeriod as f64) / kFirst;
                         carry!(emaFirstDen_c = emaFirstDen);
                     }
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
                 }
                 // Stage 2: the second EMA, over what stage 1 publishes.
                 //
@@ -312,14 +304,14 @@ impl Core {
                         sumSecondNum = sumSecondNum + emaFirstNum;
                         sumSecondDen = sumSecondDen + emaFirstDen;
                         if nSecond == ((optInSecondPeriod - 1) as usize) {
-                            emaSecondNum = sumSecondNum / (optInSecondPeriod as f64);
+                            emaSecondNum = sumSecondNum / (optInSecondPeriod as f64) / kSecond;
                             carry!(emaSecondNum_c = emaSecondNum);
-                            emaSecondDen = sumSecondDen / (optInSecondPeriod as f64);
+                            emaSecondDen = sumSecondDen / (optInSecondPeriod as f64) / kSecond;
                             carry!(emaSecondDen_c = emaSecondDen);
                         }
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
                     }
                 }
                 nBar = nBar + 1;
@@ -334,27 +326,28 @@ impl Core {
         // against 0 either: in a flat run both EMAs only decay, and on their
         // subnormal floor the quotient is rounding noise.
         if emaSecondDen >= 2.2250738585072014e-308 {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
         } else {
             tsiValue = 0.0;
         }
         outReal[0] = tsiValue;
         outIdx = 1;
         // Stable zone. Both stages are a pure recursion from here on.
-        carry!(let emaFirstNum_c = emaFirstNum);
         carry!(let emaFirstDen_c = emaFirstDen);
+        carry!(let emaFirstNum_c = emaFirstNum);
         carry!(let emaSecondNum_c = emaSecondNum);
         carry!(let emaSecondDen_c = emaSecondDen);
         while today <= endIdx {
             mom = inReal[today] - prevClose;
             prevClose = inReal[today];
             absMom = mom.abs();
-            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
-            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+            // In any other order Go 1.27 reloads one of these sums every bar.
+            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
+            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
             if emaSecondDen >= 2.2250738585072014e-308 {
-                tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+                tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
             } else {
                 tsiValue = 0.0;
             }
@@ -510,8 +503,6 @@ pub struct TsiStream {
 struct TsiStreamState {
     prevClose: f64,
     _pad0: u64,
-    kFirst: f64,
-    kSecond: f64,
     betaFirst: f64,
     betaSecond: f64,
     _pad1: u64,
@@ -529,8 +520,6 @@ struct TsiStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TsiStreamState {
-    kFirst: f64,
-    kSecond: f64,
     betaFirst: f64,
     betaSecond: f64,
     emaFirstNum: f64,
@@ -552,12 +541,13 @@ impl Core {
         mom = inReal - sp.prevClose;
         sp.prevClose = inReal;
         absMom = mom.abs();
-        sp.emaFirstNum = fmadd!(sp.betaFirst, sp.emaFirstNum, sp.kFirst * mom);
-        sp.emaFirstDen = fmadd!(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
-        sp.emaSecondNum = fmadd!(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
-        sp.emaSecondDen = fmadd!(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
+        // In any other order Go 1.27 reloads one of these sums every bar.
+        sp.emaFirstDen = fmadd!(sp.betaFirst, sp.emaFirstDen, absMom);
+        sp.emaFirstNum = fmadd!(sp.betaFirst, sp.emaFirstNum, mom);
+        sp.emaSecondNum = fmadd!(sp.betaSecond, sp.emaSecondNum, sp.emaFirstNum);
+        sp.emaSecondDen = fmadd!(sp.betaSecond, sp.emaSecondDen, sp.emaFirstDen);
         if sp.emaSecondDen >= 2.2250738585072014e-308 {
-            tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
+            tsiValue = 100.0 * (sp.emaSecondNum / sp.emaSecondDen);
         } else {
             tsiValue = 0.0;
         }
@@ -646,31 +636,22 @@ impl Core {
         // magnitude are carried through the same two EMA stages, then divided.
         //
         // Each stage seeds the way ema.c does -- by default a simple average of that
-        // stage's first 'period' inputs -- so the result is bit-identical to
-        // TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+        // stage's first 'period' inputs -- so the result agrees, to rounding, with
+        // TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
         // the callee LOOKBACK, not (period-1), so that a warm
         // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
         // seeds from the values the first would have published. The seed sums
-        // accumulate from 0.0 in production order and the recurrence is
-        // k*x + beta*prev with ema.c's k and beta; do
-        // not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-        // bit-exactness contract against the composed reference.
+        // accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+        // x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+        // the scale cancels in the quotient.
         //
         // prevClose is carried in a scalar rather than re-read from inReal[t-1]
         // because outReal may alias inReal: the slot holding close[t-1] may already
         // hold an output written a bar earlier.
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
-        if betaFirst < 0.5 {
-            guard_arm!();
-            betaFirst = 1.0 - kFirst;
-        }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
-        if betaSecond < 0.5 {
-            guard_arm!();
-            betaSecond = 1.0 - kSecond;
-        }
         lookbackFirst = self.ema_lookback(optInFirstPeriod)?;
         emaFirstNum = 0.0;
         emaFirstDen = 0.0;
@@ -695,23 +676,23 @@ impl Core {
                 prevClose = inReal[today];
                 absMom = mom.abs();
                 if nBar == 0 {
-                    emaFirstNum = mom;
+                    emaFirstNum = mom / kFirst;
                     carry!(emaFirstNum_c = emaFirstNum);
-                    emaFirstDen = absMom;
+                    emaFirstDen = absMom / kFirst;
                     carry!(emaFirstDen_c = emaFirstDen);
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackFirst {
                     if nBar == startIdx - lookbackTotal + lookbackFirst {
-                        emaSecondNum = emaFirstNum;
+                        emaSecondNum = emaFirstNum / kSecond;
                         carry!(emaSecondNum_c = emaSecondNum);
-                        emaSecondDen = emaFirstDen;
+                        emaSecondDen = emaFirstDen / kSecond;
                         carry!(emaSecondDen_c = emaSecondDen);
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
                     }
                 }
                 nBar = nBar + 1;
@@ -737,14 +718,14 @@ impl Core {
                     sumFirstNum = sumFirstNum + mom;
                     sumFirstDen = sumFirstDen + absMom;
                     if nBar == ((optInFirstPeriod - 1) as usize) {
-                        emaFirstNum = sumFirstNum / (optInFirstPeriod as f64);
+                        emaFirstNum = sumFirstNum / (optInFirstPeriod as f64) / kFirst;
                         carry!(emaFirstNum_c = emaFirstNum);
-                        emaFirstDen = sumFirstDen / (optInFirstPeriod as f64);
+                        emaFirstDen = sumFirstDen / (optInFirstPeriod as f64) / kFirst;
                         carry!(emaFirstDen_c = emaFirstDen);
                     }
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
                 }
                 // Stage 2: the second EMA, over what stage 1 publishes.
                 //
@@ -763,14 +744,14 @@ impl Core {
                         sumSecondNum = sumSecondNum + emaFirstNum;
                         sumSecondDen = sumSecondDen + emaFirstDen;
                         if nSecond == ((optInSecondPeriod - 1) as usize) {
-                            emaSecondNum = sumSecondNum / (optInSecondPeriod as f64);
+                            emaSecondNum = sumSecondNum / (optInSecondPeriod as f64) / kSecond;
                             carry!(emaSecondNum_c = emaSecondNum);
-                            emaSecondDen = sumSecondDen / (optInSecondPeriod as f64);
+                            emaSecondDen = sumSecondDen / (optInSecondPeriod as f64) / kSecond;
                             carry!(emaSecondDen_c = emaSecondDen);
                         }
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
                     }
                 }
                 nBar = nBar + 1;
@@ -785,27 +766,28 @@ impl Core {
         // against 0 either: in a flat run both EMAs only decay, and on their
         // subnormal floor the quotient is rounding noise.
         if emaSecondDen >= 2.2250738585072014e-308 {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
         } else {
             tsiValue = 0.0;
         }
         outReal[0] = tsiValue;
         outIdx = 1;
         // Stable zone. Both stages are a pure recursion from here on.
-        carry!(let emaFirstNum_c = emaFirstNum);
         carry!(let emaFirstDen_c = emaFirstDen);
+        carry!(let emaFirstNum_c = emaFirstNum);
         carry!(let emaSecondNum_c = emaSecondNum);
         carry!(let emaSecondDen_c = emaSecondDen);
         while today <= endIdx {
             mom = inReal[today] - prevClose;
             prevClose = inReal[today];
             absMom = mom.abs();
-            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
-            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
-            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
-            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
+            // In any other order Go 1.27 reloads one of these sums every bar.
+            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, absMom);
+            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, mom);
+            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, emaFirstNum @ emaFirstNum_c);
+            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, emaFirstDen @ emaFirstDen_c);
             if emaSecondDen >= 2.2250738585072014e-308 {
-                tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+                tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
             } else {
                 tsiValue = 0.0;
             }
@@ -817,8 +799,6 @@ impl Core {
 
         // Capture the live batch state into the handle.
         let state = TsiStreamState {
-            kFirst,
-            kSecond,
             betaFirst,
             betaSecond,
             emaFirstNum,
@@ -1022,12 +1002,13 @@ impl TsiStream {
             let prevClose = sp.prevClose;
             mom = inReal - prevClose;
             absMom = mom.abs();
-            emaFirstNum = fmadd!(sp.betaFirst, emaFirstNum, sp.kFirst * mom);
-            emaFirstDen = fmadd!(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
-            emaSecondNum = fmadd!(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
-            emaSecondDen = fmadd!(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
+            // In any other order Go 1.27 reloads one of these sums every bar.
+            emaFirstDen = fmadd!(sp.betaFirst, emaFirstDen, absMom);
+            emaFirstNum = fmadd!(sp.betaFirst, emaFirstNum, mom);
+            emaSecondNum = fmadd!(sp.betaSecond, emaSecondNum, emaFirstNum);
+            emaSecondDen = fmadd!(sp.betaSecond, emaSecondDen, emaFirstDen);
             if emaSecondDen >= 2.2250738585072014e-308 {
-                tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+                tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
             } else {
                 tsiValue = 0.0;
             }

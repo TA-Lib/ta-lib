@@ -264,31 +264,30 @@ func (c *Core) DEMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [DEMAStream.Clone] forks it.
 type DEMAStream struct {
-	core            *Core
+	left            int32
+	outRangeBegIdx  int32
 	optInTimePeriod int32
 	prevEMA1        float64
 	prevEMA2        float64
 	optInK_1        float64
 	emaBeta         float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DEMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *DEMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *DEMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -296,16 +295,16 @@ func (sp *DEMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *DEMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left <= 0 {
 		return 0, OutOfRangeEndIndex
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
+	sp.left--
 	if sp.optInTimePeriod == 1 {
 		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
+		return inReal, nil
 	}
 	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, float64(sp.optInK_1*inReal))
 	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, float64(sp.optInK_1*sp.prevEMA1))
@@ -338,7 +337,7 @@ func (sp *DEMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *DEMAStream) Clone() *DEMAStream {
 	cl := *sp
 	return &cl
@@ -487,24 +486,24 @@ func (c *Core) demaOpenImpl(sp *DEMAStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) demaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*DEMAStream, error) {
-	sp := &DEMAStream{core: c}
+	sp := &DEMAStream{}
 	if retCode := c.demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
 	return sp, nil
 }
 
 func (c *Core) demaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*DEMAStream, error) {
-	sp := &DEMAStream{core: c}
+	sp := &DEMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
 	return sp, nil
 }
 
@@ -569,7 +568,7 @@ func (c *Core) DEMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal []
 
 func demaStepTape(sp *DEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	demaStepImpl(sp, inReal)
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 

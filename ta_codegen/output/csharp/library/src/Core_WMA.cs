@@ -526,13 +526,14 @@ public partial class Core
    /// </remarks>
    public sealed class WmaStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int barsUntilAnchor;
       internal double trailingValue;
       internal double periodSum;
-      internal double periodSub;
       internal double divider;
+      internal double cur_outReal;
+      internal long outRangeBegIdx;
+      internal double periodSub;
+      internal int optInTimePeriod;
+      internal int barsUntilAnchor;
       internal int lookbackTotal;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
@@ -540,11 +541,11 @@ public partial class Core
       internal int winPos_j;
       internal int winCap_j;
       internal double[] win_j_inReal = [];
-      internal double cur_outReal;
-      internal int outRangeBegIdx;
-      internal int outRangeCount;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: Update's fast path tests this alone. */
+      internal int left;
 
-      internal WmaStream( Core core ) { this.core = core; }
+      internal WmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -558,7 +559,7 @@ public partial class Core
       /// <para>The last bar it can reach is <see cref="Core.IndexMax"/>; past that
       /// <c>Update</c> and <c>Advance</c> throw.</para>
       /// </remarks>
-      public OutRange OutRange => new OutRange(outRangeBegIdx, outRangeCount);
+      public OutRange OutRange => new OutRange((int) outRangeBegIdx, Core.IndexMax + 1 - (int) outRangeBegIdx - (left & 0x7FFFFFFF));
 
       /// <summary>Count one bar this stream was not fed: <see cref="OutRange"/> advances by
       /// one and nothing else moves.</summary>
@@ -574,14 +575,15 @@ public partial class Core
       /// </remarks>
       public void Advance()
       {
-         if( outRangeBegIdx + outRangeCount > Core.IndexMax )
+         if( (left & 0x7FFFFFFF) == 0 )
             throw Core.StreamFailure("WMA", "advance", RetCode.OutOfRangeEndIndex);
-         outRangeCount++;
+         left--;
       }
 
       internal WmaStream( WmaStream other )
       {
-         this.core = other.core;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.optInTimePeriod = other.optInTimePeriod;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.trailingValue = other.trailingValue;
@@ -598,8 +600,6 @@ public partial class Core
          this.win_j_inReal = new double[other.win_j_inReal.Length];
          Array.Copy( other.win_j_inReal, this.win_j_inReal, other.win_j_inReal.Length );
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /// <summary>Commit one closed bar, returning the new current value.</summary>
@@ -622,12 +622,17 @@ public partial class Core
       /// <returns>The value at the bar just committed.</returns>
       public double Update( double inReal )
       {
-         if( outRangeBegIdx + outRangeCount > Core.IndexMax )
+         int left = this.left;
+         if( !double.IsFinite(inReal) ) throw Core.RefusedBar(left, "WMA", nameof(inReal));
+         double value;
+         if( left > 0 )
+            value = Core.WmaStepImpl(this, inReal);
+         else if( (left & 0x7FFFFFFF) != 0 )
+            value = Core.WmaRareStepImpl(this, inReal);
+         else
             throw Core.StreamFailure("WMA", "update", RetCode.OutOfRangeEndIndex);
-         if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("WMA", "update", nameof(inReal));
-         core.WmaStepImpl(this, inReal);
-         outRangeCount++;
-         return cur_outReal;
+         this.left = left - 1;
+         return value;
       }
 
       /// <summary>Evaluate a forming bar without committing it.</summary>
@@ -659,7 +664,7 @@ public partial class Core
          int pkSlot0;
          double pkVal0;
          int pkIdx0;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -712,7 +717,8 @@ public partial class Core
       }
    }
 
-   private void WmaStepImpl( WmaStream sp, double inReal )
+   [MethodImpl(MethodImplOptions.AggressiveInlining)]
+   private static double WmaStepImpl( WmaStream sp, double inReal )
    {
       int j;
       double tempReal;
@@ -721,10 +727,6 @@ public partial class Core
       double windowSum;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       sp.win_j_inReal[sp.winPos_j] = inReal;
       sp.barsUntilAnchor -= 1;
       if( sp.barsUntilAnchor <= 0 ) {
@@ -755,7 +757,8 @@ public partial class Core
       }
       /* Read before the store below: at outReal == inReal it can be the same slot. */
       sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      sp.cur_outReal = windowSum / sp.divider;
+      double cur_outReal = windowSum / sp.divider;
+      sp.cur_outReal = cur_outReal;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -768,6 +771,14 @@ public partial class Core
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
       }
+      return cur_outReal;
+   }
+
+   [MethodImpl(MethodImplOptions.AggressiveInlining)]
+   private static double WmaRareStepImpl( WmaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
+      return inReal;
    }
 
    private RetCode WmaOpenImpl( WmaStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal, int outStride )
@@ -934,10 +945,10 @@ public partial class Core
    /* WmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal WmaStream WmaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      WmaStream sp = new WmaStream(this);
+      WmaStream sp = new WmaStream();
       RetCode retCode = WmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
-      sp.outRangeCount = outNBElement;
+      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - (int) sp.outRangeBegIdx - outNBElement;
       if( retCode == RetCode.Success ) {
          return sp;
       }
@@ -950,11 +961,11 @@ public partial class Core
    /* Internal startIdx-anchored open behind WmaOpen (composition seam). */
    internal WmaStream WmaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      WmaStream sp = new WmaStream(this);
+      WmaStream sp = new WmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = WmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;
-      sp.outRangeCount = outNBElement;
+      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - (int) sp.outRangeBegIdx - outNBElement;
       if( retCode == RetCode.Success ) {
          return sp;
       }
@@ -1067,7 +1078,7 @@ public partial class Core
       /* Read before the store below: at outReal == inReal it can be the same slot. */
       sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
       sp.cur_outReal = windowSum / sp.divider;
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
 

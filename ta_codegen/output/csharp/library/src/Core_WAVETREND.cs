@@ -32,6 +32,7 @@ public partial class Core
     *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
     *  121526 MF,CC  Single-mode stream alternate (#690).
     *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+    *  122226 MF,CC  Fix #690. Faster: the last two averages carried unscaled.
     */
    /// <summary>
    /// Number of leading input bars <c>Wavetrend</c> consumes before it can
@@ -117,6 +118,8 @@ public partial class Core
       double beta1;
       double k2;
       double beta2;
+      double devScale;
+      double wt1Sum;
       double ap;
       double esa;
       double dev;
@@ -192,7 +195,7 @@ public partial class Core
        * an SMA and takes the mean deviation around that window's own SMA, where
        * this uses two exponential averages.
        *
-       * Bit-identical to the composed chain on moving data: each stage seeds as
+       * Agrees with the composed chain to rounding: each stage seeds as
        * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
        * never (period-1), or an EMA unstable period breaks it.
        */
@@ -218,11 +221,11 @@ public partial class Core
       wtBuffer_Idx = 0;
       lookbackChannel = EmaLookback(optInChannelPeriod);
       lookbackAverage = EmaLookback(optInAveragePeriod);
-      /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-       * level. Each subtraction is exact only from an operand in [0.5,1): at a
-       * period of 2 or less that is k, above it beta. Above it beta stays as the
-       * divide wrote it: a register last written by a subtraction costs each FMA
-       * reading it one more cycle on Intel P-cores.
+      /* k1 and beta1 sum to exactly 1.0. Each subtraction is exact only from an
+       * operand in [0.5,1): at a period of 2 or less that is k, above it beta.
+       * Above a period of 2 beta stays as the divide wrote it: a register last
+       * written by a subtraction costs each FMA reading it one more cycle on Intel
+       * P-cores.
        */
       beta1 = (double)(optInChannelPeriod - 1) / (double)(optInChannelPeriod + 1);
       k1 = 1.0 - beta1;
@@ -231,13 +234,12 @@ public partial class Core
       }
       beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
       k2 = 1.0 - beta2;
-      if( beta2 < 0.5 ) {
-         beta2 = 1.0 - k2;
-      }
+      devScale = 0.015 * k1;
       esa = 0.0;
       d = 0.0;
       ci = 0.0;
       wt1 = 0.0;
+      wt1Sum = 0.0;
       sumEsa = 0.0;
       sumD = 0.0;
       sumCi = 0.0;
@@ -265,21 +267,23 @@ public partial class Core
                }
                dev = Math.Abs(num);
                if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
-                  d = dev;
+                  d = dev / k1;
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
                      ci = 0.0;
                   }
                   if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1Sum = ci / k2;
                      wt1 = ci;
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -338,10 +342,10 @@ public partial class Core
                if( nDev < optInChannelPeriod ) {
                   sumD = sumD + dev;
                   if( nDev == optInChannelPeriod - 1 ) {
-                     d = sumD / optInChannelPeriod;
+                     d = sumD / optInChannelPeriod / k1;
                   }
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                /* Stage 3: the oscillator, then its own smoothing. */
                if( nDev >= lookbackChannel ) {
@@ -352,7 +356,7 @@ public partial class Core
                    * average distance -- so the oscillator reads its neutral 0.0
                    * (#112), as tsi.c does.
                    */
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
@@ -362,9 +366,11 @@ public partial class Core
                      sumCi = sumCi + ci;
                      if( nCi == optInAveragePeriod - 1 ) {
                         wt1 = sumCi / optInAveragePeriod;
+                        wt1Sum = wt1 / k2;
                      }
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nCi >= lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -396,14 +402,15 @@ public partial class Core
                num = 0.0;
             }
             dev = Math.Abs(num);
-            d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
-            scaledDev = 0.015 * d;
+            d = Math.FusedMultiplyAdd(beta1, d, dev);
+            scaledDev = devScale * d;
             if( scaledDev > 0.0 ) {
                ci = num / scaledDev;
             } else {
                ci = 0.0;
             }
-            wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+            wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+            wt1 = k2 * wt1Sum;
             outWT1[outIdx] = wt1;
             outWT2[outIdx] = wt1;
             outIdx = outIdx + 1;
@@ -429,14 +436,15 @@ public partial class Core
                   num = 0.0;
                }
                dev = Math.Abs(num);
-               d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
-               scaledDev = 0.015 * d;
+               d = Math.FusedMultiplyAdd(beta1, d, dev);
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 ) {
                   ci = num / scaledDev;
                } else {
                   ci = 0.0;
                }
-               wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+               wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+               wt1 = k2 * wt1Sum;
                /* sma.c's step. */
                sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
                wtBuffer[wtBuffer_Idx] = wt1;
@@ -533,6 +541,8 @@ public partial class Core
       double beta1;
       double k2;
       double beta2;
+      double devScale;
+      double wt1Sum;
       double ap;
       double esa;
       double dev;
@@ -615,13 +625,12 @@ public partial class Core
       }
       beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
       k2 = 1.0 - beta2;
-      if( beta2 < 0.5 ) {
-         beta2 = 1.0 - k2;
-      }
+      devScale = 0.015 * k1;
       esa = 0.0;
       d = 0.0;
       ci = 0.0;
       wt1 = 0.0;
+      wt1Sum = 0.0;
       sumEsa = 0.0;
       sumD = 0.0;
       sumCi = 0.0;
@@ -645,21 +654,23 @@ public partial class Core
                }
                dev = Math.Abs(num);
                if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
-                  d = dev;
+                  d = dev / k1;
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
                      ci = 0.0;
                   }
                   if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1Sum = ci / k2;
                      wt1 = ci;
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -696,14 +707,14 @@ public partial class Core
                if( nDev < optInChannelPeriod ) {
                   sumD = sumD + dev;
                   if( nDev == optInChannelPeriod - 1 ) {
-                     d = sumD / optInChannelPeriod;
+                     d = sumD / optInChannelPeriod / k1;
                   }
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                if( nDev >= lookbackChannel ) {
                   nCi = nDev - lookbackChannel;
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
@@ -713,9 +724,11 @@ public partial class Core
                      sumCi = sumCi + ci;
                      if( nCi == optInAveragePeriod - 1 ) {
                         wt1 = sumCi / optInAveragePeriod;
+                        wt1Sum = wt1 / k2;
                      }
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nCi >= lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -743,14 +756,15 @@ public partial class Core
                num = 0.0;
             }
             dev = Math.Abs(num);
-            d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
-            scaledDev = 0.015 * d;
+            d = Math.FusedMultiplyAdd(beta1, d, dev);
+            scaledDev = devScale * d;
             if( scaledDev > 0.0 ) {
                ci = num / scaledDev;
             } else {
                ci = 0.0;
             }
-            wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+            wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+            wt1 = k2 * wt1Sum;
             outWT1[outIdx] = wt1;
             outWT2[outIdx] = wt1;
             outIdx = outIdx + 1;
@@ -776,14 +790,15 @@ public partial class Core
                   num = 0.0;
                }
                dev = Math.Abs(num);
-               d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
-               scaledDev = 0.015 * d;
+               d = Math.FusedMultiplyAdd(beta1, d, dev);
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 ) {
                   ci = num / scaledDev;
                } else {
                   ci = 0.0;
                }
-               wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+               wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+               wt1 = k2 * wt1Sum;
                sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
                wtBuffer[wtBuffer_Idx] = wt1;
                outWT1[outIdx] = wt1;
@@ -1120,9 +1135,10 @@ public partial class Core
       internal double beta1;
       internal double k2;
       internal double beta2;
+      internal double devScale;
+      internal double wt1Sum;
       internal double esa;
       internal double d;
-      internal double wt1;
       internal double prevAp;
       internal double prevEsa;
       internal double sumSignal;
@@ -1187,9 +1203,10 @@ public partial class Core
          this.beta1 = other.beta1;
          this.k2 = other.k2;
          this.beta2 = other.beta2;
+         this.devScale = other.devScale;
+         this.wt1Sum = other.wt1Sum;
          this.esa = other.esa;
          this.d = other.d;
-         this.wt1 = other.wt1;
          this.prevAp = other.prevAp;
          this.prevEsa = other.prevEsa;
          this.sumSignal = other.sumSignal;
@@ -1281,6 +1298,7 @@ public partial class Core
          double ap;
          double dev;
          double ci;
+         double wt1;
          double num;
          double scaledDev;
          double sum;
@@ -1289,7 +1307,7 @@ public partial class Core
          double d = sp.d;
          double esa = sp.esa;
          double sumSignal = sp.sumSignal;
-         double wt1 = sp.wt1;
+         double wt1Sum = sp.wt1Sum;
          ap = (inHigh + inLow + inClose) / 3.0;
          esa = Math.FusedMultiplyAdd(sp.beta1, esa, sp.k1 * ap);
          num = ap - esa;
@@ -1297,14 +1315,15 @@ public partial class Core
             num = 0.0;
          }
          dev = Math.Abs(num);
-         d = Math.FusedMultiplyAdd(sp.beta1, d, sp.k1 * dev);
-         scaledDev = 0.015 * d;
+         d = Math.FusedMultiplyAdd(sp.beta1, d, dev);
+         scaledDev = sp.devScale * d;
          if( scaledDev > 0.0 ) {
             ci = num / scaledDev;
          } else {
             ci = 0.0;
          }
-         wt1 = Math.FusedMultiplyAdd(sp.beta2, wt1, sp.k2 * ci);
+         wt1Sum = Math.FusedMultiplyAdd(sp.beta2, wt1Sum, ci);
+         wt1 = sp.k2 * wt1Sum;
          sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
          cur_outWT1 = wt1;
          cur_outWT2 = (sp.optInSignalPeriod == 1) ? wt1 : sum / (double)sp.optInSignalPeriod;
@@ -1397,6 +1416,7 @@ public partial class Core
       double ap;
       double dev;
       double ci;
+      double wt1;
       double num;
       double scaledDev;
       double sum;
@@ -1407,19 +1427,20 @@ public partial class Core
          num = 0.0;
       }
       dev = Math.Abs(num);
-      sp.d = Math.FusedMultiplyAdd(sp.beta1, sp.d, sp.k1 * dev);
-      scaledDev = 0.015 * sp.d;
+      sp.d = Math.FusedMultiplyAdd(sp.beta1, sp.d, dev);
+      scaledDev = sp.devScale * sp.d;
       if( scaledDev > 0.0 ) {
          ci = num / scaledDev;
       } else {
          ci = 0.0;
       }
-      sp.wt1 = Math.FusedMultiplyAdd(sp.beta2, sp.wt1, sp.k2 * ci);
-      sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+      sp.wt1Sum = Math.FusedMultiplyAdd(sp.beta2, sp.wt1Sum, ci);
+      wt1 = sp.k2 * sp.wt1Sum;
+      sum = sp.sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
       sp.sumSignal = sum;
-      sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1;
-      sp.cur_outWT1 = sp.wt1;
-      sp.cur_outWT2 = (sp.optInSignalPeriod == 1) ? sp.wt1 : sum / (double)sp.optInSignalPeriod;
+      sp.cb_wtBuffer[sp.wtBuffer_Idx] = wt1;
+      sp.cur_outWT1 = wt1;
+      sp.cur_outWT2 = (sp.optInSignalPeriod == 1) ? wt1 : sum / (double)sp.optInSignalPeriod;
       sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
       if( sp.wtBuffer_Idx > sp.maxIdx_wtBuffer ) {
          sp.wtBuffer_Idx = 0;
@@ -1436,6 +1457,8 @@ public partial class Core
       double beta1;
       double k2;
       double beta2;
+      double devScale;
+      double wt1Sum;
       double ap = 0;
       double esa;
       double dev = 0;
@@ -1520,13 +1543,12 @@ public partial class Core
       }
       beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
       k2 = 1.0 - beta2;
-      if( beta2 < 0.5 ) {
-         beta2 = 1.0 - k2;
-      }
+      devScale = 0.015 * k1;
       esa = 0.0;
       d = 0.0;
       ci = 0.0;
       wt1 = 0.0;
+      wt1Sum = 0.0;
       sumEsa = 0.0;
       sumD = 0.0;
       sumCi = 0.0;
@@ -1550,21 +1572,23 @@ public partial class Core
                }
                dev = Math.Abs(num);
                if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
-                  d = dev;
+                  d = dev / k1;
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
                      ci = 0.0;
                   }
                   if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1Sum = ci / k2;
                      wt1 = ci;
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -1601,14 +1625,14 @@ public partial class Core
                if( nDev < optInChannelPeriod ) {
                   sumD = sumD + dev;
                   if( nDev == optInChannelPeriod - 1 ) {
-                     d = sumD / optInChannelPeriod;
+                     d = sumD / optInChannelPeriod / k1;
                   }
                } else {
-                  d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
+                  d = Math.FusedMultiplyAdd(beta1, d, dev);
                }
                if( nDev >= lookbackChannel ) {
                   nCi = nDev - lookbackChannel;
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 ) {
                      ci = num / scaledDev;
                   } else {
@@ -1618,9 +1642,11 @@ public partial class Core
                      sumCi = sumCi + ci;
                      if( nCi == optInAveragePeriod - 1 ) {
                         wt1 = sumCi / optInAveragePeriod;
+                        wt1Sum = wt1 / k2;
                      }
                   } else {
-                     wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+                     wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nCi >= lookbackAverage ) {
                      wtBuffer[wtBuffer_Idx] = wt1;
@@ -1716,14 +1742,15 @@ public partial class Core
             num = 0.0;
          }
          dev = Math.Abs(num);
-         d = Math.FusedMultiplyAdd(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
+         d = Math.FusedMultiplyAdd(beta1, d, dev);
+         scaledDev = devScale * d;
          if( scaledDev > 0.0 ) {
             ci = num / scaledDev;
          } else {
             ci = 0.0;
          }
-         wt1 = Math.FusedMultiplyAdd(beta2, wt1, k2 * ci);
+         wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+         wt1 = k2 * wt1Sum;
          sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
          sumSignal = sum;
          wtBuffer[wtBuffer_Idx] = wt1;
@@ -1750,9 +1777,10 @@ public partial class Core
       sp.beta1 = beta1;
       sp.k2 = k2;
       sp.beta2 = beta2;
+      sp.devScale = devScale;
+      sp.wt1Sum = wt1Sum;
       sp.esa = esa;
       sp.d = d;
-      sp.wt1 = wt1;
       sp.prevAp = prevAp;
       sp.prevEsa = prevEsa;
       sp.sumSignal = sumSignal;

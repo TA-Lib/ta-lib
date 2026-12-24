@@ -614,23 +614,24 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KamaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double constMax;
+      private double lag1_inReal;
       private double constDiff;
+      private double trailingValue;
+      private double constMax;
+      private double cur_outReal;
       private double sumROC1;
       private double prevKAMA;
+      private int optInTimePeriod;
       private int nullRun;
-      private double trailingValue;
-      private double lag1_inReal;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
-      private double cur_outReal;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private KamaStream( Core core ) { this.core = core; }
+      private KamaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -646,7 +647,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -661,13 +662,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("KAMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private KamaStream( KamaStream other ) {
-         this.core = other.core;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.optInTimePeriod = other.optInTimePeriod;
          this.constMax = other.constMax;
          this.constDiff = other.constDiff;
@@ -680,8 +682,6 @@
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -703,12 +703,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("KAMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("KAMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("KAMA update", "inReal");
+            Core.kamaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KAMA update", "inReal");
-         core.kamaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.kamaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -733,7 +741,7 @@
          double prevKAMA = sp.prevKAMA;
          double sumROC1 = sp.sumROC1;
          double trailingValue = sp.trailingValue;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -790,9 +798,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -804,7 +810,7 @@
          return new KamaStream(this);
       }
    }
-   private void kamaStepImpl( KamaStream sp, double inReal )
+   private static void kamaStepImpl( KamaStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -812,10 +818,6 @@
       int live;
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       tempReal = inReal;
       tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       periodROC = tempReal - tempReal2;
@@ -864,6 +866,10 @@
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
       ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
       sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   private static void kamaRareStepImpl( KamaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode kamaOpenImpl( KamaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -1131,10 +1137,10 @@
    /* kamaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KamaStream kamaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      KamaStream sp = new KamaStream(this);
+      KamaStream sp = new KamaStream();
       RetCode retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1146,13 +1152,13 @@
    /* Internal startIdx-anchored open behind kamaOpen (composition seam). */
    KamaStream kamaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      KamaStream sp = new KamaStream(this);
+      KamaStream sp = new KamaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1250,7 +1256,7 @@
       sp.prevKAMA = Math.fma(inReal - sp.prevKAMA, tempReal, sp.prevKAMA);
       sp.cur_outReal = sp.prevKAMA;
       sp.lag1_inReal = inReal;
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
    private double kamaPeekTape( KamaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

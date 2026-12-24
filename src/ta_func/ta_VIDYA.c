@@ -474,9 +474,11 @@ TA_RetCode TA_S_VIDYA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_VIDYA_Stream {
-   /* The bars this handle has an output for (see TA_VIDYA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_VIDYA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_VIDYA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -519,14 +521,6 @@ static TA_FMA_STEP_INLINE void TA_VIDYA_StepImpl( struct TA_VIDYA_Stream *sp, do
 
    upSum = sp->upSum;
    downSum = sp->downSum;
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      sp->upSum = upSum;
-      sp->downSum = downSum;
-      return;
-   }
    tempReal = inReal;
    diff = tempReal - sp->prevValue;
    sp->prevValue = tempReal;
@@ -639,7 +633,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -825,7 +819,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
       }
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -896,16 +890,29 @@ TA_RetCode TA_VIDYA_OpenAndFillInternal( struct TA_VIDYA_Stream **stream, const 
    return TA_FMA_AVAILABLE ? TA_VIDYA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_VIDYA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_VIDYA_UpdateEvent( struct TA_VIDYA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_VIDYA_Update( TA_VIDYA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_VIDYA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_VIDYA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -1023,7 +1030,7 @@ void TA_VIDYA_StepTape( struct TA_VIDYA_Stream *sp, const double tape[], int tap
    sp->cur_outReal = *outReal;
    sp->upSum = upSum;
    sp->downSum = downSum;
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -1095,16 +1102,16 @@ TA_LIB_API TA_RetCode TA_VIDYA_OutRange( const TA_VIDYA_Stream *stream, int *out
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VIDYA_Advance( TA_VIDYA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

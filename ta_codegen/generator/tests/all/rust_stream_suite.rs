@@ -136,10 +136,11 @@ fn test_rust_step_scratch_is_no_state_field() {
 #[test]
 fn test_rust_ema_scalar_recurrence_stream_section() {
     let s = rust_stream_section("ema");
-    // T2 scalar state incl. the private K factor; no heap buffers at all.
+    // T2 scalar state incl. the weights; no heap buffers at all.
     assert!(s.contains("struct EmaStreamState {"));
-    assert!(s.contains("prevMA: f64,"));
-    assert!(s.contains("optInK_1: f64,"));
+    // The last two values, the newest of them the output.
+    assert!(s.contains("backMA: f64,") && s.contains("cur_outReal: f64,") && !s.contains("prevMA: f64,"));
+    assert!(s.contains("emaK: f64,") && s.contains("emaBackK: f64,"));
     assert!(!s.contains("Vec<f64>,"), "EMA carries only scalars");
     // Update returns the bare value.
     assert!(s.contains("pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {"));
@@ -846,7 +847,8 @@ fn no_rust_peek_copies_the_handle() {
         let sp_bind = if split { "let sp = &self.state.scalars;" } else { "let sp = &self.state;" };
         let is_binding = |l: &str| {
             let t = l.trim();
-            t == sp_bind || bufs.iter().any(|(b, _)| t == format!("let {b} = &self.state.{b};"))
+            // A handle that may hold a streamed arm borrows through a match.
+            t == sp_bind || t == "let state = match &self.state {" || bufs.iter().any(|(b, _)| t == format!("let {b} = &self.state.{b};"))
         };
         if peek.lines().any(|l| l.contains("self.state") && !is_binding(l)) {
             offenders.push(format!("{name}: reaches the state without the shared `&` binding"));
@@ -1167,7 +1169,7 @@ fn a_tuple_sub_stream_inlines_into_its_composed_step() {
         }
         let upd = body_of(&s, "    pub fn update(");
         let n = name.to_uppercase();
-        if !s.contains(&format!("    #[doc(alias = \"TA_{n}_Update\")]\n    pub fn update("))
+        if !s.contains(&format!("    #[doc(alias = \"TA_{n}_Update\")]\n"))
             || upd.lines().count() != 3
             || !upd.contains("self.update_sub(")
             || !s.contains("    #[inline(always)]\n    pub(crate) fn update_sub(")
@@ -1201,4 +1203,34 @@ fn an_opener_frame_weights_a_counted_pair_with_a_compound_term_on_every_target()
     assert!(compound.contains("2 * u32::from(") && compound.contains(") == 3)") && !compound.contains("COUNT_W"), "{compound}");
     let plain = sink_frame("cdlharami");
     assert!(plain.contains("COUNT_W * u32::from(") && !plain.contains("2 * u32::from("), "{plain}");
+}
+
+/// The mark costs a step that needs every register, so only the functions whose
+/// `update` leaves for a period of 1 carry it, with KC, which steps one of them,
+/// and the two others it steps.
+#[test]
+fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
+    let (mut offered, mut looping, mut composed) = (0, 0, 0);
+    for name in streaming_indicators() {
+        let s = rust_stream_section(&name);
+        let step_sig = format!("    fn {name}_step_impl(");
+        let marked = |sig: &str| s.contains(&format!("    #[inline]\n{sig}"));
+        let rare = s.contains(&format!("    fn {name}_rare_step_impl("));
+        let near = ["kc", "atr", "typprice"].contains(&name.as_str());
+        let rare = rare || near;
+        composed += usize::from(near);
+        let loops = |sig: &str| {
+            body_of(&s, sig).lines().map(str::trim_start).any(|l| ["while ", "for ", "loop {"].iter().any(|k| l.starts_with(k)))
+        };
+        let (update, peek) = ("    pub fn update(", "    pub fn peek(");
+        let dispatched = s.contains("fn update_scalar(");
+        assert_eq!(marked(update), rare && !dispatched, "{name}: update");
+        assert_eq!(marked(peek), rare && !loops(peek), "{name}: peek");
+        if rare && !dispatched {
+            assert_eq!(marked(&step_sig), !loops(&step_sig), "{name}: the step");
+            offered += 1;
+            looping += usize::from(loops(&step_sig));
+        }
+    }
+    assert!(common::sweep_filtered() || (offered > looping && looping > 0 && composed == 3), "{offered} offered, {looping} looping, {composed} for KC");
 }

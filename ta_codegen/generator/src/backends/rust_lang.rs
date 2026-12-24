@@ -5186,6 +5186,11 @@ fn render_binop(
                 _ => s,
             };
             let (a_str, b_str) = if site.is_some_and(|v| a_str == v) { (mark(a_str), b_str) } else { (a_str, mark(b_str)) };
+            // Another carried local as the addend: every write to it keeps its twin current.
+            let c_str = match c {
+                Expr::Var(v) if site.is_some() && ctx.carried.contains(v) && c_str == *v => format!("{c_str} @ {v}{CARRY_SUFFIX}"),
+                _ => c_str,
+            };
             return format!("{FMA_CALL}{a_str}, {b_str}, {c_str})");
         }
     }

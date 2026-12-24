@@ -21,6 +21,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121526 MF,CC  Single-mode stream alternate (#690).
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122226 MF,CC  Fix #690. Faster: the last two averages carried unscaled.
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -57,6 +58,8 @@ export function wavetrendImpl(
   let beta1 = 0;
   let k2 = 0;
   let beta2 = 0;
+  let devScale = 0;
+  let wt1Sum = 0;
   let ap = 0;
   let esa = 0;
   let dev = 0;
@@ -129,7 +132,7 @@ export function wavetrendImpl(
    * an SMA and takes the mean deviation around that window's own SMA, where
    * this uses two exponential averages.
    *
-   * Bit-identical to the composed chain on moving data: each stage seeds as
+   * Agrees with the composed chain to rounding: each stage seeds as
    * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
    * never (period-1), or an EMA unstable period breaks it.
    */
@@ -165,11 +168,11 @@ export function wavetrendImpl(
   wtBuffer_Idx = 0;
   lookbackChannel = emaLookbackPositional(optInChannelPeriod, core);
   lookbackAverage = emaLookbackPositional(optInAveragePeriod, core);
-  /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-   * level. Each subtraction is exact only from an operand in [0.5,1): at a
-   * period of 2 or less that is k, above it beta. Above it beta stays as the
-   * divide wrote it: a register last written by a subtraction costs each FMA
-   * reading it one more cycle on Intel P-cores.
+  /* k1 and beta1 sum to exactly 1.0. Each subtraction is exact only from an
+   * operand in [0.5,1): at a period of 2 or less that is k, above it beta.
+   * Above a period of 2 beta stays as the divide wrote it: a register last
+   * written by a subtraction costs each FMA reading it one more cycle on Intel
+   * P-cores.
    */
   beta1 = (optInChannelPeriod - 1) / (optInChannelPeriod + 1);
   k1 = 1.0 - beta1;
@@ -178,13 +181,12 @@ export function wavetrendImpl(
   }
   beta2 = (optInAveragePeriod - 1) / (optInAveragePeriod + 1);
   k2 = 1.0 - beta2;
-  if (beta2 < 0.5) {
-    beta2 = 1.0 - k2;
-  }
+  devScale = 0.015 * k1;
   esa = 0.0;
   d = 0.0;
   ci = 0.0;
   wt1 = 0.0;
+  wt1Sum = 0.0;
   sumEsa = 0.0;
   sumD = 0.0;
   sumCi = 0.0;
@@ -226,10 +228,10 @@ export function wavetrendImpl(
         }
         dev = Math.abs(num);
         if (nAp === startIdx - lookbackTotal + lookbackChannel) {
-          d = dev;
+          d = dev / k1;
         } else {
           {
-            const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+            const _a: number = beta1, _b: number = d, _c: number = dev;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -245,17 +247,18 @@ export function wavetrendImpl(
           }
         }
         if (nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel) {
-          scaledDev = 0.015 * d;
+          scaledDev = devScale * d;
           if (scaledDev > 0.0) {
             ci = num / scaledDev;
           } else {
             ci = 0.0;
           }
           if (nAp === startIdx - lookbackTotal + lookbackChannel + lookbackChannel) {
+            wt1Sum = ci / k2;
             wt1 = ci;
           } else {
             {
-              const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+              const _a: number = beta2, _b: number = wt1Sum, _c: number = ci;
               const _p = _a * _b;
               let _t = 134217729 * _a;
               const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -265,10 +268,11 @@ export function wavetrendImpl(
               const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
               const _v = _tl + _pl, _v2 = _v + _v;
               const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-              wt1 = _w && (_pl === 0 || _v === 0) ? _th
+              wt1Sum = _w && (_pl === 0 || _v === 0) ? _th
                 : _w && _v2 !== (_th + _v2) - _th ? _th + _v
                 : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
             }
+            wt1 = k2 * wt1Sum;
           }
           if (nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage) {
             wtBuffer[wtBuffer_Idx] = wt1;
@@ -343,11 +347,11 @@ export function wavetrendImpl(
         if (nDev < optInChannelPeriod) {
           sumD = sumD + dev;
           if (nDev === optInChannelPeriod - 1) {
-            d = sumD / optInChannelPeriod;
+            d = sumD / optInChannelPeriod / k1;
           }
         } else {
           {
-            const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+            const _a: number = beta1, _b: number = d, _c: number = dev;
             const _p = _a * _b;
             let _t = 134217729 * _a;
             const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -371,7 +375,7 @@ export function wavetrendImpl(
            * average distance -- so the oscillator reads its neutral 0.0
            * (#112), as tsi.c does.
            */
-          scaledDev = 0.015 * d;
+          scaledDev = devScale * d;
           if (scaledDev > 0.0) {
             ci = num / scaledDev;
           } else {
@@ -381,10 +385,11 @@ export function wavetrendImpl(
             sumCi = sumCi + ci;
             if (nCi === optInAveragePeriod - 1) {
               wt1 = sumCi / optInAveragePeriod;
+              wt1Sum = wt1 / k2;
             }
           } else {
             {
-              const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+              const _a: number = beta2, _b: number = wt1Sum, _c: number = ci;
               const _p = _a * _b;
               let _t = 134217729 * _a;
               const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -394,10 +399,11 @@ export function wavetrendImpl(
               const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
               const _v = _tl + _pl, _v2 = _v + _v;
               const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-              wt1 = _w && (_pl === 0 || _v === 0) ? _th
+              wt1Sum = _w && (_pl === 0 || _v === 0) ? _th
                 : _w && _v2 !== (_th + _v2) - _th ? _th + _v
                 : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
             }
+            wt1 = k2 * wt1Sum;
           }
           if (nCi >= lookbackAverage) {
             wtBuffer[wtBuffer_Idx] = wt1;
@@ -446,7 +452,7 @@ export function wavetrendImpl(
       }
       dev = Math.abs(num);
       {
-        const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+        const _a: number = beta1, _b: number = d, _c: number = dev;
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -460,14 +466,14 @@ export function wavetrendImpl(
           : _w && _v2 !== (_th + _v2) - _th ? _th + _v
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
-      scaledDev = 0.015 * d;
+      scaledDev = devScale * d;
       if (scaledDev > 0.0) {
         ci = num / scaledDev;
       } else {
         ci = 0.0;
       }
       {
-        const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+        const _a: number = beta2, _b: number = wt1Sum, _c: number = ci;
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -477,10 +483,11 @@ export function wavetrendImpl(
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
         const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        wt1 = _w && (_pl === 0 || _v === 0) ? _th
+        wt1Sum = _w && (_pl === 0 || _v === 0) ? _th
           : _w && _v2 !== (_th + _v2) - _th ? _th + _v
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
+      wt1 = k2 * wt1Sum;
       outWT1[outIdx] = wt1;
       outWT2[outIdx] = wt1;
       outIdx = outIdx + 1;
@@ -521,7 +528,7 @@ export function wavetrendImpl(
         }
         dev = Math.abs(num);
         {
-          const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+          const _a: number = beta1, _b: number = d, _c: number = dev;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -535,14 +542,14 @@ export function wavetrendImpl(
             : _w && _v2 !== (_th + _v2) - _th ? _th + _v
             : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
-        scaledDev = 0.015 * d;
+        scaledDev = devScale * d;
         if (scaledDev > 0.0) {
           ci = num / scaledDev;
         } else {
           ci = 0.0;
         }
         {
-          const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+          const _a: number = beta2, _b: number = wt1Sum, _c: number = ci;
           const _p = _a * _b;
           let _t = 134217729 * _a;
           const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -552,10 +559,11 @@ export function wavetrendImpl(
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
           const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          wt1 = _w && (_pl === 0 || _v === 0) ? _th
+          wt1Sum = _w && (_pl === 0 || _v === 0) ? _th
             : _w && _v2 !== (_th + _v2) - _th ? _th + _v
             : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
+        wt1 = k2 * wt1Sum;
         /* sma.c's step. */
         sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
         wtBuffer[wtBuffer_Idx] = wt1;

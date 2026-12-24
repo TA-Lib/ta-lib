@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -34,10 +36,16 @@ func (c *Core) emaLookback(optInTimePeriod int32) int32 {
 }
 
 func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
-	var emaBeta float64
-	var optInK_1 float64
-	var tempReal float64
 	var prevMA float64
+	var emaBeta2 float64
+	var backMA float64
+	var emaK float64
+	var held float64
+	var emaBackK float64
+	var emaBeta float64
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -55,10 +63,10 @@ func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	}
 	lookbackTotal = c.emaLookback(optInTimePeriod)
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	emaBeta2 = float64(emaBeta * emaBeta)
+	emaBackK = 1.0 - emaBeta2
+	emaK = emaBackK / (1.0 + emaBeta)
+	emaBackK = emaBackK - emaK
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
@@ -116,23 +124,42 @@ func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		}
 		prevMA = tempReal / float64(optInTimePeriod)
 	}
-	if _n10 := int(startIdx) - int(today) + 1; _n10 > 0 {
-		_r12 := inReal[today:][:_n10]
-		for _k11 := range _r12 {
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*_r12[_k11]))
-		}
-		today += int32(_n10)
+	held = float64(emaBeta * prevMA)
+	backMA = float64(emaBeta * 0.0)
+	for today <= startIdx {
+		tempReal = inReal[today]
+		today++
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
 	}
 	outReal[0] = prevMA
 	outIdx = 1
-	if _n13 := int(endIdx) - int(today) + 1; _n13 > 0 {
-		_r15 := inReal[today:][:_n13]
-		_r16 := outReal[outIdx:][:_n13]
-		for _k14 := range _r15 {
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*_r15[_k14]))
-			_r16[_k14] = prevMA
+	if _n10 := (int(endIdx) - int(today) + 1) &^ 1; _n10 > 0 {
+		_r12 := inReal[today:][:_n10]
+		_r13 := outReal[outIdx:][:_n10]
+		for _k11 := 0; _k11 < len(_r12)-1; _k11 += 2 {
+			tempReal = _r12[_k11]
+			tempK = float64(emaK * tempReal)
+			backMA = math.FMA(emaBeta2, backMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			tempReal = _r12[_k11+1]
+			tempK = float64(emaK * tempReal)
+			prevMA = math.FMA(emaBeta2, prevMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			_r13[_k11] = backMA
+			_r13[_k11+1] = prevMA
 		}
-		outIdx += int32(_n13)
+		outIdx += int32(_n10)
+		today += int32(_n10)
+	}
+	if today <= endIdx {
+		tempK = float64(emaK * inReal[today])
+		outReal[outIdx] = math.FMA(emaBeta2, backMA, held+tempK)
+		outIdx++
 	}
 	*outNBElement = outIdx
 	return Success
@@ -250,30 +277,30 @@ func (c *Core) EMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [EMAStream.Clone] forks it.
 type EMAStream struct {
-	core            *Core
-	optInTimePeriod int32
-	emaBeta         float64
-	optInK_1        float64
-	prevMA          float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	held           float64
+	emaBeta2       float64
+	emaK           float64
+	emaBackK       float64
+	cur_outReal    float64
+	left           int32
+	outRangeBegIdx int32
+	backMA         float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.EMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *EMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *EMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -281,19 +308,17 @@ func (sp *EMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *EMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	if sp.left <= 0 {
+		if sp.left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		sp.held, sp.backMA = inReal, inReal
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
-	sp.prevMA = math.FMA(sp.emaBeta, sp.prevMA, float64(sp.optInK_1*inReal))
-	sp.cur_outReal = sp.prevMA
+	sp.left--
+	sp.held, sp.backMA, sp.cur_outReal = sp.emaBackK*inReal, sp.cur_outReal, math.FMA(sp.emaBeta2, sp.backMA, sp.held+float64(sp.emaK*inReal))
 	return sp.cur_outReal, nil
 }
 
@@ -303,15 +328,19 @@ func (sp *EMAStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var cur_outReal float64
-	prevMA := sp.prevMA
-	if sp.optInTimePeriod == 1 {
-		cur_outReal = inReal
-		return cur_outReal, nil
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	backMA := sp.backMA
+	held := sp.held
+	if sp.left < 0 {
+		return inReal, nil
 	}
-	prevMA = math.FMA(sp.emaBeta, prevMA, float64(sp.optInK_1*inReal))
-	cur_outReal = prevMA
-	return cur_outReal, nil
+	tempReal = inReal
+	tempK = float64(sp.emaK * tempReal)
+	newMA = held + tempK
+	newMA = math.FMA(sp.emaBeta2, backMA, newMA)
+	return newMA, nil
 }
 
 // Value returns the value at the last bar of OutRange; Peek does not change it.
@@ -320,26 +349,40 @@ func (sp *EMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *EMAStream) Clone() *EMAStream {
 	cl := *sp
 	return &cl
 }
 
 func emaStepImpl(sp *EMAStream, inReal float64) {
-	if sp.optInTimePeriod == 1 {
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	if sp.left < 0 {
 		sp.cur_outReal = inReal
 		return
 	}
-	sp.prevMA = math.FMA(sp.emaBeta, sp.prevMA, float64(sp.optInK_1*inReal))
-	sp.cur_outReal = sp.prevMA
+	tempReal = inReal
+	tempK = float64(sp.emaK * tempReal)
+	newMA = sp.held + tempK
+	sp.held = float64(sp.emaBackK * tempReal)
+	newMA = math.FMA(sp.emaBeta2, sp.backMA, newMA)
+	sp.backMA = sp.cur_outReal
+	sp.cur_outReal = newMA
 }
 
 func (c *Core) emaOpenImpl(sp *EMAStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
-	var emaBeta float64
-	var optInK_1 float64
-	var tempReal float64
 	var prevMA float64
+	var emaBeta2 float64
+	var backMA float64
+	var emaK float64
+	var held float64
+	var emaBackK float64
+	var emaBeta float64
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -367,10 +410,11 @@ func (c *Core) emaOpenImpl(sp *EMAStream, inReal []float64, startIdx, optInTimeP
 		if historyLen < fillLb+1 {
 			return InsufficientHistory
 		}
-		sp.optInTimePeriod = optInTimePeriod
-		sp.emaBeta = 0
-		sp.optInK_1 = 0
-		sp.prevMA = 0
+		sp.emaBeta2 = 0
+		sp.backMA = 0
+		sp.emaK = 0
+		sp.held = 0
+		sp.emaBackK = 0
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
 		if outStride == 0 {
@@ -385,10 +429,10 @@ func (c *Core) emaOpenImpl(sp *EMAStream, inReal []float64, startIdx, optInTimeP
 	}
 	lookbackTotal = c.emaLookback(optInTimePeriod)
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	emaBeta2 = float64(emaBeta * emaBeta)
+	emaBackK = 1.0 - emaBeta2
+	emaK = emaBackK / (1.0 + emaBeta)
+	emaBackK = emaBackK - emaK
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
@@ -416,46 +460,67 @@ func (c *Core) emaOpenImpl(sp *EMAStream, inReal []float64, startIdx, optInTimeP
 		}
 		prevMA = tempReal / float64(optInTimePeriod)
 	}
+	held = float64(emaBeta * prevMA)
+	backMA = float64(emaBeta * 0.0)
 	for today <= startIdx {
-		prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*inReal[today]))
+		tempReal = inReal[today]
 		today++
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
 	}
 	outReal[0*outStride] = prevMA
 	outIdx = 1
 	for today <= endIdx {
-		prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*inReal[today]))
+		tempReal = inReal[today]
 		today++
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
 		outReal[outIdx*outStride] = prevMA
 		outIdx++
 	}
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
-	sp.emaBeta = emaBeta
-	sp.optInK_1 = optInK_1
-	sp.prevMA = prevMA
+	sp.emaBeta2 = emaBeta2
+	sp.backMA = backMA
+	sp.emaK = emaK
+	sp.held = held
+	sp.emaBackK = emaBackK
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }
 
 func (c *Core) emaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*EMAStream, error) {
-	sp := &EMAStream{core: c}
+	sp := &EMAStream{}
 	if retCode := c.emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) emaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*EMAStream, error) {
-	sp := &EMAStream{core: c}
+	sp := &EMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -520,7 +585,7 @@ func (c *Core) EMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal []f
 
 func emaStepTape(sp *EMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	emaStepImpl(sp, inReal)
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 

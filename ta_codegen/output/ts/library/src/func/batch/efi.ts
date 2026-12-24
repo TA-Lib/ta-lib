@@ -13,18 +13,21 @@
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#206).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
 
 import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
+import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
 import type { EfiOptions, EfiResult, efiLookback } from '../shared/efi.ts';
+
+/* Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function efiImpl(
@@ -38,10 +41,16 @@ export function efiImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
-  let emaBeta = 0;
-  let optInK_1 = 0;
-  let tempReal = 0;
   let prevMA = 0;
+  let emaBeta2 = 0;
+  let backMA = 0;
+  let emaK = 0;
+  let held = 0;
+  let emaBackK = 0;
+  let emaBeta = 0;
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
   let prevClose = 0;
   let force = 0;
   let i = 0;
@@ -59,61 +68,15 @@ export function efiImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  /* Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
-   * close-to-close move weighted by that bar's volume, then smoothed with an
-   * EMA. Elder's 2-period reading is the short-term form and 13 the
-   * intermediate-term one -- that is the parameter, not a second formula.
-   *
-   *    force[t] = ( close[t] - close[t-1] ) * volume[t]
-   *    EFI      = EMA( force, optInTimePeriod )
-   *
-   * The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
-   * in exactly that shape on purpose: the seed accumulates from 0.0 in the
-   * same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-   * beta. That order IS the bit-exactness contract against the composed
-   * reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
-   * tidy it. TRIX carries the same warning.
-   *
-   * Nothing on the data path divides by an input, so issue #112 is satisfied
-   * structurally: a flat close gives force exactly 0.0 and output exactly
-   * 0.0, and zero volume likewise. The only division is by the period, a
-   * positive integer parameter.
-   *
-   * prevClose is carried in a scalar rather than re-read from inClose[t-1]
-   * because the C API allows outReal to alias an input: at bar t the slot
-   * holding close[t-1] may already have been overwritten by the output
-   * written a bar earlier. cmou.c carries its trailing value for the same
-   * reason.
-   */
-  /* Identify the minimum number of price bar needed
-   * to calculate at least one output.
-   */
   lookbackTotal = efiLookbackPositional(optInTimePeriod, core);
-  /* After the lookback call: a double live across a call is saved and
-   * restored around every fma call of the loops below, one more instruction
-   * per bar.
-   */
-  emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
-  optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* No smoothing at a period of 1: the output is the raw Force Index.
-   * Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
-   * not keep the sign of a -0.0 force: a down bar on zero volume.
-   */
   if (optInTimePeriod === 1) {
     outBegIdx.value = startIdx;
     outIdx = 0;
@@ -129,6 +92,11 @@ export function efiImpl(
     outNBElement.value = outIdx;
     return RetCode.SUCCESS;
   }
+  emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
+  emaBeta2 = emaBeta * emaBeta;
+  emaBackK = 1.0 - emaBeta2;
+  emaK = emaBackK / (1.0 + emaBeta);
+  emaBackK = emaBackK - emaK;
   outBegIdx.value = startIdx;
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevClose = inClose[0];
@@ -137,10 +105,6 @@ export function efiImpl(
     prevMA = force;
     today = 2;
   } else {
-    /* The first EMA value is a simple average of the first 'period' force
-     * values; it then seeds the recursion. This is ema.c's seeding applied
-     * to the force series rather than to the input array.
-     */
     today = startIdx - lookbackTotal + 1;
     prevClose = inClose[today - 1];
     i = optInTimePeriod;
@@ -153,21 +117,85 @@ export function efiImpl(
     }
     prevMA = tempReal / optInTimePeriod;
   }
+  held = emaBeta * prevMA;
+  backMA = emaBeta * 0.0;
   while (today <= startIdx) {
-    force = (inClose[today] - prevClose) * inVolume[today];
+    tempReal = (inClose[today] - prevClose) * inVolume[today];
     prevClose = inClose[today];
-    prevMA = fma(emaBeta, prevMA, optInK_1 * force);
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = backMA, _c: number = newMA;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      newMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    backMA = prevMA;
+    prevMA = newMA;
     today = today + 1;
   }
   outReal[0] = prevMA;
   outIdx = 1;
-  while (today <= endIdx) {
-    force = (inClose[today] - prevClose) * inVolume[today];
+  while (today < endIdx) {
+    tempReal = (inClose[today] - prevClose) * inVolume[today];
     prevClose = inClose[today];
-    prevMA = fma(emaBeta, prevMA, optInK_1 * force);
-    outReal[outIdx] = prevMA;
+    tempK = emaK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = backMA, _c: number = held + tempK;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      backMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    held = emaBackK * tempReal;
+    tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+    prevClose = inClose[today + 1];
+    tempK = emaK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = prevMA, _c: number = held + tempK;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    held = emaBackK * tempReal;
+    outReal[outIdx] = backMA;
+    outReal[outIdx + 1] = prevMA;
+    outIdx = outIdx + 2;
+    today = today + 2;
+  }
+  if (today <= endIdx) {
+    tempReal = (inClose[today] - prevClose) * inVolume[today];
+    tempK = emaK * tempReal;
+    backMA = fma(emaBeta2, backMA, held + tempK);
+    outReal[outIdx] = backMA;
     outIdx = outIdx + 1;
-    today = today + 1;
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

@@ -366,7 +366,8 @@ func (c *Core) VIDYA(startIdx, endIdx int, inReal []float64, optInTimePeriod, op
 //
 // A stream belongs to one goroutine; [VIDYAStream.Clone] forks it.
 type VIDYAStream struct {
-	core                    *Core
+	left                    int32
+	outRangeBegIdx          int32
 	optInTimePeriod         int32
 	optInCMOPeriod          int32
 	nullRun                 int32
@@ -380,24 +381,22 @@ type VIDYAStream struct {
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
 	cur_outReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.VIDYA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *VIDYAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *VIDYAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -405,13 +404,22 @@ func (sp *VIDYAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *VIDYAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if inReal-inReal != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
+		sp.cur_outReal = inReal
+		return sp.cur_outReal, nil
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
+	sp.left = left - 1
 	var live int32
 	var sum float64
 	var diff float64
@@ -420,18 +428,14 @@ func (sp *VIDYAStream) Update(inReal float64) (float64, error) {
 	var k float64
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
 	tempReal = inReal
 	diff = tempReal - sp.prevValue
 	sp.prevValue = tempReal
-	_e5 := math.Abs(diff)
-	up = float64((diff + _e5) * 0.5)
+	_e6 := math.Abs(diff)
+	up = float64((diff + _e6) * 0.5)
 	sp.upSum += up
 	sp.downSum += up - diff
-	live = b2i(!(_e5 <= 0.0))
+	live = b2i(!(_e6 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
 	if sp.nullRun >= sp.optInCMOPeriod {
 		sp.nullRun = sp.optInCMOPeriod
@@ -517,7 +521,7 @@ func (sp *VIDYAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *VIDYAStream) Clone() *VIDYAStream {
 	cl := *sp
 	cl.ring_trailingIdx_inReal = append(sp.ring_trailingIdx_inReal[:0:0], sp.ring_trailingIdx_inReal...)
@@ -618,11 +622,11 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		tempReal = inReal[today]
 		diff = tempReal - prevValue
 		prevValue = tempReal
-		_e6 := math.Abs(diff)
-		up = float64((diff + _e6) * 0.5)
+		_e7 := math.Abs(diff)
+		up = float64((diff + _e7) * 0.5)
 		upSum += up
 		downSum += up - diff
-		live = b2i(!(_e6 <= 0.0))
+		live = b2i(!(_e7 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 		sum = upSum + downSum
 		if sum > 0.0 {
@@ -644,11 +648,11 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		tempReal = inReal[today]
 		diff = tempReal - prevValue
 		prevValue = tempReal
-		_e7 := math.Abs(diff)
-		up = float64((diff + _e7) * 0.5)
+		_e8 := math.Abs(diff)
+		up = float64((diff + _e8) * 0.5)
 		upSum += up
 		downSum += up - diff
-		live = b2i(!(_e7 <= 0.0))
+		live = b2i(!(_e8 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 		if nullRun >= optInCMOPeriod {
 			nullRun = optInCMOPeriod
@@ -679,11 +683,11 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		tempReal = inReal[today]
 		diff = tempReal - prevValue
 		prevValue = tempReal
-		_e8 := math.Abs(diff)
-		up = float64((diff + _e8) * 0.5)
+		_e9 := math.Abs(diff)
+		up = float64((diff + _e9) * 0.5)
 		upSum += up
 		downSum += up - diff
-		live = b2i(!(_e8 <= 0.0))
+		live = b2i(!(_e9 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 		if nullRun >= optInCMOPeriod {
 			nullRun = optInCMOPeriod
@@ -735,24 +739,30 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) vidyaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInCMOPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*VIDYAStream, error) {
-	sp := &VIDYAStream{core: c}
+	sp := &VIDYAStream{}
 	if retCode := c.vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) vidyaOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInCMOPeriod int32) (*VIDYAStream, error) {
-	sp := &VIDYAStream{core: c}
+	sp := &VIDYAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -831,11 +841,11 @@ func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	tempReal = inReal
 	diff = tempReal - sp.prevValue
 	sp.prevValue = tempReal
-	_e9 := math.Abs(diff)
-	up = float64((diff + _e9) * 0.5)
+	_e10 := math.Abs(diff)
+	up = float64((diff + _e10) * 0.5)
 	sp.upSum += up
 	sp.downSum += up - diff
-	live = b2i(!(_e9 <= 0.0))
+	live = b2i(!(_e10 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
 	if sp.nullRun >= sp.optInCMOPeriod {
 		sp.nullRun = sp.optInCMOPeriod
@@ -858,7 +868,7 @@ func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	up = float64((diff + math.Abs(diff)) * 0.5)
 	sp.upSum -= up
 	sp.downSum -= up - diff
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 
@@ -878,11 +888,11 @@ func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	tempReal = inReal
 	diff = tempReal - prevValue
 	prevValue = tempReal
-	_e10 := math.Abs(diff)
-	up = float64((diff + _e10) * 0.5)
+	_e11 := math.Abs(diff)
+	up = float64((diff + _e11) * 0.5)
 	upSum += up
 	downSum += up - diff
-	live = b2i(!(_e10 <= 0.0))
+	live = b2i(!(_e11 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInCMOPeriod {
 		k = 0.0

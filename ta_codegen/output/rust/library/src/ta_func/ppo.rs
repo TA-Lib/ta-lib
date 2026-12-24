@@ -445,11 +445,10 @@ impl Core {
             return RetCode::Success;
         }
         if optInMAType == MAType::EMA {
-            // EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-            // the general path only while each EMA is seeded on the bar TA_EMA seeds
-            // it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-            // starts earlier than the slow one, and a shared seed bar would change
-            // every output.
+            // EMA fast path: both recursions in one loop, no buffer. Agrees
+            // with the general path, to rounding, only while each EMA is seeded on
+            // the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+            // than the slow one, and a shared seed bar would change every output.
             let mut _eFastK: f64 = 0.0_f64;
             let mut _eSlowK: f64 = 0.0_f64;
             let mut _eFast: f64 = 0.0_f64;
@@ -491,7 +490,7 @@ impl Core {
             }
             _eSlowToday = _eSlowStart - self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
             // The first-bar seed: both EMA start on inReal[0], as each does in
-            // the general path, so the two stay bit-identical.
+            // the general path.
             if self.ema_variation == EMAVariation::FirstBarSeed {
                 _eFast = inReal[0];
                 _eSlow = inReal[0];
@@ -756,9 +755,15 @@ impl Core {
 #[derive(Debug, Clone)]
 #[doc(alias = "TA_PPO_Stream")]
 pub struct PpoStream {
-    state: PpoStreamState,
+    state: PpoStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+}
+
+#[derive(Debug, Clone)]
+enum PpoStreamRun {
+    Arm(PpoArmStream),
+    Composed(PpoStreamState),
 }
 
 #[derive(Debug, Clone)]
@@ -840,6 +845,10 @@ impl Core {
             return Err(RetCode::InsufficientHistory);
         }
         let endIdx: usize = historyLen - 1;
+        if optInMAType == MAType::EMA {
+            let arm = self.ppo_arm_open_impl(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)?;
+            return Ok(PpoStream { state: PpoStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+        }
         let mut owned_sc_outReal: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
         let sc_outReal: &mut [f64] =
@@ -955,7 +964,7 @@ impl Core {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(PpoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PpoStream { state: PpoStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ppo_open`] (composition seam).
@@ -1087,8 +1096,16 @@ impl PpoStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let outReal = Core::ppo_step_impl(&mut self.state, inReal)?;
-        self.state.cur_outReal = outReal;
+        let state = match &mut self.state {
+            PpoStreamRun::Arm(arm) => {
+                let outReal = arm.update(inReal)?;
+                self.out.count += 1;
+                return Ok(outReal);
+            }
+            PpoStreamRun::Composed(state) => state,
+        };
+        let outReal = Core::ppo_step_impl(state, inReal)?;
+        state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1111,8 +1128,12 @@ impl PpoStream {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
+        let state = match &self.state {
+            PpoStreamRun::Arm(arm) => return arm.peek(inReal),
+            PpoStreamRun::Composed(state) => state,
+        };
         {
-            let sp = &self.state;
+            let sp = state;
             let outReal = &mut outReal;
             let mut tempReal: f64 = 0.0_f64;
             let mut cur_tempBuffer: f64 = 0.0_f64;
@@ -1159,7 +1180,10 @@ impl PpoStream {
     #[must_use]
     #[doc(alias = "TA_PPO_Value")]
     pub fn value(&self) -> f64 {
-        self.state.cur_outReal
+        match &self.state {
+            PpoStreamRun::Arm(arm) => arm.value(),
+            PpoStreamRun::Composed(state) => state.cur_outReal,
+        }
     }
 
     /// The bars this stream has an output for, in the input series'
@@ -1206,6 +1230,288 @@ const _: () = {
     const fn _assert_auto<T: Send + Sync + Clone>() {}
     _assert_auto::<PpoStream>();
 };
+
+#[derive(Debug, Clone)]
+struct PpoArmStream {
+    state: PpoArmStreamState,
+    out: OutRange,
+}
+
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct PpoArmStreamState {
+    _eFastK: f64,
+    _eSlowK: f64,
+    _eFastBeta: f64,
+    _eSlowBeta: f64,
+    _pad0: u64,
+    _eFast: f64,
+    _pad1: u64,
+    _eSlow: f64,
+    _pad2: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+#[derive(Debug, Clone)]
+struct PpoArmStreamState {
+    _eFastK: f64,
+    _eSlowK: f64,
+    _eFast: f64,
+    _eSlow: f64,
+    _eFastBeta: f64,
+    _eSlowBeta: f64,
+    cur_outReal: f64,
+}
+
+impl Core {
+    fn ppo_arm_step_impl(sp: &mut PpoArmStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        let mut _eX: f64 = 0.0_f64;
+        _eX = inReal;
+        sp._eFast = fmadd!(sp._eFastBeta, sp._eFast, sp._eFastK * _eX);
+        sp._eSlow = fmadd!(sp._eSlowBeta, sp._eSlow, sp._eSlowK * _eX);
+        if !(sp._eSlow.abs() < 1e-14) {
+            *outReal = (sp._eFast - sp._eSlow) / sp._eSlow * 100.0;
+        } else {
+            *outReal = 0.0;
+        }
+        sp.cur_outReal = *outReal;
+        *outReal
+    }
+
+    fn ppo_arm_open_impl(
+        &self, inReal: &[f64], startIdx: usize, optInFastPeriod: i32, optInSlowPeriod: i32, optInMAType: MAType, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
+    ) -> Result<PpoArmStream, RetCode> {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, ppo_arm_open_impl_fma, ppo_arm_open_impl_scalar, (inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.ppo_arm_open_impl_scalar(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn ppo_arm_open_impl_fma(
+        &self, inReal: &[f64], startIdx: usize, optInFastPeriod: i32, optInSlowPeriod: i32, optInMAType: MAType, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
+    ) -> Result<PpoArmStream, RetCode> {
+        self.ppo_arm_open_impl_scalar(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)
+    }
+
+    #[inline(always)]
+    fn ppo_arm_open_impl_scalar(
+        &self, inReal: &[f64], startIdx: usize, mut optInFastPeriod: i32, mut optInSlowPeriod: i32, mut optInMAType: MAType, outBegIdx: &mut usize, outNBElement: &mut usize, outReal: &mut [f64], outStride: usize,
+    ) -> Result<PpoArmStream, RetCode> {
+        if inReal.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        if optInFastPeriod == i32::MIN {
+            optInFastPeriod = 12;
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
+            return Err(RetCode::BadParam);
+        }
+        if optInSlowPeriod == i32::MIN {
+            optInSlowPeriod = 26;
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
+            return Err(RetCode::BadParam);
+        }
+        if optInMAType == MAType::DEFAULT {
+            optInMAType = MAType::EMA;
+        }
+        let historyLen: usize = inReal.len();
+        if startIdx >= historyLen {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        let endIdx: usize = historyLen - 1;
+        let mut tempInteger: usize = 0_usize;
+        let mut _eFastK: f64 = 0.0_f64;
+        let mut _eSlowK: f64 = 0.0_f64;
+        let mut _eFast: f64 = 0.0_f64;
+        let mut _eSlow: f64 = 0.0_f64;
+        let mut _eX: f64 = 0.0_f64;
+        let mut _eFastBeta: f64 = 0.0_f64;
+        let mut _eSlowBeta: f64 = 0.0_f64;
+        let mut _eN: usize = 0_usize;
+        let mut _eToday: usize = 0_usize;
+        let mut _eFastToday: usize = 0_usize;
+        let mut _eSlowToday: usize = 0_usize;
+        let mut _eSlowStart: usize = 0_usize;
+        let mut _eOutIdx: usize = 0_usize;
+        // Nothing to produce: the range ends before the lookback. Return before
+        // touching anything.
+        //
+        // Without this the fast MA below runs first, and its lookback is SMALLER
+        // than ppo's own — so it reads the whole range and computes a result the
+        // empty slow MA then discards. Observably identical (the slow MA's own early
+        // return already yields 0,0 here), but it is the difference between "a range
+        // that ends before the lookback reads nothing" being true of this function and
+        // being false: with a caller-supplied inReal that stops short of endIdx, that
+        // discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
+        // probe over every guarded core.
+        if self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType)? > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return Err(RetCode::InsufficientHistory);
+        }
+        // EMA fast path: both recursions in one loop, no buffer. Agrees
+        // with the general path, to rounding, only while each EMA is seeded on
+        // the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+        // than the slow one, and a shared seed bar would change every output.
+        if optInSlowPeriod < optInFastPeriod {
+            tempInteger = optInSlowPeriod as usize;
+            optInSlowPeriod = optInFastPeriod;
+            optInFastPeriod = tempInteger as i32;
+        }
+        _eFastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
+        _eFastK = 1.0 - _eFastBeta;
+        if _eFastBeta < 0.5 {
+            guard_arm!();
+            _eFastBeta = 1.0 - _eFastK;
+        }
+        _eSlowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
+        _eSlowK = 1.0 - _eSlowBeta;
+        if _eSlowBeta < 0.5 {
+            guard_arm!();
+            _eSlowBeta = 1.0 - _eSlowK;
+        }
+        _eFastToday = self.ema_lookback(optInFastPeriod)?;
+        if _eFastToday < startIdx {
+            _eFastToday = startIdx;
+        }
+        _eFastToday -= self.ema_lookback(optInFastPeriod)?;
+        _eSlowStart = self.ema_lookback(optInSlowPeriod)?;
+        if _eSlowStart < startIdx {
+            _eSlowStart = startIdx;
+        }
+        _eSlowToday = _eSlowStart - self.ema_lookback(optInSlowPeriod)?;
+        // The first-bar seed: both EMA start on inReal[0], as each does in
+        // the general path.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            _eFast = inReal[0];
+            _eSlow = inReal[0];
+            _eToday = 1;
+            carry!(let _eFast_c = _eFast);
+            carry!(let _eSlow_c = _eSlow);
+            while _eToday <= _eSlowStart {
+                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
+                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
+            }
+        } else {
+            _eFast = 0.0;
+            // for( _eN = 0; _eN < ((optInFastPeriod) as usize); _eN += 1 )
+            _eN = 0;
+            while _eN < (optInFastPeriod as usize) {
+                _eFast += inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }];
+                _eN += 1;
+            }
+            _eFast = _eFast / (optInFastPeriod as f64);
+            carry!(let _eFast_c = _eFast);
+            while _eFastToday <= _eSlowStart {
+                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
+            }
+            _eSlow = 0.0;
+            // for( _eN = 0; _eN < ((optInSlowPeriod) as usize); _eN += 1 )
+            _eN = 0;
+            while _eN < (optInSlowPeriod as usize) {
+                _eSlow += inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }];
+                _eN += 1;
+            }
+            _eSlow = _eSlow / (optInSlowPeriod as f64);
+            carry!(let _eSlow_c = _eSlow);
+            while _eSlowToday <= _eSlowStart {
+                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
+            }
+        }
+        _eOutIdx = 0;
+        if !(_eSlow.abs() < 1e-14) {
+            outReal[_eOutIdx * outStride] = (_eFast - _eSlow) / _eSlow * 100.0;
+        } else {
+            outReal[_eOutIdx * outStride] = 0.0;
+        }
+        _eOutIdx += 1;
+        _eToday = _eSlowStart + 1;
+        carry!(let _eFast_c = _eFast);
+        carry!(let _eSlow_c = _eSlow);
+        while _eToday <= endIdx {
+            _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
+            _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+            _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
+            if !(_eSlow.abs() < 1e-14) {
+                outReal[_eOutIdx * outStride] = (_eFast - _eSlow) / _eSlow * 100.0;
+            } else {
+                outReal[_eOutIdx * outStride] = 0.0;
+            }
+            _eOutIdx += 1;
+        }
+        *outBegIdx = _eSlowStart;
+        *outNBElement = _eOutIdx;
+
+        // Capture the live batch state into the handle.
+        let state = PpoArmStreamState {
+            _eFastK,
+            _eSlowK,
+            _eFast,
+            _eSlow,
+            _eFastBeta,
+            _eSlowBeta,
+            cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+        };
+        Ok(PpoArmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+    }
+
+}
+
+impl PpoArmStream {
+    fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
+        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        if !inReal.is_finite() {
+            return Err(RetCode::BadParam);
+        }
+        let outReal = Core::ppo_arm_step_impl(&mut self.state, inReal);
+        self.out.count += 1;
+        Ok(outReal)
+    }
+
+    fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
+        if !inReal.is_finite() {
+            return Err(RetCode::BadParam);
+        }
+        let mut outReal: f64 = 0.0_f64;
+        {
+            let sp = &self.state;
+            let outReal = &mut outReal;
+            let mut _eX: f64 = 0.0_f64;
+            let mut _eFast = sp._eFast;
+            let mut _eSlow = sp._eSlow;
+            _eX = inReal;
+            _eFast = fmadd!(sp._eFastBeta, _eFast, sp._eFastK * _eX);
+            _eSlow = fmadd!(sp._eSlowBeta, _eSlow, sp._eSlowK * _eX);
+            if !(_eSlow.abs() < 1e-14) {
+                *outReal = (_eFast - _eSlow) / _eSlow * 100.0;
+            } else {
+                *outReal = 0.0;
+            }
+        }
+        Ok(outReal)
+    }
+
+    fn value(&self) -> f64 {
+        self.state.cur_outReal
+    }
+
+}
 
 /***************/
 /* End of File */

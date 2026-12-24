@@ -458,12 +458,20 @@ fn the_stream_fuses_where_java_s_does() {
         }
         out
     };
+    let temp_number = regex::Regex::new(r"_fma\d+").unwrap();
     let (mut fusing, mut sinks_fusing) = (0usize, 0usize);
     for name in streaming_funcs() {
         let (func, enums) = load(&name);
         let mut ts = section_of(&backends::ts::generate(&func, &enums, registry, helpers)).expect("ts stream");
         let java = section_of(&backends::java::generate(&func, &enums, registry, helpers)).expect("java stream");
-        let java = without_sink_frame(java);
+        let mut java = without_sink_frame(java);
+        // Java's step at a period of 1 repeats the whole step's sites, where it
+        // is the whole step.
+        let base = backends::common::camel_words(&name.to_uppercase());
+        if let Some((at, _)) = java.match_indices(&format!("{base}RareStepImpl( ")).find(|(i, _)| java[..*i].ends_with(" void ")) {
+            let rare = body_of(&java[at..], "RareStepImpl( ");
+            java = java.replacen(&rare, "", 1);
+        }
         let head = format!("\nfunction {name}OpenSinkFrame(");
         if ts.contains(&head) {
             let sink = body_of(&ts, &head);
@@ -471,6 +479,16 @@ fn the_stream_fuses_where_java_s_does() {
             assert_eq!(fused_set(&sink), fused_set(&open), "{name}: the sink frame fuses other expressions than the opener");
             sinks_fusing += usize::from(!fused_set(&sink).is_empty());
             ts = ts.replacen(&sink, "", 1);
+        }
+        // `update`'s own step repeats the whole step's sites.
+        let head = format!("\nfunction {}FastStepImpl(", backends::common::camel_words(&name.to_uppercase()));
+        if ts.contains(&head) {
+            let fast = body_of(&ts, &head);
+            let sites = |s: &str| -> BTreeSet<String> {
+                fused_set(s).iter().map(|e| temp_number.replace_all(e, "_fma").into_owned()).collect()
+            };
+            assert_eq!(sites(&fast), sites(&body_of(&ts, &head.replace("Fast", ""))), "{name}: update's step fuses other expressions");
+            ts = ts.replacen(&fast, "", 1);
         }
         let inexact = common::fma_factors(&java, "Math.fma(").iter().filter(|(a, b)| !common::exact_literal(a) && !common::exact_literal(b)).count();
         let (t, j) = (fused_call(&ts, "fma(") + fused_call(&ts, "fmaSlow("), inexact);
@@ -740,4 +758,16 @@ fn public_update_and_peek_name_the_bar_as_the_positional_tier_does() {
         }
     }
     assert!(common::sweep_filtered() || methods >= 400, "swept {methods} public methods");
+}
+
+/// V8 inlines by the size of a callee's bytecode, which counts every store.
+#[test]
+fn a_lag_pairs_peek_stores_each_local_once() {
+    for (name, kept) in [("ema", 0), ("efi", 1), ("zlema", 0)] {
+        let s = section(name);
+        let peek = body_of(&s, "  peek(");
+        assert_eq!(peek.matches(" = 0;").count(), kept, "{name}: {peek}");
+        assert!(!peek.contains("pkSlot"), "{name}: {peek}");
+    }
+    assert!(body_of(&section("zlema"), "  peek(").contains("(sp.ringCap_trailingIdx !== 0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : inReal"));
 }

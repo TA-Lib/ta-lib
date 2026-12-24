@@ -17,6 +17,7 @@ use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common;
+use super::countdown;
 use super::ctype::CType;
 use super::fma::{self, FmaVarSets};
 use super::java_stream::{
@@ -481,12 +482,7 @@ pub(crate) fn generate_visiting(func: &FuncDef, svc: &Services, visit: Option<Vi
     let func: &FuncDef = &resolved;
     assert!(func.streaming, "ts_stream::generate called without a streaming declaration");
     let plan = streaming::validate_streamable(func, svc.registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
-    // From the body these frames render, or the stream fuses other sites than
-    // its batch tier.
-    let mut stream_fma = fma::build_fma_var_sets(func.stream_source(), &func.outputs, &fma::INDEX_PARAM_SEEDS);
-    for input in streaming::input_array_names(func) {
-        stream_fma.real_vars.insert(input);
-    }
+    let mut stream_fma = stream_fma_sets(func);
     if let StreamPlan::Composed(cp) = &plan {
         stream_fma.real_vars.extend(streaming::lag_fma_reals(cp));
     }
@@ -505,7 +501,15 @@ pub(crate) fn generate_visiting(func: &FuncDef, svc: &Services, visit: Option<Vi
         StreamPlan::PeriodBank(pb) => emit_period_bank(&mut o, &em, pb),
         StreamPlan::Composed(cp) => emit_composed(&mut o, &em, cp),
     }
-    o
+    if countdown::lag_pair_of(&plan).is_some() { countdown::ts_peek(&countdown::ts_fields(&o, &func.name)) } else { o }
+}
+
+/// From the body the stream's frames render, or the stream fuses other sites
+/// than its batch tier.
+fn stream_fma_sets(func: &FuncDef) -> FmaVarSets {
+    let mut sets = fma::build_fma_var_sets(func.stream_source(), &func.outputs, &fma::INDEX_PARAM_SEEDS);
+    sets.real_vars.extend(streaming::input_array_names(func));
+    sets
 }
 
 /// Every output paired with every input and every other output over the
@@ -578,11 +582,18 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         Some(_) => Members {
             decls: "  // The first outRangeCount `update` cannot take its fast path at: the step\n  // to it lands on a re-sum, or it is the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n".to_string(),
             copy: "    c.nextEvent = this.nextEvent;\n".to_string(),
+            ..Members::default()
         },
         None => Members::default(),
     };
+    let rare = if event.is_none() { periodic::rare_exit(model, &TsStreamNames) } else { None };
     let class_at = o.len();
-    emit_handle_class(o, em, &fields, &members, frame.as_ref());
+    if rare.is_some() {
+        emit_leaving_class(o, em, &fields, frame.as_ref());
+        emit_step_named(o, em, FAST, model, &fields, &step_settings, EventFrame::Hot);
+    } else {
+        emit_handle_class(o, em, &fields, &members, frame.as_ref());
+    }
     if let Some(ev) = &event {
         let class = o.split_off(class_at);
         o.push_str(&ts_event_methods(em, model, ev, &class, &fields, &step_settings));
@@ -596,10 +607,67 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         let opened = o.split_off(open_at);
         o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}{base}RunEvents(sp);\n")));
     }
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, em, &fields, rare);
+    }
     if em.svc.registry.in_tape_set(&em.func.name.to_lowercase()) {
         let tier = TapeTier { models: &[model], dual: None, fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
     }
+}
+
+/// Before `StepImpl` in the name of the step `update` runs below `nextEvent`.
+const FAST: &str = "Fast";
+
+/// The class of a function whose only event is its [`periodic::RareArm`]:
+/// `update` tests one count and takes the fast step, and leaves the bars past
+/// it, a period of 1's and the ceiling, to a function that checks and steps in
+/// full. V8 inlines 920 bytes of bytecode into one caller, so what `update`
+/// holds beside its step can cost a caller the step's own inlining.
+fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], frame: Option<&PeekFrame>) {
+    let func = em.func;
+    let (base, cls) = (em.base(), em.class());
+    let (sig_bars, fwd_bars) = public_bar_params(func);
+    let multi = has_out_class(func);
+    let (sink, vt) = (sink_param(em), value_type(em));
+    let (plus, fwd_sink) = if multi { ("", ", out") } else { ("+", "") };
+    let members = Members {
+        decls: "  // The first outRangeCount `update` cannot take its fast path at: 0 where a\n  // period of 1 leaves the step, else the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n".to_string(),
+        copy: "    c.nextEvent = this.nextEvent;\n".to_string(),
+        commit: Some(format!("    {base}{FAST}StepImpl(this, {fwd_bars});\n    this.outRangeCount++;\n")),
+    };
+    let mut class = String::new();
+    emit_handle_class(&mut class, em, fields, &members, frame);
+    let head = format!("  update({sig_bars}{sink}): {vt} {{\n");
+    let at = class.find(&head).expect("the handle's update") + head.len();
+    let ceiling = out_range_ceiling_guard(func, "    ", "update");
+    assert!(class[at..].starts_with(&ceiling), "{}: update opens with the ceiling it hands to the event", func.name);
+    class.replace_range(
+        at..at + ceiling.len(),
+        &format!("    if (this.outRangeCount >= this.nextEvent) {{\n      return {plus}{base}UpdateEvent(this, {fwd_bars}{fwd_sink});\n    }}\n"),
+    );
+    o.push_str(&class);
+    let _ = writeln!(o, "\nfunction {base}UpdateEvent(sp: {cls}, {sig_bars}{sink}): {vt} {{");
+    o.push_str(&ceiling.replace("this.", "sp.").replace("\n  ", "\n")[2..]);
+    o.push_str(&sink_check(em, "  ", "update"));
+    o.push_str(&finite_bar_check(func, "  ", "update"));
+    let _ = writeln!(o, "  {base}StepImpl(sp, {fwd_bars});\n  sp.outRangeCount++;");
+    if multi {
+        o.push_str(&fill_sink(em, "sp", "  "));
+    } else {
+        let _ = writeln!(o, "  return sp.cur_{};", func.outputs[0].name);
+    }
+    let _ = writeln!(o, "}}");
+}
+
+/// Has the opens emitted from `at` set `nextEvent` wherever they set the count.
+fn open_next_event(o: &mut String, at: usize, em: &Em, fields: &[Field], rare: &periodic::RareArm) {
+    let ctx = em.frame_ctx(&[], fields, None, &BTreeSet::new(), false);
+    let guard = ctx.cond(&params_on_state(em.func, &rare.guard));
+    let opened = periodic::after_lines(&o.split_off(at), "sp.outRangeCount = ", &|pad| {
+        format!("{pad}sp.nextEvent = {guard} ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;\n")
+    });
+    o.push_str(&opened);
 }
 
 fn indent_block(s: &str, extra: usize) -> String {
@@ -742,6 +810,9 @@ fn ts_event_methods(
 struct Members {
     decls: String,
     copy: String,
+    /// `update`'s commit of the bar, its count included, where it is not the plain
+    /// `StepImpl` call.
+    commit: Option<String>,
 }
 
 struct PeekFrame {
@@ -759,15 +830,11 @@ fn emit_handle_class(o: &mut String, em: &Em, fields: &[Field], members: &Member
     let class = em.class();
     let _ = write!(o, "\n{}", ts_doc::stream_class_docs(em.func));
     let _ = writeln!(o, "export class {class} {{");
-    let _ = writeln!(o, "  /** @internal */\n  core: Core;");
-    for f in fields {
-        let _ = writeln!(o, "  /** @internal */\n  {}: {} = {};", f.name, ts_ty(f.ty), f.init());
-    }
+    emit_class_fields(o, fields);
     o.push_str(&members.decls);
     let _ = writeln!(o, "  /** @internal */\n  outRangeBegIdx: number = 0;");
     let _ = writeln!(o, "  /** @internal */\n  outRangeCount: number = 0;");
-    let _ = writeln!(o, "\n  private constructor(core: Core) {{\n    this.core = core;\n  }}");
-    let _ = writeln!(o, "\n  /** @internal */\n  static of(core: Core): {class} {{\n    return new {class}(core);\n  }}");
+    emit_class_factory(o, &class);
     let _ = writeln!(
         o,
         "\n{}  outRange(): OutRange {{\n    return new OutRange(this.outRangeBegIdx, this.outRangeCount);\n  }}",
@@ -779,10 +846,32 @@ fn emit_handle_class(o: &mut String, em: &Em, fields: &[Field], members: &Member
         ts_doc::stream_method_docs(em.func, StreamMethod::Advance),
         out_range_ceiling_guard(em.func, "    ", "advance")
     );
-    emit_update_method(o, em);
+    emit_update_method(o, em, members.commit.as_deref());
     emit_peek_method(o, em, frame);
     emit_value_method(o, em);
     let _ = write!(o, "\n{}", ts_doc::stream_method_docs(em.func, StreamMethod::Clone));
+    emit_clone_head(o, &class, fields);
+    o.push_str(&members.copy);
+    let _ = writeln!(o, "    c.outRangeBegIdx = this.outRangeBegIdx;");
+    let _ = writeln!(o, "    c.outRangeCount = this.outRangeCount;");
+    let _ = writeln!(o, "    return c;\n  }}");
+    let _ = writeln!(o, "}}");
+    emit_out_class(o, em);
+}
+
+fn emit_class_fields(o: &mut String, fields: &[Field]) {
+    let _ = writeln!(o, "  /** @internal */\n  core: Core;");
+    for f in fields {
+        let _ = writeln!(o, "  /** @internal */\n  {}: {} = {};", f.name, ts_ty(f.ty), f.init());
+    }
+}
+
+fn emit_class_factory(o: &mut String, class: &str) {
+    let _ = writeln!(o, "\n  private constructor(core: Core) {{\n    this.core = core;\n  }}");
+    let _ = writeln!(o, "\n  /** @internal */\n  static of(core: Core): {class} {{\n    return new {class}(core);\n  }}");
+}
+
+fn emit_clone_head(o: &mut String, class: &str, fields: &[Field]) {
     let _ = writeln!(o, "  clone(): {class} {{");
     let _ = writeln!(o, "    const c = new {class}(this.core);");
     for f in fields {
@@ -792,12 +881,6 @@ fn emit_handle_class(o: &mut String, em: &Em, fields: &[Field], members: &Member
             let _ = writeln!(o, "    c.{0} = this.{0};", f.name);
         }
     }
-    o.push_str(&members.copy);
-    let _ = writeln!(o, "    c.outRangeBegIdx = this.outRangeBegIdx;");
-    let _ = writeln!(o, "    c.outRangeCount = this.outRangeCount;");
-    let _ = writeln!(o, "    return c;\n  }}");
-    let _ = writeln!(o, "}}");
-    emit_out_class(o, em);
 }
 
 fn emit_out_class(o: &mut String, em: &Em) {
@@ -901,7 +984,7 @@ fn fill_sink(em: &Em, src: &str, indent: &str) -> String {
     )
 }
 
-fn emit_update_method(o: &mut String, em: &Em) {
+fn emit_update_method(o: &mut String, em: &Em, commit: Option<&str>) {
     let func = em.func;
     let (sig_bars, fwd_bars) = public_bar_params(func);
     let sep = if sig_bars.is_empty() { "" } else { ", " };
@@ -912,8 +995,12 @@ fn emit_update_method(o: &mut String, em: &Em) {
     o.push_str(&out_range_ceiling_guard(func, "    ", "update"));
     o.push_str(&sink_check(em, "    ", "update"));
     o.push_str(&finite_bar_check(func, "    ", "update"));
-    let _ = writeln!(o, "    {}StepImpl(this{sep}{fwd_bars});", em.base());
-    let _ = writeln!(o, "    this.outRangeCount++;");
+    match commit {
+        Some(commit) => o.push_str(commit),
+        None => {
+            let _ = writeln!(o, "    {}StepImpl(this{sep}{fwd_bars});\n    this.outRangeCount++;", em.base());
+        }
+    }
     if has_out_class(func) {
         o.push_str(&fill_sink(em, "this", "    "));
     } else {
@@ -931,6 +1018,12 @@ fn emit_peek_method(o: &mut String, em: &Em, frame: Option<&PeekFrame>) {
     let _ = writeln!(o, "  peek({sig_bars}{sink}): {} {{", value_type(em));
     o.push_str(&sink_check(em, "    ", "peek"));
     o.push_str(&finite_bar_check(func, "    ", "peek"));
+    emit_peek_body(o, em, frame);
+}
+
+/// A `peek` past its argument checks, through the method's closing brace.
+fn emit_peek_body(o: &mut String, em: &Em, frame: Option<&PeekFrame>) {
+    let func = em.func;
     let frame = frame.expect("every tier emits a peek frame");
     let _ = writeln!(o, "    const sp = this;");
     o.push_str(&bar_aliases(func, "    "));
@@ -1121,15 +1214,19 @@ fn identity_branch_as_frame(func: &FuncDef, model: &StreamModel) -> Option<Vec<S
 }
 
 fn emit_step(o: &mut String, em: &Em, model: &StreamModel, fields: &[Field], step_settings: &BTreeSet<String>, ev: EventFrame) {
-    emit_step_sig(o, em);
+    emit_step_named(o, em, "", model, fields, step_settings, ev);
+}
+
+fn emit_step_named(o: &mut String, em: &Em, kind: &str, model: &StreamModel, fields: &[Field], step_settings: &BTreeSet<String>, ev: EventFrame) {
+    emit_step_sig(o, em, kind);
     emit_step_body(o, em, model, fields, step_settings, 2, None, ev);
     let _ = writeln!(o, "}}");
 }
 
-fn emit_step_sig(o: &mut String, em: &Em) {
+fn emit_step_sig(o: &mut String, em: &Em, kind: &str) {
     let (sig_bars, _) = bar_params(em.func);
     let sep = if sig_bars.is_empty() { "" } else { ", " };
-    let _ = writeln!(o, "\nfunction {}StepImpl(sp: {}{sep}{sig_bars}): void {{", em.base(), em.class());
+    let _ = writeln!(o, "\nfunction {}{kind}StepImpl(sp: {}{sep}{sig_bars}): void {{", em.base(), em.class());
 }
 
 fn emit_step_body(
@@ -2118,9 +2215,15 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
             let _ = writeln!(f, "    }}");
             PeekFrame::falls_through(f)
         });
-    emit_handle_class(o, em, &fields, &Members::default(), dual_frame.as_ref());
+    let rare = periodic::rare_mode(dmp, &TsStreamNames);
+    if rare.is_some() {
+        emit_leaving_class(o, em, &fields, dual_frame.as_ref());
+        emit_step_named(o, em, FAST, mb, &fields, &step_settings, EventFrame::Whole);
+    } else {
+        emit_handle_class(o, em, &fields, &Members::default(), dual_frame.as_ref());
+    }
 
-    emit_step_sig(o, em);
+    emit_step_sig(o, em, "");
     {
         let ctx = em.frame_ctx(&[], &fields, Some(ma), &step_settings, false);
         if let Some(s) = streaming::identity_step_branch(ma, &TsStreamNames) {
@@ -2134,6 +2237,7 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     emit_step_body(o, em, mb, &fields, &step_settings, 4, None, EventFrame::Whole);
     let _ = writeln!(o, "  }}\n}}");
 
+    let open_at = o.len();
     emit_open_body_sig(o, em, OutMode::Core);
     let mut s = String::new();
     emit_open_head(&mut s, em);
@@ -2185,6 +2289,9 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     let _ = writeln!(o, "}}");
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, em, &fields, rare);
+    }
     if em.svc.registry.in_tape_set(&func.name.to_lowercase()) {
         let tier = TapeTier { models: &[ma, mb], dual: Some(dmp), fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
@@ -2253,6 +2360,7 @@ fn emit_dispatch(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
     let mut scratch = BTreeSet::new();
     let arms: Vec<&streaming::DispatchArm> = dp.arms.iter().filter(|a| a.supported).collect();
     let classes: Vec<String> = arms.iter().map(|a| callee_class(em, &a.callee)).collect();
+    assert_single_output(func, "a dispatcher's update");
     let mut union: Vec<String> = classes.clone();
     union.dedup();
 
@@ -2262,6 +2370,7 @@ fn emit_dispatch(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
             union.join(" | ")
         ),
         copy: "    c.sub = this.sub === null ? null : this.sub.clone();\n    c.arm = this.arm;\n".to_string(),
+        commit: Some(dispatch_commit(em, dp, &arms, &classes)),
     };
 
     let frame = dispatch_peek_frame(em, dp, &arms, &classes, &mut scratch);
@@ -2351,6 +2460,32 @@ fn dispatch_peek_frame(
     PeekFrame { body: f, terminal }
 }
 
+/// The callees a dispatcher's `update` steps itself: V8 calls the step of most of them
+/// anyway, being over the 460 bytes of bytecode it inlines, and a second call cost up to
+/// 40%. `update` stays under that limit itself, or no loop over streams inlines it.
+const DIRECT_ARMS: [&str; 8] = ["sma", "tema", "trima", "hma", "wma", "rma", "alma", "t3"];
+
+/// A dispatcher's commit: those arms here, the others in `StepImpl`.
+fn dispatch_commit(em: &Em, dp: &streaming::DispatchPlan, arms: &[&streaming::DispatchArm], classes: &[String]) -> String {
+    let (bar, out) = (public_bar_params(em.func).1, &em.func.outputs[0].name);
+    assert!(streaming::input_array_names(em.func).len() == 1, "{}: one field carries one bar", em.func.name);
+    for direct in DIRECT_ARMS {
+        assert!(arms.iter().any(|a| a.callee == direct), "{}: no arm for {direct}", em.func.name);
+    }
+    let mut s = "    switch (this.arm) {\n".to_string();
+    for (arm, class) in arms.iter().zip(classes).filter(|(a, _)| DIRECT_ARMS.contains(&a.callee.as_str())) {
+        assert!(arm.out_map.len() == 1, "{}: a direct arm takes no sink", em.func.name);
+        let _ = writeln!(s, "      case {}:\n        this.cur_{out} = (this.sub as {class}).update({bar});", arm_tag(dp, arm));
+        s.push_str("        this.outRangeCount++;\n        break;\n");
+    }
+    let _ = writeln!(s, "      default:\n        this.cur_{out} = {bar};\n        {}StepImpl(this);\n    }}", em.base());
+    s
+}
+
+/// Every arm, those `update` takes itself for their size alone: over 460 bytes of
+/// bytecode V8 does not inline this function, and inlined it leaves some arms' own steps
+/// as calls that box their numbers. Each arm counts its own bar for the same reason. The
+/// bar comes in the field the output goes to, since an argument would be boxed too.
 fn emit_dispatch_step(
     o: &mut String,
     em: &Em,
@@ -2360,37 +2495,29 @@ fn emit_dispatch_step(
     scratch: &mut BTreeSet<String>,
 ) {
     let func = em.func;
-    let outputs: Vec<String> = func.outputs.iter().map(|x| x.name.clone()).collect();
+    let out = &func.outputs[0].name;
     let bar_args = streaming::input_array_names(func).join(", ");
-    emit_step_sig(o, em);
-    let _ = writeln!(o, "  const sub = sp.sub;\n  switch (sp.arm) {{");
+    let done = "      sp.outRangeCount++;\n      return;\n";
+    let _ = writeln!(o, "\nfunction {}StepImpl(sp: {}): void {{", em.base(), em.class());
+    let _ = writeln!(o, "  const {bar_args} = sp.cur_{out};\n  const sub = sp.sub;\n  switch (sp.arm) {{");
     if let Some(idp) = &dp.identity {
-        let _ = writeln!(o, "    case {IDENTITY_TAG}:");
-        for (out, inp) in &idp.pairs {
-            let _ = writeln!(o, "      sp.cur_{out} = {inp};");
-        }
-        let _ = writeln!(o, "      return;");
+        assert!(idp.pairs[0].1 == bar_args, "{}: the identity arm returns {}", func.name, idp.pairs[0].1);
+        let _ = write!(o, "    case {IDENTITY_TAG}:\n{done}");
     }
     for (arm, cls) in arms.iter().zip(classes) {
-        let label = arm_tag(dp, arm);
-        let _ = writeln!(o, "    case {label}: {{");
+        let _ = writeln!(o, "    case {}: {{", arm_tag(dp, arm));
         if arm.out_map.len() == 1 {
-            let streaming::OutSlot::Forward(k) = arm.out_map[0] else {
-                panic!("single-output arm cannot discard its only slot");
-            };
-            let _ = writeln!(o, "      sp.cur_{} = (sub as {cls}).update({bar_args});", outputs[k]);
+            let _ = writeln!(o, "      sp.cur_{out} = (sub as {cls}).update({bar_args});");
         } else {
             let sink = callee_scratch(em, &arm.callee, scratch);
             let _ = writeln!(o, "      const subOut = {sink};\n      (sub as {cls}).update({bar_args}, subOut);");
-            for (i, slot) in arm.out_map.iter().enumerate() {
-                if let streaming::OutSlot::Forward(k) = slot {
-                    let _ = writeln!(o, "      sp.cur_{} = subOut.{};", outputs[*k], callee_value_field(em, &arm.callee, i));
-                }
-            }
+            let slot = arm.out_map.iter().position(|s| matches!(s, streaming::OutSlot::Forward(_)));
+            let slot = slot.unwrap_or_else(|| panic!("dispatch arm {} forwards no output", arm.label));
+            let _ = writeln!(o, "      sp.cur_{out} = subOut.{};", callee_value_field(em, &arm.callee, slot));
         }
-        let _ = writeln!(o, "      return;\n    }}");
+        let _ = writeln!(o, "{done}    }}");
     }
-    let _ = writeln!(o, "    default:\n      return;\n  }}\n}}");
+    let _ = writeln!(o, "    default:\n      sp.outRangeCount++;\n      return;\n  }}\n}}");
 }
 
 #[allow(clippy::too_many_lines)]
@@ -2706,6 +2833,7 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     let mut members = Members {
         decls: format!("  /** @internal */\n  bank: {subty}[] = [];\n"),
         copy: "    c.bank = [];\n    for (let bankIdx = 0; bankIdx < this.bank.length; bankIdx++) {\n      c.bank.push(this.bank[bankIdx].clone());\n    }\n".to_string(),
+        ..Members::default()
     };
     if event {
         let _ = writeln!(members.decls, "  // Bank steps left before one lands on a {tape_event}; 0 is always safe.\n  /** @internal */\n  bankEventCountdown: number = 0;");
@@ -2721,7 +2849,7 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     );
     emit_handle_class(o, em, &fields, &members, Some(&PeekFrame::falls_through(bank_frame)));
 
-    emit_step_sig(o, em);
+    emit_step_sig(o, em, "");
     if windowed {
         let _ = writeln!(o, "  if (sp.bank.length === 0) {{");
         clamp(o, "    ", period, "sp.");
@@ -2887,7 +3015,10 @@ fn emit_composed_step(
     let mut sink = String::new();
     let o: &mut String = if frame { &mut sink } else { o };
     if !frame {
-        emit_step_sig(o, em);
+        emit_step_sig(o, em, "");
+    }
+    if let (Some(arm), true) = (&cp.arm, frame) {
+        o.push_str(&arm_peek_exit(em, arm));
     }
     let cur_scalars = cp.cur_scalars();
     let cur_ty = |name: &str| out_ctype(func, name);
@@ -3037,6 +3168,7 @@ fn emit_composed_open(
     cp: &streaming::ComposedPlan,
     step_settings: &BTreeSet<String>,
     outputs: &[String],
+    arm_sink_frame: bool,
 ) {
     let func = em.func;
     emit_open_body_sig(o, em, OutMode::Core);
@@ -3055,6 +3187,9 @@ fn emit_composed_open(
     // A sub's rejection would carry the callee's name; past this point one is
     // a bug in this function's lookback.
     let _ = writeln!(s, "  if (historyLen < {} + 1) {{\n    return RetCode.INSUFFICIENT_HISTORY;\n  }}", em.lookback_in(&ctx));
+    if let Some(arm) = &cp.arm {
+        s.push_str(&open_streamed_arm(em, arm, arm_sink_frame, &ctx));
+    }
     emit_extras_and_candle(&mut s, em, &combined, &ctx);
     let alias_fill = cp.fill_scratch_may_alias_output(outputs);
     for out in outputs {
@@ -3300,12 +3435,156 @@ fn emit_composed(o: &mut String, em: &Em, cp: &streaming::ComposedPlan) {
         let _ = writeln!(members.copy, "    c.sub{si} = this.sub{si}.clone();");
     }
     let mut scratch = BTreeSet::new();
+    if let Some(arm) = &cp.arm {
+        members.commit = Some(format!("{}    this.outRangeCount++;\n", arm_update_step(em, arm, &mut scratch)));
+        let _ = writeln!(members.decls, "  // Non-null where the fast path applies: the `sub` handles are then unset.\n  /** @internal */\n  arm: {} | null = null;", arm_class(em, arm));
+        members.copy = format!(
+            "    if (this.arm === null) {{\n{}    }} else {{\n      c.arm = this.arm.clone();\n    }}\n",
+            indent_block(&members.copy, 2)
+        );
+    }
     let frame = emit_composed_step(&mut String::new(), em, cp, &step_settings, &outputs, &fields, true, &mut scratch)
         .map(PeekFrame::falls_through);
     emit_handle_class(o, em, &fields, &members, frame.as_ref());
     emit_composed_step(o, em, cp, &step_settings, &outputs, &fields, false, &mut scratch);
-    emit_composed_open(o, em, cp, &step_settings, &outputs);
+    let (own_arm, arm_sink_frame) = match cp.arm.as_ref().map(|a| &a.body) {
+        Some(streaming::ArmBody::Own(own)) => own_arm_text(em, own),
+        _ => (String::new(), false),
+    };
+    emit_composed_open(o, em, cp, &step_settings, &outputs, arm_sink_frame);
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
+    o.push_str(&own_arm);
     emit_scratch_decls(o, &scratch);
+}
+
+// ---------------------------------------------------------------------------
+// The fast path a composed stream follows in place of its sub-streams.
+// ---------------------------------------------------------------------------
+
+fn arm_class(em: &Em, arm: &streaming::StreamedArm) -> String {
+    match &arm.body {
+        streaming::ArmBody::Callee { callee, .. } => callee_class(em, &callee.to_lowercase()),
+        streaming::ArmBody::Own(own) => ts_names(&own.name).stream_class,
+    }
+}
+
+/// `update`'s step: the arm's own where the handle holds one.
+fn arm_update_step(em: &Em, arm: &streaming::StreamedArm, scratch: &mut BTreeSet<String>) -> String {
+    let outputs = &em.func.outputs;
+    let bars = public_bar_names(em.func).join(", ");
+    let mut o = format!("    const arm = this.arm;\n    if (arm === null) {{\n      {}StepImpl(this, {bars});\n    }} else {{\n", em.base());
+    match &arm.body {
+        streaming::ArmBody::Own(own) => {
+            let _ = writeln!(o, "      {}StepImpl(arm, {bars});", common::camel_words(&own.name));
+            for out in outputs {
+                let _ = writeln!(o, "      this.cur_{0} = arm.cur_{0};", out.name);
+            }
+        }
+        // Not the caller's sink: one that throws would leave the arm a bar ahead.
+        streaming::ArmBody::Callee { callee, .. } if has_out_class(em.func) => {
+            let callee = callee.to_lowercase();
+            let _ = writeln!(o, "      const armOut = {};\n      arm.update({bars}, armOut);", callee_scratch(em, &callee, scratch));
+            for (k, out) in outputs.iter().enumerate() {
+                let _ = writeln!(o, "      this.cur_{} = armOut.{};", out.name, callee_value_field(em, &callee, k));
+            }
+        }
+        streaming::ArmBody::Callee { .. } => {
+            let _ = writeln!(o, "      this.cur_{} = arm.update({bars});", outputs[0].name);
+        }
+    }
+    o.push_str("    }\n");
+    o
+}
+
+/// The peek frame's leading exit to the arm.
+fn arm_peek_exit(em: &Em, arm: &streaming::StreamedArm) -> String {
+    let func = em.func;
+    let bars = streaming::input_array_names(func).join(", ");
+    let mut o = "    const arm = sp.arm;\n    if (arm !== null) {\n".to_string();
+    if has_out_class(func) {
+        if let streaming::ArmBody::Callee { callee, .. } = &arm.body {
+            for (k, out) in func.outputs.iter().enumerate() {
+                let slot = callee_value_field(em, &callee.to_lowercase(), k);
+                assert!(slot == ts::output_key(&out.name), "{}: its arm's sink names `{}` `{slot}`", func.name, out.name);
+            }
+        }
+        let _ = writeln!(o, "      if (out === undefined) {{\n        out = new {}();\n      }}", em.out_class());
+        let _ = writeln!(o, "      arm.peek({bars}, out);\n      return out;");
+    } else {
+        let _ = writeln!(o, "      return arm.peek({bars});");
+    }
+    o.push_str("    }\n");
+    o
+}
+
+/// Opens the arm into a handle that holds nothing else. It sits past the
+/// history check: an arm's own rejection would carry another name.
+fn open_streamed_arm(em: &Em, arm: &streaming::StreamedArm, sink_frame: bool, ctx: &TsCtx) -> String {
+    let func = em.func;
+    let ins = streaming::input_array_names(func).join(", ");
+    let outs = func.outputs.iter().map(|x| x.name.clone()).collect::<Vec<_>>().join(", ");
+    let mut o = format!("  if ({}) {{\n", ctx.cond(&arm.guard));
+    let slots: Vec<String> = match &arm.body {
+        streaming::ArmBody::Callee { callee, opt_args } => {
+            let callee = callee.to_lowercase();
+            let cn = callee_names(em, &callee);
+            em.svc.import(&callee, &cn.open_internal);
+            em.svc.import(&callee, &cn.open_and_fill_internal);
+            let args = format!("core, {ins}, startIdx{}", comma(&callee_opts(em, &callee, opt_args, ctx)));
+            let _ = writeln!(o, "    const arm = outStride === 1");
+            let _ = writeln!(o, "      ? {}({args}, outBegIdx, outNBElement, {outs})", cn.open_and_fill_internal);
+            let _ = writeln!(o, "      : {}({args});", cn.open_internal);
+            let _ = writeln!(o, "    outBegIdx.value = arm.outRangeBegIdx;\n    outNBElement.value = arm.outRangeCount;");
+            em.svc.registry.callee_outputs(&callee).to_vec()
+        }
+        streaming::ArmBody::Own(own) => {
+            let base = common::camel_words(&own.name);
+            let args = format!("arm, {ins}, startIdx{}, outBegIdx, outNBElement, {outs}", comma(&opt_fwd(func)));
+            let _ = writeln!(o, "    const arm = {}.of(core);", ts_names(&own.name).stream_class);
+            if sink_frame {
+                let _ = writeln!(o, "    const armCode = outStride === 1 ? {base}OpenImpl({args}, 1) : {base}OpenSinkFrame({args});");
+            } else {
+                let _ = writeln!(o, "    const armCode = {base}OpenImpl({args}, outStride);");
+            }
+            let _ = writeln!(o, "    if (armCode !== RetCode.SUCCESS) {{\n      return armCode;\n    }}");
+            func.outputs.iter().map(|x| x.name.clone()).collect()
+        }
+    };
+    let _ = writeln!(o, "    sp.arm = arm;");
+    for p in &func.optional_inputs {
+        let _ = writeln!(o, "    sp.{0} = {0};", p.name);
+    }
+    for (out, slot) in func.outputs.iter().zip(&slots) {
+        let _ = writeln!(o, "    sp.cur_{} = arm.cur_{slot};", out.name);
+    }
+    let _ = writeln!(o, "    return RetCode.SUCCESS;\n  }}");
+    o
+}
+
+/// The handle class, step and openers of an arm with a loop of its own, none
+/// of them exported, and whether its opener has a sink frame.
+fn own_arm_text(outer: &Em, own: &FuncDef) -> (String, bool) {
+    let plan = streaming::validate_streamable(own, outer.svc.registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
+    let StreamPlan::Loop(model) = &plan else { panic!("{}: not a loop", own.name) };
+    assert!(model.periodic.is_empty() && model.identity.is_none(), "{}: no arm spelling for an event or an identity path", own.name);
+    assert_single_output(own, "a streamed arm's own handle");
+    let sets = stream_fma_sets(own);
+    let counter = Cell::new(0usize);
+    let em = &Em { func: own, svc: outer.svc, fma: &sets, counter: &counter, visit: outer.visit };
+    let step_settings = detect_candle_settings(&model.steady_stmts);
+    let fields = state_fields(own, model, &step_settings);
+    let frame = peek_frame(em, model, &TsStreamNames, &fields, &step_settings, 4, &BTreeSet::new()).map(PeekFrame::falls_through);
+    let class = em.class();
+    let mut o = format!("\nclass {class} {{\n");
+    emit_class_fields(&mut o, &fields);
+    emit_class_factory(&mut o, &class);
+    let _ = writeln!(o, "\n  peek({}): number {{", public_bar_params(own).0);
+    emit_peek_body(&mut o, em, frame.as_ref());
+    o.push('\n');
+    emit_clone_head(&mut o, &class, &fields);
+    let _ = writeln!(o, "    return c;\n  }}\n}}");
+    emit_step(&mut o, em, model, &fields, &step_settings, EventFrame::Whole);
+    let sink_frame = emit_open_body(&mut o, em, model, model.body, &fields, &step_settings);
+    (o, sink_frame)
 }

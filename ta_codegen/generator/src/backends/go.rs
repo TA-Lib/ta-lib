@@ -1722,7 +1722,10 @@ impl<'a> Ctx<'a> {
         let lock = self.lock.borrow().clone()?;
         let j = lock.plan.lane_of(lock.at.get(), array, idx);
         let Some(sc) = &lock.scan else {
-            return Some(GExpr::index(GExpr::name(lock.lanes.borrow()[j?].clone()), GExpr::name(lock.pass.borrow().clone())));
+            let k = GExpr::name(lock.pass.borrow().clone());
+            let next = lock.plan.pair && lock.plan.lanes[j?].elem == 1;
+            let k = if next { GExpr::bin(k, GOp::Add, GExpr::name("1")) } else { k };
+            return Some(GExpr::index(GExpr::name(lock.lanes.borrow()[j?].clone()), k));
         };
         if let Some(x) = sc.inputs.get(array) {
             return Some(GExpr::index(GExpr::name(x.clone()), self.scan_int(idx)?));
@@ -2069,14 +2072,17 @@ impl<'a> Ctx<'a> {
     /// value. `false` renders the loop as written.
     #[allow(clippy::too_many_lines)]
     fn lockstep_loop(&self, s: &Statement, init: Option<&Statement>, condition: &Expr, body: &[Statement], update: Option<&Statement>, out: &mut Vec<String>) -> bool {
-        use super::go_lockstep::{plan, Trip};
+        use super::go_lockstep::{plan, plan_pair, Trip};
         if !self.lockstep.get() || self.lock.borrow().is_some() {
             return false;
         }
         let branched = self.branched.borrow().contains(&super::go_select::addr(s));
-        let Ok(plan) = self.with_lockstep_env(branched, |env| plan(condition, body, update, env)) else {
-            return false;
-        };
+        let planned = self.with_lockstep_env(branched, |env| match plan(condition, body, update, env) {
+            Ok(plan) => Some(plan),
+            Err(_) if update.is_none() => plan_pair(condition, body, env),
+            Err(_) => None,
+        });
+        let Some(plan) = planned else { return false };
         if plan.scan.is_some() {
             return self.scan_loop(s, init, condition, plan, out);
         }
@@ -2114,13 +2120,21 @@ impl<'a> Ctx<'a> {
         }
         let n = self.temp("n");
         let k = self.temp("k");
-        let lane_names: Vec<String> = plan.lanes.iter().map(|_| self.temp("r")).collect();
+        let mut lane_names: Vec<String> = Vec::new();
+        for lane in &plan.lanes {
+            let cut = plan.lanes.iter().position(|l| plan.pair && l.array == lane.array && l.var == lane.var);
+            let name = cut.and_then(|j| lane_names.get(j).cloned()).unwrap_or_else(|| self.temp("r"));
+            lane_names.push(name);
+        }
         let unroll = plan.unroll;
         // An unrolled group's cut is proved against the capacity, so the cap
         // is the count too.
         let to = if unroll.is_some() { format!("[:{n}:{n}]") } else { format!("[:{n}]") };
         let mut cuts = Vec::new();
         for ((lane, name), start) in plan.lanes.iter().zip(&lane_names).zip(starts) {
+            if plan.pair && lane.elem == 1 {
+                continue;
+            }
             let lo = if plan.down { GExpr::bin(start, GOp::Sub, GExpr::call("int32", vec![GExpr::name(n.clone())])) } else { strip_paren(start) };
             cuts.push(format!("\t{name} := {}{to}", GExpr::slice(GExpr::name(go_ident(&lane.array)), Some(lo), None).render()));
         }
@@ -2147,7 +2161,8 @@ impl<'a> Ctx<'a> {
         let inner_keys: Vec<usize> = inner.keys().copied().collect();
         self.live_after.borrow_mut().extend(inner);
         *self.lock.borrow_mut() = Some(lock.clone());
-        out.push(format!("if {n} := {}; {n} > 0 {{", count.render()));
+        let count = if lock.plan.pair { format!("({}) &^ 1", count.render()) } else { count.render() };
+        out.push(format!("if {n} := {count}; {n} > 0 {{"));
         let (stores, ret) = match &epilogue {
             Some(tail) => (&tail[..tail.len() - 1], tail.last()),
             None => (&[][..], None),
@@ -2197,7 +2212,9 @@ impl<'a> Ctx<'a> {
             out.extend(pass_lines(j, tails).into_iter().map(|l| format!("\t\t{l}")));
             out.push("\t}".to_string());
         } else {
-            if lock.plan.down {
+            if lock.plan.pair {
+                out.push(format!("\tfor {k} := 0; {k} < len({})-1; {k} += 2 {{", lane_names[0]));
+            } else if lock.plan.down {
                 out.push(format!("\tfor {k} := {n} - 1; {k} >= 0; {k}-- {{"));
             } else {
                 out.push(format!("\tfor {k} := range {} {{", lane_names[0]));

@@ -22,6 +22,7 @@
  *  070526 MF,CC  Speed optimization: compute the three EMA in a single
  *                lockstep pass (bit-exact, no temporary buffers).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -53,6 +54,12 @@ export function temaImpl(
   let tempReal = 0;
   let optInK_1 = 0;
   let emaBeta = 0;
+  let weight1 = 0;
+  let weight2 = 0;
+  let weight3 = 0;
+  let scaled1 = 0;
+  let scaled2 = 0;
+  let scaled3 = 0;
   let i = 0;
   let today = 0;
   let outIdx = 0;
@@ -138,30 +145,31 @@ export function temaImpl(
    *
    * The arithmetic order below is the bit-exactness contract
    * (do not reorder or fuse operations):
-   *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+   *  - EMA recursion: beta*sum + x, a sum 1/k times the EMA: the k's sit in the
+   *    combine's weights.
    *  - Each EMA's default seed is the sum of its first 'period'
    *    inputs, accumulated from 0.0 in input order (0.0+x is
    *    not x for x=-0.0), divided by the period.
-   *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
-   *    added to EMA3 on the left.
+   *  - The combine is the scaled EMA3, plus the scaled EMA1 less
+   *    the scaled EMA2.
    *
    * In-place (inReal == outReal) is supported: outReal[outIdx]
    * is written only after inReal[startIdx+outIdx] was read.
    */
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
   optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
+  weight1 = 3.0 * optInK_1;
+  weight2 = weight1 * optInK_1;
+  weight3 = optInK_1 * optInK_1 * optInK_1;
   /* The first-bar seed does not move with startIdx: EMA1 starts on
    * inReal[0], each later EMA on the first value of the one feeding it.
    */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
-    prevEMA1 = inReal[0];
+    prevEMA1 = inReal[0] / optInK_1;
     today = 1;
     while (today <= startIdx - ((lookbackEMA * 2) | 0)) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -176,7 +184,7 @@ export function temaImpl(
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
-    prevEMA2 = prevEMA1;
+    prevEMA2 = prevEMA1 / optInK_1;
   } else {
     /* Seed EMA1 with a simple average of the first
      * 'period' price bars.
@@ -187,13 +195,13 @@ export function temaImpl(
     while (i-- > 0) {
       tempReal += inReal[today++];
     }
-    prevEMA1 = tempReal / optInTimePeriod;
+    prevEMA1 = tempReal / optInTimePeriod / optInK_1;
     /* Advance EMA1 alone through its unstable period, up to
      * the bar where EMA2 seeding begins.
      */
     while (today <= startIdx - ((lookbackEMA * 2) | 0)) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -216,7 +224,7 @@ export function temaImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -232,14 +240,14 @@ export function temaImpl(
       }
       tempReal += prevEMA1;
     }
-    prevEMA2 = tempReal / optInTimePeriod;
+    prevEMA2 = tempReal / optInTimePeriod / optInK_1;
   }
   /* Advance EMA1 and EMA2 in lockstep through the unstable
    * period of EMA2, up to the bar where EMA3 seeding begins.
    */
   while (today <= startIdx - lookbackEMA) {
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -254,7 +262,7 @@ export function temaImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -270,7 +278,7 @@ export function temaImpl(
     }
   }
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
-    prevEMA3 = prevEMA2;
+    prevEMA3 = prevEMA2 / optInK_1;
   } else {
     /* Seed EMA3 with a simple average of the first 'period'
      * EMA2 values, accumulated as EMA2 produces them.
@@ -280,7 +288,7 @@ export function temaImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -295,7 +303,7 @@ export function temaImpl(
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
-        const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+        const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -311,14 +319,14 @@ export function temaImpl(
       }
       tempReal += prevEMA2;
     }
-    prevEMA3 = tempReal / optInTimePeriod;
+    prevEMA3 = tempReal / optInTimePeriod / optInK_1;
   }
   /* Advance all three EMA in lockstep through the unstable
    * period of EMA3, up to the first output bar.
    */
   while (today <= startIdx) {
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -333,7 +341,7 @@ export function temaImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -348,7 +356,7 @@ export function temaImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = optInK_1 * prevEMA2;
+      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -366,11 +374,14 @@ export function temaImpl(
   /* Stable zone: keep advancing the three EMA in lockstep and
    * write the TEMA into the output.
    */
-  outReal[0] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+  scaled1 = weight1 * prevEMA1;
+  scaled2 = weight2 * prevEMA2;
+  scaled3 = weight3 * prevEMA3;
+  outReal[0] = scaled3 + (scaled1 - scaled2);
   outIdx = 1;
   while (today <= endIdx) {
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -385,7 +396,7 @@ export function temaImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -400,7 +411,7 @@ export function temaImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = optInK_1 * prevEMA2;
+      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -414,7 +425,10 @@ export function temaImpl(
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    outReal[outIdx++] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+    scaled1 = weight1 * prevEMA1;
+    scaled2 = weight2 * prevEMA2;
+    scaled3 = weight3 * prevEMA3;
+    outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
   }
   /* Succeed. Indicate where the output starts relative to
    * the caller input.

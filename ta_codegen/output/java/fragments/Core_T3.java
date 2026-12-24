@@ -550,26 +550,25 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class T3Stream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInVFactor;
+      private double e5;
+      private double e1;
+      private double e6;
+      private double e2;
+      private double c1;
       private double k;
       private double one_minus_k;
-      private double e1;
-      private double e2;
-      private double e3;
-      private double e4;
-      private double e5;
-      private double e6;
-      private double c1;
-      private double c2;
       private double c3;
       private double c4;
       private double cur_outReal;
+      private double e3;
+      private double c2;
+      private double e4;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private T3Stream( Core core ) { this.core = core; }
+      private T3Stream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -585,7 +584,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -600,15 +599,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("T3 advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private T3Stream( T3Stream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInVFactor = other.optInVFactor;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.k = other.k;
          this.one_minus_k = other.one_minus_k;
          this.e1 = other.e1;
@@ -622,8 +620,6 @@
          this.c3 = other.c3;
          this.c4 = other.c4;
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -645,12 +641,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("T3 update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("T3 update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("T3 update", "inReal");
+            Core.t3RareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("T3 update", "inReal");
-         core.t3StepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.t3StepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -673,7 +677,7 @@
          double e4 = sp.e4;
          double e5 = sp.e5;
          double e6 = sp.e6;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -699,9 +703,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -713,12 +715,8 @@
          return new T3Stream(this);
       }
    }
-   private void t3StepImpl( T3Stream sp, double inReal )
+   private static void t3StepImpl( T3Stream sp, double inReal )
    {
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       sp.e1 = Math.fma(sp.one_minus_k, sp.e1, sp.k * inReal);
       sp.e2 = Math.fma(sp.one_minus_k, sp.e2, sp.k * sp.e1);
       sp.e3 = Math.fma(sp.one_minus_k, sp.e3, sp.k * sp.e2);
@@ -726,6 +724,10 @@
       sp.e5 = Math.fma(sp.one_minus_k, sp.e5, sp.k * sp.e4);
       sp.e6 = Math.fma(sp.one_minus_k, sp.e6, sp.k * sp.e5);
       sp.cur_outReal = Math.fma(sp.c4, sp.e3, Math.fma(sp.c3, sp.e4, Math.fma(sp.c1, sp.e6, sp.c2 * sp.e5)));
+   }
+   private static void t3RareStepImpl( T3Stream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode t3OpenImpl( T3Stream sp, double inReal[], int startIdx, int optInTimePeriod, double optInVFactor, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -772,8 +774,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
-         sp.optInVFactor = optInVFactor;
          sp.k = 0.0;
          sp.one_minus_k = 0.0;
          sp.e1 = 0.0;
@@ -913,8 +913,6 @@
        */
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInVFactor = optInVFactor;
       sp.k = k;
       sp.one_minus_k = one_minus_k;
       sp.e1 = e1;
@@ -933,10 +931,10 @@
    /* t3OpenAndFill anchored at startIdx — the composed-open fusion seam. */
    T3Stream t3OpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInVFactor, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      T3Stream sp = new T3Stream(this);
+      T3Stream sp = new T3Stream();
       RetCode retCode = t3OpenImpl(sp, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -948,13 +946,13 @@
    /* Internal startIdx-anchored open behind t3Open (composition seam). */
    T3Stream t3OpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInVFactor )
    {
-      T3Stream sp = new T3Stream(this);
+      T3Stream sp = new T3Stream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = t3OpenImpl(sp, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1006,8 +1004,11 @@
    }
    private double t3StepTape( T3Stream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      t3StepImpl(sp, inReal);
-      sp.outRangeCount++;
+      if( sp.left < 0 )
+         t3RareStepImpl(sp, inReal);
+      else
+         t3StepImpl(sp, inReal);
+      sp.left--;
       return sp.cur_outReal;
    }
    private double t3PeekTape( T3Stream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

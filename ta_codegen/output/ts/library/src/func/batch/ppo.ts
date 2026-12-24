@@ -327,11 +327,10 @@ export function ppoImpl(
     return RetCode.SUCCESS;
   }
   if (optInMAType === MAType.EMA) {
-    /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-     * the general path only while each EMA is seeded on the bar TA_EMA seeds
-     * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-     * starts earlier than the slow one, and a shared seed bar would change
-     * every output.
+    /* EMA fast path: both recursions in one loop, no buffer. Agrees
+     * with the general path, to rounding, only while each EMA is seeded on
+     * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+     * than the slow one, and a shared seed bar would change every output.
      */
     let _eFastK = 0;
     let _eSlowK = 0;
@@ -372,7 +371,7 @@ export function ppoImpl(
     }
     _eSlowToday = _eSlowStart - emaLookbackPositional(optInSlowPeriod, core);
     /* The first-bar seed: both EMA start on inReal[0], as each does in
-     * the general path, so the two stay bit-identical.
+     * the general path.
      */
     if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
       _eFast = inReal[0];

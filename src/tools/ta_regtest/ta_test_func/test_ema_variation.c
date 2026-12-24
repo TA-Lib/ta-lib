@@ -34,7 +34,9 @@
  *        on it (a stage fed by another seeds on the first value that one
  *        publishes in the call), and so do the single-stage ones under the
  *        default; both are counted, so the probe is shown to see a start.
- *     4. MACD's line is TA_EMA(fast) - TA_EMA(slow) from bar 0, bit for bit.
+ *     4. MACD's line is refEmaOneBar(fast) - refEmaOneBar(slow) from bar 0,
+ *        bit for bit. MACDEXT's is too, but TA_EMA(fast) - TA_EMA(slow) at a
+ *        period of 1, where it composes TA_MA.
  *     5. Goldens from the seed rule for the functions no frozen release
  *        reproduces, TRIX past its lookback among them. Each reference below is written from the rule in plain
  *        loops, not from the bodies and not from an outside product; stages
@@ -631,7 +633,7 @@ static ErrorNumber test_ema_variation_independence( void )
 static ErrorNumber test_ema_variation_macd_identity( const TA_History *history )
 {
    static const int cfg[][3] = { { 12, 26, 9 }, { 5, 14, 3 }, { 26, 12, 9 }, { 2, 30, 1 } };
-   static double ef[EV_N], es[EV_N], mac[EV_N], sig[EV_N], hist[EV_N];
+   static double ef[EV_N], es[EV_N], tf[EV_N], ts[EV_N], mac[EV_N], sig[EV_N], hist[EV_N];
    const double *c = history->close;
    TA_Integer b1, n1, b2, n2, b, n;
    unsigned int k;
@@ -645,8 +647,10 @@ static ErrorNumber test_ema_variation_macd_identity( const TA_History *history )
       int lb = TA_MACD_Lookback( cfg[k][0], cfg[k][1], cfg[k][2] );
       int starts[3];
       starts[0] = 0; starts[1] = lb; starts[2] = EV_LATE;
-      if( TA_EMA( 0, EV_N-1, c, fast, &b1, &n1, ef ) != TA_SUCCESS
-          || TA_EMA( 0, EV_N-1, c, slow, &b2, &n2, es ) != TA_SUCCESS )
+      if( refEmaOneBar( 0, EV_N-1, c, fast, &b1, &n1, ef ) != TA_SUCCESS
+          || refEmaOneBar( 0, EV_N-1, c, slow, &b2, &n2, es ) != TA_SUCCESS
+          || TA_EMA( 0, EV_N-1, c, fast, &b1, &n1, tf ) != TA_SUCCESS
+          || TA_EMA( 0, EV_N-1, c, slow, &b2, &n2, ts ) != TA_SUCCESS )
          goto fail;
       for( s = 0; s < 3; s++ )
       for( ext = 0; ext < 2; ext++ )
@@ -659,11 +663,11 @@ static ErrorNumber test_ema_variation_macd_identity( const TA_History *history )
             goto fail;
          for( t = b; t < b + n; t++ )
          {
-            double line = ef[t - b1] - es[t - b2];
+            double line = ext && cfg[k][2] == 1 ? tf[t - b1] - ts[t - b2] : ef[t - b1] - es[t - b2];
             if( memcmp( &line, &mac[t - b], sizeof(double) ) != 0 )
             {
                printf( "\nEMA VARIATION IDENTITY [TA_%s(%d,%d,%d) start %d] bar %d: %.17g is not "
-                       "TA_EMA(%d) - TA_EMA(%d) from bar 0, %.17g\n", ext ? "MACDEXT" : "MACD",
+                       "EMA(%d) - EMA(%d) from bar 0, %.17g\n", ext ? "MACDEXT" : "MACD",
                        cfg[k][0], cfg[k][1], cfg[k][2], starts[s], t, mac[t - b], fast, slow, line );
                goto fail;
             }

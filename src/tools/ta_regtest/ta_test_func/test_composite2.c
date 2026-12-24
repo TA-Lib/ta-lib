@@ -24,18 +24,18 @@
  *   Hand-written tests for TA_SMI (Stochastic Momentum Index).
  *
  *   SMI is a COMPOSITE function in the sense test_composite.c describes: it is
- *   an exact arithmetic composition of shipped primitives (TA_MAX, TA_MIN and
- *   four TA_EMA), fused into one pass because the streaming producer model
+ *   an exact arithmetic composition of primitives (TA_MAX, TA_MIN and five
+ *   refEmaOneBar), fused into one pass because the streaming producer model
  *   carries only one intermediate series and SMI has two. It lives in its own
  *   file rather than in test_composite.c because that file had accreted nine
  *   indicators; every other group in ta_test_func/ is one file per group.
  *
  *   Legs:
  *
- *   (1) DIFFERENTIAL, bit-exact, against a reference built only from shipped
+ *   (1) DIFFERENTIAL, bit-exact, against a reference built only from those
  *       primitives. The reference is ANCHORED: for a requested startIdx it
  *       begins its TA_MAX/TA_MIN at (refStart - lookback) + (period-1), so each
- *       TA_EMA seeds on exactly the bars the fused loop seeds on. TA_EMA
+ *       EMA seeds on exactly the bars the fused loop seeds on. An EMA
  *       re-seeds at startIdx-lookback, so an unanchored reference (always from
  *       bar 0) is a DIFFERENT function once startIdx exceeds the lookback --
  *       leg (2) proves the grid actually separates the two.
@@ -83,10 +83,10 @@
 /**** Local declarations. ****/
 #define SMI_CAP 300   /* > MAX_NB_TEST_ELEMENT and > nbBars */
 
-/* TA_EMA against smiRefEma. Worst over the grid: 4.6e-16 relative on the
+/* TA_EMA against smiRefEma. Worst over the grid: 7.2e-16 relative on the
  * denominator stages; the numerator stages and the line cross zero, so they
- * add an absolute term, worst 1.5e-14 beyond the relative one. */
-#define SMI_EMA_REL 1e-15
+ * add an absolute term, worst 2.2e-14 beyond 1e-15 relative. */
+#define SMI_EMA_REL 3e-15
 #define SMI_EMA_ABS 5e-14
 
 /* Parameter grid. Includes the two published defaults, the smallest legal
@@ -356,15 +356,17 @@ static TA_RetCode smiRefEma( int startIdx, int endIdx, const double *in, int per
 
 static int g_smiEmaCmp;
 
+/* One EMA stage of the reference, in the step TA_SMI inlines; on the way,
+ * TA_EMA over the same series is held to smiRefEma. */
 static TA_RetCode smiEma( const double *in, int n, int period, double absTol,
                           TA_Integer *outBegIdx, TA_Integer *outNBElement, double *out )
 {
-   static TA_Real ref[SMI_CAP];
+   static TA_Real ref[SMI_CAP], ema[SMI_CAP];
    TA_Integer begRef, nbRef;
    TA_RetCode rc;
    int i;
 
-   rc = TA_EMA( 0, n - 1, in, period, outBegIdx, outNBElement, out );
+   rc = TA_EMA( 0, n - 1, in, period, outBegIdx, outNBElement, ema );
    if( rc != TA_SUCCESS )
       return rc;
    rc = smiRefEma( 0, n - 1, in, period, &begRef, &nbRef, ref );
@@ -376,18 +378,18 @@ static TA_RetCode smiEma( const double *in, int n, int period, double absTol,
    }
    for( i = 0; i < nbRef; i++ )
    {
-      if( !(fabs( out[i] - ref[i] ) <= SMI_EMA_REL * fabs( ref[i] ) + absTol) )
+      if( !(fabs( ema[i] - ref[i] ) <= SMI_EMA_REL * fabs( ref[i] ) + absTol) )
       {
          printf( "SMI Fail: TA_EMA(%d) at %d is %.17g, smiRefEma's %.17g\n",
-                 period, (int)begRef + i, out[i], ref[i] );
+                 period, (int)begRef + i, ema[i], ref[i] );
          return TA_UNKNOWN_ERR;
       }
    }
    g_smiEmaCmp += (int)nbRef;
-   return TA_SUCCESS;
+   return refEmaOneBar( 0, n - 1, in, period, outBegIdx, outNBElement, out );
 }
 
-/* Build the SMI line and its signal from shipped primitives only.
+/* Build the SMI line and its signal from primitives only.
  *
  * `base` is the first input bar the caller is allowed to consume. Passing
  * (refStart - lookback) anchors the reference exactly where TA_SMI anchors;

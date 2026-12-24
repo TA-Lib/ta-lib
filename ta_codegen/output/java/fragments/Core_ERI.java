@@ -101,10 +101,8 @@
        *
        * One fused loop, not ema() + a combine map: a composed form cannot
        * stream (raw bar inputs are outside check_map_step's provenance), which
-       * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-       * sequential seed sum from 0.0 then one divide, the unstable-period
-       * warm-up consumed bar by bar -- so the differential against shipped
-       * TA_EMA holds bitwise.
+       * is the same reason ACCBANDS is fused. The seed and the unstable period
+       * are TA_EMA's, so the two agree to rounding.
        *
        * No division in the per-bar map: no 0/0, no NaN path (#112 by
        * construction). Bull >= Bear on every bar since high >= low.
@@ -454,17 +452,17 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class EriStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double prevMA;
       private double k;
       private double beta;
       private double cur_outBullPower;
       private double cur_outBearPower;
+      private double prevMA;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private EriStream( Core core ) { this.core = core; }
+      private EriStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -480,7 +478,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -495,21 +493,19 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("ERI advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private EriStream( EriStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.prevMA = other.prevMA;
          this.k = other.k;
          this.beta = other.beta;
          this.cur_outBullPower = other.cur_outBullPower;
          this.cur_outBearPower = other.cur_outBearPower;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -531,13 +527,24 @@
        * start a new one.
        */
       public void update( double inHigh, double inLow, double inClose, EriOut out ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("ERI update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("ERI update", RetCode.OUT_OF_RANGE_END_INDEX);
+            requireArgument("ERI update", "out", out);
+            if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+               throw nonFiniteBar("ERI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+            Core.eriRareStepImpl(this, inHigh, inLow, inClose);
+            this.left = left - 1;
+            out.bullPower = this.cur_outBullPower;
+            out.bearPower = this.cur_outBearPower;
+            return;
+         }
          requireArgument("ERI update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ERI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.eriStepImpl(this, inHigh, inLow, inClose);
-         this.outRangeCount++;
+         Core.eriStepImpl(this, inHigh, inLow, inClose);
+         this.left = left - 1;
          out.bullPower = this.cur_outBullPower;
          out.bearPower = this.cur_outBearPower;
       }
@@ -557,7 +564,7 @@
          EriStream sp = this;
          double cur_outBullPower = 0.0;
          double cur_outBearPower = 0.0;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             double tempReal;
             double tempHT;
             double tempLT;
@@ -594,9 +601,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -630,26 +635,26 @@
       /** Low minus the EMA of close. */
       public double bearPower;
    }
-   private void eriStepImpl( EriStream sp, double inHigh, double inLow, double inClose )
+   private static void eriStepImpl( EriStream sp, double inHigh, double inLow, double inClose )
    {
-      if( sp.optInTimePeriod == 1 ) {
-         double tempReal;
-         double tempHT;
-         double tempLT;
-         tempHT = inHigh;
-         tempLT = inLow;
-         tempReal = inClose;
-         sp.cur_outBullPower = tempHT - tempReal;
-         sp.cur_outBearPower = tempLT - tempReal;
-      } else {
-         double tempHT;
-         double tempLT;
-         sp.prevMA = Math.fma(sp.beta, sp.prevMA, sp.k * inClose);
-         tempHT = inHigh;
-         tempLT = inLow;
-         sp.cur_outBullPower = tempHT - sp.prevMA;
-         sp.cur_outBearPower = tempLT - sp.prevMA;
-      }
+      double tempHT;
+      double tempLT;
+      sp.prevMA = Math.fma(sp.beta, sp.prevMA, sp.k * inClose);
+      tempHT = inHigh;
+      tempLT = inLow;
+      sp.cur_outBullPower = tempHT - sp.prevMA;
+      sp.cur_outBearPower = tempLT - sp.prevMA;
+   }
+   private static void eriRareStepImpl( EriStream sp, double inHigh, double inLow, double inClose )
+   {
+      double tempReal;
+      double tempHT;
+      double tempLT;
+      tempHT = inHigh;
+      tempLT = inLow;
+      tempReal = inClose;
+      sp.cur_outBullPower = tempHT - tempReal;
+      sp.cur_outBearPower = tempLT - tempReal;
    }
    private RetCode eriOpenImpl( EriStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outBullPower[], double outBearPower[], int outStride )
    {
@@ -685,10 +690,8 @@
           *
           * One fused loop, not ema() + a combine map: a composed form cannot
           * stream (raw bar inputs are outside check_map_step's provenance), which
-          * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-          * sequential seed sum from 0.0 then one divide, the unstable-period
-          * warm-up consumed bar by bar -- so the differential against shipped
-          * TA_EMA holds bitwise.
+          * is the same reason ACCBANDS is fused. The seed and the unstable period
+          * are TA_EMA's, so the two agree to rounding.
           *
           * No division in the per-bar map: no 0/0, no NaN path (#112 by
           * construction). Bull >= Bear on every bar since high >= low.
@@ -723,7 +726,6 @@
          outBegIdx.value = startIdx;
          outNBElement.value = outIdx;
          /* Capture the live batch state into the handle. */
-         sp.optInTimePeriod = optInTimePeriod;
          sp.prevMA = prevMA;
          sp.k = k;
          sp.beta = beta;
@@ -749,10 +751,8 @@
           *
           * One fused loop, not ema() + a combine map: a composed form cannot
           * stream (raw bar inputs are outside check_map_step's provenance), which
-          * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-          * sequential seed sum from 0.0 then one divide, the unstable-period
-          * warm-up consumed bar by bar -- so the differential against shipped
-          * TA_EMA holds bitwise.
+          * is the same reason ACCBANDS is fused. The seed and the unstable period
+          * are TA_EMA's, so the two agree to rounding.
           *
           * No division in the per-bar map: no 0/0, no NaN path (#112 by
           * construction). Bull >= Bear on every bar since high >= low.
@@ -817,7 +817,6 @@
          outBegIdx.value = startIdx;
          outNBElement.value = outIdx;
          /* Capture the live batch state into the handle. */
-         sp.optInTimePeriod = optInTimePeriod;
          sp.prevMA = prevMA;
          sp.k = k;
          sp.beta = beta;
@@ -829,10 +828,10 @@
    /* eriOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    EriStream eriOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outBullPower[], double outBearPower[] )
    {
-      EriStream sp = new EriStream(this);
+      EriStream sp = new EriStream();
       RetCode retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -844,14 +843,14 @@
    /* Internal startIdx-anchored open behind eriOpen (composition seam). */
    EriStream eriOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      EriStream sp = new EriStream(this);
+      EriStream sp = new EriStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outBullPower = new double[1];
       double[] sink_outBearPower = new double[1];
       RetCode retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outBullPower, sink_outBearPower, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }

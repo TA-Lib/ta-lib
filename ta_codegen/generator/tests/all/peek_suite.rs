@@ -910,10 +910,21 @@ fn a_fused_per_bar_tier_carries_the_fma_multiversion_attribute() {
         let src = stream_c(&func, &enums);
         let upper = func.name.to_uppercase();
 
+        // A streamed arm's entries are inlined into the public ones, whose
+        // clones then carry its fused step.
+        let arm_fuses = |entry: &str| {
+            let sig = format!(" TA_{upper}_ARM_{entry}(");
+            let Some(at) = src.find(&sig) else { return false };
+            let line = &src[src[..at].rfind('\n').map_or(0, |i| i + 1)..at];
+            assert!(line.starts_with("static TA_FMA_STEP_INLINE "), "{upper} arm {entry} is not inlined: {line}");
+            let step = if entry == "Update" { format!(" TA_{upper}_ARM_StepImpl(") } else { sig };
+            body_of(&src, &step).is_some_and(|b| b.contains("fma("))
+        };
+
         let sig = format!("TA_RetCode TA_{upper}_Peek(");
         if let (Some(at), Some(body)) = (src.find(&sig), body_of(&src, &sig)) {
             peeks += 1;
-            let (fuses, has_attr) = (body.contains("fma("), attributed(&src, at));
+            let (fuses, has_attr) = (body.contains("fma(") || arm_fuses("Peek"), attributed(&src, at));
             fused_peeks += usize::from(fuses);
             if fuses != has_attr {
                 drifted.push(format!("{upper} Peek (fuses={fuses}, attributed={has_attr})"));
@@ -930,7 +941,7 @@ fn a_fused_per_bar_tier_carries_the_fma_multiversion_attribute() {
             let inlined = line.starts_with("static TA_FMA_STEP_INLINE ");
             let has_attr = attributed(&src, at);
             fused_steps += usize::from(fuses);
-            if fuses != has_attr || fuses != inlined {
+            if (fuses || arm_fuses("Update")) != has_attr || fuses != inlined {
                 drifted.push(format!(
                     "{upper} Update (step fuses={fuses}, step inlined={inlined}, attributed={has_attr})"
                 ));
@@ -1033,6 +1044,7 @@ fn a_peek_frame_fuses_every_multiply_add_it_still_evaluates() {
     let (mut aligned, mut unanchored, mut collapsed) = (0usize, 0usize, 0usize);
     let (mut unqualified_step, mut unqualified_peek) = (0usize, 0usize);
     let (mut binds_step, mut binds_peek) = (0usize, 0usize);
+    let mut rare_arms = 0usize;
     let mut refused: Vec<String> = Vec::new();
     let mut mismatches: Vec<String> = Vec::new();
 
@@ -1040,12 +1052,19 @@ fn a_peek_frame_fuses_every_multiply_add_it_still_evaluates() {
         let Some((func, enums)) = load(&name) else { continue };
         let src = stream_c(&func, &enums);
         let upper = func.name.to_uppercase();
-        let (Some(step), Some(peek)) = (
+        // The older value of two slots, under the name Peek binds it to.
+        let src = src.replace("sp->prevMASlots[sp->left & 1]", "sp->backMA");
+        let (Some(mut step), Some(peek)) = (
             body_of(&src, &format!("TA_{upper}_StepImpl(")),
             body_of(&src, &format!("TA_RetCode TA_{upper}_Peek(")),
         ) else {
             continue;
         };
+        // Update runs a period of 1 out of line; Peek holds it ahead of the step.
+        if let Some(rare) = body_of(&src, &format!("TA_RetCode TA_{upper}_UpdateEvent(")).filter(|b| !b.contains("_StepImpl(")) {
+            step.insert_str(0, &rare);
+            rare_arms += 1;
+        }
         pairs += 1;
         let buffers = handle_buffers(&src, &upper);
         let (u, _, ub_step, q_step, b_step) = unrewritten(&step, &buffers);
@@ -1112,6 +1131,7 @@ fn a_peek_frame_fuses_every_multiply_add_it_still_evaluates() {
     }
 
     assert!(refused.is_empty(), "a shape this gate cannot anchor:\n{}", refused.join("\n"));
+    assert!(common::sweep_filtered() || rare_arms >= 10, "{rare_arms} step(s) with an out-of-line period of 1");
     assert!(
         common::sweep_filtered()
             || (pairs >= 170 && fusing >= 25 && sites >= 110 && anchors >= 80 && unanchored >= 4),

@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -22,10 +24,16 @@ func (c *Core) zlemaLookback(optInTimePeriod int32) int32 {
 }
 
 func (c *Core) zlemaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
-	var emaBeta float64
-	var optInK_1 float64
-	var tempReal float64
 	var prevMA float64
+	var emaBeta float64
+	var backMA float64
+	var emaBeta2 float64
+	var held float64
+	var emaK float64
+	var emaBackK float64
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var i int32
 	var today int32
 	var trailingIdx int32
@@ -44,10 +52,10 @@ func (c *Core) zlemaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		return BadParam
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	emaBeta2 = float64(emaBeta * emaBeta)
+	emaBackK = 1.0 - emaBeta2
+	emaK = emaBackK / (1.0 + emaBeta)
+	emaBackK = emaBackK - emaK
 	lag = (optInTimePeriod - 1) / 2
 	lookbackTotal = c.zlemaLookback(optInTimePeriod)
 	if startIdx < lookbackTotal {
@@ -112,26 +120,47 @@ func (c *Core) zlemaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		}
 		prevMA = tempReal / float64(optInTimePeriod)
 	}
-	if _n10 := int(startIdx) - int(today) + 1; _n10 > 0 {
-		_r12 := inReal[today:][:_n10]
-		_r13 := inReal[trailingIdx:][:_n10]
-		for _k11 := range _r12 {
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*(float64(2.0*_r12[_k11])-_r13[_k11])))
-		}
-		today += int32(_n10)
-		trailingIdx += int32(_n10)
+	held = float64(emaBeta * prevMA)
+	backMA = float64(emaBeta * 0.0)
+	for today <= startIdx {
+		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
+		today += 1
+		trailingIdx += 1
 	}
 	outReal[0] = prevMA
 	outIdx = 1
-	if _n14 := int(endIdx) - int(today) + 1; _n14 > 0 {
-		_r16 := inReal[today:][:_n14]
-		_r17 := inReal[trailingIdx:][:_n14]
-		_r18 := outReal[outIdx:][:_n14]
-		for _k15 := range _r16 {
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*(float64(2.0*_r16[_k15])-_r17[_k15])))
-			_r18[_k15] = prevMA
+	if _n10 := (int(endIdx) - int(today) + 1) &^ 1; _n10 > 0 {
+		_r12 := inReal[today:][:_n10]
+		_r13 := inReal[trailingIdx:][:_n10]
+		_r14 := outReal[outIdx:][:_n10]
+		for _k11 := 0; _k11 < len(_r12)-1; _k11 += 2 {
+			tempReal = float64(2.0*_r12[_k11]) - _r13[_k11]
+			tempK = float64(emaK * tempReal)
+			backMA = math.FMA(emaBeta2, backMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			tempReal = float64(2.0*_r12[_k11+1]) - _r13[_k11+1]
+			tempK = float64(emaK * tempReal)
+			prevMA = math.FMA(emaBeta2, prevMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			_r14[_k11] = backMA
+			_r14[_k11+1] = prevMA
 		}
-		outIdx += int32(_n14)
+		outIdx += int32(_n10)
+		today += int32(_n10)
+		trailingIdx += int32(_n10)
+	}
+	if today <= endIdx {
+		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
+		tempK = float64(emaK * tempReal)
+		backMA = math.FMA(emaBeta2, backMA, held+tempK)
+		outReal[outIdx] = backMA
+		outIdx++
 	}
 	*outNBElement = outIdx
 	return Success
@@ -249,33 +278,32 @@ func (c *Core) ZLEMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int
 //
 // A stream belongs to one goroutine; [ZLEMAStream.Clone] forks it.
 type ZLEMAStream struct {
-	core                    *Core
-	optInTimePeriod         int32
-	emaBeta                 float64
-	optInK_1                float64
-	prevMA                  float64
+	backMA                  float64
+	left                    int32
+	outRangeBegIdx          int32
+	cur_outReal             float64
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
+	held                    float64
 	ring_trailingIdx_inReal []float64
-	cur_outReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
+	emaBeta2                float64
+	emaK                    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ZLEMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *ZLEMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *ZLEMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -283,23 +311,36 @@ func (sp *ZLEMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *ZLEMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if inReal-inReal != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
+		sp.cur_outReal = inReal
+		return inReal, nil
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
+	sp.left = left - 1
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var ringPosL_trailingIdx int32
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
 	if sp.ringCap_trailingIdx == 0 {
 		sp.ring_trailingIdx_inReal[0] = inReal
 	}
-	sp.prevMA = math.FMA(sp.emaBeta, sp.prevMA, float64(sp.optInK_1*(float64(2.0*inReal)-sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx])))
-	sp.cur_outReal = sp.prevMA
+	tempReal = float64(2.0*inReal) - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
+	tempK = float64(sp.emaK * tempReal)
+	newMA = sp.held + tempK
+	sp.held = float64((1.0 - sp.emaBeta2 - sp.emaK) * tempReal)
+	newMA = math.FMA(sp.emaBeta2, sp.backMA, newMA)
+	sp.backMA = sp.cur_outReal
+	sp.cur_outReal = newMA
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
 	ringPosL_trailingIdx = ringPosL_trailingIdx + 1
@@ -307,7 +348,7 @@ func (sp *ZLEMAStream) Update(inReal float64) (float64, error) {
 		ringPosL_trailingIdx = 0
 	}
 	sp.ringPos_trailingIdx = ringPosL_trailingIdx
-	return sp.cur_outReal, nil
+	return newMA, nil
 }
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
@@ -316,15 +357,17 @@ func (sp *ZLEMAStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var cur_outReal float64
-	prevMA := sp.prevMA
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	backMA := sp.backMA
+	held := sp.held
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	if sp.optInTimePeriod == 1 {
-		cur_outReal = inReal
-		return cur_outReal, nil
-	}
 	if sp.ringCap_trailingIdx == 0 {
+		if sp.left < 0 {
+			return inReal, nil
+		}
 		pkSlot0 = 0
 		pkVal0 = inReal
 	}
@@ -334,9 +377,11 @@ func (sp *ZLEMAStream) Peek(inReal float64) (float64, error) {
 	} else {
 		_T0 = pkVal0
 	}
-	prevMA = math.FMA(sp.emaBeta, prevMA, float64(sp.optInK_1*(float64(2.0*inReal)-_T0)))
-	cur_outReal = prevMA
-	return cur_outReal, nil
+	tempReal = float64(2.0*inReal) - _T0
+	tempK = float64(sp.emaK * tempReal)
+	newMA = held + tempK
+	newMA = math.FMA(sp.emaBeta2, backMA, newMA)
+	return newMA, nil
 }
 
 // Value returns the value at the last bar of OutRange; Peek does not change it.
@@ -345,7 +390,7 @@ func (sp *ZLEMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *ZLEMAStream) Clone() *ZLEMAStream {
 	cl := *sp
 	cl.ring_trailingIdx_inReal = append(sp.ring_trailingIdx_inReal[:0:0], sp.ring_trailingIdx_inReal...)
@@ -353,10 +398,16 @@ func (sp *ZLEMAStream) Clone() *ZLEMAStream {
 }
 
 func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
-	var emaBeta float64
-	var optInK_1 float64
-	var tempReal float64
 	var prevMA float64
+	var emaBeta float64
+	var backMA float64
+	var emaBeta2 float64
+	var held float64
+	var emaK float64
+	var emaBackK float64
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var i int32
 	var today int32
 	var trailingIdx int32
@@ -386,10 +437,10 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 		if historyLen < fillLb+1 {
 			return InsufficientHistory
 		}
-		sp.optInTimePeriod = optInTimePeriod
-		sp.emaBeta = 0
-		sp.optInK_1 = 0
-		sp.prevMA = 0
+		sp.backMA = 0
+		sp.emaBeta2 = 0
+		sp.held = 0
+		sp.emaK = 0
 		sp.ringPos_trailingIdx = 0
 		sp.ringCap_trailingIdx = 0
 		sp.ring_trailingIdx_inReal = make([]float64, 1)
@@ -406,10 +457,10 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 		return Success
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	emaBeta2 = float64(emaBeta * emaBeta)
+	emaBackK = 1.0 - emaBeta2
+	emaK = emaBackK / (1.0 + emaBeta)
+	emaBackK = emaBackK - emaK
 	lag = (optInTimePeriod - 1) / 2
 	lookbackTotal = c.zlemaLookback(optInTimePeriod)
 	if startIdx < lookbackTotal {
@@ -444,15 +495,29 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 		}
 		prevMA = tempReal / float64(optInTimePeriod)
 	}
+	held = float64(emaBeta * prevMA)
+	backMA = float64(emaBeta * 0.0)
 	for today <= startIdx {
-		prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*(float64(2.0*inReal[today])-inReal[trailingIdx])))
+		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
 		today += 1
 		trailingIdx += 1
 	}
 	outReal[0*outStride] = prevMA
 	outIdx = 1
 	for today <= endIdx {
-		prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*(float64(2.0*inReal[today])-inReal[trailingIdx])))
+		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
 		today += 1
 		trailingIdx += 1
 		outReal[outIdx*outStride] = prevMA
@@ -465,10 +530,10 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
-	sp.emaBeta = emaBeta
-	sp.optInK_1 = optInK_1
-	sp.prevMA = prevMA
+	sp.backMA = backMA
+	sp.emaBeta2 = emaBeta2
+	sp.held = held
+	sp.emaK = emaK
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal
@@ -477,24 +542,30 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) zlemaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ZLEMAStream, error) {
-	sp := &ZLEMAStream{core: c}
+	sp := &ZLEMAStream{}
 	if retCode := c.zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) zlemaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ZLEMAStream, error) {
-	sp := &ZLEMAStream{core: c}
+	sp := &ZLEMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -558,15 +629,26 @@ func (c *Core) ZLEMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal [
 }
 
 func zlemaStepTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
-	sp.prevMA = math.FMA(sp.emaBeta, sp.prevMA, float64(sp.optInK_1*(float64(2.0*inReal)-tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask])))
-	sp.cur_outReal = sp.prevMA
-	sp.outRangeCount++
-	return sp.cur_outReal
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	tempReal = float64(2.0*inReal) - tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
+	tempK = float64(sp.emaK * tempReal)
+	newMA = sp.held + tempK
+	sp.held = float64((1.0 - sp.emaBeta2 - sp.emaK) * tempReal)
+	newMA = math.FMA(sp.emaBeta2, sp.backMA, newMA)
+	sp.backMA = sp.cur_outReal
+	sp.cur_outReal = newMA
+	sp.left--
+	return newMA
 }
 
 func zlemaPeekTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
-	var cur_outReal float64
-	prevMA := sp.prevMA
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	backMA := sp.backMA
+	held := sp.held
 	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
@@ -577,9 +659,11 @@ func zlemaPeekTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, in
 	} else {
 		_T2 = pkVal0
 	}
-	prevMA = math.FMA(sp.emaBeta, prevMA, float64(sp.optInK_1*(float64(2.0*inReal)-_T2)))
-	cur_outReal = prevMA
-	return cur_outReal, nil
+	tempReal = float64(2.0*inReal) - _T2
+	tempK = float64(sp.emaK * tempReal)
+	newMA = held + tempK
+	newMA = math.FMA(sp.emaBeta2, backMA, newMA)
+	return newMA, nil
 }
 
 func zlemaTapeDetach(sp *ZLEMAStream) int32 {

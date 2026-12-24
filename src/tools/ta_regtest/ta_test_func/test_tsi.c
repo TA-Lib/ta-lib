@@ -21,9 +21,9 @@
  *   Test TA_TSI (True Strength Index).
  *
  *   Legs:
- *     1. DIFFERENTIAL, bit-exact, against a reference built only from shipped
- *        primitives: TA_MOM(1) -> |.| -> TA_EMA(first) -> TA_EMA(second), the
- *        same chain on the signed and the absolute stream, then the divide.
+ *     1. DIFFERENTIAL, within TSI_DIFF_ABS, against a reference built only from
+ *        shipped primitives: TA_MOM(1) -> |.| -> TA_EMA(first) -> TA_EMA(second),
+ *        the same chain on the signed and the absolute stream, then the divide.
  *        The reference is ANCHORED: for a requested startIdx it begins its
  *        TA_MOM at (refStart - lookback) + 1, so each TA_EMA seeds on exactly
  *        the bars the fused loop seeds on. TA_EMA re-seeds at
@@ -74,6 +74,10 @@
 
 /**** Local declarations. ****/
 #define TSI_CAP 300   /* > MAX_NB_TEST_ELEMENT and > nbBars */
+
+/* Leg 1. TA_TSI smooths unscaled sums, TA_EMA the scaled average. Absolute,
+ * since TSI crosses zero: worst 7.1e-14 over the grid. */
+#define TSI_DIFF_ABS 3e-13
 
 /* Leg 3. ABSOLUTE, not relative. The oracle and TA_TSI agree to 2.132e-14 over
  * the frozen rows (worst case, measured 2026-10-05 against the live arm), but
@@ -409,7 +413,7 @@ static ErrorNumber test_tsi_differential( const TA_History *history )
             for( i = 0; i < nb; i++ )
             {
                g_tsiDiffCmp++;
-               if( out[i] != ref[i] )
+               if( !checkOracleValue( out[i], ref[i], 0.0, TSI_DIFF_ABS, NULL, NULL ) )
                {
                   printf( "TSI differential Fail [unst %d start %d (%d,%d)] bar %d: "
                           "%.17g vs %.17g (delta %.3e)\n",

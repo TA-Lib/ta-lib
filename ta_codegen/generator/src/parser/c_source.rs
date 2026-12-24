@@ -67,7 +67,7 @@ pub struct Pragma {
 
 /// Directive names the generator answers to. Anything else written as `NAME=`
 /// is an error rather than a silently ignored comment.
-const PRAGMA_DIRECTIVES: &[&str] = &["TA_ALT", "TA_OPT_OUT"];
+const PRAGMA_DIRECTIVES: &[&str] = &["TA_ALT", "TA_OPT_OUT", "TA_STREAM_ARM"];
 
 /// One captured comment: the index of the token it precedes, its cleaned
 /// content lines, and whether it shares a source line with the token before it.
@@ -119,6 +119,9 @@ pub fn wire_parsed_source(func_def: &mut crate::ir::FuncDef, parsed: &ParsedCSou
         .expect("C source must contain at least one function");
     func_def.alternates = alternates;
     func_def.opt_outs = wire_opt_outs(func_def, parsed, &guarded.name);
+    let arms = base_pragmas(func_def, parsed, &guarded.name, "TA_STREAM_ARM");
+    assert!(arms.len() < 2, "{}: a stream has one arm, and PRAGMA TA_STREAM_ARM names {}", func_def.name, arms.len());
+    func_def.stream_arm = arms.first().and_then(|p| p.value.clone());
     func_def.body.clone_from(&guarded.body);
     func_def.lookback = Some(crate::ir::LookbackExpr::Code(parsed.lookback_body.clone()));
     wire_display_shift(func_def, parsed);
@@ -400,10 +403,10 @@ fn wire_display_shift(func_def: &mut crate::ir::FuncDef, parsed: &ParsedCSource)
     func_def.display_shift = Some(ds.body.clone());
 }
 
-/// `TA_OPT_OUT` belongs on the shipped function's signature; anywhere else it
+/// The `name` pragmas on the shipped function's signature; anywhere else one
 /// would be silently inert.
-fn wire_opt_outs(func_def: &crate::ir::FuncDef, parsed: &ParsedCSource, base: &str) -> Vec<crate::ir::OptOut> {
-    let is_opt_out = |p: &&Pragma| p.name == "TA_OPT_OUT";
+fn base_pragmas<'p>(func_def: &crate::ir::FuncDef, parsed: &'p ParsedCSource, base: &str, name: &str) -> Vec<&'p Pragma> {
+    let named = |p: &&Pragma| p.name == name;
     let mut elsewhere = parsed
         .functions
         .iter()
@@ -411,12 +414,16 @@ fn wire_opt_outs(func_def: &crate::ir::FuncDef, parsed: &ParsedCSource, base: &s
         .flat_map(|f| f.pragmas.iter())
         .chain(parsed.lookback_pragmas.iter())
         .chain(parsed.display_shift.iter().flat_map(|d| d.pragmas.iter()));
-    if let Some(p) = elsewhere.find(is_opt_out) {
-        panic!("{}: `PRAGMA TA_OPT_OUT=` at line {} is not on `{base}`'s signature", func_def.name, p.line);
+    if let Some(p) = elsewhere.find(named) {
+        panic!("{}: `PRAGMA {name}=` at line {} is not on `{base}`'s signature", func_def.name, p.line);
     }
     let base_fn = parsed.functions.iter().find(|f| f.name == base).expect("base function");
+    base_fn.pragmas.iter().filter(named).collect()
+}
+
+fn wire_opt_outs(func_def: &crate::ir::FuncDef, parsed: &ParsedCSource, base: &str) -> Vec<crate::ir::OptOut> {
     let mut out = Vec::new();
-    for p in base_fn.pragmas.iter().filter(is_opt_out) {
+    for p in base_pragmas(func_def, parsed, base, "TA_OPT_OUT") {
         let v = p.value.as_deref().unwrap_or_default();
         let o = crate::ir::OptOut::from_name(v).unwrap_or_else(|| {
             let known: Vec<&str> = crate::ir::OptOut::NAMES.iter().map(|(n, _)| *n).collect();

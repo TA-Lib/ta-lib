@@ -19,6 +19,7 @@
  *  070526 MF,CC  Speed optimization: compute the three EMA in a single
  *                lockstep pass (bit-exact, no temporary buffers).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 int tema_lookback(int optInTimePeriod)
@@ -38,7 +39,7 @@ TA_RetCode tema(int startIdx, int endIdx,
    double outReal[])
 {
    double prevEMA1, prevEMA2, prevEMA3, tempReal, optInK_1;
-   double emaBeta;
+   double emaBeta, weight1, weight2, weight3, scaled1, scaled2, scaled3;
    int i, today, outIdx, lookbackEMA, lookbackTotal;
 
    /* For an explanation of this function, please read:
@@ -101,30 +102,33 @@ TA_RetCode tema(int startIdx, int endIdx,
     *
     * The arithmetic order below is the bit-exactness contract
     * (do not reorder or fuse operations):
-    *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+    *  - EMA recursion: beta*sum + x, a sum 1/k times the EMA: the k's sit in the
+    *    combine's weights.
     *  - Each EMA's default seed is the sum of its first 'period'
     *    inputs, accumulated from 0.0 in input order (0.0+x is
     *    not x for x=-0.0), divided by the period.
-    *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
-    *    added to EMA3 on the left.
+    *  - The combine is the scaled EMA3, plus the scaled EMA1 less
+    *    the scaled EMA2.
     *
     * In-place (inReal == outReal) is supported: outReal[outIdx]
     * is written only after inReal[startIdx+outIdx] was read.
     */
    emaBeta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
    optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 ) emaBeta = 1.0 - optInK_1;
+   weight1 = 3.0 * optInK_1;
+   weight2 = weight1 * optInK_1;
+   weight3 = optInK_1 * optInK_1 * optInK_1;
 
    /* The first-bar seed does not move with startIdx: EMA1 starts on
     * inReal[0], each later EMA on the first value of the one feeding it.
     */
    if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA1 = inReal[0];
+      prevEMA1 = inReal[0] / optInK_1;
       today = 1;
       while( today <= startIdx-(lookbackEMA*2) )
-         prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
-      prevEMA2 = prevEMA1;
+         prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
+      prevEMA2 = prevEMA1 / optInK_1;
    }
    else
    {
@@ -136,13 +140,13 @@ TA_RetCode tema(int startIdx, int endIdx,
       tempReal = 0.0;
       while( i-- > 0 )
          tempReal += inReal[today++];
-      prevEMA1 = tempReal / optInTimePeriod;
+      prevEMA1 = (tempReal / optInTimePeriod) / optInK_1;
 
       /* Advance EMA1 alone through its unstable period, up to
        * the bar where EMA2 seeding begins.
        */
       while( today <= startIdx-(lookbackEMA*2) )
-         prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
+         prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
 
       /* Seed EMA2 with a simple average of the first 'period'
        * EMA1 values, accumulated as EMA1 produces them.
@@ -152,10 +156,10 @@ TA_RetCode tema(int startIdx, int endIdx,
       i = optInTimePeriod-1;
       while( i-- > 0 )
       {
-         prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
+         prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
          tempReal += prevEMA1;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
+      prevEMA2 = (tempReal / optInTimePeriod) / optInK_1;
    }
 
    /* Advance EMA1 and EMA2 in lockstep through the unstable
@@ -163,13 +167,13 @@ TA_RetCode tema(int startIdx, int endIdx,
     */
    while( today <= startIdx-lookbackEMA )
    {
-      prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
-      prevEMA2 = optInK_1 * prevEMA1 + emaBeta * prevEMA2;
+      prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
+      prevEMA2 = emaBeta * prevEMA2 + prevEMA1;
    }
 
    if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA3 = prevEMA2;
+      prevEMA3 = prevEMA2 / optInK_1;
    }
    else
    {
@@ -181,11 +185,11 @@ TA_RetCode tema(int startIdx, int endIdx,
       i = optInTimePeriod-1;
       while( i-- > 0 )
       {
-         prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
-         prevEMA2 = optInK_1 * prevEMA1 + emaBeta * prevEMA2;
+         prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
+         prevEMA2 = emaBeta * prevEMA2 + prevEMA1;
          tempReal += prevEMA2;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
+      prevEMA3 = (tempReal / optInTimePeriod) / optInK_1;
    }
 
    /* Advance all three EMA in lockstep through the unstable
@@ -193,22 +197,28 @@ TA_RetCode tema(int startIdx, int endIdx,
     */
    while( today <= startIdx )
    {
-      prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
-      prevEMA2 = optInK_1 * prevEMA1 + emaBeta * prevEMA2;
-      prevEMA3 = optInK_1 * prevEMA2 + emaBeta * prevEMA3;
+      prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
+      prevEMA2 = emaBeta * prevEMA2 + prevEMA1;
+      prevEMA3 = emaBeta * prevEMA3 + prevEMA2;
    }
 
    /* Stable zone: keep advancing the three EMA in lockstep and
     * write the TEMA into the output.
     */
-   outReal[0] = prevEMA3 + ((3.0*prevEMA1) - (3.0*prevEMA2));
+   scaled1 = weight1 * prevEMA1;
+   scaled2 = weight2 * prevEMA2;
+   scaled3 = weight3 * prevEMA3;
+   outReal[0] = scaled3 + (scaled1 - scaled2);
    outIdx = 1;
    while( today <= endIdx )
    {
-      prevEMA1 = optInK_1 * inReal[today++] + emaBeta * prevEMA1;
-      prevEMA2 = optInK_1 * prevEMA1 + emaBeta * prevEMA2;
-      prevEMA3 = optInK_1 * prevEMA2 + emaBeta * prevEMA3;
-      outReal[outIdx++] = prevEMA3 + ((3.0*prevEMA1) - (3.0*prevEMA2));
+      prevEMA1 = emaBeta * prevEMA1 + inReal[today++];
+      prevEMA2 = emaBeta * prevEMA2 + prevEMA1;
+      prevEMA3 = emaBeta * prevEMA3 + prevEMA2;
+      scaled1 = weight1 * prevEMA1;
+      scaled2 = weight2 * prevEMA2;
+      scaled3 = weight3 * prevEMA3;
+      outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
    }
 
    /* Succeed. Indicate where the output starts relative to

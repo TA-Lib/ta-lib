@@ -633,12 +633,11 @@ Three bodies place a leg by a difference of periods: MACD, MACDFIX and STC seed 
 on the tail of the slow seed window. With one count per id that bar is exactly where the leg's
 own lookback would put it. Under Auto it is not, because the count depends on the period.
 
-- **MACD must move.** An all-EMA MACDEXT delegates to MACD in batch, while its stream composes
-  three MAs, each anchored at its own lookback, and `stream_verify` holds the two bit for bit.
-  MACD anchors its fast EMA at `ema_lookback(fast)`. The anchor is the same bar for any fixed
+- **MACD must move.** Its line is the difference of two averages, each anchored at its own
+  lookback, and STC's regression suite holds it to them bit for bit. MACD anchors its fast EMA at `ema_lookback(fast)`. The anchor is the same bar for any fixed
   count, so no value moves today.
 - **STC should move with it.** Its regression suite holds the STC line bit for bit to
-  `TA_EMA(fast) - TA_EMA(slow)` at non-zero EMA counts. Re-anchored, the identity holds under
+  the difference of the two averages, stepped one bar at a time, at non-zero EMA counts. Re-anchored, the identity holds under
   Auto and that leg can take an Auto pass. Left alone, its fast leg gets the slow leg's count
   and the identity becomes a fixed-count gate.
 - **MACDFIX stays.** It has no composed twin, and its fixed factors mean no `TA_EMA` composite

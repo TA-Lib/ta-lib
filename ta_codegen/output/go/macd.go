@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using macd_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -207,38 +209,52 @@ func (c *Core) macdImpl(startIdx, endIdx int32, inReal []float64, optInFastPerio
 			prevFast = math.FMA(fastBeta, prevFast, float64(fastK*tempReal))
 			prevSlow = math.FMA(slowBeta, prevSlow, float64(slowK*tempReal))
 			macdValue = prevFast - prevSlow
-			if optInSignalPeriod == 1 {
-				prevSignal = macdValue
-			} else {
-				prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
-			}
+			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
 		}
 		today += int32(_n12)
 	}
 	outMACD[0] = macdValue
+	if optInSignalPeriod == 1 {
+		prevSignal = macdValue
+	}
 	outMACDSignal[0] = prevSignal
 	outMACDHist[0] = macdValue - prevSignal
 	outIdx = 1
-	if _n15 := int(endIdx) - int(today) + 1; _n15 > 0 {
-		_r17 := inReal[today:][:_n15]
-		_r18 := outMACD[outIdx:][:_n15]
-		_r19 := outMACDSignal[outIdx:][:_n15]
-		_r20 := outMACDHist[outIdx:][:_n15]
-		for _k16 := range _r17 {
-			tempReal = _r17[_k16]
+	if optInSignalPeriod == 1 {
+		if _n15 := int(endIdx) - int(today) + 1; _n15 > 0 {
+			_r17 := inReal[today:][:_n15]
+			_r18 := outMACD[outIdx:][:_n15]
+			_r19 := outMACDSignal[outIdx:][:_n15]
+			_r20 := outMACDHist[outIdx:][:_n15]
+			for _k16 := range _r17 {
+				tempReal = _r17[_k16]
+				prevFast = math.FMA(fastBeta, prevFast, float64(fastK*tempReal))
+				prevSlow = math.FMA(slowBeta, prevSlow, float64(slowK*tempReal))
+				macdValue = prevFast - prevSlow
+				_r18[_k16] = macdValue
+				_r19[_k16] = macdValue
+				_r20[_k16] = macdValue - macdValue
+			}
+			outIdx += int32(_n15)
+			today += int32(_n15)
+		}
+	}
+	if _n21 := int(endIdx) - int(today) + 1; _n21 > 0 {
+		_r23 := inReal[today:][:_n21]
+		_r24 := outMACD[outIdx:][:_n21]
+		_r25 := outMACDSignal[outIdx:][:_n21]
+		_r26 := outMACDHist[outIdx:][:_n21]
+		for _k22 := range _r23 {
+			tempReal = _r23[_k22]
 			prevFast = math.FMA(fastBeta, prevFast, float64(fastK*tempReal))
 			prevSlow = math.FMA(slowBeta, prevSlow, float64(slowK*tempReal))
 			macdValue = prevFast - prevSlow
-			if optInSignalPeriod == 1 {
-				prevSignal = macdValue
-			} else {
-				prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
-			}
-			_r18[_k16] = macdValue
-			_r19[_k16] = prevSignal
-			_r20[_k16] = macdValue - prevSignal
+			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
+			_r24[_k22] = macdValue
+			_r25[_k22] = prevSignal
+			_r26[_k22] = macdValue - prevSignal
 		}
-		outIdx += int32(_n15)
+		outIdx += int32(_n21)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -424,20 +440,21 @@ func (sp *MACDStream) Update(inReal float64) (float64, float64, float64, error) 
 		return 0, 0, 0, BadParam
 	}
 	sp.outRangeCount++
+	var signalValue float64
 	var macdValue float64
 	var tempReal float64
 	tempReal = inReal
 	sp.prevFast = math.FMA(sp.fastBeta, sp.prevFast, float64(sp.fastK*tempReal))
 	sp.prevSlow = math.FMA(sp.slowBeta, sp.prevSlow, float64(sp.slowK*tempReal))
 	macdValue = sp.prevFast - sp.prevSlow
+	sp.prevSignal = math.FMA(sp.signalBeta, sp.prevSignal, float64(sp.signalK*macdValue))
+	signalValue = sp.prevSignal
 	if sp.optInSignalPeriod == 1 {
-		sp.prevSignal = macdValue
-	} else {
-		sp.prevSignal = math.FMA(sp.signalBeta, sp.prevSignal, float64(sp.signalK*macdValue))
+		signalValue = macdValue
 	}
 	sp.cur_outMACD = macdValue
-	sp.cur_outMACDSignal = sp.prevSignal
-	sp.cur_outMACDHist = macdValue - sp.prevSignal
+	sp.cur_outMACDSignal = signalValue
+	sp.cur_outMACDHist = macdValue - signalValue
 	return sp.cur_outMACD, sp.cur_outMACDSignal, sp.cur_outMACDHist, nil
 }
 
@@ -447,6 +464,7 @@ func (sp *MACDStream) Peek(inReal float64) (float64, float64, float64, error) {
 	if inReal-inReal != 0 {
 		return 0, 0, 0, BadParam
 	}
+	var signalValue float64
 	var macdValue float64
 	var tempReal float64
 	var cur_outMACD float64
@@ -459,14 +477,14 @@ func (sp *MACDStream) Peek(inReal float64) (float64, float64, float64, error) {
 	prevFast = math.FMA(sp.fastBeta, prevFast, float64(sp.fastK*tempReal))
 	prevSlow = math.FMA(sp.slowBeta, prevSlow, float64(sp.slowK*tempReal))
 	macdValue = prevFast - prevSlow
+	prevSignal = math.FMA(sp.signalBeta, prevSignal, float64(sp.signalK*macdValue))
+	signalValue = prevSignal
 	if sp.optInSignalPeriod == 1 {
-		prevSignal = macdValue
-	} else {
-		prevSignal = math.FMA(sp.signalBeta, prevSignal, float64(sp.signalK*macdValue))
+		signalValue = macdValue
 	}
 	cur_outMACD = macdValue
-	cur_outMACDSignal = prevSignal
-	cur_outMACDHist = macdValue - prevSignal
+	cur_outMACDSignal = signalValue
+	cur_outMACDHist = macdValue - signalValue
 	return cur_outMACD, cur_outMACDSignal, cur_outMACDHist, nil
 }
 
@@ -487,6 +505,7 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 	var prevFast float64
 	var prevSlow float64
 	var prevSignal float64
+	var signalValue float64
 	var macdValue float64
 	var tempReal float64
 	var slowK float64
@@ -644,15 +663,15 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 		prevFast = math.FMA(fastBeta, prevFast, float64(fastK*tempReal))
 		prevSlow = math.FMA(slowBeta, prevSlow, float64(slowK*tempReal))
 		macdValue = prevFast - prevSlow
-		if optInSignalPeriod == 1 {
-			prevSignal = macdValue
-		} else {
-			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
-		}
+		prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
+	}
+	signalValue = prevSignal
+	if optInSignalPeriod == 1 {
+		signalValue = macdValue
 	}
 	outMACD[0*outStride] = macdValue
-	outMACDSignal[0*outStride] = prevSignal
-	outMACDHist[0*outStride] = macdValue - prevSignal
+	outMACDSignal[0*outStride] = signalValue
+	outMACDHist[0*outStride] = macdValue - signalValue
 	outIdx = 1
 	for today <= endIdx {
 		tempReal = inReal[today]
@@ -660,14 +679,14 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 		prevFast = math.FMA(fastBeta, prevFast, float64(fastK*tempReal))
 		prevSlow = math.FMA(slowBeta, prevSlow, float64(slowK*tempReal))
 		macdValue = prevFast - prevSlow
+		prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
+		signalValue = prevSignal
 		if optInSignalPeriod == 1 {
-			prevSignal = macdValue
-		} else {
-			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*macdValue))
+			signalValue = macdValue
 		}
 		outMACD[outIdx*outStride] = macdValue
-		outMACDSignal[outIdx*outStride] = prevSignal
-		outMACDHist[outIdx*outStride] = macdValue - prevSignal
+		outMACDSignal[outIdx*outStride] = signalValue
+		outMACDHist[outIdx*outStride] = macdValue - signalValue
 		outIdx += 1
 	}
 	*outBegIdx = startIdx

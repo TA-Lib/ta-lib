@@ -48,6 +48,10 @@ export class KamaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -95,13 +99,13 @@ export class KamaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('KAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +kamaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('KAMA update', 'real');
     }
-    kamaStepImpl(this, real);
+    kamaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -199,10 +203,80 @@ export class KamaStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
+}
+
+function kamaUpdateEvent(sp: KamaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('KAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('KAMA update', 'real');
+  }
+  kamaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function kamaFastStepImpl(sp: KamaStream, inReal: number): void {
+  let tempReal = 0;
+  let tempReal2 = 0;
+  let periodROC = 0;
+  let live = 0;
+  let ringPosL_trailingIdx = 0;
+  let ringCapL_trailingIdx = 0;
+  tempReal = inReal;
+  tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  periodROC = tempReal - tempReal2;
+  /* Adjust sumROC1:
+   *  - Remove trailing ROC1
+   *  - Add new ROC1
+   */
+  sp.sumROC1 -= Math.abs(sp.trailingValue - tempReal2);
+  sp.sumROC1 += Math.abs(tempReal - sp.lag1_inReal);
+  /* Once a whole window of flat bars has gone by, every 1-day change it
+   * spans is exactly zero, so the sum is known to be exactly zero, the
+   * residue can be dropped, and the efficiency ratio is 1.
+   */
+  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
+  sp.nullRun = (sp.nullRun + 1) & (live - 1);
+  if (sp.nullRun >= sp.optInTimePeriod) {
+    sp.nullRun = sp.optInTimePeriod;
+    sp.sumROC1 = 0.0;
+    tempReal = 1.0;
+  } else if (sp.sumROC1 <= 0.0 ||
+      sp.sumROC1 <= periodROC) /* Calculate the efficiency ratio */
+  {
+    tempReal = 1.0;
+  } else {
+    tempReal = Math.abs(periodROC / sp.sumROC1);
+    if (tempReal > 1.0) {
+      tempReal = 1.0;
+    }
+  }
+  /* Save the trailing value. Do this because inReal
+   * and outReal can be pointers to the same buffer.
+   */
+  sp.trailingValue = tempReal2;
+  /* Calculate the smoothing constant */
+  tempReal = fma(tempReal, sp.constDiff, sp.constMax);
+  tempReal *= tempReal;
+  /* Calculate the KAMA like an EMA, using the
+   * smoothing constant as the adaptive factor.
+   */
+  sp.prevKAMA = fma(inReal - sp.prevKAMA, tempReal, sp.prevKAMA);
+  sp.cur_outReal = sp.prevKAMA;
+  sp.lag1_inReal = inReal;
+  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
 function kamaStepImpl(sp: KamaStream, inReal: number): void {
@@ -610,6 +684,7 @@ export function kamaOpenAndFillInternal(
   const retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -636,6 +711,7 @@ export function kamaOpenInternal(
   const retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

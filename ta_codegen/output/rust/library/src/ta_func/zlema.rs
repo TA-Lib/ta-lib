@@ -24,10 +24,13 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#347).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: each output from the one two bars back.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::zlema`]: the number of leading input values consumed before the
@@ -137,10 +140,16 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
-        let mut emaBeta: f64 = 0.0_f64;
-        let mut optInK_1: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut prevMA: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut backMA: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut emaK: f64 = 0.0_f64;
+        let mut emaBackK: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
@@ -148,37 +157,21 @@ impl Core {
         let mut lag: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-        optInK_1 = 1.0 - emaBeta;
-        if emaBeta < 0.5 {
-            guard_arm!();
-            emaBeta = 1.0 - (optInK_1 as f64);
-        }
-        // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
-        // (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-        // k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-        // bit-for-bit equal to an EMA over a materialised de-lagged series, which
-        // is the strongest gate this function has. Reordering any one breaks that equality silently, and
-        // the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
-        // twice, which is 5e-12 relative where 2c - l cancels.
+        emaBeta2 = emaBeta * emaBeta;
+        emaBackK = 1.0 - emaBeta2;
+        emaK = emaBackK / (1.0 + emaBeta);
+        emaBackK = emaBackK - emaK;
         lag = ((optInTimePeriod - 1) / 2) as usize;
         lookbackTotal = self.zlema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        // No smoothing at period of 1: the output is a copy of the input, the
-        // convention TA_MA applies to every MAType. Explicit, because at period 1
-        // lag is 0 and the recursion below, at a k of 1.0 and a beta of 0.0, does
-        // not keep the sign of a -0.0 input. The unstable period still delays the
-        // first output.
         if optInTimePeriod == 1 {
             *outBegIdx = startIdx;
             outIdx = 0;
@@ -191,9 +184,6 @@ impl Core {
             return RetCode::Success;
         }
         *outBegIdx = startIdx;
-        // In-place safe (outReal == inReal): both of a bar's reads precede its
-        // write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
-        // read never reaches a slot already written.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = lag;
@@ -217,30 +207,49 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
-        carry!(let prevMA_c = prevMA);
+        held = emaBeta * prevMA;
+        backMA = emaBeta * 0.0;
         if today <= startIdx {
             let _wn: usize = startIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &inReal[trailingIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
+                tempReal = 2.0 * _w0[_wk] - _w1[_wk];
+                tempK = emaK * tempReal;
+                newMA = held + tempK;
+                held = emaBackK * tempReal;
+                newMA = fmadd!(emaBeta2, backMA, newMA);
+                backMA = prevMA;
+                prevMA = newMA;
                 today += 1;
                 trailingIdx += 1;
             }
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let backMA_c = backMA);
         carry!(let prevMA_c = prevMA);
+        while today < endIdx {
+            tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            tempReal = 2.0 * inReal[today + 1] - inReal[trailingIdx + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            outReal[outIdx] = backMA;
+            outReal[outIdx + 1] = prevMA;
+            outIdx += 2;
+            today += 2;
+            trailingIdx += 2;
+        }
         if today <= endIdx {
-            let _wn: usize = endIdx - today + 1;
-            let _w0 = &inReal[today..][.._wn];
-            let _w1 = &inReal[trailingIdx..][.._wn];
-            let _w2 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
-                _w2[_wk] = prevMA;
-                outIdx += 1;
-            }
+            tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA, held + tempK);
+            outReal[outIdx] = backMA;
+            outIdx += 1;
         }
         *outNBElement = outIdx;
         return RetCode::Success;
@@ -380,53 +389,66 @@ impl Core {
 #[doc(alias = "TA_ZLEMA_Stream")]
 pub struct ZlemaStream {
     state: ZlemaStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct ZlemaStreamState {
-    emaBeta: f64,
-    optInK_1: f64,
-    ringPos_trailingIdx: usize,
-    prevMA: f64,
-    ringCap_trailingIdx: usize,
+    backMA: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     cur_outReal: f64,
+    ringCap_trailingIdx: usize,
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
+    ringPos_trailingIdx: usize,
     ring_trailingIdx_inReal: Vec<f64>,
-    optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
+#[repr(C)]
 #[derive(Debug, Clone)]
 struct ZlemaStreamState {
-    optInTimePeriod: i32,
-    emaBeta: f64,
-    optInK_1: f64,
-    prevMA: f64,
+    backMA: f64,
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
+    cur_outReal: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Vec<f64>,
-    cur_outReal: f64,
 }
 
 impl Core {
+    #[inline]
     fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         if sp.ringCap_trailingIdx == 0 {
             sp.ring_trailingIdx_inReal[0] = inReal;
         }
-        sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]));
-        *outReal = sp.prevMA;
-        sp.cur_outReal = *outReal;
+        tempReal = 2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempK = sp.emaK * tempReal;
+        newMA = sp.held + tempK;
+        sp.held = sp.emaBackK * tempReal;
+        newMA = fmadd!(sp.emaBeta2, sp.backMA, newMA);
+        sp.backMA = sp.cur_outReal;
+        sp.cur_outReal = newMA;
+        *outReal = sp.cur_outReal;
         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
@@ -437,12 +459,29 @@ impl Core {
         *outReal
     }
 
+    #[inline]
+    fn zlema_rare_step_impl(sp: &mut ZlemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
+        sp.cur_outReal = *outReal;
+        *outReal
+    }
+
     fn zlema_step_tape_impl(sp: &mut ZlemaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize]));
-        *outReal = sp.prevMA;
-        sp.cur_outReal = *outReal;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
+        tempReal = 2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        tempK = sp.emaK * tempReal;
+        newMA = sp.held + tempK;
+        sp.held = sp.emaBackK * tempReal;
+        newMA = fmadd!(sp.emaBeta2, sp.backMA, newMA);
+        sp.backMA = sp.cur_outReal;
+        sp.cur_outReal = newMA;
+        *outReal = sp.cur_outReal;
         *outReal
     }
 
@@ -492,11 +531,14 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = ZlemaStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
-                optInTimePeriod: optInTimePeriod,
-                emaBeta: 0.0_f64,
-                optInK_1: 0.0_f64,
-                prevMA: 0.0_f64,
+                backMA: 0.0_f64,
+                emaBeta2: 0.0_f64,
+                held: 0.0_f64,
+                emaK: 0.0_f64,
+                emaBackK: 0.0_f64,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1],
@@ -512,12 +554,18 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(ZlemaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(ZlemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1));
         }
-        let mut emaBeta: f64 = 0.0_f64;
-        let mut optInK_1: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut prevMA: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut backMA: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut emaK: f64 = 0.0_f64;
+        let mut emaBackK: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut trailingIdx: usize = 0_usize;
@@ -525,16 +573,15 @@ impl Core {
         let mut lag: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-        optInK_1 = 1.0 - emaBeta;
-        if emaBeta < 0.5 {
-            guard_arm!();
-            emaBeta = 1.0 - (optInK_1 as f64);
-        }
+        emaBeta2 = emaBeta * emaBeta;
+        emaBackK = 1.0 - emaBeta2;
+        emaK = emaBackK / (1.0 + emaBeta);
+        emaBackK = emaBackK - emaK;
         // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
         // (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-        // k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-        // bit-for-bit equal to an EMA over a materialised de-lagged series, which
-        // is the strongest gate this function has. Reordering any one breaks that equality silently, and
+        // ema.c's step. Together they make ZLEMA bit-for-bit equal to an EMA over a
+        // materialised de-lagged series, which is the strongest gate this function
+        // has. Reordering any one breaks that equality silently, and
         // the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
         // twice, which is 5e-12 relative where 2c - l cancels.
         lag = ((optInTimePeriod - 1) / 2) as usize;
@@ -572,17 +619,31 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
-        carry!(let prevMA_c = prevMA);
+        held = emaBeta * prevMA;
+        // 0, taken from emaBeta: Go hands out registers by what is still in use
+        // here, and a plain 0.0 has the paired loop swap its two sums every pass.
+        backMA = emaBeta * 0.0;
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             today += 1;
             trailingIdx += 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
-        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             today += 1;
             trailingIdx += 1;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;
@@ -599,16 +660,19 @@ impl Core {
         ring_trailingIdx_inReal[..cap_trailingIdx as usize]
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = ZlemaStreamState {
-            optInTimePeriod,
-            emaBeta,
-            optInK_1,
-            prevMA,
+            left: 0,
+            beg_idx: 0,
+            backMA,
+            emaBeta2,
+            held,
+            emaK,
+            emaBackK,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
         };
-        Ok(ZlemaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ZlemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1))
     }
 
     /// Internal startIdx-anchored open behind [`Core::zlema_open`] (composition seam).
@@ -733,15 +797,25 @@ impl ZlemaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ZLEMA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::zlema_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::zlema_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -758,27 +832,35 @@ impl ZlemaStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ZLEMA_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut prevMA = sp.prevMA;
+            let mut tempReal: f64 = 0.0_f64;
+            let mut tempK: f64 = 0.0_f64;
+            let mut newMA: f64 = 0.0_f64;
+            let backMA = sp.backMA;
+            let held = sp.held;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            if sp.optInTimePeriod == 1 {
-                *outReal = inReal;
-                return Ok(*outReal);
-            }
             if sp.ringCap_trailingIdx == 0 {
+                if sp.left < 0 {
+                    *outReal = inReal;
+                    return Ok(*outReal);
+                }
                 pkSlot0 = 0;
                 pkVal0 = inReal;
             }
-            prevMA = fmadd!(sp.emaBeta, prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - (if (sp.ringPos_trailingIdx as usize) != pkSlot0 { sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] } else { pkVal0 })));
-            *outReal = prevMA;
+            tempReal = 2.0 * inReal - (if (sp.ringPos_trailingIdx as usize) != pkSlot0 { sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] } else { pkVal0 });
+            tempK = sp.emaK * tempReal;
+            newMA = held + tempK;
+            newMA = fmadd!(sp.emaBeta2, backMA, newMA);
+            *outReal = newMA;
         }
         Ok(outReal)
     }
@@ -810,7 +892,8 @@ impl ZlemaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ZLEMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -828,18 +911,27 @@ impl ZlemaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ZLEMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: ZlemaStreamState, out: OutRange, period_1: bool) -> ZlemaStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if period_1 {
+            state.left |= i32::MIN;
+        }
+        ZlemaStream { state }
     }
 }
 
 impl ZlemaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let outReal = Core::zlema_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         outReal
     }
 
@@ -848,13 +940,20 @@ impl ZlemaStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut prevMA = sp.prevMA;
+            let mut tempReal: f64 = 0.0_f64;
+            let mut tempK: f64 = 0.0_f64;
+            let mut newMA: f64 = 0.0_f64;
+            let backMA = sp.backMA;
+            let held = sp.held;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (tapeBase & tapeMask) as usize;
             pkVal0 = inReal;
-            prevMA = fmadd!(sp.emaBeta, prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - (if ((tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] } else { pkVal0 })));
-            *outReal = prevMA;
+            tempReal = 2.0 * inReal - (if ((tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] } else { pkVal0 });
+            tempK = sp.emaK * tempReal;
+            newMA = held + tempK;
+            newMA = fmadd!(sp.emaBeta2, backMA, newMA);
+            *outReal = newMA;
         }
         Ok(outReal)
     }

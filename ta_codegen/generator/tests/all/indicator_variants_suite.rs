@@ -1501,10 +1501,9 @@ fn test_ema_c_smoothing_factor() {
     let (func, enums) = load_indicator("ema");
     let out = generate_all(&func, &enums);
 
-    // EMA takes optInK_1 as the smoothing factor parameter
     assert!(
-        out.c.contains("optInK_1"),
-        "C EMA should use optInK_1 smoothing factor parameter"
+        out.c.contains("emaK = emaBackK / (1.0 + emaBeta);") && out.c.contains("emaBackK = emaBackK - emaK;"),
+        "C EMA must split 1 - beta^2 between its two input weights"
     );
 }
 
@@ -1513,10 +1512,9 @@ fn test_ema_java_smoothing_factor() {
     let (func, enums) = load_indicator("ema");
     let out = generate_all(&func, &enums);
 
-    // Java EMA also uses optInK_1
     assert!(
-        out.java.contains("optInK_1"),
-        "Java EMA should use optInK_1 smoothing factor parameter"
+        out.java.contains("emaK = emaBackK / (1.0 + emaBeta);") && out.java.contains("emaBackK = emaBackK - emaK;"),
+        "Java EMA must split 1 - beta^2 between its two input weights"
     );
 }
 

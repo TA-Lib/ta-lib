@@ -1632,6 +1632,7 @@ mod tests {
             private_param_init: vec![],
             has_explicit_private: false,
             opt_outs: vec![],
+            stream_arm: None,
             header_comments: vec![],
             doc: None,
             streaming: false,

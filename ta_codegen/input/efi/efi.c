@@ -10,6 +10,7 @@
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#206).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  *
  */
 
@@ -26,8 +27,8 @@ TA_RetCode efi(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double outReal[])
 {
-   double emaBeta, optInK_1;
-   double tempReal, prevMA, prevClose, force;
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK, newMA, prevClose, force;
    int i, today, outIdx, lookbackTotal;
 
    /* Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
@@ -40,9 +41,9 @@ TA_RetCode efi(int startIdx, int endIdx,
     *
     * The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
     * in exactly that shape on purpose: the seed accumulates from 0.0 in the
-    * same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-    * beta. That order IS the bit-exactness contract against the composed
-    * reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
+    * same order, and the step is ema.c's. That order IS the
+    * bit-exactness contract against the composed reference
+    * in test_composite.c -- MOM, then MULT, then EMA -- so do not
     * tidy it. TRIX carries the same warning.
     *
     * Nothing on the data path divides by an input, so issue #112 is satisfied
@@ -62,14 +63,6 @@ TA_RetCode efi(int startIdx, int endIdx,
     */
    lookbackTotal = efi_lookback( optInTimePeriod );
 
-   /* After the lookback call: a double live across a call is saved and
-    * restored around every fma call of the loops below, one more instruction
-    * per bar.
-    */
-   emaBeta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 ) emaBeta = 1.0 - optInK_1;
-
    /* Move up the start index if there is not
     * enough initial data.
     */
@@ -85,7 +78,7 @@ TA_RetCode efi(int startIdx, int endIdx,
    }
 
    /* No smoothing at a period of 1: the output is the raw Force Index.
-    * Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
+    * Explicit because the recursion, at a beta of 0.0, does
     * not keep the sign of a -0.0 force: a down bar on zero volume.
     */
    if( optInTimePeriod == 1 )
@@ -105,6 +98,12 @@ TA_RetCode efi(int startIdx, int endIdx,
       *outNBElement = outIdx;
       return TA_SUCCESS;
    }
+
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
 
    *outBegIdx = startIdx;
 
@@ -137,11 +136,21 @@ TA_RetCode efi(int startIdx, int endIdx,
       prevMA = tempReal / optInTimePeriod;
    }
 
+   held   = emaBeta * prevMA;
+   /* 0, taken from emaBeta: Go hands out registers by what is still in use
+    * here, and a plain 0.0 has the paired loop swap its two sums every pass. */
+   backMA = emaBeta * 0.0;
+
    while( today <= startIdx )
    {
-      force = (inClose[today] - prevClose) * inVolume[today];
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
       prevClose = inClose[today];
-      prevMA = optInK_1 * force + emaBeta * prevMA;
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
       today = today + 1;
    }
 
@@ -150,12 +159,142 @@ TA_RetCode efi(int startIdx, int endIdx,
 
    while( today <= endIdx )
    {
-      force = (inClose[today] - prevClose) * inVolume[today];
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
       prevClose = inClose[today];
-      prevMA = optInK_1 * force + emaBeta * prevMA;
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
       outReal[outIdx] = prevMA;
       outIdx = outIdx + 1;
       today = today + 1;
+   }
+
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,ALL_LANGUAGES} two bars a pass, the sums trading places: no copy in the carried path */
+TA_RetCode efi_ALT1(int startIdx, int endIdx,
+   const double inClose[],
+   const double inVolume[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK, newMA, prevClose, force;
+   int i, today, outIdx, lookbackTotal;
+
+   lookbackTotal = efi_lookback( optInTimePeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      prevClose = inClose[today-1];
+      while( today <= endIdx )
+      {
+         force = (inClose[today] - prevClose) * inVolume[today];
+         prevClose = inClose[today];
+         outReal[outIdx] = force;
+         outIdx = outIdx + 1;
+         today = today + 1;
+      }
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
+
+   *outBegIdx = startIdx;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prevClose = inClose[0];
+      force = (inClose[1] - prevClose) * inVolume[1];
+      prevClose = inClose[1];
+      prevMA = force;
+      today = 2;
+   }
+   else
+   {
+      today = startIdx - lookbackTotal + 1;
+      prevClose = inClose[today-1];
+      i = optInTimePeriod;
+      tempReal = 0.0;
+      while( i-- > 0 )
+      {
+         force = (inClose[today] - prevClose) * inVolume[today];
+         prevClose = inClose[today];
+         tempReal += force;
+         today = today + 1;
+      }
+
+      prevMA = tempReal / optInTimePeriod;
+   }
+
+   held   = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
+
+   while( today <= startIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
+      today = today + 1;
+   }
+
+   outReal[0] = prevMA;
+   outIdx = 1;
+
+   while( today < endIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = (inClose[today+1] - prevClose) * inVolume[today+1];
+      prevClose = inClose[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx+1] = prevMA;
+      outIdx = outIdx + 2;
+      today = today + 2;
+   }
+   if( today <= endIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      outReal[outIdx] = backMA;
+      outIdx = outIdx + 1;
    }
 
    *outNBElement = outIdx;

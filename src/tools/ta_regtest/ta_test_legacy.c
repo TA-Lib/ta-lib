@@ -154,11 +154,13 @@ static const TA_LegacyTol LEGACY_TOL[] =
     * Verified per row: ADOSC, T3, TEMA, DEMA, SAREXT, SAR, MACD, MACDFIX and
     * MAMA contain fma() directly; MACDEXT delegates to MACD when every MAType
     * is EMA. The #505 rows are (a) and (b) at once, like ATR's: the EMA step
-    * changed form, k*x + beta*prev, AND fuses. EMA, TRIX, MA and MAVP take
-    * that step too but measure zero at the frozen samples: no row. */
+    * changed form, k*x + beta*prev, AND fuses. EMA, two bars back, and TEMA
+    * and TRIX, on unscaled sums, changed form again (#690). */
    { "ADOSC",               3e-08 },  /* measured 7.45e-09, output ~4.3e6    */
    { "T3",                  4e-13 },  /* measured 1.28e-13                   */
-   { "TEMA",                3e-13 },  /* #505  measured 7.11e-14             */
+   { "EMA",                 5e-14 },  /* #690  measured 1.42e-14             */
+   { "TRIX",                7e-14 },  /* #690  measured 2.22e-14             */
+   { "TEMA",                3e-13 },  /* #690  measured 9.95e-14             */
    { "DEMA",                9e-14 },  /* #505  measured 2.84e-14             */
    { "SAREXT",              9e-14 },  /* measured 2.84e-14                   */
    { "SAR",                 5e-14 },  /* measured 1.42e-14                   */

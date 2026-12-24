@@ -552,6 +552,14 @@ public class StreamSmokeTest {
                 advSkipHeld("MA(" + period + ")", got[0], m.value());
             }
 
+            /* Every type answers value() from a sub-stream of its own class. */
+            for (final MAType type : MAType.values()) {
+                final Core.MaStream m = core.maOpen(cw, 5, type);
+                got[0] = m.update(close[warm]);
+                advProduced("MA(" + type + ")", got[0], m.value());
+                advProduced("MA(" + type + ") clone", got[0], m.clone().value());
+            }
+
             /* --- period bank; the poisoned slot is the PERIOD, the input that
              * reaches an (int) cast ------------------------------------------ */
             final Core.MavpStream p = core.mavpOpen(cw, pw, 2, 30, MAType.SMA);
@@ -671,7 +679,7 @@ public class StreamSmokeTest {
         /* Non-vacuity. Literal floors, every counter incremented at its own
          * assertion. */
         check(advRejects >= 24 && advHolds >= 66 && advResumes >= 24
-              && advValues >= 33 && advPeekStills >= 48
+              && advValues >= 141 && advPeekStills >= 48
               && advSkips >= 24 && advSkipHolds >= 33,
               "the rejected-update advance gate ran fewer checks than it was written with ("
               + advRejects + "/" + advHolds + "/" + advResumes + "/" + advValues

@@ -153,7 +153,8 @@
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
@@ -465,17 +466,17 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DemaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double prevEMA1;
       private double prevEMA2;
       private double optInK_1;
       private double emaBeta;
       private double cur_outReal;
+      private double prevEMA1;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private DemaStream( Core core ) { this.core = core; }
+      private DemaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -491,7 +492,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -506,21 +507,19 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("DEMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private DemaStream( DemaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.prevEMA1 = other.prevEMA1;
          this.prevEMA2 = other.prevEMA2;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -542,12 +541,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("DEMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("DEMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("DEMA update", "inReal");
+            Core.demaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DEMA update", "inReal");
-         core.demaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.demaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -566,7 +573,7 @@
          double cur_outReal;
          double prevEMA1 = sp.prevEMA1;
          double prevEMA2 = sp.prevEMA2;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -588,9 +595,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -602,15 +607,15 @@
          return new DemaStream(this);
       }
    }
-   private void demaStepImpl( DemaStream sp, double inReal )
+   private static void demaStepImpl( DemaStream sp, double inReal )
    {
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       sp.prevEMA1 = Math.fma(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
       sp.prevEMA2 = Math.fma(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
       sp.cur_outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
+   }
+   private static void demaRareStepImpl( DemaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode demaOpenImpl( DemaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -645,7 +650,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.prevEMA1 = 0.0;
          sp.prevEMA2 = 0.0;
          sp.optInK_1 = 0.0;
@@ -704,7 +708,8 @@
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
@@ -779,7 +784,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevEMA1 = prevEMA1;
       sp.prevEMA2 = prevEMA2;
       sp.optInK_1 = optInK_1;
@@ -790,10 +794,10 @@
    /* demaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DemaStream demaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DemaStream sp = new DemaStream(this);
+      DemaStream sp = new DemaStream();
       RetCode retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -805,13 +809,13 @@
    /* Internal startIdx-anchored open behind demaOpen (composition seam). */
    DemaStream demaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      DemaStream sp = new DemaStream(this);
+      DemaStream sp = new DemaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -863,8 +867,11 @@
    }
    private double demaStepTape( DemaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      demaStepImpl(sp, inReal);
-      sp.outRangeCount++;
+      if( sp.left < 0 )
+         demaRareStepImpl(sp, inReal);
+      else
+         demaStepImpl(sp, inReal);
+      sp.left--;
       return sp.cur_outReal;
    }
    private double demaPeekTape( DemaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

@@ -322,6 +322,7 @@ type MACDEXTStream struct {
 	sub0              *MAStream
 	sub1              *MAStream
 	sub2              *MAStream
+	arm               *MACDStream
 	outRangeBegIdx    int
 	outRangeCount     int
 }
@@ -355,28 +356,37 @@ func (sp *MACDEXTStream) Update(inReal float64) (float64, float64, float64, erro
 	if inReal-inReal != 0 {
 		return 0, 0, 0, BadParam
 	}
-	var cur_slowMABuffer float64
-	var cur_fastMABuffer float64
-	var cur_outMACDSignal float64
-	var cur_outMACDHist float64
-	var subErr error
-	cur_slowMABuffer, subErr = sp.sub0.Update(inReal)
-	if subErr != nil {
-		return 0, 0, 0, subErr
+	if sp.arm == nil {
+		var cur_slowMABuffer float64
+		var cur_fastMABuffer float64
+		var cur_outMACDSignal float64
+		var cur_outMACDHist float64
+		var subErr error
+		cur_slowMABuffer, subErr = sp.sub0.Update(inReal)
+		if subErr != nil {
+			return 0, 0, 0, subErr
+		}
+		cur_fastMABuffer, subErr = sp.sub1.Update(inReal)
+		if subErr != nil {
+			return 0, 0, 0, subErr
+		}
+		cur_fastMABuffer = cur_fastMABuffer - cur_slowMABuffer
+		cur_outMACDSignal, subErr = sp.sub2.Update(cur_fastMABuffer)
+		if subErr != nil {
+			return 0, 0, 0, subErr
+		}
+		cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal
+		sp.cur_outMACD = cur_fastMABuffer
+		sp.cur_outMACDSignal = cur_outMACDSignal
+		sp.cur_outMACDHist = cur_outMACDHist
+		sp.outRangeCount++
+		return sp.cur_outMACD, sp.cur_outMACDSignal, sp.cur_outMACDHist, nil
 	}
-	cur_fastMABuffer, subErr = sp.sub1.Update(inReal)
-	if subErr != nil {
-		return 0, 0, 0, subErr
+	cur_outMACD, cur_outMACDSignal, cur_outMACDHist, err := sp.arm.Update(inReal)
+	if err != nil {
+		return 0, 0, 0, err
 	}
-	cur_fastMABuffer = cur_fastMABuffer - cur_slowMABuffer
-	cur_outMACDSignal, subErr = sp.sub2.Update(cur_fastMABuffer)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal
-	sp.cur_outMACD = cur_fastMABuffer
-	sp.cur_outMACDSignal = cur_outMACDSignal
-	sp.cur_outMACDHist = cur_outMACDHist
+	sp.cur_outMACD, sp.cur_outMACDSignal, sp.cur_outMACDHist = cur_outMACD, cur_outMACDSignal, cur_outMACDHist
 	sp.outRangeCount++
 	return sp.cur_outMACD, sp.cur_outMACDSignal, sp.cur_outMACDHist, nil
 }
@@ -386,6 +396,9 @@ func (sp *MACDEXTStream) Update(inReal float64) (float64, float64, float64, erro
 func (sp *MACDEXTStream) Peek(inReal float64) (float64, float64, float64, error) {
 	if inReal-inReal != 0 {
 		return 0, 0, 0, BadParam
+	}
+	if sp.arm != nil {
+		return sp.arm.Peek(inReal)
 	}
 	var cur_slowMABuffer float64
 	var cur_fastMABuffer float64
@@ -421,10 +434,45 @@ func (sp *MACDEXTStream) Value() (float64, float64, float64) {
 // evolve separately and share only the [Core].
 func (sp *MACDEXTStream) Clone() *MACDEXTStream {
 	cl := *sp
+	if sp.arm != nil {
+		cl.arm = sp.arm.Clone()
+		return &cl
+	}
 	cl.sub0 = sp.sub0.Clone()
 	cl.sub1 = sp.sub1.Clone()
 	cl.sub2 = sp.sub2.Clone()
 	return &cl
+}
+
+func (c *Core) macdextOpenArm(sp *MACDEXTStream, inReal []float64, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64, outStride int32) RetCode {
+	var arm *MACDStream
+	var err error
+	if outStride == 1 {
+		arm, err = c.macdOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist)
+	} else {
+		arm, err = c.macdOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod)
+	}
+	if err != nil {
+		return err.(RetCode)
+	}
+	if outStride == 0 {
+		*outBegIdx = int32(arm.outRangeBegIdx)
+		*outNBElement = int32(arm.outRangeCount)
+		outMACD[0] = arm.cur_outMACD
+		outMACDSignal[0] = arm.cur_outMACDSignal
+		outMACDHist[0] = arm.cur_outMACDHist
+	}
+	sp.arm = arm
+	sp.optInFastPeriod = optInFastPeriod
+	sp.optInFastMAType = optInFastMAType
+	sp.optInSlowPeriod = optInSlowPeriod
+	sp.optInSlowMAType = optInSlowMAType
+	sp.optInSignalPeriod = optInSignalPeriod
+	sp.optInSignalMAType = optInSignalMAType
+	sp.cur_outMACD = arm.cur_outMACD
+	sp.cur_outMACDSignal = arm.cur_outMACDSignal
+	sp.cur_outMACDHist = arm.cur_outMACDHist
+	return Success
 }
 
 func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64, outStride int32) RetCode {
@@ -479,6 +527,9 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
+	}
+	if optInFastMAType == int32(MATypeEMA) && optInSlowMAType == int32(MATypeEMA) && optInSignalMAType == int32(MATypeEMA) && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 {
+		return c.macdextOpenArm(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, outStride)
 	}
 	if historyLen < c.macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType)+1 {
 		return InsufficientHistory

@@ -314,7 +314,8 @@ func (c *Core) ALMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [ALMAStream.Clone] forks it.
 type ALMAStream struct {
-	core            *Core
+	left            int32
+	outRangeBegIdx  int32
 	optInTimePeriod int32
 	optInSigma      float64
 	optInOffset     float64
@@ -326,24 +327,22 @@ type ALMAStream struct {
 	win_j_inReal    []float64
 	cb_weights      []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ALMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *ALMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *ALMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -351,13 +350,22 @@ func (sp *ALMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *ALMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if inReal-inReal != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
+		sp.cur_outReal = inReal
+		return sp.cur_outReal, nil
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
+	sp.left = left - 1
 	var sum float64
 	var j int32
 	var w int32
@@ -366,10 +374,6 @@ func (sp *ALMAStream) Update(inReal float64) (float64, error) {
 	var winCap_j int32
 	var winPos_j int32
 	var win_j_inReal []float64
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
 	sp.win_j_inReal[sp.winPos_j] = inReal
 	sum = 0.0
 	w = 0
@@ -379,13 +383,13 @@ func (sp *ALMAStream) Update(inReal float64) (float64, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T3 int32
+		var _T4 int32
 		if winPos_j+winCap_j-j >= winCap_j {
-			_T3 = winPos_j + winCap_j - j - winCap_j
+			_T4 = winPos_j + winCap_j - j - winCap_j
 		} else {
-			_T3 = winPos_j + winCap_j - j
+			_T4 = winPos_j + winCap_j - j
 		}
-		sum += float64(cb_weights[w] * win_j_inReal[_T3])
+		sum += float64(cb_weights[w] * win_j_inReal[_T4])
 		w += 1
 	}
 	sp.cur_outReal = sum
@@ -458,7 +462,7 @@ func (sp *ALMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *ALMAStream) Clone() *ALMAStream {
 	cl := *sp
 	cl.win_j_inReal = append(sp.win_j_inReal[:0:0], sp.win_j_inReal...)
@@ -603,24 +607,30 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) almaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInSigma, optInOffset float64, outBegIdx, outNBElement *int32, outReal []float64) (*ALMAStream, error) {
-	sp := &ALMAStream{core: c}
+	sp := &ALMAStream{}
 	if retCode := c.almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) almaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInSigma, optInOffset float64) (*ALMAStream, error) {
-	sp := &ALMAStream{core: c}
+	sp := &ALMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -698,7 +708,7 @@ func almaStepTape(sp *ALMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		w += 1
 	}
 	sp.cur_outReal = sum
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 
@@ -718,13 +728,13 @@ func almaPeekTape(sp *ALMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	cb_weights = sp.cb_weights
 	lookbackTotal = sp.lookbackTotal
 	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T4 float64
+		var _T5 float64
 		if (tapeBase-j)&tapeMask != pkSlot0 {
-			_T4 = tape[(tapeBase-j)&tapeMask]
+			_T5 = tape[(tapeBase-j)&tapeMask]
 		} else {
-			_T4 = pkVal0
+			_T5 = pkVal0
 		}
-		sum += float64(cb_weights[w] * _T4)
+		sum += float64(cb_weights[w] * _T5)
 		w += 1
 	}
 	cur_outReal = sum

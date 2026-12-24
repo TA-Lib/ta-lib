@@ -1054,18 +1054,23 @@ impl MaStream {
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MA_Peek")]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
-        if !inReal.is_finite() {
-            return Err(RetCode::BadParam);
-        }
         let mut outReal: f64 = 0.0_f64;
         {
             let sp = &self.state;
             if sp.optInTimePeriod == 1 || sp.optInMAType == MAType::DISABLED {
+                if !inReal.is_finite() {
+                    return Err(RetCode::BadParam);
+                }
                 outReal = inReal;
                 return Ok(outReal);
             }
             match &sp.sub {
-                MaSub::Identity => { outReal = inReal; }
+                MaSub::Identity => {
+                    if !inReal.is_finite() {
+                        return Err(RetCode::BadParam);
+                    }
+                    outReal = inReal;
+                }
                 MaSub::Sma(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Ema(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Wma(sub) => { outReal = sub.peek(inReal)?; }

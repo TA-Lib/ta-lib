@@ -293,9 +293,11 @@ TA_RetCode TA_S_WMA( int    startIdx,
 /* Using wma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_WMA_Stream {
-   /* The bars this handle has an output for (see TA_WMA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_WMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_WMA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -334,12 +336,6 @@ static void TA_WMA_StepImpl( struct TA_WMA_Stream *sp, double inReal, double *ou
    int ringPosL_trailingIdx;
    int ringCapL_trailingIdx;
 
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
    sp->win_j_inReal[sp->winPos_j] = inReal;
    sp->barsUntilAnchor -= 1;
    if( TA_UNLIKELY(sp->barsUntilAnchor <= 0) )
@@ -442,7 +438,7 @@ static TA_OPEN_INLINE TA_RetCode TA_WMA_OpenBody( struct TA_WMA_Stream **stream,
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -563,7 +559,7 @@ static TA_OPEN_INLINE TA_RetCode TA_WMA_OpenBody( struct TA_WMA_Stream **stream,
       memcpy( sp->win_j_inReal, inReal + (historyLen - sp->winCap_j), sizeof(double) * (size_t)sp->winCap_j );
       sp->winPos_j = 0;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -646,15 +642,28 @@ TA_RetCode TA_WMA_OpenAndFillInternal( struct TA_WMA_Stream **stream, const doub
    return TA_WMA_OpenImpl( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_WMA_UpdateEvent( struct TA_WMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_WMA_Update( TA_WMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_WMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_WMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -775,7 +784,7 @@ void TA_WMA_StepTape( struct TA_WMA_Stream *sp, const double tape[], int tapeBas
    sp->trailingValue = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
    *outReal= windowSum / sp->divider;
    sp->cur_outReal = *outReal;
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -856,16 +865,16 @@ TA_LIB_API TA_RetCode TA_WMA_OutRange( const TA_WMA_Stream *stream, int *outBegI
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_WMA_Advance( TA_WMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

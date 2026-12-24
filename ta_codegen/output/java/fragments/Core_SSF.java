@@ -432,19 +432,19 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SsfStream {
-      private Core core;
-      private int optInTimePeriod;
+      private double y1;
       private double c1h;
-      private double c2;
+      private double cur_outReal;
       private double c3;
       private double x1;
-      private double y1;
+      private double c2;
       private double y2;
-      private double cur_outReal;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private SsfStream( Core core ) { this.core = core; }
+      private SsfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -460,7 +460,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -475,14 +475,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("SSF advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private SsfStream( SsfStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.c1h = other.c1h;
          this.c2 = other.c2;
          this.c3 = other.c3;
@@ -490,8 +490,6 @@
          this.y1 = other.y1;
          this.y2 = other.y2;
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -513,12 +511,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("SSF update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("SSF update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("SSF update", "inReal");
+            Core.ssfRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SSF update", "inReal");
-         core.ssfStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.ssfStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -540,7 +546,7 @@
          double x1 = sp.x1;
          double y1 = sp.y1;
          double y2 = sp.y2;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -565,9 +571,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -579,14 +583,10 @@
          return new SsfStream(this);
       }
    }
-   private void ssfStepImpl( SsfStream sp, double inReal )
+   private static void ssfStepImpl( SsfStream sp, double inReal )
    {
       double x0;
       double y;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps
        * the bar rate at one fused step.
        */
@@ -596,6 +596,10 @@
       sp.y2 = sp.y1;
       sp.y1 = y;
       sp.cur_outReal = y;
+   }
+   private static void ssfRareStepImpl( SsfStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode ssfOpenImpl( SsfStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -634,7 +638,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.c1h = 0.0;
          sp.c2 = 0.0;
          sp.c3 = 0.0;
@@ -714,7 +717,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c1h = c1h;
       sp.c2 = c2;
       sp.c3 = c3;
@@ -727,10 +729,10 @@
    /* ssfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SsfStream ssfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SsfStream sp = new SsfStream(this);
+      SsfStream sp = new SsfStream();
       RetCode retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -742,13 +744,13 @@
    /* Internal startIdx-anchored open behind ssfOpen (composition seam). */
    SsfStream ssfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SsfStream sp = new SsfStream(this);
+      SsfStream sp = new SsfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -800,8 +802,11 @@
    }
    private double ssfStepTape( SsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      ssfStepImpl(sp, inReal);
-      sp.outRangeCount++;
+      if( sp.left < 0 )
+         ssfRareStepImpl(sp, inReal);
+      else
+         ssfStepImpl(sp, inReal);
+      sp.left--;
       return sp.cur_outReal;
    }
    private double ssfPeekTape( SsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

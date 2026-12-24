@@ -9,6 +9,7 @@ import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MacdOut, MacdStream, macdOpenAndFillInternal, macdOpenInternal } from '../stream/macd.ts';
 import { PARAM_RANGES, macdextLookbackPositional, macdextOptionsOf } from '../shared/macdext.ts';
 import type { MacdextOptions, MacdextResult } from '../shared/macdext.ts';
 import type { macdext } from '../batch/macdext.ts';
@@ -50,6 +51,9 @@ export class MacdextStream {
   sub1!: MaStream;
   /** @internal */
   sub2!: MaStream;
+  // Non-null where the fast path applies: the `sub` handles are then unset.
+  /** @internal */
+  arm: MacdStream | null = null;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -109,7 +113,16 @@ export class MacdextStream {
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('MACDEXT update', 'real');
     }
-    macdextStepImpl(this, real);
+    const arm = this.arm;
+    if (arm === null) {
+      macdextStepImpl(this, real);
+    } else {
+      const armOut = (scratchMacdOut ??= new MacdOut());
+      arm.update(real, armOut);
+      this.cur_outMACD = armOut.outMacd;
+      this.cur_outMACDSignal = armOut.outMacdSignal;
+      this.cur_outMACDHist = armOut.outMacdHist;
+    }
     this.outRangeCount++;
     if (out === undefined) {
       out = new MacdextOut();
@@ -139,6 +152,14 @@ export class MacdextStream {
     }
     const sp = this;
     const inReal = real;
+    const arm = sp.arm;
+    if (arm !== null) {
+      if (out === undefined) {
+        out = new MacdextOut();
+      }
+      arm.peek(inReal, out);
+      return out;
+    }
     let cur_slowMABuffer = 0;
     let cur_fastMABuffer = 0;
     let cur_outMACDSignal = 0;
@@ -198,9 +219,13 @@ export class MacdextStream {
     c.cur_outMACD = this.cur_outMACD;
     c.cur_outMACDSignal = this.cur_outMACDSignal;
     c.cur_outMACDHist = this.cur_outMACDHist;
-    c.sub0 = this.sub0.clone();
-    c.sub1 = this.sub1.clone();
-    c.sub2 = this.sub2.clone();
+    if (this.arm === null) {
+      c.sub0 = this.sub0.clone();
+      c.sub1 = this.sub1.clone();
+      c.sub2 = this.sub2.clone();
+    } else {
+      c.arm = this.arm.clone();
+    }
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -309,6 +334,24 @@ function macdextOpenImpl(
   }
   if (historyLen < macdextLookbackPositional(optInFastPeriod, optInFastMAType as MAType, optInSlowPeriod, optInSlowMAType as MAType, optInSignalPeriod, optInSignalMAType as MAType, core) + 1) {
     return RetCode.INSUFFICIENT_HISTORY;
+  }
+  if (optInFastMAType === MAType.EMA && optInSlowMAType === MAType.EMA && optInSignalMAType === MAType.EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2) {
+    const arm = outStride === 1
+      ? macdOpenAndFillInternal(core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist)
+      : macdOpenInternal(core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+    outBegIdx.value = arm.outRangeBegIdx;
+    outNBElement.value = arm.outRangeCount;
+    sp.arm = arm;
+    sp.optInFastPeriod = optInFastPeriod;
+    sp.optInFastMAType = optInFastMAType;
+    sp.optInSlowPeriod = optInSlowPeriod;
+    sp.optInSlowMAType = optInSlowMAType;
+    sp.optInSignalPeriod = optInSignalPeriod;
+    sp.optInSignalMAType = optInSignalMAType;
+    sp.cur_outMACD = arm.cur_outMACD;
+    sp.cur_outMACDSignal = arm.cur_outMACDSignal;
+    sp.cur_outMACDHist = arm.cur_outMACDHist;
+    return RetCode.SUCCESS;
   }
   const sc_outMACD = outStride === 1 ? outMACD : new Float64Array(historyLen);
   const sc_outMACDSignal = outStride === 1 ? outMACDSignal : new Float64Array(historyLen);
@@ -690,3 +733,5 @@ export function macdextOpenAndFill(real: ArrayLike<number>, options?: MacdextOpt
   const range = stream.outRange();
   return { stream, begIdx: range.begIdx, outMacd: range.count === outMACD.length ? outMACD : outMACD.subarray(0, range.count), outMacdSignal: range.count === outMACDSignal.length ? outMACDSignal : outMACDSignal.subarray(0, range.count), outMacdHist: range.count === outMACDHist.length ? outMACDHist : outMACDHist.subarray(0, range.count) };
 }
+
+let scratchMacdOut: MacdOut | null = null;

@@ -56,7 +56,7 @@ TA_RetCode macd(int startIdx, int endIdx,
    double outMACDSignal[],
    double outMACDHist[])
 {
-   double prevFast, prevSlow, prevSignal, macdValue, tempReal;
+   double prevFast, prevSlow, prevSignal, signalValue, macdValue, tempReal;
    double slowK, fastK, signalK;
    double slowBeta, fastBeta, signalBeta;
    int i, today, outIdx, tempInteger;
@@ -99,9 +99,9 @@ TA_RetCode macd(int startIdx, int endIdx,
    if( fastBeta < 0.5 ) fastBeta = 1.0 - fastK;
 
    /* A signal period of 1 disables signal-line smoothing: the signal IS the
-    * MACD line and the histogram is exactly zero. The recursion
-    * below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-    * -0.0 line value; hence the explicit arm at each step.
+    * MACD line and the histogram is exactly zero. The recursion, at a beta
+    * of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+    * on what is written, not on prevSignal, whose next step waits on it.
     */
    signalBeta = ((double)(optInSignalPeriod - 1)) / ((double)(optInSignalPeriod + 1));
    signalK = 1.0 - signalBeta;
@@ -132,7 +132,8 @@ TA_RetCode macd(int startIdx, int endIdx,
     *
     * The arithmetic order below is the bit-exactness contract
     * (do not reorder or fuse operations):
-    *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+    *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+    *    exactly 1.0, or a flat input drifts off its level.
     *  - Each EMA's default seed is the sum of its first 'period'
     *    inputs, accumulated from 0.0 in input order, divided by
     *    the period. The signal EMA's is formed the same way from the
@@ -165,9 +166,9 @@ TA_RetCode macd(int startIdx, int endIdx,
    {
       /* Seed each price EMA with a simple average of its first
        * 'period' price bars, each window placed by that EMA's own
-       * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
-       * for bit. The slow EMA then runs alone to the end of the fast
-       * window.
+       * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) to
+       * rounding from its first bar. The slow EMA then runs alone to the
+       * end of the fast window.
        *
        * ema_lookback(n) - n must never decrease as n grows: a fast
        * window ending before the slow one would skip bars of the fast
@@ -231,18 +232,18 @@ TA_RetCode macd(int startIdx, int endIdx,
       prevFast = fastK * tempReal + fastBeta * prevFast;
       prevSlow = slowK * tempReal + slowBeta * prevSlow;
       macdValue = prevFast - prevSlow;
-      if( optInSignalPeriod == 1 )
-         prevSignal = macdValue;
-      else
-         prevSignal = signalK * macdValue + signalBeta * prevSignal;
+      prevSignal = signalK * macdValue + signalBeta * prevSignal;
    }
 
    /* Stable zone: keep advancing in lockstep and write the three
     * outputs.
     */
+   signalValue = prevSignal;
+   if( optInSignalPeriod == 1 )
+      signalValue = macdValue;
    outMACD[0] = macdValue;
-   outMACDSignal[0] = prevSignal;
-   outMACDHist[0] = macdValue - prevSignal;
+   outMACDSignal[0] = signalValue;
+   outMACDHist[0] = macdValue - signalValue;
    outIdx = 1;
    while( today <= endIdx )
    {
@@ -250,17 +251,185 @@ TA_RetCode macd(int startIdx, int endIdx,
       prevFast = fastK * tempReal + fastBeta * prevFast;
       prevSlow = slowK * tempReal + slowBeta * prevSlow;
       macdValue = prevFast - prevSlow;
+      prevSignal = signalK * macdValue + signalBeta * prevSignal;
+      signalValue = prevSignal;
       if( optInSignalPeriod == 1 )
-         prevSignal = macdValue;
-      else
-         prevSignal = signalK * macdValue + signalBeta * prevSignal;
+         signalValue = macdValue;
+      outMACD[outIdx] = macdValue;
+      outMACDSignal[outIdx] = signalValue;
+      outMACDHist[outIdx] = macdValue - signalValue;
+      outIdx++;
+   }
+
+   /* All done! Indicate the output limits and return success. */
+   *outBegIdx     = startIdx;
+   *outNBElement  = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,GO} gc tests a select on every bar: a signal period of 1 has a loop of its own */
+TA_RetCode macd_ALT1(int startIdx, int endIdx,
+   const double inReal[],
+   int optInFastPeriod,
+   int optInSlowPeriod,
+   int optInSignalPeriod,
+   int *outBegIdx, int *outNBElement,
+   double outMACD[],
+   double outMACDSignal[],
+   double outMACDHist[])
+{
+   double prevFast, prevSlow, prevSignal, macdValue, tempReal;
+   double slowK, fastK, signalK;
+   double slowBeta, fastBeta, signalBeta;
+   int i, today, outIdx, tempInteger;
+   int lookbackTotal, lookbackSignal, lookbackSlow, fastToday;
+
+   if( optInSlowPeriod < optInFastPeriod )
+   {
+      tempInteger       = optInSlowPeriod;
+      optInSlowPeriod = optInFastPeriod;
+      optInFastPeriod = tempInteger;
+   }
+
+   if( optInSlowPeriod == 0 )
+   {
+      optInSlowPeriod = 26;
+      slowBeta = 1.0 - 0.075;
+   }
+   else
+      slowBeta = ((double)(optInSlowPeriod - 1)) / ((double)(optInSlowPeriod + 1));
+   slowK = 1.0 - slowBeta;
+   if( slowBeta < 0.5 ) slowBeta = 1.0 - slowK;
+
+   if( optInFastPeriod == 0 )
+   {
+      optInFastPeriod = 12;
+      fastBeta = 1.0 - 0.15;
+   }
+   else
+      fastBeta = ((double)(optInFastPeriod - 1)) / ((double)(optInFastPeriod + 1));
+   fastK = 1.0 - fastBeta;
+   if( fastBeta < 0.5 ) fastBeta = 1.0 - fastK;
+
+   signalBeta = ((double)(optInSignalPeriod - 1)) / ((double)(optInSignalPeriod + 1));
+   signalK = 1.0 - signalBeta;
+   if( signalBeta < 0.5 ) signalBeta = 1.0 - signalK;
+   lookbackSignal = ema_lookback( optInSignalPeriod );
+
+   lookbackSlow  = ema_lookback( optInSlowPeriod );
+   lookbackTotal = lookbackSignal + lookbackSlow;
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prevFast = inReal[0];
+      prevSlow = inReal[0];
+      today = 1;
+      while( today <= startIdx-lookbackSignal )
+      {
+         tempReal = inReal[today++];
+         prevFast = fastK * tempReal + fastBeta * prevFast;
+         prevSlow = slowK * tempReal + slowBeta * prevSlow;
+      }
+      macdValue = prevFast - prevSlow;
+      prevSignal = macdValue;
+   }
+   else
+   {
+      today = startIdx-lookbackTotal;
+      tempReal = 0.0;
+      i = optInSlowPeriod;
+      while( i-- > 0 )
+         tempReal += inReal[today++];
+      prevSlow = tempReal / optInSlowPeriod;
+
+      fastToday = startIdx-lookbackTotal + (lookbackSlow - ema_lookback( optInFastPeriod ));
+      prevFast = 0.0;
+      i = optInFastPeriod;
+      while( i-- > 0 )
+         prevFast += inReal[fastToday++];
+      prevFast = prevFast / optInFastPeriod;
+
+      while( today < fastToday )
+      {
+         tempReal = inReal[today++];
+         prevSlow = slowK * tempReal + slowBeta * prevSlow;
+      }
+
+      while( today <= startIdx-lookbackSignal )
+      {
+         tempReal = inReal[today++];
+         prevFast = fastK * tempReal + fastBeta * prevFast;
+         prevSlow = slowK * tempReal + slowBeta * prevSlow;
+      }
+      macdValue = prevFast - prevSlow;
+
+      prevSignal = 0.0;
+      prevSignal += macdValue;
+      i = optInSignalPeriod-1;
+      while( i-- > 0 )
+      {
+         tempReal = inReal[today++];
+         prevFast = fastK * tempReal + fastBeta * prevFast;
+         prevSlow = slowK * tempReal + slowBeta * prevSlow;
+         macdValue = prevFast - prevSlow;
+         prevSignal += macdValue;
+      }
+      prevSignal = prevSignal / optInSignalPeriod;
+   }
+
+   while( today <= startIdx )
+   {
+      tempReal = inReal[today++];
+      prevFast = fastK * tempReal + fastBeta * prevFast;
+      prevSlow = slowK * tempReal + slowBeta * prevSlow;
+      macdValue = prevFast - prevSlow;
+      prevSignal = signalK * macdValue + signalBeta * prevSignal;
+   }
+
+   outMACD[0] = macdValue;
+   if( optInSignalPeriod == 1 )
+      prevSignal = macdValue;
+   outMACDSignal[0] = prevSignal;
+   outMACDHist[0] = macdValue - prevSignal;
+   outIdx = 1;
+   if( optInSignalPeriod == 1 )
+   {
+      while( today <= endIdx )
+      {
+         tempReal = inReal[today++];
+         prevFast = fastK * tempReal + fastBeta * prevFast;
+         prevSlow = slowK * tempReal + slowBeta * prevSlow;
+         macdValue = prevFast - prevSlow;
+         outMACD[outIdx] = macdValue;
+         outMACDSignal[outIdx] = macdValue;
+         outMACDHist[outIdx] = macdValue - macdValue;
+         outIdx++;
+      }
+   }
+   while( today <= endIdx )
+   {
+      tempReal = inReal[today++];
+      prevFast = fastK * tempReal + fastBeta * prevFast;
+      prevSlow = slowK * tempReal + slowBeta * prevSlow;
+      macdValue = prevFast - prevSlow;
+      prevSignal = signalK * macdValue + signalBeta * prevSignal;
       outMACD[outIdx] = macdValue;
       outMACDSignal[outIdx] = prevSignal;
       outMACDHist[outIdx] = macdValue - prevSignal;
       outIdx++;
    }
 
-   /* All done! Indicate the output limits and return success. */
    *outBegIdx     = startIdx;
    *outNBElement  = outIdx;
 

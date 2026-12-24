@@ -154,7 +154,8 @@ TA_LIB_API TA_RetCode TA_DEMA( int    startIdx,
     *
     * The arithmetic order below is the bit-exactness contract
     * (do not reorder or fuse operations):
-    *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+    *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+    *    exactly 1.0, or a flat input drifts off its level.
     *  - Each EMA's default seed is the sum of its first 'period'
     *    inputs, accumulated from 0.0 in input order (0.0+x is
     *    not x for x=-0.0), divided by the period.
@@ -360,9 +361,11 @@ TA_RetCode TA_S_DEMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_DEMA_Stream {
-   /* The bars this handle has an output for (see TA_DEMA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_DEMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_DEMA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -376,12 +379,6 @@ struct TA_DEMA_Stream {
 /* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_DEMA_StepImpl( struct TA_DEMA_Stream *sp, double inReal, double *outReal )
 {
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
    sp->prevEMA1 = fma(sp->emaBeta, sp->prevEMA1, sp->optInK_1 * inReal);
    sp->prevEMA2 = fma(sp->emaBeta, sp->prevEMA2, sp->optInK_1 * sp->prevEMA1);
    *outReal= 2.0 * sp->prevEMA1 - sp->prevEMA2;
@@ -441,7 +438,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DEMA_OpenImpl( struct TA_DEMA_Stream **s
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -502,7 +499,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DEMA_OpenImpl( struct TA_DEMA_Stream **s
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
@@ -596,7 +594,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DEMA_OpenImpl( struct TA_DEMA_Stream **s
       sp->optInK_1 = optInK_1;
       sp->emaBeta = emaBeta;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -667,16 +665,29 @@ TA_RetCode TA_DEMA_OpenAndFillInternal( struct TA_DEMA_Stream **stream, const do
    return TA_FMA_AVAILABLE ? TA_DEMA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_DEMA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_DEMA_UpdateEvent( struct TA_DEMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_DEMA_Update( TA_DEMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_DEMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_DEMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -715,7 +726,7 @@ void TA_DEMA_StepTape( struct TA_DEMA_Stream *sp, const double tape[], int tapeB
    (void)tapeBase;
    (void)tapeMask;
    TA_DEMA_StepImpl( sp, inReal, outReal );
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -745,16 +756,16 @@ TA_LIB_API TA_RetCode TA_DEMA_OutRange( const TA_DEMA_Stream *stream, int *outBe
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_DEMA_Advance( TA_DEMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

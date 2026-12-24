@@ -40,6 +40,10 @@ export class SsfStream {
   y2: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -88,13 +92,13 @@ export class SsfStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SSF update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +ssfUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('SSF update', 'real');
     }
-    ssfStepImpl(this, real);
+    ssfFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -154,10 +158,37 @@ export class SsfStream {
     c.y1 = this.y1;
     c.y2 = this.y2;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
+}
+
+function ssfUpdateEvent(sp: SsfStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('SSF update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SSF update', 'real');
+  }
+  ssfStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function ssfFastStepImpl(sp: SsfStream, inReal: number): void {
+  let x0 = 0;
+  let y = 0;
+  /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps
+   * the bar rate at one fused step.
+   */
+  x0 = inReal;
+  y = fma(sp.c2, sp.y1, fma(sp.c3, sp.y2, sp.c1h * (x0 + sp.x1)));
+  sp.x1 = x0;
+  sp.y2 = sp.y1;
+  sp.y1 = y;
+  sp.cur_outReal = y;
 }
 
 function ssfStepImpl(sp: SsfStream, inReal: number): void {
@@ -390,6 +421,7 @@ export function ssfOpenAndFillInternal(
   const retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -416,6 +448,7 @@ export function ssfOpenInternal(
   const retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

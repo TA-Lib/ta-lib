@@ -13,6 +13,7 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 int tsi_lookback(int optInFirstPeriod, int optInSecondPeriod)
@@ -58,15 +59,14 @@ TA_RetCode tsi(int startIdx, int endIdx,
     * magnitude are carried through the same two EMA stages, then divided.
     *
     * Each stage seeds the way ema.c does -- by default a simple average of that
-    * stage's first 'period' inputs -- so the result is bit-identical to
-    * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+    * stage's first 'period' inputs -- so the result agrees, to rounding, with
+    * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
     * the callee LOOKBACK, not (period-1), so that a warm
     * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
     * seeds from the values the first would have published. The seed sums
-    * accumulate from 0.0 in production order and the recurrence is
-    * k*x + beta*prev with ema.c's k and beta; do
-    * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-    * bit-exactness contract against the composed reference.
+    * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+    * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+    * the scale cancels in the quotient.
     *
     * prevClose is carried in a scalar rather than re-read from inReal[t-1]
     * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -74,10 +74,8 @@ TA_RetCode tsi(int startIdx, int endIdx,
     */
    betaFirst = ((double)(optInFirstPeriod - 1)) / ((double)(optInFirstPeriod + 1));
    kFirst  = 1.0 - betaFirst;
-   if( betaFirst < 0.5 ) betaFirst = 1.0 - kFirst;
    betaSecond = ((double)(optInSecondPeriod - 1)) / ((double)(optInSecondPeriod + 1));
    kSecond = 1.0 - betaSecond;
-   if( betaSecond < 0.5 ) betaSecond = 1.0 - kSecond;
 
    lookbackFirst = ema_lookback( optInFirstPeriod );
 
@@ -106,26 +104,26 @@ TA_RetCode tsi(int startIdx, int endIdx,
 
          if( nBar == 0 )
          {
-            emaFirstNum = mom;
-            emaFirstDen = absMom;
+            emaFirstNum = mom / kFirst;
+            emaFirstDen = absMom / kFirst;
          }
          else
          {
-            emaFirstNum = kFirst * mom + betaFirst * emaFirstNum;
-            emaFirstDen = kFirst * absMom + betaFirst * emaFirstDen;
+            emaFirstNum = betaFirst * emaFirstNum + mom;
+            emaFirstDen = betaFirst * emaFirstDen + absMom;
          }
 
          if( nBar >= startIdx - lookbackTotal + lookbackFirst )
          {
             if( nBar == startIdx - lookbackTotal + lookbackFirst )
             {
-               emaSecondNum = emaFirstNum;
-               emaSecondDen = emaFirstDen;
+               emaSecondNum = emaFirstNum / kSecond;
+               emaSecondDen = emaFirstDen / kSecond;
             }
             else
             {
-               emaSecondNum = kSecond * emaFirstNum + betaSecond * emaSecondNum;
-               emaSecondDen = kSecond * emaFirstDen + betaSecond * emaSecondDen;
+               emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+               emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
             }
          }
 
@@ -156,14 +154,14 @@ TA_RetCode tsi(int startIdx, int endIdx,
             sumFirstDen = sumFirstDen + absMom;
             if( nBar == optInFirstPeriod - 1 )
             {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+               emaFirstNum = (sumFirstNum / optInFirstPeriod) / kFirst;
+               emaFirstDen = (sumFirstDen / optInFirstPeriod) / kFirst;
             }
          }
          else
          {
-            emaFirstNum = kFirst * mom + betaFirst * emaFirstNum;
-            emaFirstDen = kFirst * absMom + betaFirst * emaFirstDen;
+            emaFirstNum = betaFirst * emaFirstNum + mom;
+            emaFirstDen = betaFirst * emaFirstDen + absMom;
          }
 
          /* Stage 2: the second EMA, over what stage 1 publishes.
@@ -186,14 +184,14 @@ TA_RetCode tsi(int startIdx, int endIdx,
                sumSecondDen = sumSecondDen + emaFirstDen;
                if( nSecond == optInSecondPeriod - 1 )
                {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  emaSecondNum = (sumSecondNum / optInSecondPeriod) / kSecond;
+                  emaSecondDen = (sumSecondDen / optInSecondPeriod) / kSecond;
                }
             }
             else
             {
-               emaSecondNum = kSecond * emaFirstNum + betaSecond * emaSecondNum;
-               emaSecondDen = kSecond * emaFirstDen + betaSecond * emaSecondDen;
+               emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+               emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
             }
          }
 
@@ -211,7 +209,7 @@ TA_RetCode tsi(int startIdx, int endIdx,
     * subnormal floor the quotient is rounding noise.
     */
    if( emaSecondDen >= 2.2250738585072014e-308 )
-      tsiValue = (100.0 * emaSecondNum) / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
    else
       tsiValue = 0.0;
 
@@ -225,13 +223,14 @@ TA_RetCode tsi(int startIdx, int endIdx,
       prevClose = inReal[today];
       absMom = fabs( mom );
 
-      emaFirstNum = kFirst * mom + betaFirst * emaFirstNum;
-      emaFirstDen = kFirst * absMom + betaFirst * emaFirstDen;
-      emaSecondNum = kSecond * emaFirstNum + betaSecond * emaSecondNum;
-      emaSecondDen = kSecond * emaFirstDen + betaSecond * emaSecondDen;
+      /* In any other order Go 1.27 reloads one of these sums every bar. */
+      emaFirstDen = betaFirst * emaFirstDen + absMom;
+      emaFirstNum = betaFirst * emaFirstNum + mom;
+      emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+      emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
 
       if( emaSecondDen >= 2.2250738585072014e-308 )
-         tsiValue = (100.0 * emaSecondNum) / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       else
          tsiValue = 0.0;
 

@@ -155,9 +155,10 @@ fn test_java_sma_ring_stream_section() {
 #[test]
 fn test_java_ema_derived_state() {
     let s = java_stream_section("ema");
-    // The k factor is captured state, computed after default substitution.
-    assert!(s.contains("double optInK_1;"));
-    assert!(s.contains("sp.optInK_1 = optInK_1;"));
+    // The weights are captured state, computed after default substitution.
+    for weight in ["emaBeta2", "emaK"] {
+        assert!(s.contains(&format!("double {weight};")) && s.contains(&format!("sp.{weight} = {weight};")), "{weight}");
+    }
 }
 
 #[test]
@@ -325,7 +326,7 @@ fn test_java_ma_dispatch() {
     // needs a sink-less `update` the API does not have.
     assert!(s.contains("MamaOut subOut = new MamaOut();"));
     assert!(s.contains("((MamaStream) sub).update(inReal, subOut);"));
-    assert!(s.contains("sp.cur_outReal = subOut.mama;"));
+    assert!(s.contains("return subOut.mama;"));
     assert!(
         !s.contains("MamaStream.Value"),
         "the record is gone, not renamed"
@@ -414,7 +415,7 @@ fn test_java_tape_entries() {
     assert!(sma.contains("sp.ring_trailingIdx_inReal = new double[0];"));
 
     let ema = java_stream_section("ema");
-    assert!(ema.contains("emaStepImpl(sp, inReal);\n      sp.outRangeCount++;"));
+    assert!(ema.contains("emaStepImpl(sp, inReal);\n      sp.left--;"));
     assert!(ema.contains("private int emaTapeDetach( EmaStream sp )\n   {\n      return 0;"));
 
     let ma = java_stream_section("ma");
@@ -1265,13 +1266,14 @@ fn no_java_peek_copies_the_handle() {
         );
     }
 
-    // EXACTLY these three, not "at most". Each is a composed peek whose callee
-    // is far over C2's inline budget, so the sink is allocated whatever shape it
+    // EXACTLY these, not "at most". C2 inlines macdext's MACD arm and drops its
+    // sink. Each of the others is a composed peek whose callee is far over C2's
+    // inline budget, so the sink is allocated whatever shape it
     // takes — it allocated as a returned `Value` before #310 too. #325 records
-    // the analysis and the only fix (inlining the sub-frame). A fourth site
+    // the analysis and the only fix (inlining the sub-frame). Another site
     // means a new composed multi-output peek nobody costed; losing one means
     // #325 landed and this bound should tighten with it.
-    let expected: BTreeSet<String> = ["kdj", "ma", "stochrsi"]
+    let expected: BTreeSet<String> = ["kdj", "ma", "macdext", "stochrsi"]
         .iter()
         .filter(|s| common::swept(s))
         .map(|s| (*s).to_string())
@@ -1286,7 +1288,7 @@ fn no_java_peek_copies_the_handle() {
 /// see: a composed `update` reaches its multi-output sub-handle through the same
 /// caller-owned sink, because Java has no out-params and the API has no
 /// sink-less `update`. Pinned as an exact per-function COUNT, not a set — the
-/// three functions each carry one site per verb, and losing or gaining one on
+/// functions each carry one site per verb, and losing or gaining one on
 /// either verb is the thing #325 changes. MA carries a third, in the MAMA arm of
 /// its tape peek.
 ///
@@ -1312,6 +1314,7 @@ fn the_composed_sub_handle_sinks_are_exactly_the_costed_sites() {
     let expected: BTreeMap<String, usize> = [
         ("kdj".to_string(), 2usize),
         ("ma".to_string(), 3usize),
+        ("macdext".to_string(), 2usize),
         ("stochrsi".to_string(), 2usize),
     ]
     .into_iter()
@@ -1323,8 +1326,8 @@ fn the_composed_sub_handle_sinks_are_exactly_the_costed_sites() {
     );
     assert_eq!(
         sites, expected,
-        "the composed sub-handle sink sites moved (one per verb on each of the three \
-         composed multi-output callees, #325, plus MA's tape peek)"
+        "the composed sub-handle sink sites moved (one per verb on each composed \
+         multi-output callee, #325, plus MA's tape peek)"
     );
 }
 

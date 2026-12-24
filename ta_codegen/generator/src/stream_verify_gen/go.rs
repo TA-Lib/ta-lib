@@ -391,7 +391,7 @@ fn emit_go_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     l.close("}");
 
     // Clone leg: a handle opened by OpenAndFill at the earliest prefix, driven
-    // to mid, forked; the fork counts two bars and runs to the end, then the
+    // to mid, forked; the fork counts three bars and runs to the end, then the
     // original does. A buffer the two shared shows on the second.
     l.open("if first > 0 {");
     l.line("p0 := first");
@@ -426,7 +426,7 @@ fn emit_go_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     }
     l.close("}");
     l.line("sb := sa.Clone()");
-    l.open("if sb.Advance() != nil || sb.Advance() != nil {");
+    l.open("if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {");
     l.line("forked = false");
     fail_diag(&mut l, "cloneOk", "`,\"copyAdvanceRejected\":1`");
     l.close("}");
@@ -467,7 +467,7 @@ fn emit_go_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
         l.close("}");
     }
     // Both consumed bars [p0-1, svN-1]: the original reports what batch did,
-    // the fork two bars more.
+    // the fork three bars more.
     l.open("if cloneOk && forked {");
     l.line("cloneChecked = 1");
     l.line("cloneLegs++");
@@ -477,7 +477,7 @@ fn emit_go_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     l.open("if sa.OutRange() != br {");
     fail_diag(&mut l, "rangeOk", "`,\"copyRangeSrc\":1`");
     l.close("}");
-    l.open("if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {");
+    l.open("if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {");
     fail_diag(&mut l, "rangeOk", "`,\"copyRange\":1`");
     l.close("}");
     l.close("}");

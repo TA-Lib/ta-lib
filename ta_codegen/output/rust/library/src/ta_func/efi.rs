@@ -23,10 +23,13 @@
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#206).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::efi`]: the number of leading input values consumed before the
@@ -139,59 +142,26 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inVolume.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
-        let mut emaBeta: f64 = 0.0_f64;
-        let mut optInK_1: f64 = 0.0_f64;
-        let mut tempReal: f64 = 0.0_f64;
         let mut prevMA: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut backMA: f64 = 0.0_f64;
+        let mut emaK: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut emaBackK: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
         let mut prevClose: f64 = 0.0_f64;
         let mut force: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        // Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
-        // close-to-close move weighted by that bar's volume, then smoothed with an
-        // EMA. Elder's 2-period reading is the short-term form and 13 the
-        // intermediate-term one -- that is the parameter, not a second formula.
-        //
-        //    force[t] = ( close[t] - close[t-1] ) * volume[t]
-        //    EFI      = EMA( force, optInTimePeriod )
-        //
-        // The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
-        // in exactly that shape on purpose: the seed accumulates from 0.0 in the
-        // same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-        // beta. That order IS the bit-exactness contract against the composed
-        // reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
-        // tidy it. TRIX carries the same warning.
-        //
-        // Nothing on the data path divides by an input, so issue #112 is satisfied
-        // structurally: a flat close gives force exactly 0.0 and output exactly
-        // 0.0, and zero volume likewise. The only division is by the period, a
-        // positive integer parameter.
-        //
-        // prevClose is carried in a scalar rather than re-read from inClose[t-1]
-        // because the C API allows outReal to alias an input: at bar t the slot
-        // holding close[t-1] may already have been overwritten by the output
-        // written a bar earlier. cmou.c carries its trailing value for the same
-        // reason.
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
         lookbackTotal = self.efi_lookback(optInTimePeriod).unwrap_or(usize::MAX);
-        // After the lookback call: a double live across a call is saved and
-        // restored around every fma call of the loops below, one more instruction
-        // per bar.
-        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-        optInK_1 = 1.0 - emaBeta;
-        if emaBeta < 0.5 {
-            guard_arm!();
-            emaBeta = 1.0 - (optInK_1 as f64);
-        }
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -199,9 +169,6 @@ impl Core {
         }
         let inClose = &inClose[..=endIdx];
         let inVolume = &inVolume[..=endIdx];
-        // No smoothing at a period of 1: the output is the raw Force Index.
-        // Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
-        // not keep the sign of a -0.0 force: a down bar on zero volume.
         if optInTimePeriod == 1 {
             *outBegIdx = startIdx;
             outIdx = 0;
@@ -222,6 +189,11 @@ impl Core {
             *outNBElement = outIdx;
             return RetCode::Success;
         }
+        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+        emaBeta2 = emaBeta * emaBeta;
+        emaBackK = 1.0 - emaBeta2;
+        emaK = emaBackK / (1.0 + emaBeta);
+        emaBackK = emaBackK - emaK;
         *outBegIdx = startIdx;
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevClose = inClose[0];
@@ -230,9 +202,6 @@ impl Core {
             prevMA = force;
             today = 2;
         } else {
-            // The first EMA value is a simple average of the first 'period' force
-            // values; it then seeds the recursion. This is ema.c's seeding applied
-            // to the force series rather than to the input array.
             today = startIdx - lookbackTotal + 1;
             prevClose = inClose[today - 1];
             i = optInTimePeriod as usize;
@@ -250,28 +219,45 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
-        carry!(let prevMA_c = prevMA);
+        held = emaBeta * prevMA;
+        backMA = emaBeta * 0.0;
         while today <= startIdx {
-            force = (inClose[today] - prevClose) * inVolume[today];
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
-            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
+            tempK = emaK * tempReal;
+            newMA = held + tempK;
+            held = emaBackK * tempReal;
+            newMA = fmadd!(emaBeta2, backMA, newMA);
+            backMA = prevMA;
+            prevMA = newMA;
             today = today + 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let backMA_c = backMA);
         carry!(let prevMA_c = prevMA);
+        while today < endIdx {
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
+            prevClose = inClose[today];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+            prevClose = inClose[today + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            outReal[outIdx] = backMA;
+            outReal[outIdx + 1] = prevMA;
+            outIdx = outIdx + 2;
+            today = today + 2;
+        }
         if today <= endIdx {
-            let _wn: usize = endIdx - today + 1;
-            let _w0 = &inClose[today..][.._wn];
-            let _w1 = &inVolume[today..][.._wn];
-            let _w2 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                force = (_w0[_wk] - prevClose) * _w1[_wk];
-                prevClose = _w0[_wk];
-                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
-                _w2[_wk] = prevMA;
-                outIdx = outIdx + 1;
-            }
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA, held + tempK);
+            outReal[outIdx] = backMA;
+            outIdx = outIdx + 1;
         }
         *outNBElement = outIdx;
         return RetCode::Success;
@@ -417,54 +403,72 @@ impl Core {
 #[doc(alias = "TA_EFI_Stream")]
 pub struct EfiStream {
     state: EfiStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct EfiStreamState {
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
     prevClose: f64,
-    _pad0: u64,
-    emaBeta: f64,
-    optInK_1: f64,
-    _pad1: u64,
-    prevMA: f64,
-    _pad2: u64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     cur_outReal: f64,
-    optInTimePeriod: i32,
+    _pad0: u64,
+    backMA: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
+#[repr(C)]
 #[derive(Debug, Clone)]
 struct EfiStreamState {
-    optInTimePeriod: i32,
+    backMA: f64,
+    held: f64,
+    emaBeta2: f64,
+    emaK: f64,
+    emaBackK: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     prevClose: f64,
-    emaBeta: f64,
-    optInK_1: f64,
-    prevMA: f64,
     cur_outReal: f64,
 }
 
 impl Core {
+    #[inline]
     fn efi_step_impl(sp: &mut EfiStreamState, inClose: f64, inVolume: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        if sp.optInTimePeriod == 1 {
-            let mut force: f64 = 0.0_f64;
-            force = (inClose - sp.prevClose) * inVolume;
-            sp.prevClose = inClose;
-            *outReal = force;
-            sp.cur_outReal = *outReal;
-        } else {
-            let mut force: f64 = 0.0_f64;
-            force = (inClose - sp.prevClose) * inVolume;
-            sp.prevClose = inClose;
-            sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * force);
-            *outReal = sp.prevMA;
-            sp.cur_outReal = *outReal;
-        }
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempK: f64 = 0.0_f64;
+        let mut newMA: f64 = 0.0_f64;
+        tempReal = (inClose - sp.prevClose) * inVolume;
+        sp.prevClose = inClose;
+        tempK = sp.emaK * tempReal;
+        newMA = sp.held + tempK;
+        sp.held = sp.emaBackK * tempReal;
+        newMA = fmadd!(sp.emaBeta2, sp.backMA, newMA);
+        sp.backMA = sp.cur_outReal;
+        sp.cur_outReal = newMA;
+        *outReal = sp.cur_outReal;
+        *outReal
+    }
+
+    #[inline]
+    fn efi_rare_step_impl(sp: &mut EfiStreamState, inClose: f64, inVolume: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        let mut force: f64 = 0.0_f64;
+        force = (inClose - sp.prevClose) * inVolume;
+        sp.prevClose = inClose;
+        *outReal = force;
+        sp.cur_outReal = *outReal;
         *outReal
     }
 
@@ -511,9 +515,11 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
         if optInTimePeriod == 1 {
-            let mut emaBeta: f64 = 0.0_f64;
-            let mut optInK_1: f64 = 0.0_f64;
-            let prevMA: f64 = 0.0_f64;
+            let emaBeta2: f64 = 0.0_f64;
+            let backMA: f64 = 0.0_f64;
+            let emaK: f64 = 0.0_f64;
+            let held: f64 = 0.0_f64;
+            let emaBackK: f64 = 0.0_f64;
             let mut prevClose: f64 = 0.0_f64;
             let mut force: f64 = 0.0_f64;
             let mut today: usize = 0_usize;
@@ -529,9 +535,9 @@ impl Core {
             //
             // The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
             // in exactly that shape on purpose: the seed accumulates from 0.0 in the
-            // same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-            // beta. That order IS the bit-exactness contract against the composed
-            // reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
+            // same order, and the step is ema.c's. That order IS the
+            // bit-exactness contract against the composed reference
+            // in test_composite.c -- MOM, then MULT, then EMA -- so do not
             // tidy it. TRIX carries the same warning.
             //
             // Nothing on the data path divides by an input, so issue #112 is satisfied
@@ -547,15 +553,6 @@ impl Core {
             // Identify the minimum number of price bar needed
             // to calculate at least one output.
             lookbackTotal = self.efi_lookback(optInTimePeriod)?;
-            // After the lookback call: a double live across a call is saved and
-            // restored around every fma call of the loops below, one more instruction
-            // per bar.
-            emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-            optInK_1 = 1.0 - emaBeta;
-            if emaBeta < 0.5 {
-                guard_arm!();
-                emaBeta = 1.0 - (optInK_1 as f64);
-            }
             // Move up the start index if there is not
             // enough initial data.
             if startIdx < lookbackTotal {
@@ -568,7 +565,7 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             // No smoothing at a period of 1: the output is the raw Force Index.
-            // Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
+            // Explicit because the recursion, at a beta of 0.0, does
             // not keep the sign of a -0.0 force: a down bar on zero volume.
             *outBegIdx = startIdx;
             outIdx = 0;
@@ -585,25 +582,30 @@ impl Core {
 
             // Capture the live batch state into the handle.
             let state = EfiStreamState {
-                optInTimePeriod,
-                prevClose,
-                emaBeta,
-                optInK_1,
-                prevMA,
-                cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
+                left: 0,
+                beg_idx: 0,
+                prevClose,
+                emaBeta2,
+                backMA,
+                emaK,
+                held,
+                emaBackK,
+                cur_outReal: outReal[(*outNBElement - 1) * outStride],
             };
-            Ok(EfiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(EfiStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1))
         } else {
-            let mut emaBeta: f64 = 0.0_f64;
-            let mut optInK_1: f64 = 0.0_f64;
-            let mut tempReal: f64 = 0.0_f64;
             let mut prevMA: f64 = 0.0_f64;
+            let mut emaBeta2: f64 = 0.0_f64;
+            let mut backMA: f64 = 0.0_f64;
+            let mut emaK: f64 = 0.0_f64;
+            let mut held: f64 = 0.0_f64;
+            let mut emaBackK: f64 = 0.0_f64;
+            let mut emaBeta: f64 = 0.0_f64;
+            let mut tempReal: f64 = 0.0_f64;
+            let mut tempK: f64 = 0.0_f64;
+            let mut newMA: f64 = 0.0_f64;
             let mut prevClose: f64 = 0.0_f64;
             let mut force: f64 = 0.0_f64;
             let mut i: usize = 0_usize;
@@ -620,9 +622,9 @@ impl Core {
             //
             // The arithmetic below is ema.c's with inReal[t] replaced by force[t], kept
             // in exactly that shape on purpose: the seed accumulates from 0.0 in the
-            // same order, and the recurrence is k*x + beta*prevMA with ema.c's k and
-            // beta. That order IS the bit-exactness contract against the composed
-            // reference in test_composite.c -- MOM, then MULT, then EMA -- so do not
+            // same order, and the step is ema.c's. That order IS the
+            // bit-exactness contract against the composed reference
+            // in test_composite.c -- MOM, then MULT, then EMA -- so do not
             // tidy it. TRIX carries the same warning.
             //
             // Nothing on the data path divides by an input, so issue #112 is satisfied
@@ -638,15 +640,6 @@ impl Core {
             // Identify the minimum number of price bar needed
             // to calculate at least one output.
             lookbackTotal = self.efi_lookback(optInTimePeriod)?;
-            // After the lookback call: a double live across a call is saved and
-            // restored around every fma call of the loops below, one more instruction
-            // per bar.
-            emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
-            optInK_1 = 1.0 - emaBeta;
-            if emaBeta < 0.5 {
-                guard_arm!();
-                emaBeta = 1.0 - (optInK_1 as f64);
-            }
             // Move up the start index if there is not
             // enough initial data.
             if startIdx < lookbackTotal {
@@ -659,8 +652,13 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             // No smoothing at a period of 1: the output is the raw Force Index.
-            // Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
+            // Explicit because the recursion, at a beta of 0.0, does
             // not keep the sign of a -0.0 force: a down bar on zero volume.
+            emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+            emaBeta2 = emaBeta * emaBeta;
+            emaBackK = 1.0 - emaBeta2;
+            emaK = emaBackK / (1.0 + emaBeta);
+            emaBackK = emaBackK - emaK;
             *outBegIdx = startIdx;
             if self.ema_variation == EMAVariation::FirstBarSeed {
                 prevClose = inClose[0];
@@ -684,20 +682,32 @@ impl Core {
                 }
                 prevMA = tempReal / (optInTimePeriod as f64);
             }
-            carry!(let prevMA_c = prevMA);
+            held = emaBeta * prevMA;
+            // 0, taken from emaBeta: Go hands out registers by what is still in use
+            // here, and a plain 0.0 has the paired loop swap its two sums every pass.
+            backMA = emaBeta * 0.0;
             while today <= startIdx {
-                force = (inClose[today] - prevClose) * inVolume[today];
+                tempReal = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
+                tempK = emaK * tempReal;
+                newMA = held + tempK;
+                held = emaBackK * tempReal;
+                newMA = fmadd!(emaBeta2, backMA, newMA);
+                backMA = prevMA;
+                prevMA = newMA;
                 today = today + 1;
             }
             outReal[0] = prevMA;
             outIdx = 1;
-            carry!(let prevMA_c = prevMA);
             while today <= endIdx {
-                force = (inClose[today] - prevClose) * inVolume[today];
+                tempReal = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
+                tempK = emaK * tempReal;
+                newMA = held + tempK;
+                held = emaBackK * tempReal;
+                newMA = fmadd!(emaBeta2, backMA, newMA);
+                backMA = prevMA;
+                prevMA = newMA;
                 outReal[outIdx * outStride] = prevMA;
                 outIdx = outIdx + 1;
                 today = today + 1;
@@ -706,20 +716,19 @@ impl Core {
 
             // Capture the live batch state into the handle.
             let state = EfiStreamState {
-                optInTimePeriod,
-                prevClose,
-                emaBeta,
-                optInK_1,
-                prevMA,
-                cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
+                left: 0,
+                beg_idx: 0,
+                prevClose,
+                emaBeta2,
+                backMA,
+                emaK,
+                held,
+                emaBackK,
+                cur_outReal: outReal[(*outNBElement - 1) * outStride],
             };
-            Ok(EfiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(EfiStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1))
         }
     }
 
@@ -854,15 +863,25 @@ impl EfiStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_EFI_Update")]
+    #[inline]
     pub fn update(&mut self, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inClose) || not_finite(inVolume) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::efi_rare_step_impl(&mut self.state, inClose, inVolume);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inClose.is_finite() || !inVolume.is_finite() {
+        if not_finite(inClose) || not_finite(inVolume) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::efi_step_impl(&mut self.state, inClose, inVolume);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -879,26 +898,27 @@ impl EfiStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_EFI_Peek")]
+    #[inline]
     pub fn peek(&self, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if !inClose.is_finite() || !inVolume.is_finite() {
+        if not_finite(inClose) || not_finite(inVolume) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            if sp.optInTimePeriod == 1 {
-                let mut force: f64 = 0.0_f64;
+            {
+                let mut tempReal: f64 = 0.0_f64;
+                let mut tempK: f64 = 0.0_f64;
+                let mut newMA: f64 = 0.0_f64;
+                let backMA = sp.backMA;
+                let held = sp.held;
                 let prevClose = sp.prevClose;
-                force = (inClose - prevClose) * inVolume;
-                *outReal = force;
-            } else {
-                let mut force: f64 = 0.0_f64;
-                let prevClose = sp.prevClose;
-                let mut prevMA = sp.prevMA;
-                force = (inClose - prevClose) * inVolume;
-                prevMA = fmadd!(sp.emaBeta, prevMA, (sp.optInK_1 as f64) * force);
-                *outReal = prevMA;
+                tempReal = (inClose - prevClose) * inVolume;
+                tempK = sp.emaK * tempReal;
+                newMA = held + tempK;
+                newMA = fmadd!(sp.emaBeta2, backMA, newMA);
+                *outReal = newMA;
             }
         }
         Ok(outReal)
@@ -931,7 +951,8 @@ impl EfiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_EFI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -949,11 +970,25 @@ impl EfiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_EFI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: EfiStreamState, out: OutRange, period_1: bool) -> EfiStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if period_1 {
+            state.left |= i32::MIN;
+            // With these an ordinary bar returns its input, the sign of a zero included.
+            state.emaBeta2 = -0.0;
+            state.held = -0.0;
+            state.emaK = 1.0;
+            state.backMA = 0.0;
+        }
+        EfiStream { state }
     }
 }
 

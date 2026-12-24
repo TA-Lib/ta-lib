@@ -155,6 +155,7 @@ impl Core {
         let mut prevFast: f64 = 0.0_f64;
         let mut prevSlow: f64 = 0.0_f64;
         let mut prevSignal: f64 = 0.0_f64;
+        let mut signalValue: f64 = 0.0_f64;
         let mut macdValue: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut slowK: f64 = 0.0_f64;
@@ -185,9 +186,9 @@ impl Core {
         slowBeta = 1.0 - slowK;
         slowK = 1.0 - slowBeta;
         // A signal period of 1 disables signal-line smoothing: the signal IS the
-        // MACD line and the histogram is exactly zero. The recursion
-        // below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-        // -0.0 line value; hence the explicit arm at each step.
+        // MACD line and the histogram is exactly zero. The recursion, at a beta
+        // of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+        // on what is written, not on prevSignal, whose next step waits on it.
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
@@ -217,7 +218,8 @@ impl Core {
         //
         // The arithmetic order below is the bit-exactness contract
         // (do not reorder or fuse operations):
-        //  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+        //  - EMA recursion: k*x + beta*prev. Each pair must sum to
+        //    exactly 1.0, or a flat input drifts off its level.
         //  - Each EMA's default seed is the sum of its first 'period'
         //    inputs, accumulated from 0.0 in input order, divided by
         //    the period. The fast and slow seed windows end on the
@@ -304,18 +306,17 @@ impl Core {
             prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
             prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
-            if optInSignalPeriod == 1 {
-                prevSignal = macdValue;
-                carry!(prevSignal_c = prevSignal);
-            } else {
-                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
-            }
+            prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
         }
         // Stable zone: keep advancing in lockstep and write the three
         // outputs.
+        signalValue = prevSignal;
+        if optInSignalPeriod == 1 {
+            signalValue = macdValue;
+        }
         outMACD[0] = macdValue;
-        outMACDSignal[0] = prevSignal;
-        outMACDHist[0] = macdValue - prevSignal;
+        outMACDSignal[0] = signalValue;
+        outMACDHist[0] = macdValue - signalValue;
         outIdx = 1;
         carry!(let prevFast_c = prevFast);
         carry!(let prevSlow_c = prevSlow);
@@ -331,15 +332,14 @@ impl Core {
                 prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
                 prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                 macdValue = prevFast - prevSlow;
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
+                signalValue = prevSignal;
                 if optInSignalPeriod == 1 {
-                    prevSignal = macdValue;
-                    carry!(prevSignal_c = prevSignal);
-                } else {
-                    prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
+                    signalValue = macdValue;
                 }
                 _w1[_wk] = macdValue;
-                _w3[_wk] = prevSignal;
-                _w2[_wk] = macdValue - prevSignal;
+                _w3[_wk] = signalValue;
+                _w2[_wk] = macdValue - signalValue;
                 outIdx += 1;
             }
         }
@@ -534,20 +534,21 @@ impl Core {
         let outMACDSignal = &mut outMACDSignal;
         let mut outMACDHist: f64 = 0.0_f64;
         let outMACDHist = &mut outMACDHist;
+        let mut signalValue: f64 = 0.0_f64;
         let mut macdValue: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inReal;
         sp.prevFast = fmadd!(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
         sp.prevSlow = fmadd!(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
         macdValue = sp.prevFast - sp.prevSlow;
+        sp.prevSignal = fmadd!(sp.signalBeta, sp.prevSignal, sp.signalK * macdValue);
+        signalValue = sp.prevSignal;
         if sp.optInSignalPeriod == 1 {
-            sp.prevSignal = macdValue;
-        } else {
-            sp.prevSignal = fmadd!(sp.signalBeta, sp.prevSignal, sp.signalK * macdValue);
+            signalValue = macdValue;
         }
         *outMACD = macdValue;
-        *outMACDSignal = sp.prevSignal;
-        *outMACDHist = macdValue - sp.prevSignal;
+        *outMACDSignal = signalValue;
+        *outMACDHist = macdValue - signalValue;
         sp.cur_outMACD = *outMACD;
         sp.cur_outMACDSignal = *outMACDSignal;
         sp.cur_outMACDHist = *outMACDHist;
@@ -596,6 +597,7 @@ impl Core {
         let mut prevFast: f64 = 0.0_f64;
         let mut prevSlow: f64 = 0.0_f64;
         let mut prevSignal: f64 = 0.0_f64;
+        let mut signalValue: f64 = 0.0_f64;
         let mut macdValue: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut slowK: f64 = 0.0_f64;
@@ -626,9 +628,9 @@ impl Core {
         slowBeta = 1.0 - slowK;
         slowK = 1.0 - slowBeta;
         // A signal period of 1 disables signal-line smoothing: the signal IS the
-        // MACD line and the histogram is exactly zero. The recursion
-        // below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-        // -0.0 line value; hence the explicit arm at each step.
+        // MACD line and the histogram is exactly zero. The recursion, at a beta
+        // of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+        // on what is written, not on prevSignal, whose next step waits on it.
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
@@ -657,7 +659,8 @@ impl Core {
         //
         // The arithmetic order below is the bit-exactness contract
         // (do not reorder or fuse operations):
-        //  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+        //  - EMA recursion: k*x + beta*prev. Each pair must sum to
+        //    exactly 1.0, or a flat input drifts off its level.
         //  - Each EMA's default seed is the sum of its first 'period'
         //    inputs, accumulated from 0.0 in input order, divided by
         //    the period. The fast and slow seed windows end on the
@@ -739,18 +742,17 @@ impl Core {
             prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
             prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
-            if optInSignalPeriod == 1 {
-                prevSignal = macdValue;
-                carry!(prevSignal_c = prevSignal);
-            } else {
-                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
-            }
+            prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
         }
         // Stable zone: keep advancing in lockstep and write the three
         // outputs.
+        signalValue = prevSignal;
+        if optInSignalPeriod == 1 {
+            signalValue = macdValue;
+        }
         outMACD[0] = macdValue;
-        outMACDSignal[0] = prevSignal;
-        outMACDHist[0] = macdValue - prevSignal;
+        outMACDSignal[0] = signalValue;
+        outMACDHist[0] = macdValue - signalValue;
         outIdx = 1;
         carry!(let prevFast_c = prevFast);
         carry!(let prevSlow_c = prevSlow);
@@ -760,15 +762,14 @@ impl Core {
             prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
             prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
+            prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
+            signalValue = prevSignal;
             if optInSignalPeriod == 1 {
-                prevSignal = macdValue;
-                carry!(prevSignal_c = prevSignal);
-            } else {
-                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
+                signalValue = macdValue;
             }
             outMACD[outIdx * outStride] = macdValue;
-            outMACDSignal[outIdx * outStride] = prevSignal;
-            outMACDHist[outIdx * outStride] = macdValue - prevSignal;
+            outMACDSignal[outIdx * outStride] = signalValue;
+            outMACDHist[outIdx * outStride] = macdValue - signalValue;
             outIdx += 1;
         }
         // All done! Indicate the output limits and return success.
@@ -993,6 +994,7 @@ impl MacdfixStream {
             let outMACD = &mut outMACD;
             let outMACDSignal = &mut outMACDSignal;
             let outMACDHist = &mut outMACDHist;
+            let mut signalValue: f64 = 0.0_f64;
             let mut macdValue: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut prevFast = sp.prevFast;
@@ -1002,14 +1004,14 @@ impl MacdfixStream {
             prevFast = fmadd!(sp.fastBeta, prevFast, sp.fastK * tempReal);
             prevSlow = fmadd!(sp.slowBeta, prevSlow, sp.slowK * tempReal);
             macdValue = prevFast - prevSlow;
+            prevSignal = fmadd!(sp.signalBeta, prevSignal, sp.signalK * macdValue);
+            signalValue = prevSignal;
             if sp.optInSignalPeriod == 1 {
-                prevSignal = macdValue;
-            } else {
-                prevSignal = fmadd!(sp.signalBeta, prevSignal, sp.signalK * macdValue);
+                signalValue = macdValue;
             }
             *outMACD = macdValue;
-            *outMACDSignal = prevSignal;
-            *outMACDHist = macdValue - prevSignal;
+            *outMACDSignal = signalValue;
+            *outMACDHist = macdValue - signalValue;
         }
         Ok((outMACD, outMACDSignal, outMACDHist))
     }

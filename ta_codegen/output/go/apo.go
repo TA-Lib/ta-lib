@@ -503,6 +503,7 @@ type APOStream struct {
 	cur_outReal     float64
 	sub0            *MAStream
 	sub1            *MAStream
+	arm             *apoArmStream
 	outRangeBegIdx  int
 	outRangeCount   int
 }
@@ -534,18 +535,27 @@ func (sp *APOStream) Update(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var cur_tempBuffer float64
-	var cur_outReal float64
-	var subErr error
-	cur_tempBuffer, subErr = sp.sub0.Update(inReal)
-	if subErr != nil {
-		return 0, subErr
+	if sp.arm == nil {
+		var cur_tempBuffer float64
+		var cur_outReal float64
+		var subErr error
+		cur_tempBuffer, subErr = sp.sub0.Update(inReal)
+		if subErr != nil {
+			return 0, subErr
+		}
+		cur_outReal, subErr = sp.sub1.Update(inReal)
+		if subErr != nil {
+			return 0, subErr
+		}
+		cur_outReal = cur_tempBuffer - cur_outReal
+		sp.cur_outReal = cur_outReal
+		sp.outRangeCount++
+		return sp.cur_outReal, nil
 	}
-	cur_outReal, subErr = sp.sub1.Update(inReal)
-	if subErr != nil {
-		return 0, subErr
+	cur_outReal, err := sp.arm.Update(inReal)
+	if err != nil {
+		return 0, err
 	}
-	cur_outReal = cur_tempBuffer - cur_outReal
 	sp.cur_outReal = cur_outReal
 	sp.outRangeCount++
 	return sp.cur_outReal, nil
@@ -556,6 +566,9 @@ func (sp *APOStream) Update(inReal float64) (float64, error) {
 func (sp *APOStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
+	}
+	if sp.arm != nil {
+		return sp.arm.Peek(inReal)
 	}
 	var cur_tempBuffer float64
 	var cur_outReal float64
@@ -581,9 +594,37 @@ func (sp *APOStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *APOStream) Clone() *APOStream {
 	cl := *sp
+	if sp.arm != nil {
+		cl.arm = sp.arm.Clone()
+		return &cl
+	}
 	cl.sub0 = sp.sub0.Clone()
 	cl.sub1 = sp.sub1.Clone()
 	return &cl
+}
+
+func (c *Core) apoOpenArm(sp *APOStream, inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
+	var arm *apoArmStream
+	var err error
+	if outStride == 1 {
+		arm, err = c.apoArmOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal)
+	} else {
+		arm, err = c.apoArmOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType)
+	}
+	if err != nil {
+		return err.(RetCode)
+	}
+	if outStride == 0 {
+		*outBegIdx = int32(arm.outRangeBegIdx)
+		*outNBElement = int32(arm.outRangeCount)
+		outReal[0] = arm.cur_outReal
+	}
+	sp.arm = arm
+	sp.optInFastPeriod = optInFastPeriod
+	sp.optInSlowPeriod = optInSlowPeriod
+	sp.optInMAType = optInMAType
+	sp.cur_outReal = arm.cur_outReal
+	return Success
 }
 
 func (c *Core) apoOpenImpl(sp *APOStream, inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
@@ -617,6 +658,9 @@ func (c *Core) apoOpenImpl(sp *APOStream, inReal []float64, startIdx, optInFastP
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
+	}
+	if optInMAType == int32(MATypeEMA) {
+		return c.apoOpenArm(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)
 	}
 	if historyLen < c.apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType)+1 {
 		return InsufficientHistory
@@ -747,4 +791,207 @@ func (c *Core) APOOpenAndFill(inReal []float64, optInFastPeriod, optInSlowPeriod
 		return nil, OutRange{}, err
 	}
 	return sp, OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
+}
+
+type apoArmStream struct {
+	core            *Core
+	optInFastPeriod int32
+	optInSlowPeriod int32
+	optInMAType     int32
+	_eFastK         float64
+	_eSlowK         float64
+	_eFast          float64
+	_eSlow          float64
+	_eFastBeta      float64
+	_eSlowBeta      float64
+	cur_outReal     float64
+	outRangeBegIdx  int
+	outRangeCount   int
+}
+
+func (sp *apoArmStream) Update(inReal float64) (float64, error) {
+	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+		return 0, OutOfRangeEndIndex
+	}
+	if inReal-inReal != 0 {
+		return 0, BadParam
+	}
+	sp.outRangeCount++
+	var _eX float64
+	_eX = inReal
+	sp._eFast = math.FMA(sp._eFastBeta, sp._eFast, float64(sp._eFastK*_eX))
+	sp._eSlow = math.FMA(sp._eSlowBeta, sp._eSlow, float64(sp._eSlowK*_eX))
+	sp.cur_outReal = sp._eFast - sp._eSlow
+	return sp.cur_outReal, nil
+}
+
+func (sp *apoArmStream) Peek(inReal float64) (float64, error) {
+	if inReal-inReal != 0 {
+		return 0, BadParam
+	}
+	var _eX float64
+	_eFast := sp._eFast
+	_eSlow := sp._eSlow
+	var cur_outReal float64
+	_eX = inReal
+	_eFast = math.FMA(sp._eFastBeta, _eFast, float64(sp._eFastK*_eX))
+	_eSlow = math.FMA(sp._eSlowBeta, _eSlow, float64(sp._eSlowK*_eX))
+	cur_outReal = _eFast - _eSlow
+	return cur_outReal, nil
+}
+
+func (sp *apoArmStream) Clone() *apoArmStream {
+	cl := *sp
+	return &cl
+}
+
+func (c *Core) apoArmOpenImpl(sp *apoArmStream, inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
+	var tempInteger int32
+	var _eFastK float64
+	var _eSlowK float64
+	var _eFast float64
+	var _eSlow float64
+	var _eX float64
+	var _eFastBeta float64
+	var _eSlowBeta float64
+	var _eN int32
+	var _eToday int32
+	var _eFastToday int32
+	var _eSlowToday int32
+	var _eSlowStart int32
+	var _eOutIdx int32
+	if len(inReal) > IndexMax+1 {
+		return OutOfRangeEndIndex
+	}
+	historyLen := int32(len(inReal))
+	endIdx := historyLen - 1
+	if optInFastPeriod == IntegerDefault {
+		optInFastPeriod = 12
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
+		return BadParam
+	}
+	if optInSlowPeriod == IntegerDefault {
+		optInSlowPeriod = 26
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
+		return BadParam
+	}
+	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
+		optInMAType = int32(MATypeEMA)
+	} else if optInMAType < MATypeMin || optInMAType > MATypeMax {
+		return BadParam
+	}
+	if startIdx >= historyLen {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx {
+		*outBegIdx = 0
+		*outNBElement = 0
+		return InsufficientHistory
+	}
+	if optInSlowPeriod < optInFastPeriod {
+		tempInteger = optInSlowPeriod
+		optInSlowPeriod = optInFastPeriod
+		optInFastPeriod = tempInteger
+	}
+	_eFastBeta = float64(optInFastPeriod-1) / float64(optInFastPeriod+1)
+	_eFastK = 1.0 - _eFastBeta
+	if _eFastBeta < 0.5 {
+		_eFastBeta = 1.0 - _eFastK
+	}
+	_eSlowBeta = float64(optInSlowPeriod-1) / float64(optInSlowPeriod+1)
+	_eSlowK = 1.0 - _eSlowBeta
+	if _eSlowBeta < 0.5 {
+		_eSlowBeta = 1.0 - _eSlowK
+	}
+	_eFastToday = c.emaLookback(optInFastPeriod)
+	if _eFastToday < startIdx {
+		_eFastToday = startIdx
+	}
+	_eFastToday -= c.emaLookback(optInFastPeriod)
+	_eSlowStart = c.emaLookback(optInSlowPeriod)
+	if _eSlowStart < startIdx {
+		_eSlowStart = startIdx
+	}
+	_eSlowToday = _eSlowStart - c.emaLookback(optInSlowPeriod)
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
+		_eFast = inReal[0]
+		_eSlow = inReal[0]
+		_eToday = 1
+		for _eToday <= _eSlowStart {
+			_eX = inReal[_eToday]
+			_eToday++
+			_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*_eX))
+			_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*_eX))
+		}
+	} else {
+		_eFast = 0.0
+		for _eN = 0; _eN < optInFastPeriod; _eN += 1 {
+			_eFast += inReal[_eFastToday]
+			_eFastToday++
+		}
+		_eFast = _eFast / float64(optInFastPeriod)
+		for _eFastToday <= _eSlowStart {
+			_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*inReal[_eFastToday]))
+			_eFastToday++
+		}
+		_eSlow = 0.0
+		for _eN = 0; _eN < optInSlowPeriod; _eN += 1 {
+			_eSlow += inReal[_eSlowToday]
+			_eSlowToday++
+		}
+		_eSlow = _eSlow / float64(optInSlowPeriod)
+		for _eSlowToday <= _eSlowStart {
+			_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*inReal[_eSlowToday]))
+			_eSlowToday++
+		}
+	}
+	_eOutIdx = 0
+	outReal[_eOutIdx*outStride] = _eFast - _eSlow
+	_eOutIdx += 1
+	_eToday = _eSlowStart + 1
+	for _eToday <= endIdx {
+		_eX = inReal[_eToday]
+		_eToday++
+		_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*_eX))
+		_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*_eX))
+		outReal[_eOutIdx*outStride] = _eFast - _eSlow
+		_eOutIdx += 1
+	}
+	*outBegIdx = _eSlowStart
+	*outNBElement = _eOutIdx
+	sp.optInFastPeriod = optInFastPeriod
+	sp.optInSlowPeriod = optInSlowPeriod
+	sp.optInMAType = optInMAType
+	sp._eFastK = _eFastK
+	sp._eSlowK = _eSlowK
+	sp._eFast = _eFast
+	sp._eSlow = _eSlow
+	sp._eFastBeta = _eFastBeta
+	sp._eSlowBeta = _eSlowBeta
+	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
+	return Success
+}
+
+func (c *Core) apoArmOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*apoArmStream, error) {
+	sp := &apoArmStream{core: c}
+	if retCode := c.apoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
+		return nil, retCode
+	}
+	sp.outRangeBegIdx = int(*outBegIdx)
+	sp.outRangeCount = int(*outNBElement)
+	return sp, nil
+}
+
+func (c *Core) apoArmOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32) (*apoArmStream, error) {
+	sp := &apoArmStream{core: c}
+	var outBegIdx, outNBElement int32
+	var sink_outReal [1]float64
+	if retCode := c.apoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
+		return nil, retCode
+	}
+	sp.outRangeBegIdx = int(outBegIdx)
+	sp.outRangeCount = int(outNBElement)
+	return sp, nil
 }

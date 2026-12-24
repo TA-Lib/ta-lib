@@ -25,14 +25,18 @@ import type { zlema } from '../batch/zlema.ts';
 export class ZlemaStream {
   /** @internal */
   core: Core;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
   /** @internal */
-  optInTimePeriod: number = 0;
+  nextEvent: number = 0;
   /** @internal */
-  emaBeta: number = 0;
+  backMA: number = 0;
   /** @internal */
-  optInK_1: number = 0;
+  emaBeta2: number = 0;
   /** @internal */
-  prevMA: number = 0;
+  held: number = 0;
+  /** @internal */
+  emaK: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
@@ -88,13 +92,13 @@ export class ZlemaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ZLEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +zlemaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('ZLEMA update', 'real');
     }
-    zlemaStepImpl(this, real);
+    zlemaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -113,21 +117,16 @@ export class ZlemaStream {
     }
     const sp = this;
     const inReal = real;
-    let cur_outReal = 0;
-    let prevMA = sp.prevMA;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    if (sp.optInTimePeriod === 1) {
-      cur_outReal = inReal;
-      return cur_outReal;
+    let backMA = sp.backMA;
+    let held = sp.held;
+    if (sp.nextEvent === 0) {
+      return inReal;
     }
-    if (sp.ringCap_trailingIdx === 0) {
-      pkSlot0 = 0;
-      pkVal0 = inReal;
-    }
-    prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * (2.0 * inReal - ((sp.ringPos_trailingIdx !== pkSlot0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal0)));
-    cur_outReal = prevMA;
-    return cur_outReal;
+    let tempReal = 2.0 * inReal - ((sp.ringCap_trailingIdx !== 0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : inReal);
+    let tempK = sp.emaK * tempReal;
+    let newMA = held + tempK;
+    newMA = fma(sp.emaBeta2, backMA, newMA);
+    return newMA;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -143,31 +142,74 @@ export class ZlemaStream {
    */
   clone(): ZlemaStream {
     const c = new ZlemaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.emaBeta = this.emaBeta;
-    c.optInK_1 = this.optInK_1;
-    c.prevMA = this.prevMA;
+    c.backMA = this.backMA;
+    c.emaBeta2 = this.emaBeta2;
+    c.held = this.held;
+    c.emaK = this.emaK;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
-function zlemaStepImpl(sp: ZlemaStream, inReal: number): void {
+function zlemaUpdateEvent(sp: ZlemaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('ZLEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ZLEMA update', 'real');
+  }
+  zlemaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function zlemaFastStepImpl(sp: ZlemaStream, inReal: number): void {
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
   let ringPosL_trailingIdx = 0;
-  if (sp.optInTimePeriod === 1) {
+  if (sp.ringCap_trailingIdx === 0) {
+    sp.ring_trailingIdx_inReal[0] = inReal;
+  }
+  tempReal = 2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  tempK = sp.emaK * tempReal;
+  newMA = sp.held + tempK;
+  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  sp.backMA = sp.cur_outReal;
+  sp.cur_outReal = newMA;
+  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+}
+
+function zlemaStepImpl(sp: ZlemaStream, inReal: number): void {
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
+  let ringPosL_trailingIdx = 0;
+  if (sp.nextEvent === 0) {
     sp.cur_outReal = inReal;
     return;
   }
   if (sp.ringCap_trailingIdx === 0) {
     sp.ring_trailingIdx_inReal[0] = inReal;
   }
-  sp.prevMA = fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * (2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]));
-  sp.cur_outReal = sp.prevMA;
+  tempReal = 2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  tempK = sp.emaK * tempReal;
+  newMA = sp.held + tempK;
+  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  sp.backMA = sp.cur_outReal;
+  sp.cur_outReal = newMA;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
   ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
@@ -186,10 +228,16 @@ function zlemaOpenImpl(
   outStride: number,
 ): RetCode {
   const core = sp.core;
-  let emaBeta = 0;
-  let optInK_1 = 0;
-  let tempReal = 0;
   let prevMA = 0;
+  let emaBeta = 0;
+  let backMA = 0;
+  let emaBeta2 = 0;
+  let held = 0;
+  let emaK = 0;
+  let emaBackK = 0;
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
   let i = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -219,10 +267,10 @@ function zlemaOpenImpl(
     if (historyLen < fillLb + 1) {
       return RetCode.INSUFFICIENT_HISTORY;
     }
-    sp.optInTimePeriod = optInTimePeriod;
-    sp.emaBeta = 0;
-    sp.optInK_1 = 0;
-    sp.prevMA = 0;
+    sp.backMA = 0;
+    sp.emaBeta2 = 0;
+    sp.held = 0;
+    sp.emaK = 0;
     sp.ringPos_trailingIdx = 0;
     sp.ringCap_trailingIdx = 0;
     sp.ring_trailingIdx_inReal = new Float64Array(1);
@@ -239,15 +287,15 @@ function zlemaOpenImpl(
     return RetCode.SUCCESS;
   }
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
-  optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
+  emaBeta2 = emaBeta * emaBeta;
+  emaBackK = 1.0 - emaBeta2;
+  emaK = emaBackK / (1.0 + emaBeta);
+  emaBackK = emaBackK - emaK;
   /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
    * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-   * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-   * bit-for-bit equal to an EMA over a materialised de-lagged series, which
-   * is the strongest gate this function has. Reordering any one breaks that equality silently, and
+   * ema.c's step. Together they make ZLEMA bit-for-bit equal to an EMA over a
+   * materialised de-lagged series, which is the strongest gate this function
+   * has. Reordering any one breaks that equality silently, and
    * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
    * twice, which is 5e-12 relative where 2c - l cancels.
    */
@@ -288,15 +336,32 @@ function zlemaOpenImpl(
     }
     prevMA = tempReal / optInTimePeriod;
   }
+  held = emaBeta * prevMA;
+  /* 0, taken from emaBeta: Go hands out registers by what is still in use
+   * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+   */
+  backMA = emaBeta * 0.0;
   while (today <= startIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    newMA = fma(emaBeta2, backMA, newMA);
+    backMA = prevMA;
+    prevMA = newMA;
     today += 1;
     trailingIdx += 1;
   }
   outReal[((0 * outStride) | 0)] = prevMA;
   outIdx = 1;
   while (today <= endIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    newMA = fma(emaBeta2, backMA, newMA);
+    backMA = prevMA;
+    prevMA = newMA;
     today += 1;
     trailingIdx += 1;
     outReal[((outIdx++ * outStride) | 0)] = prevMA;
@@ -309,10 +374,10 @@ function zlemaOpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.emaBeta = emaBeta;
-  sp.optInK_1 = optInK_1;
-  sp.prevMA = prevMA;
+  sp.backMA = backMA;
+  sp.emaBeta2 = emaBeta2;
+  sp.held = held;
+  sp.emaK = emaK;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -334,6 +399,7 @@ export function zlemaOpenAndFillInternal(
   const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -360,6 +426,7 @@ export function zlemaOpenInternal(
   const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -484,22 +551,37 @@ export function zlemaOpenAndFill(real: ArrayLike<number>, options?: ZlemaOptions
 
 /** @internal */
 export function zlemaStepTape(sp: ZlemaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
-  sp.prevMA = fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * (2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]));
-  sp.cur_outReal = sp.prevMA;
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
+  tempReal = 2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
+  tempK = sp.emaK * tempReal;
+  newMA = sp.held + tempK;
+  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  sp.backMA = sp.cur_outReal;
+  sp.cur_outReal = newMA;
   sp.outRangeCount++;
   return sp.cur_outReal;
 }
 
 /** @internal */
 export function zlemaPeekTape(sp: ZlemaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
+  let backMA = sp.backMA;
   let cur_outReal = 0;
-  let prevMA = sp.prevMA;
+  let held = sp.held;
   let pkSlot0 = -1;
   let pkVal0 = 0;
   pkSlot0 = tapeBase & tapeMask;
   pkVal0 = inReal;
-  prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * (2.0 * inReal - ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0)));
-  cur_outReal = prevMA;
+  tempReal = 2.0 * inReal - ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0);
+  tempK = sp.emaK * tempReal;
+  newMA = held + tempK;
+  newMA = fma(sp.emaBeta2, backMA, newMA);
+  cur_outReal = newMA;
   return cur_outReal;
 }
 

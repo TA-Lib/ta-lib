@@ -365,6 +365,14 @@ int checkOracleValue( double got, double want,
                       double relTol, double absTol,
                       double *outErr, const char **outMode );
 
+/* TA_EMA's contract (range, seed, unstable period, EMA variation) smoothed one
+ * bar at a time, fma(beta, prev, k*x). A function whose EMAs take that step
+ * (MACD, PPO, SMI, ...) matches a composition over this bit for bit; TA_EMA
+ * steps two bars back and matches it to rounding, which test_stc.c bounds.
+ */
+TA_RetCode refEmaOneBar( int startIdx, int endIdx, const TA_Real *in, int period,
+                         TA_Integer *outBegIdx, TA_Integer *outNBElement, TA_Real *out );
+
 /* 1 when TA_<funcName>'s batch loop is a vector kernel on this build
  * (TA_VMATH_KERNEL), always 0 on a build without one. Its batch,
  * TA_S_, OpenAndFill and Open values then agree with each other bit for bit,

@@ -548,9 +548,10 @@ fn emit_rust_sv_clone_leg(
     }
     s.push_str("                    }\n");
     s.push_str("                    let mut sb = sa.clone();\n");
-    // Two counted bars on the fork -- see the C server for why.
-    s.push_str("                    if sb.advance().is_err() { all_ok = false; forked = false; if diag.is_empty() { diag = \",\\\"copyAdvanceRejected\\\":1\".to_string(); } }\n");
-    s.push_str("                    if sb.advance().is_err() { all_ok = false; forked = false; if diag.is_empty() { diag = \",\\\"copyAdvanceRejected\\\":1\".to_string(); } }\n");
+    // Three counted bars on the fork -- see the C server for why.
+    for _ in 0..3 {
+        s.push_str("                    if sb.advance().is_err() { all_ok = false; forked = false; if diag.is_empty() { diag = \",\\\"copyAdvanceRejected\\\":1\".to_string(); } }\n");
+    }
     // The fork to the end, then the original. A buffer the two shared, written
     // with each bar before it is read, would answer right on both in lockstep.
     s.push_str("                    let mut fk = Vec::with_capacity(svN - mid);\n");
@@ -606,7 +607,7 @@ fn emit_rust_sv_clone_leg(
     s.push_str("                    }\n");
     s.push_str("                    }\n");
     // Both handles have consumed bars [p-1, svN-1], so the original reports
-    // what batch(0, svN-1) did and the fork two bars more, the two it counted.
+    // what batch(0, svN-1) did and the fork three bars more, those it counted.
     // The original is the control: a failure on it alone says the leg's
     // bookkeeping broke rather than the fork. Only when the value leg passed,
     // and only when the fork actually ran every bar: a handle short of its bars
@@ -616,7 +617,7 @@ fn emit_rust_sv_clone_leg(
     s.push_str(&sv_range_bit(SvRangeSite::Copy, SV_RANGE_MASK_RUST).to_string());
     s.push_str(";\n");
     s.push_str("                        if sa.out_range().beg_idx != beg || sa.out_range().count != nb { range_ok = false; if diag.is_empty() { diag = \",\\\"copyRangeSrc\\\":1\".to_string(); } }\n");
-    s.push_str("                        if sb.out_range().beg_idx != beg || sb.out_range().count != nb + 2 { range_ok = false; if diag.is_empty() { diag = \",\\\"copyRange\\\":1\".to_string(); } }\n");
+    s.push_str("                        if sb.out_range().beg_idx != beg || sb.out_range().count != nb + 3 { range_ok = false; if diag.is_empty() { diag = \",\\\"copyRange\\\":1\".to_string(); } }\n");
     s.push_str("                    }\n");
     s.push_str("                }\n            }\n        }\n");
 }

@@ -102,6 +102,34 @@ fn a_history_past_the_index_domain_is_an_index_fault() {
     );
 }
 
+/// The last bar a stream counts is `INDEX_MAX`.
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn a_stream_refuses_the_bar_past_the_index_domain() {
+    let core = Core::new();
+    let data = series(60);
+    macro_rules! walk {
+        ($($open:expr),+ $(,)?) => {$({
+            let mut s = $open.unwrap().0;
+            let at = s.out_range();
+            for _ in at.beg_idx + at.count..=Core::INDEX_MAX {
+                s.advance().unwrap();
+            }
+            let (full, held) = (s.out_range(), s.value());
+            assert_eq!(full.beg_idx + full.count, Core::INDEX_MAX + 1);
+            assert_eq!(s.advance().err(), Some(RetCode::OutOfRangeEndIndex));
+            assert_eq!(s.update(101.0).err(), Some(RetCode::OutOfRangeEndIndex));
+            assert!(s.peek(101.0).is_ok());
+            assert_eq!((s.out_range(), s.value()), (full, held));
+        })+};
+    }
+    walk!(
+        core.sma_open(&data, 14),
+        core.ema_open(&data, 1),
+        core.ema_open(&data, 14),
+    );
+}
+
 /// The controls, without which the assertions above would pass against an
 /// opener that answered `InsufficientHistory` for everything.
 #[test]
@@ -299,4 +327,47 @@ fn panics(f: impl FnOnce()) -> bool {
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
     std::panic::set_hook(prior);
     outcome.is_err()
+}
+
+/// These handles keep their last two values: `value` and `advance` must agree with
+/// `update` on which one is the last.
+#[test]
+fn value_and_advance_agree_with_update() {
+    let core = Core::new();
+    let input: Vec<f64> = (0..64).map(|i| 100.0 + 10.0 * (f64::from(i) / 7.0).sin()).collect();
+    macro_rules! check {
+        ($name:literal, $open:expr, $update:expr) => {
+            for period in [1, 2, 5] {
+                for n in 40..42 {
+                    let mut handle = $open(n, period);
+                    let mut plain = handle.clone();
+                    for (i, &x) in input[n..].iter().enumerate() {
+                        if i % 3 == 1 {
+                            let (before, count) = (handle.value(), handle.out_range().count);
+                            handle.advance().unwrap();
+                            assert_eq!((handle.value(), handle.out_range().count), (before, count + 1), "{}({period}) from {n}, bar {i}", $name);
+                        }
+                        let (got, want) = ($update(&mut handle, x), $update(&mut plain, x));
+                        assert_eq!((got, handle.value()), (want, want), "{}({period}) from {n}, bar {i}", $name);
+                    }
+                }
+            }
+        };
+    }
+    check!("EMA", |n: usize, p| core.ema_open(&input[..n], p).unwrap().0, |h: &mut ta_lib::EmaStream, x| h.update(x).unwrap());
+    check!("ZLEMA", |n: usize, p| core.zlema_open(&input[..n], p).unwrap().0, |h: &mut ta_lib::ZlemaStream, x| h.update(x).unwrap());
+    check!("EFI", |n: usize, p| core.efi_open(&input[..n], &input[..n], p).unwrap().0, |h: &mut ta_lib::EfiStream, x| h.update(x, x).unwrap());
+}
+
+/// At a period of 1 `peek` runs the ordinary bar, whose coefficients must leave
+/// every input as it is, whatever bar came before it.
+#[test]
+fn a_period_of_1_returns_each_bar_down_to_the_sign_of_a_zero() {
+    let core = Core::new();
+    let mut handle = core.ema_open(&[3.0, -2.0], 1).unwrap().0;
+    for x in [0.0, -0.0, 5.5, -0.0, 0.0, -7.25, -0.0, 0.0, 1e-300, -1e30, f64::MIN_POSITIVE] {
+        assert_eq!(handle.peek(x).unwrap().to_bits(), x.to_bits(), "peek {x:?}");
+        assert_eq!(handle.update(x).unwrap().to_bits(), x.to_bits(), "update {x:?}");
+        assert_eq!(handle.value().to_bits(), x.to_bits(), "value {x:?}");
+    }
 }

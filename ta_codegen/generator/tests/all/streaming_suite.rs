@@ -4282,3 +4282,229 @@ fn peek_hoists_a_wrapped_ring_index_once_and_only_for_the_jits() {
         assert!(!src.contains("pkIdx"), "{lang}: an AOT backend keeps the index inline");
     }
 }
+
+/// The plan of EMA's stream with one piece of its source replaced everywhere.
+fn merged_local_of_ema(from: &str, to: &str) -> Option<String> {
+    let dir = input_dir().join("ema");
+    let source = std::fs::read_to_string(dir.join("ema.c")).unwrap();
+    let edited = source.replace(from, to);
+    assert!(from.is_empty() || edited != source, "{from:?} is not in ema.c");
+    let mut func = parser::yaml::parse_yaml(&dir.join("ema.yaml"));
+    parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source_str(&edited));
+    match streaming::validate_streamable(&func, lookup()) {
+        Ok(streaming::StreamPlan::Loop(m)) => {
+            if let Some(merged) = &m.merged {
+                assert!(m.state.iter().all(|(n, _)| *n != merged.local), "{} is still a field", merged.local);
+            }
+            m.merged.map(|merged| merged.local)
+        }
+        other => panic!("not a one-loop stream: {:?}", other.map(|_| ())),
+    }
+}
+
+/// The newest EMA is the output, so the handle holds it once. Each edit leaves
+/// the two different between steps, or makes the step compute with the local.
+#[test]
+fn a_local_shares_the_output_field_only_while_both_hold_one_value() {
+    assert_eq!(merged_local_of_ema("", "").as_deref(), Some("prevMA"));
+    for (why, from, to) in [
+        ("the step moves it after the output", "outReal[outIdx++] = prevMA;\n", "outReal[outIdx++] = prevMA;\n      prevMA = newMA + tempK;\n"),
+        ("Open moves it after the first output", "outReal[0] = prevMA;\n", "outReal[0] = prevMA;\n   prevMA = prevMA + held;\n"),
+        ("Open writes another value first", "outReal[0] = prevMA;\n", "outReal[0] = held;\n"),
+        ("Open moves it after the loop", "   *outNBElement = outIdx;\n\n", "   *outNBElement = outIdx;\n   prevMA = prevMA + held;\n\n"),
+        ("Open moves the output after the loop", "   *outNBElement = outIdx;\n\n", "   *outNBElement = outIdx;\n   outReal[outIdx-1] = held;\n\n"),
+        ("the output is computed", "outReal[outIdx++] = prevMA;\n", "outReal[outIdx++] = prevMA + held;\n"),
+        ("the step computes with it", "backMA = prevMA;\n", "backMA = prevMA + 0.0;\n"),
+    ] {
+        assert_eq!(merged_local_of_ema(from, to), None, "{why}");
+    }
+}
+
+fn plan_error(name: &str, edits: &[(&str, &str)]) -> Option<String> {
+    let dir = input_dir().join(name);
+    let mut source = std::fs::read_to_string(dir.join(format!("{name}.c"))).unwrap();
+    for (from, to) in edits {
+        assert!(source.contains(from), "{from:?} is not in {name}.c");
+        source = source.replace(from, to);
+    }
+    let mut func = parser::yaml::parse_yaml(&dir.join(format!("{name}.yaml")));
+    parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source_str(&source));
+    streaming::validate_streamable(&func, lookup()).err()
+}
+
+/// Ignored, any of these would stream values the batch does not give.
+#[test]
+fn a_streamed_arm_that_cannot_be_followed_is_refused() {
+    const EMA: &str = "PRAGMA TA_STREAM_ARM=TA_MAType_EMA";
+    for (name, edits, why) in [
+        ("ppo", vec![(EMA, "PRAGMA TA_STREAM_ARM=TA_MAType_WMA")], "exactly one fast path"),
+        ("macdext", vec![("return macd( startIdx, endIdx, inReal,", "return macd( startIdx, endIdx-1, inReal,")], "whole range"),
+        ("macdext", vec![("return macd( startIdx, endIdx, inReal,", "return macd( startIdx, endIdx, slowMABuffer,")], "whole range"),
+        ("macdext", vec![("outMACD, outMACDSignal, outMACDHist );\n   }", "outMACDSignal, outMACD, outMACDHist );\n   }")], "whole range"),
+        ("ema", vec![("TA_RetCode ema(", "/* PRAGMA TA_STREAM_ARM=TA_MAType_EMA */\nTA_RetCode ema(")], "composes nothing"),
+    ] {
+        assert_eq!(plan_error(name, &[]), None, "{name}");
+        let got = plan_error(name, &edits).unwrap_or_else(|| panic!("{name}: accepted {edits:?}"));
+        assert!(got.contains(why), "{name}: {got}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "a stream has one arm")]
+fn a_second_streamed_arm_is_refused() {
+    let _ = plan_error("ppo", &[("TA_RetCode ppo(", "/* PRAGMA TA_STREAM_ARM=TA_MAType_SMA */\nTA_RetCode ppo(")]);
+}
+
+/// A period of 1 leaves C's step for `UpdateEvent` where nothing else is
+/// scheduled: SMA's re-sums already own `nextEvent`, MULT has no such test. In
+/// `peek` it stays, except in EMA's: the coefficients Open stores there return the
+/// bar. MACD's tests the signal alone, so `UpdateEvent` takes the
+/// whole step.
+#[test]
+fn a_period_of_1_leaves_a_step_that_schedules_nothing() {
+    for (name, period, whole) in [
+        ("EMA", Some("optInTimePeriod"), false),
+        ("DEMA", Some("optInTimePeriod"), false),
+        ("WMA", Some("optInTimePeriod"), false),
+        ("MACD", Some("optInSignalPeriod"), true),
+        ("SMA", None, false),
+        ("MULT", None, false),
+    ] {
+        let c = std::fs::read_to_string(input_dir().join(format!("../../src/ta_func/ta_{name}.c"))).unwrap();
+        let body = |sig: &str| {
+            let at = c.find(sig).unwrap_or_else(|| panic!("{name}: no {sig}"));
+            &c[at..at + c[at..].find("\n}").unwrap()]
+        };
+        let Some(period) = period else {
+            assert!(!c.contains(" == 1 ? INT_MIN : 0)"), "{name}");
+            continue;
+        };
+        let test = format!("sp->{period} == 1");
+        assert!(c.contains(&format!("sp->left = ({period} == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - ")), "{name}: Open sets no limit");
+        assert!(!body(&format!("TA_{name}_StepImpl(")).contains(&test), "{name}: the step still tests the period");
+        let peek = body(&format!("TA_RetCode TA_{name}_Peek("));
+        if name == "EMA" {
+            let pass = "      sp->emaBeta2 = -0.0;\n      sp->held = -0.0;\n      sp->emaK = 1.0;\n";
+            assert!(!peek.contains(" < 0") && c.contains(pass), "{name}: peek tests the period, or Open lets no bar pass");
+        } else {
+            assert!(peek.contains(&test), "{name}: peek lost the test");
+        }
+        assert_eq!(body(&format!("TA_RetCode TA_{name}_UpdateEvent(")).contains(&test), whole, "{name}");
+    }
+}
+
+/// C#'s and Java's opens test the caller's own argument, not the value the body left.
+#[test]
+fn a_period_the_body_writes_leaves_no_step() {
+    let source = std::fs::read_to_string(input_dir().join("macd/macd.c")).unwrap();
+    let beta = "signalBeta = ((double)(optInSignalPeriod - 1))";
+    assert!(source.contains(beta));
+    for (written, edited) in [(false, source.clone()), (true, source.replace(beta, &format!("if( optInSignalPeriod == 2 ) optInSignalPeriod = 1;\n   {beta}")))] {
+        let (mut func, enums) = crate::common::load_indicator_with_source("macd", &edited);
+        func.streaming = true;
+        let (registry, helpers) = (crate::common::make_registry(), crate::common::make_helpers());
+        let text = ta_codegen_lib::backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        assert_eq!(text.contains("optInSignalPeriod == 1 ? int.MinValue : 0"), !written, "written: {written}");
+    }
+}
+
+/// C# and TypeScript split the same functions as C, Rust and Go those whose arm
+/// stands alone. C#, Rust and Go call nothing out of line for it: a caller that
+/// inlines `update` would keep the state in memory, or spill its own registers,
+/// every bar, and Go would set up a stack frame. Go keeps three more `Update`s
+/// whole and inside its inliner's budget.
+#[test]
+fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
+    let root = input_dir().join("../..");
+    let read = |p: String| std::fs::read_to_string(root.join(&p)).unwrap_or_else(|e| panic!("{p}: {e}"));
+    let block = |text: &str, sig: &str, close: &str| {
+        let at = text.find(sig).unwrap_or_else(|| panic!("no {sig}"));
+        text[at..at + text[at..].find(close).unwrap()].to_string()
+    };
+    let (mut split, mut whole) = (0, 0);
+    for name in crate::common::all_indicators() {
+        let up = name.to_uppercase();
+        let c = read(format!("src/ta_func/ta_{up}.c"));
+        let cs = read(format!("ta_codegen/output/csharp/library/src/Core_{up}.cs"));
+        let rs = read(format!("ta_codegen/output/rust/library/src/ta_func/{name}.rs"));
+        let go = read(format!("ta_codegen/output/go/{name}.go"));
+        let ts = read(format!("ta_codegen/output/ts/library/src/func/stream/{}.ts", ta_codegen_lib::backends::common::camel_words(&up)));
+        let in_c = c.contains(" == 1 ? INT_MIN : 0)");
+        let inlined_in_go = ["dema", "ssf"].contains(&name.as_str());
+        let in_go = rs.contains("_rare_step_impl(") && !inlined_in_go;
+        let seeded_in_go = name == "ema";
+        assert_eq!(go.matches(" == 1 {\n\t\tsp.left += -1 << 31\n").count(), if in_go { 2 } else { 0 }, "{name}: Go's opens");
+        assert_eq!(go.matches("\n\tsp.left = IndexMax + 1 - ").count(), if in_go || inlined_in_go { 2 } else { 0 }, "{name}: Go's opens");
+        assert_eq!(ts.matches(" === 1 ? 0 : Core.INDEX_MAX + 1 - ").count(), if in_c { 2 } else { 0 }, "{name}: TypeScript's opens");
+        assert_eq!(ts.matches("FastStepImpl(").count(), if in_c { 2 } else { 0 }, "{name}");
+        let java = read(format!("ta_codegen/output/java/fragments/Core_{up}.java"));
+        for (lang, text, last) in [("C#", &cs, " == 1 ? int.MinValue : 0)"), ("Java", &java, " == 1 ? Integer.MIN_VALUE : 0)")] {
+            assert_eq!(text.matches(last).count(), if in_c { 2 } else { 0 }, "{up}: {lang}'s opens");
+            assert_eq!(text.contains("RareStepImpl("), in_c, "{up}: {lang}");
+        }
+        if !in_c {
+            assert!(!rs.contains("_rare_step_impl("), "{up}");
+            continue;
+        }
+        split += 1;
+        assert!(!block(&ts, "FastStepImpl(sp: ", "\n}\n").contains("Period === 1"), "{name}: TypeScript's step tests the period");
+        let update = block(&go, "Stream) Update(", "\n}\n");
+        assert_eq!(update.contains("\tif left <= 0 {"), in_go && !seeded_in_go, "{name}: {update}");
+        assert_eq!(update.contains("\tif sp.left <= 0 {"), inlined_in_go || seeded_in_go, "{name}: {update}");
+        assert_eq!(update.contains("Period == 1"), !in_go, "{name}: {update}");
+        assert!(!go.contains("updateEvent("), "{name}");
+        if inlined_in_go {
+            assert!(!update.contains("\tvar ") && update.matches("return ").count() == 4 && update.lines().count() <= 19, "{name}: dearer to inline: {update}");
+        }
+        for (text, update) in [(&cs, " Update( "), (&java, " update( ")] {
+            let update = block(text, update, "\n      }\n");
+            assert!(update.contains("RareStepImpl(this") && !update.to_lowercase().contains("updateevent"), "{up}: {update}");
+            let throws = update.matches("NonFiniteBar(").count();
+            assert!(throws <= 1, "{up}: a second throw makes C#'s Update too long to inline: {update}");
+            let step = text.match_indices("StepImpl( ").find(|(at, _)| !text[..*at].ends_with("Rare")).expect("a step").0;
+            let step = block(&text[step..], "StepImpl( ", "\n   }\n");
+            assert!(!step.contains("Period == 1") && !step.contains("sp.left"), "{up}: the step tests the period: {step}");
+        }
+        let in_rust = !block(&c, &format!("TA_RetCode TA_{up}_UpdateEvent("), "\n}").contains("Period == 1");
+        whole += usize::from(!in_rust);
+        assert_eq!(rs.contains("_rare_step_impl("), in_rust, "{name}");
+        assert_eq!(rs.matches("left |= i32::MIN;").count(), usize::from(in_rust), "{name}: Rust's opens");
+        if in_rust {
+            let step = block(&rs, &format!("fn {name}_step_impl("), "\n    }\n");
+            assert!(!step.contains("Period == 1"), "{name}: Rust's step tests the period");
+            let update = block(&rs, "pub fn update(", "\n    }\n");
+            assert!(!update.contains("self.update_event("), "{name}: {update}");
+            let scalar = ["    fn update_scalar(", "    pub fn update("].into_iter().find(|s| rs.contains(s)).unwrap();
+            assert!(block(&rs, scalar, "\n    }\n").contains(&format!("Core::{name}_rare_step_impl(&mut self.state")), "{name}: {update}");
+        }
+    }
+    assert!(split >= 14 && whole >= 2, "{split} functions split, {whole} of them whole");
+}
+
+/// RyuJIT without a profile inlines by IL size, and one more state field is
+/// enough to put a C# step past it: the caller then pays a call every bar. Only
+/// the steps `Update` leaves for a period of 1 ask: a candlestick's runs up to
+/// 2.5 times as long once inlined, and STOCHF's a third longer.
+#[test]
+fn only_a_csharp_step_with_a_period_1_exit_asks_to_be_inlined() {
+    let src = input_dir().join("../output/csharp/library/src");
+    let (mut steps, mut asked, mut bare) = (0, 0, Vec::new());
+    for entry in std::fs::read_dir(src).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "cs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        for w in lines.windows(2).filter(|w| w[1].starts_with("private ") && w[1].contains("StepImpl( ")) {
+            steps += 1;
+            let marked = w[0] == "[MethodImpl(MethodImplOptions.AggressiveInlining)]";
+            asked += usize::from(marked);
+            if marked != text.contains(" ? int.MinValue : 0)") {
+                bare.push(format!("{}: {}", path.display(), w[1]));
+            }
+        }
+    }
+    assert!(steps > 200 && asked >= 28, "only {steps} steps found, {asked} of them asking");
+    assert!(bare.is_empty(), "{bare:#?}");
+}

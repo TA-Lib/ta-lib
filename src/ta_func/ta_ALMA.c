@@ -368,9 +368,11 @@ TA_RetCode TA_S_ALMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ALMA_Stream {
-   /* The bars this handle has an output for (see TA_ALMA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_ALMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_ALMA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -402,12 +404,6 @@ static void TA_ALMA_StepImpl( struct TA_ALMA_Stream *sp, double inReal, double *
    int j;
    int w;
 
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
    sp->win_j_inReal[sp->winPos_j] = inReal;
    sum = 0.0;
    w = 0;
@@ -475,7 +471,7 @@ static TA_OPEN_INLINE TA_RetCode TA_ALMA_OpenBody( struct TA_ALMA_Stream **strea
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -582,7 +578,7 @@ static TA_OPEN_INLINE TA_RetCode TA_ALMA_OpenBody( struct TA_ALMA_Stream **strea
       memcpy( sp->cb_weights, weights, sizeof(double) * (size_t)sp->cbSize_weights );
       if( weights != &local_weights[0] ) { TA_Free( weights ); } 
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -673,15 +669,28 @@ TA_RetCode TA_ALMA_OpenAndFillInternal( struct TA_ALMA_Stream **stream, const do
    return TA_ALMA_OpenImpl( stream, inReal, startIdx, historyLen, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_ALMA_UpdateEvent( struct TA_ALMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_ALMA_Update( TA_ALMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_ALMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_ALMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -740,7 +749,7 @@ void TA_ALMA_StepTape( struct TA_ALMA_Stream *sp, const double tape[], int tapeB
    }
    *outReal= sum;
    sp->cur_outReal = *outReal;
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -786,16 +795,16 @@ TA_LIB_API TA_RetCode TA_ALMA_OutRange( const TA_ALMA_Stream *stream, int *outBe
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ALMA_Advance( TA_ALMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

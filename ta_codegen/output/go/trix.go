@@ -25,11 +25,11 @@ func (c *Core) trixLookback(optInTimePeriod int32) int32 {
 
 func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var prevEMA1 float64
+	var emaBeta float64
 	var prevEMA2 float64
 	var prevEMA3 float64
 	var tempReal float64
 	var optInK_1 float64
-	var emaBeta float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -58,20 +58,17 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
 	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA1 = inReal[0]
+		prevEMA1 = inReal[0] / optInK_1
 		today = 1
 		if _n0 := int(startIdx-(lookbackEMA*2+1)) - int(today) + 1; _n0 > 0 {
 			_r2 := inReal[today:][:_n0]
 			for _k1 := range _r2 {
-				prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r2[_k1]))
+				prevEMA1 = math.FMA(emaBeta, prevEMA1, _r2[_k1])
 			}
 			today += int32(_n0)
 		}
-		prevEMA2 = prevEMA1
+		prevEMA2 = prevEMA1 / optInK_1
 	} else {
 		today = startIdx - lookbackTotal
 		i = optInTimePeriod
@@ -85,11 +82,11 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			tempReal += inReal[today]
 			today++
 		}
-		prevEMA1 = tempReal / float64(optInTimePeriod)
+		prevEMA1 = tempReal / float64(optInTimePeriod) / optInK_1
 		if _n4 := int(startIdx-(lookbackEMA*2+1)) - int(today) + 1; _n4 > 0 {
 			_r6 := inReal[today:][:_n4]
 			for _k5 := range _r6 {
-				prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r6[_k5]))
+				prevEMA1 = math.FMA(emaBeta, prevEMA1, _r6[_k5])
 			}
 			today += int32(_n4)
 		}
@@ -102,22 +99,22 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			if !_C7 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 			tempReal += prevEMA1
 		}
-		prevEMA2 = tempReal / float64(optInTimePeriod)
+		prevEMA2 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	if _n8 := int(startIdx-(lookbackEMA+1)) - int(today) + 1; _n8 > 0 {
 		_r10 := inReal[today:][:_n8]
 		for _k9 := range _r10 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r10[_k9]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r10[_k9])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 		}
 		today += int32(_n8)
 	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA3 = prevEMA2
+		prevEMA3 = prevEMA2 / optInK_1
 	} else {
 		tempReal = 0.0
 		tempReal += prevEMA2
@@ -128,19 +125,19 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			if !_C11 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 			tempReal += prevEMA2
 		}
-		prevEMA3 = tempReal / float64(optInTimePeriod)
+		prevEMA3 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	if _n12 := int(startIdx-1) - int(today) + 1; _n12 > 0 {
 		_r14 := inReal[today:][:_n12]
 		for _k13 := range _r14 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r14[_k13]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-			prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r14[_k13])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+			prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 		}
 		today += int32(_n12)
 	}
@@ -150,9 +147,9 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 		_r18 := outReal[outIdx:][:_n15]
 		for _k16 := range _r17 {
 			tempReal = prevEMA3
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r17[_k16]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-			prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r17[_k16])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+			prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 			if tempReal != 0.0 {
 				_r18[_k16] = float64((prevEMA3/tempReal - 1.0) * 100.0)
 			} else {
@@ -275,10 +272,9 @@ type TRIXStream struct {
 	core            *Core
 	optInTimePeriod int32
 	prevEMA1        float64
+	emaBeta         float64
 	prevEMA2        float64
 	prevEMA3        float64
-	optInK_1        float64
-	emaBeta         float64
 	cur_outReal     float64
 	outRangeBegIdx  int
 	outRangeCount   int
@@ -314,9 +310,9 @@ func (sp *TRIXStream) Update(inReal float64) (float64, error) {
 	sp.outRangeCount++
 	var tempReal float64
 	tempReal = sp.prevEMA3
-	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, float64(sp.optInK_1*inReal))
-	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, float64(sp.optInK_1*sp.prevEMA1))
-	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, float64(sp.optInK_1*sp.prevEMA2))
+	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, inReal)
+	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, sp.prevEMA1)
+	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, sp.prevEMA2)
 	if tempReal != 0.0 {
 		sp.cur_outReal = float64((sp.prevEMA3/tempReal - 1.0) * 100.0)
 	} else {
@@ -337,9 +333,9 @@ func (sp *TRIXStream) Peek(inReal float64) (float64, error) {
 	prevEMA2 := sp.prevEMA2
 	prevEMA3 := sp.prevEMA3
 	tempReal = prevEMA3
-	prevEMA1 = math.FMA(sp.emaBeta, prevEMA1, float64(sp.optInK_1*inReal))
-	prevEMA2 = math.FMA(sp.emaBeta, prevEMA2, float64(sp.optInK_1*prevEMA1))
-	prevEMA3 = math.FMA(sp.emaBeta, prevEMA3, float64(sp.optInK_1*prevEMA2))
+	prevEMA1 = math.FMA(sp.emaBeta, prevEMA1, inReal)
+	prevEMA2 = math.FMA(sp.emaBeta, prevEMA2, prevEMA1)
+	prevEMA3 = math.FMA(sp.emaBeta, prevEMA3, prevEMA2)
 	if tempReal != 0.0 {
 		cur_outReal = float64((prevEMA3/tempReal - 1.0) * 100.0)
 	} else {
@@ -362,11 +358,11 @@ func (sp *TRIXStream) Clone() *TRIXStream {
 
 func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var prevEMA1 float64
+	var emaBeta float64
 	var prevEMA2 float64
 	var prevEMA3 float64
 	var tempReal float64
 	var optInK_1 float64
-	var emaBeta float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -399,17 +395,14 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
 	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA1 = inReal[0]
+		prevEMA1 = inReal[0] / optInK_1
 		today = 1
 		for today <= startIdx-(lookbackEMA*2+1) {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 		}
-		prevEMA2 = prevEMA1
+		prevEMA2 = prevEMA1 / optInK_1
 	} else {
 		today = startIdx - lookbackTotal
 		i = optInTimePeriod
@@ -423,9 +416,9 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 			tempReal += inReal[today]
 			today++
 		}
-		prevEMA1 = tempReal / float64(optInTimePeriod)
+		prevEMA1 = tempReal / float64(optInTimePeriod) / optInK_1
 		for today <= startIdx-(lookbackEMA*2+1) {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 		}
 		tempReal = 0.0
@@ -437,19 +430,19 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 			if !_C1 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 			tempReal += prevEMA1
 		}
-		prevEMA2 = tempReal / float64(optInTimePeriod)
+		prevEMA2 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	for today <= startIdx-(lookbackEMA+1) {
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA3 = prevEMA2
+		prevEMA3 = prevEMA2 / optInK_1
 	} else {
 		tempReal = 0.0
 		tempReal += prevEMA2
@@ -460,26 +453,26 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 			if !_C2 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 			tempReal += prevEMA2
 		}
-		prevEMA3 = tempReal / float64(optInTimePeriod)
+		prevEMA3 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	for today <= startIdx-1 {
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-		prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+		prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 	}
 	outIdx = 0
 	for today <= endIdx {
 		tempReal = prevEMA3
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-		prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+		prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 		if tempReal != 0.0 {
 			outReal[outIdx*outStride] = float64((prevEMA3/tempReal - 1.0) * 100.0)
 			outIdx++
@@ -492,10 +485,9 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 	*outNBElement = outIdx
 	sp.optInTimePeriod = optInTimePeriod
 	sp.prevEMA1 = prevEMA1
+	sp.emaBeta = emaBeta
 	sp.prevEMA2 = prevEMA2
 	sp.prevEMA3 = prevEMA3
-	sp.optInK_1 = optInK_1
-	sp.emaBeta = emaBeta
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

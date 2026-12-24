@@ -958,6 +958,26 @@ public static class StreamApiTest
               + "of them HT_DCPERIOD's eight fixed-size accumulators)");
     }
 
+    /// <summary>
+    /// RyuJIT inlines at most 128 bytes of IL into a caller it has not found hot,
+    /// which MA's step is; past that, every bar of an MA pays one more call.
+    /// </summary>
+    private static void MaInlinesEveryUpdateItCanHold()
+    {
+        const int limit = 128;
+        var held = Enum.GetNames<MAType>()
+            .Select(n => typeof(Core).GetNestedType(char.ToUpperInvariant(n[0]) + n[1..].ToLowerInvariant() + "Stream"))
+            .Select(t => t?.GetMethod("Update", [typeof(double)]))
+            .Where(m => m?.ReturnType == typeof(double))
+            .ToList();
+        Check(held.Count >= 15, $"MA holds more averages than the {held.Count} found");
+        foreach (var update in held)
+        {
+            int size = update!.GetMethodBody()!.GetILAsByteArray()!.Length;
+            Check(size <= limit, $"{update.DeclaringType!.Name}.Update is {size} bytes of IL, over {limit}");
+        }
+    }
+
     /// <summary>Multi-output handles return a value type, not a fresh object.</summary>
     private static void MultiOutputValueIsAStruct()
     {
@@ -1562,6 +1582,58 @@ public static class StreamApiTest
               + $"/{_advSkips}/{_advSkipHolds})");
     }
 
+    private static int _returned;
+
+    /// <summary>These handles' <c>Update</c> returns the outputs from the step, not
+    /// from the handle, so the two can part.</summary>
+    private static void WhatUpdateReturnsIsWhatTheHandleHolds()
+    {
+        var core = new Core();
+        double[] c = Closes(400), w = c[..150];
+        for (int i = 175; i < c.Length; i += 25)
+        {
+            c[i] = -0.0;
+        }
+        foreach (int p in new[] { 1, 2, 5, 14 })
+        {
+            var alma = core.AlmaOpen(w, p, 6.0, 0.85); Returned("ALMA", p, v => alma.Update(v), () => alma.Value);
+            var dema = core.DemaOpen(w, p); Returned("DEMA", p, v => dema.Update(v), () => dema.Value);
+            var efi = core.EfiOpen(w, w, p); Returned("EFI", p, v => efi.Update(v, 1000.0 + v), () => efi.Value);
+            var ema = core.EmaOpen(w, p); Returned("EMA", p, v => ema.Update(v), () => ema.Value);
+            var eri = core.EriOpen(w, w, w, p); Returned("ERI", p, v => eri.Update(v * 1.02, v * 0.99, v), () => eri.Value);
+            var kama = core.KamaOpen(w, p); Returned("KAMA", p, v => kama.Update(v), () => kama.Value);
+            var macd = core.MacdOpen(w, 3, 9, p); Returned("MACD", p, v => macd.Update(v), () => macd.Value);
+            var fix = core.MacdfixOpen(w, p); Returned("MACDFIX", p, v => fix.Update(v), () => fix.Value);
+            var ssf = core.SsfOpen(w, p); Returned("SSF", p, v => ssf.Update(v), () => ssf.Value);
+            var t3 = core.T3Open(w, p, 0.7); Returned("T3", p, v => t3.Update(v), () => t3.Value);
+            var tema = core.TemaOpen(w, p); Returned("TEMA", p, v => tema.Update(v), () => tema.Value);
+            var usf = core.UsfOpen(w, p); Returned("USF", p, v => usf.Update(v), () => usf.Value);
+            var vidya = core.VidyaOpen(w, p, 9); Returned("VIDYA", p, v => vidya.Update(v), () => vidya.Value);
+            var wma = core.WmaOpen(w, p); Returned("WMA", p, v => wma.Update(v), () => wma.Value);
+            var zlema = core.ZlemaOpen(w, p); Returned("ZLEMA", p, v => zlema.Update(v), () => zlema.Value);
+        }
+        Check(_returned == 15 * 4, $"{_returned} handles compared what Update returns with Value");
+
+        void Returned<T>(string name, int period, Func<double, T> update, Func<T> value) where T : unmanaged
+        {
+            /* By the bits: 0.0 equals -0.0. */
+            static bool Same(T a, T b) => MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in a)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in b)));
+            int differ = 0, moved = 0;
+            T last = value();
+            for (int i = 150; i < c.Length; i++)
+            {
+                T got = update(c[i]);
+                T held = value();
+                differ += Same(got, held) ? 0 : 1;
+                moved += Same(held, last) ? 0 : 1;
+                last = held;
+            }
+            Check(differ == 0 && moved > 200,
+                  $"{name} at {period}: Update returned another value than Value holds at {differ} bar(s), {moved} moved");
+            _returned++;
+        }
+    }
+
     /* Rule rU4 counters, one per property, each incremented AT its assertion. */
     private static int _u4Ceilings;
     private static int _u4Rejects;
@@ -1581,36 +1653,48 @@ public static class StreamApiTest
     private static void TheLastBarAStreamCanCountIsIndexMax()
     {
         var core = new Core();
-        Core.SmaStream s = core.SmaOpen(Closes(60), 14);
-        OutRange at = s.OutRange;
-        for (int i = at.BegIdx + at.Count; i <= Core.IndexMax; i++)
+        Core.SmaStream sma = core.SmaOpen(Closes(60), 14);
+        CountsToIndexMax(() => sma.OutRange, () => sma.Advance(), v => sma.Update(v), v => sma.Peek(v));
+        /* Its Update tests one count for the ceiling and a period of 1. */
+        Core.EmaStream ema = core.EmaOpen(Closes(60), 14);
+        CountsToIndexMax(() => ema.OutRange, () => ema.Advance(), v => ema.Update(v), v => ema.Peek(v));
+        /* A period of 1 tells the ceiling by the count's low 31 bits. */
+        Core.EmaStream copy = core.EmaOpen(Closes(60), 1);
+        CountsToIndexMax(() => copy.OutRange, () => copy.Advance(), v => copy.Update(v), v => copy.Peek(v));
+        Console.WriteLine($"  Index-domain ceiling gate (rU4, absolute): {_u4Ceilings} "
+            + $"ceiling(s) reached, {_u4Rejects} refusal set(s), {_u4Holds} unmoved range(s)");
+        Check(_u4Ceilings >= 3 && _u4Rejects >= 3 && _u4Holds >= 3,
+              "the index-domain ceiling gate ran fewer checks than it was written with");
+    }
+
+    private static void CountsToIndexMax(Func<OutRange> range, Action advance, Action<double> update, Func<double, double> peek)
+    {
+        OutRange at = range();
+        for (int i = at.BegIdx + at.Count; i < Core.IndexMax; i++)
         {
-            s.Advance();
+            advance();
         }
-        OutRange full = s.OutRange;
+        update(1.0);
+        OutRange full = range();
         Check(full.BegIdx == at.BegIdx && full.BegIdx + full.Count == Core.IndexMax + 1,
               $"the last bar a stream counts is IndexMax, reached ({full.BegIdx},{full.Count})");
         _u4Ceilings++;
 
         /* Terminal, unlike a non-finite bar: the repeat is what proves no call
            clears it. */
-        Check(RefusesPastTheCeiling(() => s.Advance())
-                  && RefusesPastTheCeiling(() => s.Update(1.0))
-                  && RefusesPastTheCeiling(() => s.Advance()),
+        Check(RefusesPastTheCeiling(advance)
+                  && RefusesPastTheCeiling(() => update(1.0))
+                  && RefusesPastTheCeiling(() => update(double.NaN))
+                  && RefusesPastTheCeiling(advance),
               "every counting call past IndexMax must throw OutOfRangeEndIndex");
-        Check(double.IsFinite(s.Peek(1.0)),
+        Check(double.IsFinite(peek(1.0)),
               "Peek counts no bar, so it stays answerable past the ceiling");
         _u4Rejects++;
 
-        OutRange after = s.OutRange;
+        OutRange after = range();
         Check(after.BegIdx == full.BegIdx && after.Count == full.Count,
               "a refused call past the ceiling moves nothing");
         _u4Holds++;
-
-        Console.WriteLine($"  Index-domain ceiling gate (rU4, absolute): {_u4Ceilings} "
-            + $"ceiling(s) reached, {_u4Rejects} refusal set(s), {_u4Holds} unmoved range(s)");
-        Check(_u4Ceilings >= 1 && _u4Rejects >= 1 && _u4Holds >= 1,
-              "the index-domain ceiling gate ran fewer checks than it was written with");
     }
 
     /* The code, not the exception type: rU3 and rU4 are both ArgumentExceptions at
@@ -2045,12 +2129,15 @@ public static class StreamApiTest
 
                 for (int j = 0; j < slots.Length; j++)
                 {
-                    object[] bad = (object[])barA.Clone();
-                    bad[j] = double.NaN;
-                    StreamRejects(() => Call(update, h, bad), f.Name + ": Update with a NaN " + slots[j],
-                                  slots[j], f.Name + " update: ");
-                    StreamRejects(() => Call(peek, h, bad), f.Name + ": Peek with a NaN " + slots[j],
-                                  slots[j], f.Name + " peek: ");
+                    foreach (double value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+                    {
+                        object[] bad = (object[])barA.Clone();
+                        bad[j] = value;
+                        StreamRejects(() => Call(update, h, bad), $"{f.Name}: Update with {slots[j]} at {value}",
+                                      slots[j], f.Name + " update: ");
+                        StreamRejects(() => Call(peek, h, bad), $"{f.Name}: Peek with {slots[j]} at {value}",
+                                      slots[j], f.Name + " peek: ");
+                    }
                     _stRejects++;
                 }
                 diffs.Clear();
@@ -2144,10 +2231,12 @@ public static class StreamApiTest
         SettingsAreCapturedFromTheOpeningCore();
         UpdateDoesNotAllocate();
         PeekDoesNotAllocate();
+        MaInlinesEveryUpdateItCanHold();
         MultiOutputValueIsAStruct();
         CatalogueAgreesWithTheEmittedSurface();
         NonFiniteInputsAreRejected();
         ARejectedUpdateCostsNothingAndAdvanceCostsOneBar();
+        WhatUpdateReturnsIsWhatTheHandleHolds();
         TheLastBarAStreamCanCountIsIndexMax();
         HandleStateHoldsOnEveryHandle();
 

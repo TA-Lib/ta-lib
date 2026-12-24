@@ -32,6 +32,7 @@
  *                for startIdx <= lookback). Fix #98: partial-range
  *                output was mislabeled by up to one EMA lookback.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 TA_LIB_API int TA_TRIX_Lookback( int optInTimePeriod )
@@ -64,11 +65,11 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
                                double        outReal[] )
 {
    double prevEMA1;
+   double emaBeta;
    double prevEMA2;
    double prevEMA3;
    double tempReal;
    double optInK_1;
-   double emaBeta;
    int i;
    int today;
    int outIdx;
@@ -117,22 +118,18 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
     */
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
    optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
    /* The first-bar seed does not move with startIdx: EMA1 starts on
     * inReal[0], each later EMA on the first value of the one feeding it.
     */
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA1 = inReal[0];
+      prevEMA1 = inReal[0] / optInK_1;
       today = 1;
       while( today <= startIdx - (lookbackEMA * 2 + 1) )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
       }
-      prevEMA2 = prevEMA1;
+      prevEMA2 = prevEMA1 / optInK_1;
    } else 
    {
       /* Seed EMA1 with a simple average of the first
@@ -145,13 +142,13 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
       {
          tempReal += inReal[today++];
       }
-      prevEMA1 = tempReal / optInTimePeriod;
+      prevEMA1 = tempReal / optInTimePeriod / optInK_1;
       /* Advance EMA1 alone through its unstable period, up to
        * the bar where EMA2 seeding begins.
        */
       while( today <= startIdx - (lookbackEMA * 2 + 1) )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
       }
       /* Seed EMA2 with a simple average of the first 'period'
        * EMA1 values, accumulated as EMA1 produces them.
@@ -161,22 +158,22 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          tempReal += prevEMA1;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
+      prevEMA2 = tempReal / optInTimePeriod / optInK_1;
    }
    /* Advance EMA1 and EMA2 in lockstep through the unstable
     * period of EMA2, up to the bar where EMA3 seeding begins.
     */
    while( today <= startIdx - (lookbackEMA + 1) )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
    }
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA3 = prevEMA2;
+      prevEMA3 = prevEMA2 / optInK_1;
    } else 
    {
       /* Seed EMA3 with a simple average of the first 'period'
@@ -187,20 +184,20 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
          tempReal += prevEMA2;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
+      prevEMA3 = tempReal / optInTimePeriod / optInK_1;
    }
    /* Advance all three EMA in lockstep through the unstable
     * period of EMA3, up to the bar before the first output.
     */
    while( today <= startIdx - 1 )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
    }
    /* Stable zone: keep advancing the three EMA in lockstep and
     * write the 1-day rate-of-change of EMA3 into the output.
@@ -209,9 +206,9 @@ TA_LIB_API TA_RetCode TA_TRIX( int    startIdx,
    while( today <= endIdx )
    {
       tempReal = prevEMA3;
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
       if( tempReal != 0.0 )
       {
          outReal[outIdx++] = (prevEMA3 / tempReal - 1.0) * 100.0;
@@ -238,11 +235,11 @@ TA_RetCode TA_S_TRIX( int    startIdx,
                       double        outReal[] )
 {
    double prevEMA1;
+   double emaBeta;
    double prevEMA2;
    double prevEMA3;
    double tempReal;
    double optInK_1;
-   double emaBeta;
    int i;
    int today;
    int outIdx;
@@ -279,19 +276,15 @@ TA_RetCode TA_S_TRIX( int    startIdx,
    }
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
    optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA1 = (double)inReal[0];
+      prevEMA1 = (double)inReal[0] / optInK_1;
       today = 1;
       while( today <= startIdx - (lookbackEMA * 2 + 1) )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
       }
-      prevEMA2 = prevEMA1;
+      prevEMA2 = prevEMA1 / optInK_1;
    } else 
    {
       today = startIdx - lookbackTotal;
@@ -301,29 +294,29 @@ TA_RetCode TA_S_TRIX( int    startIdx,
       {
          tempReal += (double)inReal[today++];
       }
-      prevEMA1 = tempReal / optInTimePeriod;
+      prevEMA1 = tempReal / optInTimePeriod / optInK_1;
       while( today <= startIdx - (lookbackEMA * 2 + 1) )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
       }
       tempReal = 0.0;
       tempReal += prevEMA1;
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
          tempReal += prevEMA1;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
+      prevEMA2 = tempReal / optInTimePeriod / optInK_1;
    }
    while( today <= startIdx - (lookbackEMA + 1) )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
    }
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA3 = prevEMA2;
+      prevEMA3 = prevEMA2 / optInK_1;
    } else 
    {
       tempReal = 0.0;
@@ -331,25 +324,25 @@ TA_RetCode TA_S_TRIX( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
          tempReal += prevEMA2;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
+      prevEMA3 = tempReal / optInTimePeriod / optInK_1;
    }
    while( today <= startIdx - 1 )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
    }
    outIdx = 0;
    while( today <= endIdx )
    {
       tempReal = prevEMA3;
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
       if( tempReal != 0.0 )
       {
          outReal[outIdx++] = (prevEMA3 / tempReal - 1.0) * 100.0;
@@ -373,11 +366,11 @@ struct TA_TRIX_Stream {
    double cur_outReal;
    int optInTimePeriod;
    double prevEMA1;
+   double pad_0;
+   double emaBeta;
+   double pad_1;
    double prevEMA2;
    double prevEMA3;
-   double pad_0;
-   double optInK_1;
-   double emaBeta;
 };
 
 /* Private function, not in public API. */
@@ -386,9 +379,9 @@ static TA_FMA_STEP_INLINE void TA_TRIX_StepImpl( struct TA_TRIX_Stream *sp, doub
    double tempReal;
 
    tempReal = sp->prevEMA3;
-   sp->prevEMA1 = fma(sp->emaBeta, sp->prevEMA1, sp->optInK_1 * inReal);
-   sp->prevEMA2 = fma(sp->emaBeta, sp->prevEMA2, sp->optInK_1 * sp->prevEMA1);
-   sp->prevEMA3 = fma(sp->emaBeta, sp->prevEMA3, sp->optInK_1 * sp->prevEMA2);
+   sp->prevEMA1 = fma(sp->emaBeta, sp->prevEMA1, inReal);
+   sp->prevEMA2 = fma(sp->emaBeta, sp->prevEMA2, sp->prevEMA1);
+   sp->prevEMA3 = fma(sp->emaBeta, sp->prevEMA3, sp->prevEMA2);
    if( tempReal != 0.0 )
    {
       *outReal= (sp->prevEMA3 / tempReal - 1.0) * 100.0;
@@ -423,11 +416,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
 
    {
       double prevEMA1 = 0.0;
+      double emaBeta = 0.0;
       double prevEMA2 = 0.0;
       double prevEMA3 = 0.0;
       double tempReal;
-      double optInK_1 = 0.0;
-      double emaBeta = 0.0;
+      double optInK_1;
       int i;
       int today;
       int outIdx;
@@ -459,22 +452,18 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
       optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 )
-      {
-         emaBeta = 1.0 - optInK_1;
-      }
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
-         prevEMA1 = inReal[0];
+         prevEMA1 = inReal[0] / optInK_1;
          today = 1;
          while( today <= startIdx - (lookbackEMA * 2 + 1) )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          }
-         prevEMA2 = prevEMA1;
+         prevEMA2 = prevEMA1 / optInK_1;
       } else 
       {
          /* Seed EMA1 with a simple average of the first
@@ -487,13 +476,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
          {
             tempReal += inReal[today++];
          }
-         prevEMA1 = tempReal / optInTimePeriod;
+         prevEMA1 = tempReal / optInTimePeriod / optInK_1;
          /* Advance EMA1 alone through its unstable period, up to
           * the bar where EMA2 seeding begins.
           */
          while( today <= startIdx - (lookbackEMA * 2 + 1) )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          }
          /* Seed EMA2 with a simple average of the first 'period'
           * EMA1 values, accumulated as EMA1 produces them.
@@ -503,22 +492,22 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
          i = optInTimePeriod - 1;
          while( i-- > 0 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
             tempReal += prevEMA1;
          }
-         prevEMA2 = tempReal / optInTimePeriod;
+         prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
       while( today <= startIdx - (lookbackEMA + 1) )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
       }
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
-         prevEMA3 = prevEMA2;
+         prevEMA3 = prevEMA2 / optInK_1;
       } else 
       {
          /* Seed EMA3 with a simple average of the first 'period'
@@ -529,20 +518,20 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
          i = optInTimePeriod - 1;
          while( i-- > 0 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-            prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+            prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
             tempReal += prevEMA2;
          }
-         prevEMA3 = tempReal / optInTimePeriod;
+         prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the bar before the first output.
        */
       while( today <= startIdx - 1 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
       }
       /* Stable zone: keep advancing the three EMA in lockstep and
        * write the 1-day rate-of-change of EMA3 into the output.
@@ -551,9 +540,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
       while( today <= endIdx )
       {
          tempReal = prevEMA3;
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
          if( tempReal != 0.0 )
          {
             outReal[outIdx++ * outStride] = (prevEMA3 / tempReal - 1.0) * 100.0;
@@ -574,10 +563,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TRIX_OpenImpl( struct TA_TRIX_Stream **s
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->prevEMA1 = prevEMA1;
+      sp->emaBeta = emaBeta;
       sp->prevEMA2 = prevEMA2;
       sp->prevEMA3 = prevEMA3;
-      sp->optInK_1 = optInK_1;
-      sp->emaBeta = emaBeta;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -678,9 +666,9 @@ TA_LIB_API TA_RetCode TA_TRIX_Peek( const TA_TRIX_Stream *stream, double inReal,
    prevEMA2 = sp->prevEMA2;
    prevEMA3 = sp->prevEMA3;
    tempReal = prevEMA3;
-   prevEMA1 = fma(sp->emaBeta, prevEMA1, sp->optInK_1 * inReal);
-   prevEMA2 = fma(sp->emaBeta, prevEMA2, sp->optInK_1 * prevEMA1);
-   prevEMA3 = fma(sp->emaBeta, prevEMA3, sp->optInK_1 * prevEMA2);
+   prevEMA1 = fma(sp->emaBeta, prevEMA1, inReal);
+   prevEMA2 = fma(sp->emaBeta, prevEMA2, prevEMA1);
+   prevEMA3 = fma(sp->emaBeta, prevEMA3, prevEMA2);
    if( tempReal != 0.0 )
    {
       *outReal= (prevEMA3 / tempReal - 1.0) * 100.0;

@@ -109,13 +109,6 @@ export function macdextImpl(
      * to its single-pass implementation. Period 1 stays on the generic
      * path: ma() copies the input for it instead of running an EMA
      * recursion.
-     *
-     * This block is a batch-only specialization: the generator strips it
-     * from the streaming tier, which composes the general three-MA path for
-     * every parameter value. The two agreeing bit for bit is not assumed --
-     * stream_verify's multi-enum diagonal selects all-EMA and holds this
-     * block to the composed path (issue #181). Keep the comment INSIDE the
-     * block: above it, the stream inherits it and reads as if it delegated.
      */
     const _xr0 = macdPositional(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
     outBegIdx.value = _xr0.begIdx;

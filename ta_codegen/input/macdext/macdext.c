@@ -32,6 +32,7 @@ int macdext_lookback(int optInFastPeriod, TA_MAType optInFastMAType, int optInSl
    return lookbackLargest + ma_lookback( optInSignalPeriod, optInSignalMAType );
 }
 
+/* PRAGMA TA_STREAM_ARM=TA_MAType_EMA */
 TA_RetCode macdext(int startIdx, int endIdx,
    const double inReal[],
    int optInFastPeriod,
@@ -68,13 +69,6 @@ TA_RetCode macdext(int startIdx, int endIdx,
        * to its single-pass implementation. Period 1 stays on the generic
        * path: ma() copies the input for it instead of running an EMA
        * recursion.
-       *
-       * This block is a batch-only specialization: the generator strips it
-       * from the streaming tier, which composes the general three-MA path for
-       * every parameter value. The two agreeing bit for bit is not assumed --
-       * stream_verify's multi-enum diagonal selects all-EMA and holds this
-       * block to the composed path (issue #181). Keep the comment INSIDE the
-       * block: above it, the stream inherits it and reads as if it delegated.
        */
       return macd( startIdx, endIdx, inReal,
          optInFastPeriod, optInSlowPeriod, optInSignalPeriod,

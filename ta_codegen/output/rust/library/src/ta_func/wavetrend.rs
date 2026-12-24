@@ -31,6 +31,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121526 MF,CC  Single-mode stream alternate (#690).
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122226 MF,CC  Fix #690. Faster: the last two averages carried unscaled.
  */
 
 // Import types from parent module
@@ -195,6 +196,8 @@ impl Core {
         let mut beta1: f64 = 0.0_f64;
         let mut k2: f64 = 0.0_f64;
         let mut beta2: f64 = 0.0_f64;
+        let mut devScale: f64 = 0.0_f64;
+        let mut wt1Sum: f64 = 0.0_f64;
         let mut ap: f64 = 0.0_f64;
         let mut esa: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
@@ -244,7 +247,7 @@ impl Core {
         // an SMA and takes the mean deviation around that window's own SMA, where
         // this uses two exponential averages.
         //
-        // Bit-identical to the composed chain on moving data: each stage seeds as
+        // Agrees with the composed chain to rounding: each stage seeds as
         // ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
         // never (period-1), or an EMA unstable period breaks it.
         // This ptr will point on a circular buffer of at least
@@ -274,11 +277,11 @@ impl Core {
         wtBuffer_Idx = 0;
         lookbackChannel = self.ema_lookback(optInChannelPeriod).unwrap_or(usize::MAX);
         lookbackAverage = self.ema_lookback(optInAveragePeriod).unwrap_or(usize::MAX);
-        // k and beta must sum to exactly 1.0, or a flat input drifts off its
-        // level. Each subtraction is exact only from an operand in [0.5,1): at a
-        // period of 2 or less that is k, above it beta. Above it beta stays as the
-        // divide wrote it: a register last written by a subtraction costs each FMA
-        // reading it one more cycle on Intel P-cores.
+        // k1 and beta1 sum to exactly 1.0. Each subtraction is exact only from an
+        // operand in [0.5,1): at a period of 2 or less that is k, above it beta.
+        // Above a period of 2 beta stays as the divide wrote it: a register last
+        // written by a subtraction costs each FMA reading it one more cycle on Intel
+        // P-cores.
         beta1 = ((optInChannelPeriod - 1) as f64) / ((optInChannelPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
@@ -286,15 +289,13 @@ impl Core {
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64);
-        k2 = 1.0 - beta2;
-        if beta2 < 0.5 {
-            guard_arm!();
-            beta2 = 1.0 - k2;
-        }
+        k2 = reload!(1.0 - beta2);
+        devScale = 0.015 * k1;
         esa = 0.0;
         d = 0.0;
         ci = 0.0;
         wt1 = 0.0;
+        wt1Sum = 0.0;
         sumEsa = 0.0;
         sumD = 0.0;
         sumCi = 0.0;
@@ -309,7 +310,7 @@ impl Core {
             today = 0;
             carry!(let esa_c = esa);
             carry!(let d_c = d);
-            carry!(let wt1_c = wt1);
+            carry!(let wt1Sum_c = wt1Sum);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 if nAp == 0 {
@@ -325,23 +326,25 @@ impl Core {
                     }
                     dev = num.abs();
                     if nAp == startIdx - lookbackTotal + lookbackChannel {
-                        d = dev;
+                        d = dev / k1;
                         carry!(d_c = d);
                     } else {
-                        d = fmadd!(beta1, d @ d_c, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, dev);
                     }
                     if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
-                        scaledDev = 0.015 * d;
+                        scaledDev = devScale * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
                         } else {
                             ci = 0.0;
                         }
                         if nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
+                            wt1Sum = ci / k2;
+                            carry!(wt1Sum_c = wt1Sum);
                             wt1 = ci;
-                            carry!(wt1_c = wt1);
                         } else {
-                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                            wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                            wt1 = k2 * wt1Sum;
                         }
                         if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -362,7 +365,7 @@ impl Core {
             // completes the signal window, so it leaves the first output in the state.
             carry!(let esa_c = esa);
             carry!(let d_c = d);
-            carry!(let wt1_c = wt1);
+            carry!(let wt1Sum_c = wt1Sum);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 // Stage 1: the exponential average of the typical price.
@@ -401,11 +404,11 @@ impl Core {
                     if nDev < (optInChannelPeriod as usize) {
                         sumD = sumD + dev;
                         if nDev == ((optInChannelPeriod - 1) as usize) {
-                            d = sumD / (optInChannelPeriod as f64);
+                            d = sumD / (optInChannelPeriod as f64) / k1;
                             carry!(d_c = d);
                         }
                     } else {
-                        d = fmadd!(beta1, d @ d_c, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, dev);
                     }
                     // Stage 3: the oscillator, then its own smoothing.
                     if nDev >= lookbackChannel {
@@ -415,7 +418,7 @@ impl Core {
                         // non-zero (#395). A zero divisor is 0/0 -- no distance against no
                         // average distance -- so the oscillator reads its neutral 0.0
                         // (#112), as tsi.c does.
-                        scaledDev = 0.015 * d;
+                        scaledDev = devScale * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
                         } else {
@@ -425,10 +428,12 @@ impl Core {
                             sumCi = sumCi + ci;
                             if nCi == ((optInAveragePeriod - 1) as usize) {
                                 wt1 = sumCi / (optInAveragePeriod as f64);
-                                carry!(wt1_c = wt1);
+                                wt1Sum = wt1 / k2;
+                                carry!(wt1Sum_c = wt1Sum);
                             }
                         } else {
-                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                            wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                            wt1 = k2 * wt1Sum;
                         }
                         if nCi >= lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -453,7 +458,7 @@ impl Core {
             // sma.c's copy at period 1.
             carry!(let esa_c = esa);
             carry!(let d_c = d);
-            carry!(let wt1_c = wt1);
+            carry!(let wt1Sum_c = wt1Sum);
             while today <= endIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
@@ -462,14 +467,15 @@ impl Core {
                     num = 0.0;
                 }
                 dev = num.abs();
-                d = fmadd!(beta1, d @ d_c, k1 * dev);
-                scaledDev = 0.015 * d;
+                d = fmadd!(beta1, d @ d_c, dev);
+                scaledDev = devScale * d;
                 if scaledDev > 0.0 {
                     ci = num / scaledDev;
                 } else {
                     ci = 0.0;
                 }
-                wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                wt1 = k2 * wt1Sum;
                 outWT1[outIdx] = wt1;
                 outWT2[outIdx] = wt1;
                 outIdx = outIdx + 1;
@@ -489,7 +495,7 @@ impl Core {
                 }
                 carry!(let esa_c = esa);
                 carry!(let d_c = d);
-                carry!(let wt1_c = wt1);
+                carry!(let wt1Sum_c = wt1Sum);
                 if today <= runEndIdx {
                     let _wn: usize = runEndIdx - today + 1;
                     let _w0 = &inClose[today..][.._wn];
@@ -505,14 +511,15 @@ impl Core {
                             num = 0.0;
                         }
                         dev = num.abs();
-                        d = fmadd!(beta1, d @ d_c, k1 * dev);
-                        scaledDev = 0.015 * d;
+                        d = fmadd!(beta1, d @ d_c, dev);
+                        scaledDev = devScale * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
                         } else {
                             ci = 0.0;
                         }
-                        wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                        wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                        wt1 = k2 * wt1Sum;
                         // sma.c's step.
                         sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
                         wtBuffer[wtBuffer_Idx] = wt1;
@@ -779,12 +786,13 @@ struct WavetrendStreamState {
     beta1: f64,
     k2: f64,
     beta2: f64,
+    devScale: f64,
     maxIdx_wtBuffer: usize,
-    esa: f64,
+    wt1Sum: f64,
     resumIntervalMask: usize,
-    d: f64,
+    esa: f64,
     advancedCount: usize,
-    wt1: f64,
+    d: f64,
     cb_wtBuffer: Vec<f64>,
     prevEsa: f64,
     _pad0: u64,
@@ -803,9 +811,10 @@ struct WavetrendStreamState {
     beta1: f64,
     k2: f64,
     beta2: f64,
+    devScale: f64,
+    wt1Sum: f64,
     esa: f64,
     d: f64,
-    wt1: f64,
     prevAp: f64,
     prevEsa: f64,
     sumSignal: f64,
@@ -901,6 +910,7 @@ impl Core {
         let mut ap: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut ci: f64 = 0.0_f64;
+        let mut wt1: f64 = 0.0_f64;
         let mut num: f64 = 0.0_f64;
         let mut scaledDev: f64 = 0.0_f64;
         let mut sum: f64 = 0.0_f64;
@@ -911,19 +921,20 @@ impl Core {
             num = 0.0;
         }
         dev = num.abs();
-        sp.d = fmadd!(sp.beta1, sp.d, sp.k1 * dev);
-        scaledDev = 0.015 * sp.d;
+        sp.d = fmadd!(sp.beta1, sp.d, dev);
+        scaledDev = sp.devScale * sp.d;
         if scaledDev > 0.0 {
             ci = num / scaledDev;
         } else {
             ci = 0.0;
         }
-        sp.wt1 = fmadd!(sp.beta2, sp.wt1, sp.k2 * ci);
-        sum = sp.sumSignal + (sp.wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+        sp.wt1Sum = fmadd!(sp.beta2, sp.wt1Sum, ci);
+        wt1 = sp.k2 * sp.wt1Sum;
+        sum = sp.sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
         sp.sumSignal = sum;
-        sp.cb_wtBuffer[sp.wtBuffer_Idx] = sp.wt1;
-        *outWT1 = sp.wt1;
-        *outWT2 = if sp.optInSignalPeriod == 1 { sp.wt1 } else { sum / (sp.optInSignalPeriod as f64) };
+        sp.cb_wtBuffer[sp.wtBuffer_Idx] = wt1;
+        *outWT1 = wt1;
+        *outWT2 = if sp.optInSignalPeriod == 1 { wt1 } else { sum / (sp.optInSignalPeriod as f64) };
         sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
         if sp.wtBuffer_Idx > sp.maxIdx_wtBuffer {
             sp.wtBuffer_Idx = 0;
@@ -991,6 +1002,8 @@ impl Core {
         let mut beta1: f64 = 0.0_f64;
         let mut k2: f64 = 0.0_f64;
         let mut beta2: f64 = 0.0_f64;
+        let mut devScale: f64 = 0.0_f64;
+        let mut wt1Sum: f64 = 0.0_f64;
         let mut ap: f64 = 0.0_f64;
         let mut esa: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
@@ -1047,15 +1060,13 @@ impl Core {
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64);
-        k2 = 1.0 - beta2;
-        if beta2 < 0.5 {
-            guard_arm!();
-            beta2 = 1.0 - k2;
-        }
+        k2 = reload!(1.0 - beta2);
+        devScale = 0.015 * k1;
         esa = 0.0;
         d = 0.0;
         ci = 0.0;
         wt1 = 0.0;
+        wt1Sum = 0.0;
         sumEsa = 0.0;
         sumD = 0.0;
         sumCi = 0.0;
@@ -1067,7 +1078,7 @@ impl Core {
             today = 0;
             carry!(let esa_c = esa);
             carry!(let d_c = d);
-            carry!(let wt1_c = wt1);
+            carry!(let wt1Sum_c = wt1Sum);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 if nAp == 0 {
@@ -1083,23 +1094,25 @@ impl Core {
                     }
                     dev = num.abs();
                     if nAp == startIdx - lookbackTotal + lookbackChannel {
-                        d = dev;
+                        d = dev / k1;
                         carry!(d_c = d);
                     } else {
-                        d = fmadd!(beta1, d @ d_c, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, dev);
                     }
                     if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
-                        scaledDev = 0.015 * d;
+                        scaledDev = devScale * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
                         } else {
                             ci = 0.0;
                         }
                         if nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
+                            wt1Sum = ci / k2;
+                            carry!(wt1Sum_c = wt1Sum);
                             wt1 = ci;
-                            carry!(wt1_c = wt1);
                         } else {
-                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                            wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                            wt1 = k2 * wt1Sum;
                         }
                         if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -1118,7 +1131,7 @@ impl Core {
             today = startIdx - lookbackTotal;
             carry!(let esa_c = esa);
             carry!(let d_c = d);
-            carry!(let wt1_c = wt1);
+            carry!(let wt1Sum_c = wt1Sum);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 if nAp < (optInChannelPeriod as usize) {
@@ -1140,15 +1153,15 @@ impl Core {
                     if nDev < (optInChannelPeriod as usize) {
                         sumD = sumD + dev;
                         if nDev == ((optInChannelPeriod - 1) as usize) {
-                            d = sumD / (optInChannelPeriod as f64);
+                            d = sumD / (optInChannelPeriod as f64) / k1;
                             carry!(d_c = d);
                         }
                     } else {
-                        d = fmadd!(beta1, d @ d_c, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, dev);
                     }
                     if nDev >= lookbackChannel {
                         nCi = nDev - lookbackChannel;
-                        scaledDev = 0.015 * d;
+                        scaledDev = devScale * d;
                         if scaledDev > 0.0 {
                             ci = num / scaledDev;
                         } else {
@@ -1158,10 +1171,12 @@ impl Core {
                             sumCi = sumCi + ci;
                             if nCi == ((optInAveragePeriod - 1) as usize) {
                                 wt1 = sumCi / (optInAveragePeriod as f64);
-                                carry!(wt1_c = wt1);
+                                wt1Sum = wt1 / k2;
+                                carry!(wt1Sum_c = wt1Sum);
                             }
                         } else {
-                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+                            wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+                            wt1 = k2 * wt1Sum;
                         }
                         if nCi >= lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -1193,7 +1208,7 @@ impl Core {
         barsUntilResum = resumInterval;
         carry!(let esa_c = esa);
         carry!(let d_c = d);
-        carry!(let wt1_c = wt1);
+        carry!(let wt1Sum_c = wt1Sum);
         while today <= endIdx {
             barsUntilResum -= 1;
             if barsUntilResum <= 0 {
@@ -1269,14 +1284,15 @@ impl Core {
                 num = 0.0;
             }
             dev = num.abs();
-            d = fmadd!(beta1, d @ d_c, k1 * dev);
-            scaledDev = 0.015 * d;
+            d = fmadd!(beta1, d @ d_c, dev);
+            scaledDev = devScale * d;
             if scaledDev > 0.0 {
                 ci = num / scaledDev;
             } else {
                 ci = 0.0;
             }
-            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
+            wt1Sum = fmadd!(beta2, wt1Sum @ wt1Sum_c, ci);
+            wt1 = k2 * wt1Sum;
             sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
             sumSignal = sum;
             wtBuffer[wtBuffer_Idx] = wt1;
@@ -1303,9 +1319,10 @@ impl Core {
             beta1,
             k2,
             beta2,
+            devScale,
+            wt1Sum,
             esa,
             d,
-            wt1,
             prevAp,
             prevEsa,
             sumSignal,
@@ -1526,13 +1543,14 @@ impl WavetrendStream {
             let mut ap: f64 = 0.0_f64;
             let mut dev: f64 = 0.0_f64;
             let mut ci: f64 = 0.0_f64;
+            let mut wt1: f64 = 0.0_f64;
             let mut num: f64 = 0.0_f64;
             let mut scaledDev: f64 = 0.0_f64;
             let mut sum: f64 = 0.0_f64;
             let mut d = sp.d;
             let mut esa = sp.esa;
             let sumSignal = sp.sumSignal;
-            let mut wt1 = sp.wt1;
+            let mut wt1Sum = sp.wt1Sum;
             ap = (inHigh + inLow + inClose) / 3.0;
             esa = fmadd!(sp.beta1, esa, sp.k1 * ap);
             num = ap - esa;
@@ -1540,14 +1558,15 @@ impl WavetrendStream {
                 num = 0.0;
             }
             dev = num.abs();
-            d = fmadd!(sp.beta1, d, sp.k1 * dev);
-            scaledDev = 0.015 * d;
+            d = fmadd!(sp.beta1, d, dev);
+            scaledDev = sp.devScale * d;
             if scaledDev > 0.0 {
                 ci = num / scaledDev;
             } else {
                 ci = 0.0;
             }
-            wt1 = fmadd!(sp.beta2, wt1, sp.k2 * ci);
+            wt1Sum = fmadd!(sp.beta2, wt1Sum, ci);
+            wt1 = sp.k2 * wt1Sum;
             sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
             *outWT1 = wt1;
             *outWT2 = if sp.optInSignalPeriod == 1 { wt1 } else { sum / (sp.optInSignalPeriod as f64) };

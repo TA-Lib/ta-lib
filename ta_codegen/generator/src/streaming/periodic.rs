@@ -162,7 +162,7 @@ fn mentions(stmts: &[Statement], v: &str) -> bool {
 
 /// `if( cond ) { ... return ...; }` with no else: an exit the fall-through
 /// path never sees.
-fn is_exit_arm(s: &Statement) -> bool {
+pub(super) fn is_exit_arm(s: &Statement) -> bool {
     matches!(
         s,
         Statement::If { then_body, else_body, .. }
@@ -437,7 +437,8 @@ pub enum EventFrame {
     /// The event inline: tape frames, and every model without a cut.
     Whole,
     /// Without the event: a stream runs it as its count reaches a due value,
-    /// so neither its step nor its peek tests for it.
+    /// so neither its step nor its peek tests for it. Of a model without
+    /// countdowns, a step without its [`RareArm`].
     Hot,
 }
 
@@ -643,6 +644,75 @@ pub fn cut(model: &super::StreamModel, transition: &[Statement], names: &dyn sup
     Some(EventCut { at, from, events })
 }
 
+/// What a step does for one parameter value only, a period of 1. Such a
+/// handle's `nextEvent` is 0, so `update` leaves its step for the arm, and the
+/// step tests neither for it nor for the ceiling. `peek` tests no count and
+/// keeps it.
+#[derive(Debug, Clone)]
+pub struct RareArm {
+    /// The arm's test over Open's own parameters.
+    pub guard: Expr,
+    /// The arm over the names a frame reads, falling through. `None` where the
+    /// test sits among the step's own statements: past `nextEvent`, `update` then
+    /// runs the whole step, its test in place.
+    pub body: Option<Vec<Statement>>,
+}
+
+/// The rare arm of a plain loop without countdowns.
+#[must_use]
+pub fn rare_exit(m: &super::StreamModel, names: &dyn super::NameMap) -> Option<RareArm> {
+    if !m.periodic.is_empty() || m.identity_hoisted {
+        return None;
+    }
+    if m.identity.is_none() {
+        let transition = super::build_transition(m, names).ok()?;
+        let (_, param) = period_one_test(m, &transition, names)?;
+        return Some(RareArm { guard: eq_one(param), body: None });
+    }
+    let Statement::If { mut then_body, .. } = super::identity_step_branch(m, names)? else { return None };
+    assert!(matches!(then_body.pop(), Some(Statement::Return { value: None })), "an identity arm returns");
+    Some(RareArm { guard: m.identity.as_ref()?.condition.clone(), body: Some(then_body) })
+}
+
+fn eq_one(name: String) -> Expr {
+    Expr::BinOp(Box::new(Expr::Var(name)), BinOp::Eq, Box::new(Expr::IntLiteral(1)))
+}
+
+/// The one top-level `if( <period> == 1 )` of `transition`, by its position and
+/// the parameter it tests, which Open must not write: `nextEvent` is set from
+/// the parameter, the step reads the field.
+fn period_one_test(m: &super::StreamModel, transition: &[Statement], names: &dyn super::NameMap) -> Option<(usize, String)> {
+    let written = super::assigned_in(m.body);
+    let mut hits = transition.iter().enumerate().filter_map(|(at, s)| {
+        let Statement::If { condition, then_body, else_body, .. } = s else { return None };
+        let mut returns = !else_body.is_empty();
+        for_each_stmt(then_body, &mut |s| returns |= matches!(s, Statement::Return { .. }));
+        if returns {
+            return None;
+        }
+        let param = m.func.optional_inputs.iter().find(|p| *condition == eq_one(names.state(&p.name)))?;
+        (!written.contains(&param.name)).then(|| (at, param.name.clone()))
+    });
+    match (hits.next(), hits.next()) {
+        (Some(hit), None) => Some(hit),
+        _ => None,
+    }
+}
+
+/// The rare arm of a two-mode plan: its first mode, where that is a period of 1.
+#[must_use]
+pub fn rare_mode(d: &super::DualModePlan, names: &dyn super::NameMap) -> Option<RareArm> {
+    let Expr::BinOp(p, BinOp::Eq, one) = &d.predicate else { return None };
+    let period_one = matches!((p.as_ref(), one.as_ref()), (Expr::Var(_), Expr::IntLiteral(1)));
+    if !period_one || d.mode_a.identity.is_some() || !d.mode_a.periodic.is_empty() || !d.mode_b.periodic.is_empty() {
+        return None;
+    }
+    let body = super::build_transition(&d.mode_a, names).ok()?;
+    let mut returns = false;
+    for_each_stmt(&body, &mut |s| returns |= matches!(s, Statement::Return { .. }));
+    (!returns).then(|| RareArm { guard: d.predicate.clone(), body: Some(body) })
+}
+
 /// `transition` as `frame` renders it.
 #[must_use]
 pub fn frame_transition(
@@ -653,6 +723,19 @@ pub fn frame_transition(
 ) -> Vec<Statement> {
     if frame == EventFrame::Whole {
         return transition;
+    }
+    if model.periodic.is_empty() {
+        if model.identity.is_none() {
+            let (at, _) = period_one_test(model, &transition, names).expect("a hot frame without an event leaves out a period's test");
+            let mut out = transition;
+            out.remove(at);
+            return out;
+        }
+        let Some(Statement::If { condition: guard, .. }) = super::identity_step_branch(model, names) else {
+            panic!("a hot frame without an event leaves out the period-1 exit")
+        };
+        assert!(matches!(&transition[0], Statement::If { condition, .. } if *condition == guard), "the period-1 exit leads the step");
+        return transition[1..].to_vec();
     }
     let ev = cut(model, &transition, names).expect("a hot frame renders a model whose event is cut");
     let n = ev.events.len();

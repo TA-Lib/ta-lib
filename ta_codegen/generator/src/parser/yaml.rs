@@ -440,6 +440,7 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
         private_param_init: vec![],
         has_explicit_private: false,
         opt_outs: vec![],
+        stream_arm: None,
         header_comments: vec![],
         doc: None,
         streaming,

@@ -38,6 +38,10 @@ export class DemaStream {
   emaBeta: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -85,13 +89,13 @@ export class DemaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +demaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('DEMA update', 'real');
     }
-    demaStepImpl(this, real);
+    demaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -142,10 +146,29 @@ export class DemaStream {
     c.optInK_1 = this.optInK_1;
     c.emaBeta = this.emaBeta;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
+}
+
+function demaUpdateEvent(sp: DemaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('DEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('DEMA update', 'real');
+  }
+  demaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function demaFastStepImpl(sp: DemaStream, inReal: number): void {
+  sp.prevEMA1 = fma(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
+  sp.prevEMA2 = fma(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
+  sp.cur_outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
 }
 
 function demaStepImpl(sp: DemaStream, inReal: number): void {
@@ -261,7 +284,8 @@ function demaOpenImpl(
    *
    * The arithmetic order below is the bit-exactness contract
    * (do not reorder or fuse operations):
-   *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+   *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+   *    exactly 1.0, or a flat input drifts off its level.
    *  - Each EMA's default seed is the sum of its first 'period'
    *    inputs, accumulated from 0.0 in input order (0.0+x is
    *    not x for x=-0.0), divided by the period.
@@ -456,6 +480,7 @@ export function demaOpenAndFillInternal(
   const retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -482,6 +507,7 @@ export function demaOpenInternal(
   const retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

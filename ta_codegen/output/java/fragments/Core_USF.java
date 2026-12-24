@@ -429,20 +429,20 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class UsfStream {
-      private Core core;
-      private int optInTimePeriod;
       private double hp1;
-      private double c2;
-      private double hp2;
-      private double c3;
       private double c1;
-      private double x1;
+      private double c3;
       private double x2;
       private double cur_outReal;
+      private double x1;
+      private double c2;
+      private double hp2;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private UsfStream( Core core ) { this.core = core; }
+      private UsfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -458,7 +458,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -473,14 +473,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("USF advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private UsfStream( UsfStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.hp1 = other.hp1;
          this.c2 = other.c2;
          this.hp2 = other.hp2;
@@ -489,8 +489,6 @@
          this.x1 = other.x1;
          this.x2 = other.x2;
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -512,12 +510,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("USF update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("USF update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("USF update", "inReal");
+            Core.usfRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("USF update", "inReal");
-         core.usfStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.usfStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -540,7 +546,7 @@
          double hp2 = sp.hp2;
          double x1 = sp.x1;
          double x2 = sp.x2;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -566,9 +572,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -580,14 +584,10 @@
          return new UsfStream(this);
       }
    }
-   private void usfStepImpl( UsfStream sp, double inReal )
+   private static void usfStepImpl( UsfStream sp, double inReal )
    {
       double x0;
       double hp;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       /* The input minus its high-pass, not the closed form on the output: a
        * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
        * the newest value, so that keeps the bar rate at one fused step.
@@ -599,6 +599,10 @@
       sp.hp2 = sp.hp1;
       sp.hp1 = hp;
       sp.cur_outReal = x0 - hp;
+   }
+   private static void usfRareStepImpl( UsfStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode usfOpenImpl( UsfStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -638,7 +642,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.hp1 = 0.0;
          sp.c2 = 0.0;
          sp.hp2 = 0.0;
@@ -721,7 +724,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.hp1 = hp1;
       sp.c2 = c2;
       sp.hp2 = hp2;
@@ -735,10 +737,10 @@
    /* usfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UsfStream usfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UsfStream sp = new UsfStream(this);
+      UsfStream sp = new UsfStream();
       RetCode retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -750,13 +752,13 @@
    /* Internal startIdx-anchored open behind usfOpen (composition seam). */
    UsfStream usfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      UsfStream sp = new UsfStream(this);
+      UsfStream sp = new UsfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -808,8 +810,11 @@
    }
    private double usfStepTape( UsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      usfStepImpl(sp, inReal);
-      sp.outRangeCount++;
+      if( sp.left < 0 )
+         usfRareStepImpl(sp, inReal);
+      else
+         usfStepImpl(sp, inReal);
+      sp.left--;
       return sp.cur_outReal;
    }
    private double usfPeekTape( UsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

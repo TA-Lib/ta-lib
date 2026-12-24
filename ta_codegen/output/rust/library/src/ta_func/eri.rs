@@ -167,10 +167,8 @@ impl Core {
         //
         // One fused loop, not ema() + a combine map: a composed form cannot
         // stream (raw bar inputs are outside check_map_step's provenance), which
-        // is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-        // sequential seed sum from 0.0 then one divide, the unstable-period
-        // warm-up consumed bar by bar -- so the differential against shipped
-        // TA_EMA holds bitwise.
+        // is the same reason ACCBANDS is fused. The seed and the unstable period
+        // are TA_EMA's, so the two agree to rounding.
         //
         // No division in the per-bar map: no 0/0, no NaN path (#112 by
         // construction). Bull >= Bear on every bar since high >= low.
@@ -416,8 +414,6 @@ impl Core {
 #[doc(alias = "TA_ERI_Stream")]
 pub struct EriStream {
     state: EriStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -431,12 +427,20 @@ struct EriStreamState {
     _pad1: u64,
     cur_outBullPower: f64,
     cur_outBearPower: f64,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct EriStreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     prevMA: f64,
     k: f64,
@@ -446,33 +450,40 @@ struct EriStreamState {
 }
 
 impl Core {
+    #[inline]
     fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
         let mut outBullPower: f64 = 0.0_f64;
         let outBullPower = &mut outBullPower;
         let mut outBearPower: f64 = 0.0_f64;
         let outBearPower = &mut outBearPower;
-        if sp.optInTimePeriod == 1 {
-            let mut tempReal: f64 = 0.0_f64;
-            let mut tempHT: f64 = 0.0_f64;
-            let mut tempLT: f64 = 0.0_f64;
-            tempHT = inHigh;
-            tempLT = inLow;
-            tempReal = inClose;
-            *outBullPower = tempHT - tempReal;
-            *outBearPower = tempLT - tempReal;
-            sp.cur_outBullPower = *outBullPower;
-            sp.cur_outBearPower = *outBearPower;
-        } else {
-            let mut tempHT: f64 = 0.0_f64;
-            let mut tempLT: f64 = 0.0_f64;
-            sp.prevMA = fmadd!(sp.beta, sp.prevMA, sp.k * inClose);
-            tempHT = inHigh;
-            tempLT = inLow;
-            *outBullPower = tempHT - sp.prevMA;
-            *outBearPower = tempLT - sp.prevMA;
-            sp.cur_outBullPower = *outBullPower;
-            sp.cur_outBearPower = *outBearPower;
-        }
+        let mut tempHT: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        sp.prevMA = fmadd!(sp.beta, sp.prevMA, sp.k * inClose);
+        tempHT = inHigh;
+        tempLT = inLow;
+        *outBullPower = tempHT - sp.prevMA;
+        *outBearPower = tempLT - sp.prevMA;
+        sp.cur_outBullPower = *outBullPower;
+        sp.cur_outBearPower = *outBearPower;
+        (*outBullPower, *outBearPower)
+    }
+
+    #[inline]
+    fn eri_rare_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outBullPower: f64 = 0.0_f64;
+        let outBullPower = &mut outBullPower;
+        let mut outBearPower: f64 = 0.0_f64;
+        let outBearPower = &mut outBearPower;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        tempHT = inHigh;
+        tempLT = inLow;
+        tempReal = inClose;
+        *outBullPower = tempHT - tempReal;
+        *outBearPower = tempLT - tempReal;
+        sp.cur_outBullPower = *outBullPower;
+        sp.cur_outBearPower = *outBearPower;
         (*outBullPower, *outBearPower)
     }
 
@@ -536,10 +547,8 @@ impl Core {
             //
             // One fused loop, not ema() + a combine map: a composed form cannot
             // stream (raw bar inputs are outside check_map_step's provenance), which
-            // is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-            // sequential seed sum from 0.0 then one divide, the unstable-period
-            // warm-up consumed bar by bar -- so the differential against shipped
-            // TA_EMA holds bitwise.
+            // is the same reason ACCBANDS is fused. The seed and the unstable period
+            // are TA_EMA's, so the two agree to rounding.
             //
             // No division in the per-bar map: no 0/0, no NaN path (#112 by
             // construction). Bull >= Bear on every bar since high >= low.
@@ -574,6 +583,8 @@ impl Core {
 
             // Capture the live batch state into the handle.
             let state = EriStreamState {
+                left: 0,
+                beg_idx: 0,
                 optInTimePeriod,
                 prevMA,
                 k,
@@ -585,7 +596,7 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
             };
-            Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(EriStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
         } else {
             let mut outIdx: usize = 0_usize;
             let mut today: usize = 0_usize;
@@ -605,10 +616,8 @@ impl Core {
             //
             // One fused loop, not ema() + a combine map: a composed form cannot
             // stream (raw bar inputs are outside check_map_step's provenance), which
-            // is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-            // sequential seed sum from 0.0 then one divide, the unstable-period
-            // warm-up consumed bar by bar -- so the differential against shipped
-            // TA_EMA holds bitwise.
+            // is the same reason ACCBANDS is fused. The seed and the unstable period
+            // are TA_EMA's, so the two agree to rounding.
             //
             // No division in the per-bar map: no 0/0, no NaN path (#112 by
             // construction). Bull >= Bear on every bar since high >= low.
@@ -675,6 +684,8 @@ impl Core {
 
             // Capture the live batch state into the handle.
             let state = EriStreamState {
+                left: 0,
+                beg_idx: 0,
                 optInTimePeriod,
                 prevMA,
                 k,
@@ -686,7 +697,7 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
             };
-            Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(EriStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
         }
     }
 
@@ -836,15 +847,25 @@ impl EriStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ERI_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
+                return Err(RetCode::BadParam);
+            }
+            let (outBullPower, outBearPower) = Core::eri_rare_step_impl(&mut self.state, inHigh, inLow, inClose);
+            self.state.left -= 1;
+            return Ok((outBullPower, outBearPower));
         }
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let (outBullPower, outBearPower) = Core::eri_step_impl(&mut self.state, inHigh, inLow, inClose);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok((outBullPower, outBearPower))
     }
 
@@ -861,8 +882,9 @@ impl EriStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ERI_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let mut outBullPower: f64 = 0.0_f64;
@@ -921,7 +943,8 @@ impl EriStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ERI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -939,11 +962,20 @@ impl EriStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ERI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: EriStreamState, out: OutRange) -> EriStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        EriStream { state }
     }
 }
 

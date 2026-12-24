@@ -424,6 +424,13 @@ fn sv_ptr_roles(
             for (i, sub) in cp.subs.iter().enumerate() {
                 roles.insert(format!("sub{i}"), SvPtr::Sub { callee: sub.callee.to_uppercase() });
             }
+            if let Some(arm) = &cp.arm {
+                let callee = match &arm.body {
+                    crate::streaming::ArmBody::Callee { callee, .. } => callee.to_uppercase(),
+                    crate::streaming::ArmBody::Own(own) => own.name.clone(),
+                };
+                roles.insert("arm".to_string(), SvPtr::Sub { callee });
+            }
             for k in 0..cp.lines.len() {
                 use crate::streaming::{lag_line_field, LineField};
                 let pos = lag_line_field(k, LineField::Pos);
@@ -666,8 +673,13 @@ fn generate_c_state_eq(
     enums: &HashMap<String, EnumDef>,
 ) -> (String, BTreeSet<String>) {
     let mut comps: BTreeMap<String, SvComparator> = BTreeMap::new();
+    let mut arms: Vec<String> = Vec::new();
     for f in funcs.iter().filter(|f| f.streaming) {
         comps.insert(f.name.clone(), sv_comparator(f, funcs, enums));
+        if let Some(own) = crate::streaming::own_arm(&f.resolved_for(crate::ir::Lang::C), &crate::streaming::FuncsLookup(funcs)) {
+            comps.insert(own.name.clone(), sv_comparator(&own, funcs, enums));
+            arms.push(own.name);
+        }
     }
     let mut have: BTreeSet<String> = comps.keys().cloned().collect();
     loop {
@@ -707,6 +719,9 @@ fn generate_c_state_eq(
         s.push_str("   (void)a; (void)b; (void)w; (void)z; (void)k; (void)ix; (void)ia; (void)ib;\n");
         s.push_str(&comps[n].body);
         s.push_str("   return 0;\n}\n\n");
+    }
+    for arm in &arms {
+        have.remove(arm);
     }
     (s, have)
 }
@@ -1105,11 +1120,13 @@ fn emit_sv_clone_leg(
         let _ = writeln!(s, "                    if( cOk && ({cmp}) ) {{ cOk = 0; cloneBad = \"the fork's Value is not the bar it forked at\"; }}");
     }
     s.push_str("                }\n");
-    // The fork counts two bars it never computed. Every bar it is fed afterwards
+    // The fork counts three bars it never computed. Every bar it is fed afterwards
     // must still match batch and the original: a counted bar reaches no state a
-    // step reads.
-    let _ = writeln!(s, "                if( cOk && TA_{name}_Advance(cB) != TA_SUCCESS ) {{ cOk = 0; cloneBad = \"Advance rejected the fork\"; }}");
-    let _ = writeln!(s, "                if( cOk && TA_{name}_Advance(cB) != TA_SUCCESS ) {{ cOk = 0; cloneBad = \"Advance rejected the fork\"; }}");
+    // step reads. An odd number, since a handle may find its values by the count's
+    // parity.
+    for _ in 0..3 {
+        let _ = writeln!(s, "                if( cOk && TA_{name}_Advance(cB) != TA_SUCCESS ) {{ cOk = 0; cloneBad = \"Advance rejected the fork\"; }}");
+    }
     // The fork to the end, then the original. A shared buffer diverges here and
     // nowhere earlier.
     for (i, is_int) in out_is_int.iter().enumerate() {
@@ -1152,7 +1169,7 @@ fn emit_sv_clone_leg(
     s.push_str("                cloneChecked = 1; cloneLegs++;\n");
     s.push_str("                if( !cOk ) cloneOk = 0;\n");
     // Both consumed bars [cp0-1, svN-1], so the original reports the batch range
-    // and the fork two bars more, the two it counted. The original is the
+    // and the fork three bars more, those it counted. The original is the
     // control: a failure on cA alone is the leg's own bookkeeping, not the fork.
     s.push_str("                if( cOk )\n                {\n");
     s.push_str("                    int rbA = -1, rnA = -1, rbB = -1, rnB = -1;\n");
@@ -1162,7 +1179,7 @@ fn emit_sv_clone_leg(
         sv_range_bit(SvRangeSite::Copy, SV_RANGE_MASK_C)
     );
     let _ = writeln!(s, "                    if( TA_{name}_OutRange( cA, &rbA, &rnA ) != TA_SUCCESS || rbA != svBeg || rnA != svNb ) {{ rangeOk = 0; cloneBad = \"the original's range moved\"; }}");
-    let _ = writeln!(s, "                    if( TA_{name}_OutRange( cB, &rbB, &rnB ) != TA_SUCCESS || rbB != svBeg || rnB != svNb + 2 ) {{ rangeOk = 0; cloneBad = \"the fork's range is not the batch range plus the two bars it counted\"; }}");
+    let _ = writeln!(s, "                    if( TA_{name}_OutRange( cB, &rbB, &rnB ) != TA_SUCCESS || rbB != svBeg || rnB != svNb + 3 ) {{ rangeOk = 0; cloneBad = \"the fork's range is not the batch range plus the three bars it counted\"; }}");
     s.push_str("                }\n");
     let _ = writeln!(s, "                if( cA ) TA_{name}_Close(cA);");
     let _ = writeln!(s, "                if( cB ) TA_{name}_Close(cB);");

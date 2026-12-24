@@ -770,6 +770,78 @@ static ErrorNumber test_sma_resum( void )
    return TA_TEST_PASS;
 }
 
+/* TA_EMA against prev + 2*(x - prev)/(n+1) in twice the working precision, from
+ * the same seed. The series that alternates in sign holds the weights: there an
+ * error in one of them is not covered by the level. */
+#define EMA_WEIGHTS_NB 4000
+
+static ErrorNumber test_ema_weights( void )
+{
+   static const int periods[] = { 2, 3, 5, 9, 14, 26, 64, 100, 200, 1000 };
+   static const double tols[] = { 2e-15, 1e-14 };
+   static TA_Real in[EMA_WEIGHTS_NB], out[EMA_WEIGHTS_NB];
+   TA_Integer begIdx, nbElement;
+   int s, p, i, n, compared = 0;
+
+   for( s = 0; s < 2; s++ )
+   {
+      for( i = 0; i < EMA_WEIGHTS_NB; i++ )
+      {
+         in[i] = 1.0 + (double)((i * 7919) % 1009) / 1000.0;
+         if( s == 0 && (i & 1) )
+            in[i] = -in[i];
+      }
+      for( p = 0; p < (int)(sizeof(periods)/sizeof(periods[0])); p++ )
+      {
+         double hi = 0.0, lo = 0.0;
+
+         n = periods[p];
+         if( TA_EMA( 0, EMA_WEIGHTS_NB-1, in, n, &begIdx, &nbElement, out ) != TA_SUCCESS
+             || begIdx != n-1 || nbElement != EMA_WEIGHTS_NB-n+1 )
+         {
+            printf( "Fail: TA_EMA weights, period %d: begIdx %d n %d\n",
+                    n, (int)begIdx, (int)nbElement );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+         for( i = 0; i < n; i++ )
+            hi += in[i];
+         hi /= n;
+         for( i = n-1; i < EMA_WEIGHTS_NB; i++ )
+         {
+            if( i >= n )
+            {
+               volatile double sum;
+               double diff, back, err, q, rest;
+
+               diff = in[i] - hi;
+               back = diff - in[i];
+               err  = (in[i] - (diff - back)) - (hi + back) - lo;
+               q    = 2.0 * diff / (n + 1);
+               rest = (fma( -q, (double)(n + 1), 2.0 * diff ) + 2.0 * err) / (n + 1) + lo;
+               sum  = hi + q;
+               back = sum - hi;
+               rest += (hi - (sum - back)) + (q - back);
+               hi = sum + rest;
+               lo = rest - (hi - sum);
+            }
+            if( !( fabs( out[i-n+1] - hi ) <= tols[s] ) )
+            {
+               printf( "Fail: TA_EMA weights, series %d, period %d, bar %d: %.17g, "
+                       "expected %.17g\n", s, n, i, out[i-n+1], hi );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+            compared++;
+         }
+      }
+   }
+   if( compared < 70000 )
+   {
+      printf( "Fail: TA_EMA weights compared %d values\n", compared );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   return TA_TEST_PASS;
+}
+
 ErrorNumber test_func_ma( TA_History *history )
 {
    unsigned int i;
@@ -824,6 +896,10 @@ ErrorNumber test_func_ma( TA_History *history )
          }
       }
    }
+
+   retValue = test_ema_weights();
+   if( retValue != TA_TEST_PASS )
+      return retValue;
 
    retValue = test_kama_flat_window();
    if( retValue != TA_TEST_PASS )

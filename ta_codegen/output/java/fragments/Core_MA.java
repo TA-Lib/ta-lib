@@ -661,7 +661,7 @@
       private Object sub;
       private int arm;
       private int outRangeBegIdx;
-      private int outRangeCount;
+      private int left;
 
       private MaStream( Core core ) { this.core = core; }
 
@@ -679,7 +679,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - left); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -694,9 +694,9 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( this.left <= 0 )
             throw failure("MA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private MaStream( MaStream other ) {
@@ -763,7 +763,7 @@
             }
          }
          this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
+         this.left = other.left;
       }
 
       /**
@@ -785,13 +785,13 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( this.left <= 0 )
             throw failure("MA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MA update", "inReal");
-         core.maStepImpl(this, inReal);
-         this.outRangeCount++;
-         return this.cur_outReal;
+         double value = core.maStepImpl(this, inReal);
+         this.left--;
+         return value;
       }
 
       /**
@@ -870,10 +870,10 @@
        * The value at the last bar this stream counted — the bar
        * {@link #outRange()} ends on. The last history bar right after open,
        * then whatever the latest accepted {@code update} returned.
-       * A pure field read; {@code peek} does not change it.
+       * {@code peek} does not change it.
        */
       public double value() {
-         return this.cur_outReal;
+         return Core.maValue(this);
       }
 
       /**
@@ -892,48 +892,40 @@
          return new MaStream(this);
       }
    }
-   private void maStepImpl( MaStream sp, double inReal )
+   private double maStepImpl( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
       {
       case -1:
          sp.cur_outReal = inReal;
-         return;
+         return inReal;
       case 0: {
-         sp.cur_outReal = ((SmaStream) sub).update(inReal);
-         return;
+         return ((SmaStream) sub).update(inReal);
       }
       case 1: {
-         sp.cur_outReal = ((EmaStream) sub).update(inReal);
-         return;
+         return ((EmaStream) sub).update(inReal);
       }
       case 2: {
-         sp.cur_outReal = ((WmaStream) sub).update(inReal);
-         return;
+         return ((WmaStream) sub).update(inReal);
       }
       case 3: {
-         sp.cur_outReal = ((DemaStream) sub).update(inReal);
-         return;
+         return ((DemaStream) sub).update(inReal);
       }
       case 4: {
-         sp.cur_outReal = ((TemaStream) sub).update(inReal);
-         return;
+         return ((TemaStream) sub).update(inReal);
       }
       case 5: {
-         sp.cur_outReal = ((TrimaStream) sub).update(inReal);
-         return;
+         return ((TrimaStream) sub).update(inReal);
       }
       case 6: {
-         sp.cur_outReal = ((KamaStream) sub).update(inReal);
-         return;
+         return ((KamaStream) sub).update(inReal);
       }
       default:
-         maStepImplRest(sp, inReal);
-         return;
+         return maStepImplRest(sp, inReal);
       }
    }
-   private void maStepImplRest( MaStream sp, double inReal )
+   private double maStepImplRest( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
@@ -941,43 +933,75 @@
       case 7: {
          MamaOut subOut = new MamaOut();
          ((MamaStream) sub).update(inReal, subOut);
-         sp.cur_outReal = subOut.mama;
-         return;
+         return subOut.mama;
       }
       case 8: {
-         sp.cur_outReal = ((T3Stream) sub).update(inReal);
-         return;
+         return ((T3Stream) sub).update(inReal);
       }
       case 9: {
-         sp.cur_outReal = ((HmaStream) sub).update(inReal);
-         return;
+         return ((HmaStream) sub).update(inReal);
       }
       case 10: {
-         sp.cur_outReal = ((ZlemaStream) sub).update(inReal);
-         return;
+         return ((ZlemaStream) sub).update(inReal);
       }
       case 11: {
-         sp.cur_outReal = ((RmaStream) sub).update(inReal);
-         return;
+         return ((RmaStream) sub).update(inReal);
       }
       case 12: {
-         sp.cur_outReal = ((VidyaStream) sub).update(inReal);
-         return;
+         return ((VidyaStream) sub).update(inReal);
       }
       case 13: {
-         sp.cur_outReal = ((AlmaStream) sub).update(inReal);
-         return;
+         return ((AlmaStream) sub).update(inReal);
       }
       case 14: {
-         sp.cur_outReal = ((SsfStream) sub).update(inReal);
-         return;
+         return ((SsfStream) sub).update(inReal);
       }
       case 15: {
-         sp.cur_outReal = ((UsfStream) sub).update(inReal);
-         return;
+         return ((UsfStream) sub).update(inReal);
       }
       default:
-         return; /* unreachable: open rejects arms without a sub-stream */
+         throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
+      }
+   }
+   private static double maValue( MaStream sp )
+   {
+      Object sub = sp.sub;
+      switch( sp.arm )
+      {
+      case 0:
+         return ((SmaStream) sub).value();
+      case 1:
+         return ((EmaStream) sub).value();
+      case 2:
+         return ((WmaStream) sub).value();
+      case 3:
+         return ((DemaStream) sub).value();
+      case 4:
+         return ((TemaStream) sub).value();
+      case 5:
+         return ((TrimaStream) sub).value();
+      case 6:
+         return ((KamaStream) sub).value();
+      case 7:
+         return ((MamaStream) sub).cur_outMAMA;
+      case 8:
+         return ((T3Stream) sub).value();
+      case 9:
+         return ((HmaStream) sub).value();
+      case 10:
+         return ((ZlemaStream) sub).value();
+      case 11:
+         return ((RmaStream) sub).value();
+      case 12:
+         return ((VidyaStream) sub).value();
+      case 13:
+         return ((AlmaStream) sub).value();
+      case 14:
+         return ((SsfStream) sub).value();
+      case 15:
+         return ((UsfStream) sub).value();
+      default:
+         return sp.cur_outReal;
       }
    }
    private RetCode maOpenImpl( MaStream sp, double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
@@ -1012,15 +1036,15 @@
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.outRangeBegIdx = fillLb;
-         sp.outRangeCount = historyLen - fillLb;
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - (historyLen - fillLb);
          return RetCode.SUCCESS;
       }
       switch( optInMAType )
       {
       case SMA: {
          SmaStream sub = smaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 0;
          sp.cur_outReal = sub.cur_outReal;
@@ -1028,8 +1052,8 @@
       }
       case EMA: {
          EmaStream sub = emaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 1;
          sp.cur_outReal = sub.cur_outReal;
@@ -1037,8 +1061,8 @@
       }
       case WMA: {
          WmaStream sub = wmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 2;
          sp.cur_outReal = sub.cur_outReal;
@@ -1046,8 +1070,8 @@
       }
       case DEMA: {
          DemaStream sub = demaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 3;
          sp.cur_outReal = sub.cur_outReal;
@@ -1055,8 +1079,8 @@
       }
       case TEMA: {
          TemaStream sub = temaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 4;
          sp.cur_outReal = sub.cur_outReal;
@@ -1064,8 +1088,8 @@
       }
       case TRIMA: {
          TrimaStream sub = trimaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 5;
          sp.cur_outReal = sub.cur_outReal;
@@ -1073,8 +1097,8 @@
       }
       case KAMA: {
          KamaStream sub = kamaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 6;
          sp.cur_outReal = sub.cur_outReal;
@@ -1082,8 +1106,8 @@
       }
       case MAMA: {
          MamaStream sub = mamaOpenInternal(inReal, startIdx, 0.5, 0.05);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 7;
          sp.cur_outReal = sub.cur_outMAMA;
@@ -1091,8 +1115,8 @@
       }
       case T3: {
          T3Stream sub = t3OpenInternal(inReal, startIdx, optInTimePeriod, 0.7);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 8;
          sp.cur_outReal = sub.cur_outReal;
@@ -1100,8 +1124,8 @@
       }
       case HMA: {
          HmaStream sub = hmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 9;
          sp.cur_outReal = sub.cur_outReal;
@@ -1109,8 +1133,8 @@
       }
       case ZLEMA: {
          ZlemaStream sub = zlemaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 10;
          sp.cur_outReal = sub.cur_outReal;
@@ -1118,8 +1142,8 @@
       }
       case RMA: {
          RmaStream sub = rmaOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 11;
          sp.cur_outReal = sub.cur_outReal;
@@ -1127,8 +1151,8 @@
       }
       case VIDYA: {
          VidyaStream sub = vidyaOpenInternal(inReal, startIdx, optInTimePeriod, (3 * optInTimePeriod + 2) / 4);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 12;
          sp.cur_outReal = sub.cur_outReal;
@@ -1136,8 +1160,8 @@
       }
       case ALMA: {
          AlmaStream sub = almaOpenInternal(inReal, startIdx, optInTimePeriod, 6.0, 0.85);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 13;
          sp.cur_outReal = sub.cur_outReal;
@@ -1145,8 +1169,8 @@
       }
       case SSF: {
          SsfStream sub = ssfOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 14;
          sp.cur_outReal = sub.cur_outReal;
@@ -1154,8 +1178,8 @@
       }
       case USF: {
          UsfStream sub = usfOpenInternal(inReal, startIdx, optInTimePeriod);
-         sp.outRangeBegIdx = sub.outRangeBegIdx;
-         sp.outRangeCount = sub.outRangeCount;
+         sp.outRangeBegIdx = sub.outRange().begIdx();
+         sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - sub.outRange().count();
          sp.sub = sub;
          sp.arm = 15;
          sp.cur_outReal = sub.cur_outReal;
@@ -1209,8 +1233,8 @@
       {
       case SMA: {
          SmaStream sub = smaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 0;
          sp.cur_outReal = sub.cur_outReal;
@@ -1218,8 +1242,8 @@
       }
       case EMA: {
          EmaStream sub = emaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 1;
          sp.cur_outReal = sub.cur_outReal;
@@ -1227,8 +1251,8 @@
       }
       case WMA: {
          WmaStream sub = wmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 2;
          sp.cur_outReal = sub.cur_outReal;
@@ -1236,8 +1260,8 @@
       }
       case DEMA: {
          DemaStream sub = demaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 3;
          sp.cur_outReal = sub.cur_outReal;
@@ -1245,8 +1269,8 @@
       }
       case TEMA: {
          TemaStream sub = temaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 4;
          sp.cur_outReal = sub.cur_outReal;
@@ -1254,8 +1278,8 @@
       }
       case TRIMA: {
          TrimaStream sub = trimaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 5;
          sp.cur_outReal = sub.cur_outReal;
@@ -1263,8 +1287,8 @@
       }
       case KAMA: {
          KamaStream sub = kamaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 6;
          sp.cur_outReal = sub.cur_outReal;
@@ -1272,8 +1296,8 @@
       }
       case MAMA: {
          MamaStream sub = mamaOpenAndFill(inReal, 0.5, 0.05, outReal, new double[historyLen]);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 7;
          sp.cur_outReal = sub.cur_outMAMA;
@@ -1281,8 +1305,8 @@
       }
       case T3: {
          T3Stream sub = t3OpenAndFill(inReal, optInTimePeriod, 0.7, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 8;
          sp.cur_outReal = sub.cur_outReal;
@@ -1290,8 +1314,8 @@
       }
       case HMA: {
          HmaStream sub = hmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 9;
          sp.cur_outReal = sub.cur_outReal;
@@ -1299,8 +1323,8 @@
       }
       case ZLEMA: {
          ZlemaStream sub = zlemaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 10;
          sp.cur_outReal = sub.cur_outReal;
@@ -1308,8 +1332,8 @@
       }
       case RMA: {
          RmaStream sub = rmaOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 11;
          sp.cur_outReal = sub.cur_outReal;
@@ -1317,8 +1341,8 @@
       }
       case VIDYA: {
          VidyaStream sub = vidyaOpenAndFill(inReal, optInTimePeriod, (3 * optInTimePeriod + 2) / 4, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 12;
          sp.cur_outReal = sub.cur_outReal;
@@ -1326,8 +1350,8 @@
       }
       case ALMA: {
          AlmaStream sub = almaOpenAndFill(inReal, optInTimePeriod, 6.0, 0.85, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 13;
          sp.cur_outReal = sub.cur_outReal;
@@ -1335,8 +1359,8 @@
       }
       case SSF: {
          SsfStream sub = ssfOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 14;
          sp.cur_outReal = sub.cur_outReal;
@@ -1344,8 +1368,8 @@
       }
       case USF: {
          UsfStream sub = usfOpenAndFill(inReal, optInTimePeriod, outReal);
-         outBegIdx.value = sub.outRangeBegIdx;
-         outNBElement.value = sub.outRangeCount;
+         outBegIdx.value = sub.outRange().begIdx();
+         outNBElement.value = sub.outRange().count();
          sp.sub = sub;
          sp.arm = 15;
          sp.cur_outReal = sub.cur_outReal;
@@ -1571,7 +1595,7 @@
       MInteger outNBElement = new MInteger();
       RetCode retCode = maOpenAndFillImpl(sp, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1586,7 +1610,7 @@
       MaStream sp = new MaStream(this);
       RetCode retCode = maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1627,7 +1651,7 @@
          sp.cur_outReal = maStepTapeRest(sp, tape, tapeBase, tapeMask, inReal);
          break;
       }
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
    private double maStepTapeRest( MaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

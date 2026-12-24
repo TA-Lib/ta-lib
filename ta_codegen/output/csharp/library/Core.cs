@@ -378,6 +378,15 @@ public sealed partial class Core
             funcName + " " + verb + ": " + argName + " is not finite", argName, RetCode.BadParam);
     }
 
+    /* What a bar that is not finite gets from an Update that tests it ahead of
+     * the ceiling, which still answers first. */
+    internal static Exception RefusedBar(int left, string funcName, string argName)
+    {
+        return (left & 0x7FFFFFFF) == 0
+            ? StreamFailure(funcName, "update", RetCode.OutOfRangeEndIndex)
+            : NonFiniteBar(funcName, "update", argName);
+    }
+
     /* The RetCode -> exception mapping for the STREAMING tier. Not Failure():
      * that maps OutOfRangeEndIndex to ArgumentOutOfRangeException("endIdx"),
      * and no streaming method has an endIdx parameter. */

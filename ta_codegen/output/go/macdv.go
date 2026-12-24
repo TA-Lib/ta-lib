@@ -325,11 +325,7 @@ func (c *Core) macdvImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 			if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 				lineValue = float64(spread / prevATR * 100.0)
 			}
-			if optInSignalPeriod == 1 {
-				prevSignal = lineValue
-			} else {
-				prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
-			}
+			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
 		}
 		today += int32(_n18)
 	}
@@ -372,11 +368,7 @@ func (c *Core) macdvImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 			if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 				lineValue = float64(spread / prevATR * 100.0)
 			}
-			if optInSignalPeriod == 1 {
-				prevSignal = lineValue
-			} else {
-				prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
-			}
+			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
 			_r30[_k25] = lineValue
 			_r31[_k25] = prevSignal
 			_r32[_k25] = lineValue - prevSignal
@@ -621,11 +613,7 @@ func (sp *MACDVStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 	if !isZeroScaled(spread, bandScale) && !isZeroScaled(sp.prevATR, bandScale) && sp.prevATR >= 2.2250738585072014e-308 {
 		lineValue = float64(spread / sp.prevATR * 100.0)
 	}
-	if sp.optInSignalPeriod == 1 {
-		sp.prevSignal = lineValue
-	} else {
-		sp.prevSignal = math.FMA(sp.signalBeta, sp.prevSignal, float64(sp.signalK*lineValue))
-	}
+	sp.prevSignal = math.FMA(sp.signalBeta, sp.prevSignal, float64(sp.signalK*lineValue))
 	sp.cur_outMACDV = lineValue
 	sp.cur_outMACDVSignal = sp.prevSignal
 	sp.cur_outMACDVHist = lineValue - sp.prevSignal
@@ -679,11 +667,7 @@ func (sp *MACDVStream) Peek(inHigh, inLow, inClose float64) (float64, float64, f
 	if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 		lineValue = float64(spread / prevATR * 100.0)
 	}
-	if sp.optInSignalPeriod == 1 {
-		prevSignal = lineValue
-	} else {
-		prevSignal = math.FMA(sp.signalBeta, prevSignal, float64(sp.signalK*lineValue))
-	}
+	prevSignal = math.FMA(sp.signalBeta, prevSignal, float64(sp.signalK*lineValue))
 	cur_outMACDV = lineValue
 	cur_outMACDVSignal = prevSignal
 	cur_outMACDVHist = lineValue - prevSignal
@@ -972,11 +956,7 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 		if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 			lineValue = float64(spread / prevATR * 100.0)
 		}
-		if optInSignalPeriod == 1 {
-			prevSignal = lineValue
-		} else {
-			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
-		}
+		prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
 		today += 1
 	}
 	outMACDV[0*outStride] = lineValue
@@ -1010,11 +990,7 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 		if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 			lineValue = float64(spread / prevATR * 100.0)
 		}
-		if optInSignalPeriod == 1 {
-			prevSignal = lineValue
-		} else {
-			prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
-		}
+		prevSignal = math.FMA(signalBeta, prevSignal, float64(signalK*lineValue))
 		outMACDV[outIdx*outStride] = lineValue
 		outMACDVSignal[outIdx*outStride] = prevSignal
 		outMACDVHist[outIdx*outStride] = lineValue - prevSignal

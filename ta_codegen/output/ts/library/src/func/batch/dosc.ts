@@ -126,10 +126,10 @@ export function doscImpl(
    *    DS_t   = EMA(S1, s)_t
    *    DOSC_t = DS_t - SMA(DS, g)_t
    *
-   * The output must stay bit-identical to
-   * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-   * callee's operation order, and every stage boundary is the callee's
-   * LOOKBACK, not (period-1): a warm unstable period then folds in.
+   * That is TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, equal bit for bit
+   * but for the EMA stages, which take one bar a step where TA_EMA pairs
+   * them. Every stage boundary is the callee's LOOKBACK, not (period-1): a
+   * warm unstable period then folds in.
    *
    * Compare the counters BEFORE subtracting them: the Rust backend renders
    * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
@@ -628,10 +628,10 @@ export function doscPositional(
  * [ta-lib.org/functions/dosc](https://ta-lib.org/functions/dosc).
  *
  * **Notes**
- * - Every stage is a function TA-Lib already ships, and the output is identical,
- *   bit for bit, to `rsi` followed by two `ema` calls, a `sma` and a `sub`. That
- *   chain takes five calls and their intermediate buffers; this computes it in one
- *   pass without materialising them.
+ * - Every stage is a function TA-Lib already ships, and the output is `rsi`
+ *   followed by two `ema` calls, a `sma` and a `sub`, up to rounding. That chain
+ *   takes five calls and their intermediate buffers; this computes it in one pass
+ *   without materialising them.
  * - Each exponential average is seeded with a simple average of its own first
  *   inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the
  *   first publishes. `CoreBuilder.unstablePeriod` on either `FuncUnstId.RSI` or

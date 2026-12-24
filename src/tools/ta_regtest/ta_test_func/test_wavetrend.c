@@ -26,7 +26,7 @@
  *   shipped calls, so they are what the legs have to discriminate.
  *
  *   The COMPOSITION leg holds the arithmetic: on moving data TA_WAVETREND must
- *   land on the same BITS as TA_TYPPRICE, TA_EMA, the absolute distance,
+ *   land, to rounding, on TA_TYPPRICE, TA_EMA, the absolute distance,
  *   TA_EMA, the quotient, TA_EMA and TA_SMA, each entered at its callee's
  *   lookback. That chain is written here WITHOUT either guard, which is what
  *   keeps it an independent check of them rather than a restatement -- and
@@ -92,8 +92,9 @@
 #define WT_ALIAS_CMP    3688
 
 /* 6 output bars of the zero-seed series, both outputs, then both outputs of
- * the 100-bar flat series past its 41-bar lookback. */
-#define WT_EDGE_CMP      130
+ * the 100-bar flat series past its 41-bar lookback, then of the four levels at
+ * three channel periods: 4 * 2 * (91 + 89 + 75). */
+#define WT_EDGE_CMP      2170
 
 static int g_wtGoldenCmp;
 static int g_wtComposeCmp;
@@ -305,7 +306,8 @@ static ErrorNumber test_wt_golden( const TA_History *history )
    return TA_TEST_PASS;
 }
 
-/* (2) COMPOSITION, bit-exact, on moving data.
+/* (2) COMPOSITION on moving data, to rounding: TA_WAVETREND smooths unscaled
+ * sums, TA_EMA the scaled average.
  *
  * The chain here carries NEITHER guard, so it is an independent check of them
  * rather than a restatement -- which is only valid while neither guard would
@@ -319,6 +321,10 @@ static ErrorNumber test_wt_compose( const TA_History *history )
    static const int n1Set[] = { 10,  9, 20,  2 };
    static const int n2Set[] = { 21, 12, 40,  1 };
    static const int n3Set[] = {  4,  3,  8,  1 };
+   /* Absolute, both outputs crossing zero. Worst per set: 3.6e-13, 9.3e-13,
+    * 2.7e-13, 1.7e-11. The quotient magnifies the averages' rounding by
+    * 1/(0.015*D), and D gets far smaller at a channel period of 2. */
+   static const double tolSet[] = { 1.5e-12, 3e-12, 1e-12, 6e-11 };
    static const int uSet[]  = {  0,  2,  5 };
    static TA_Real ap[WT_NB_BAR], esa[WT_NB_BAR], dev[WT_NB_BAR];
    static TA_Real d[WT_NB_BAR], ci[WT_NB_BAR], w1[WT_NB_BAR], w2[WT_NB_BAR];
@@ -412,7 +418,8 @@ static ErrorNumber test_wt_compose( const TA_History *history )
 
             for( k = 0; k < (int)nW; k++ )
             {
-               if( mine1[k] != w1[k + Lg] || mine2[k] != w2[k] )
+               if( !checkOracleValue( mine1[k], w1[k + Lg], 0.0, tolSet[set], NULL, NULL )
+                || !checkOracleValue( mine2[k], w2[k], 0.0, tolSet[set], NULL, NULL ) )
                {
                   printf( "Fail: TA_WAVETREND compose %d/%d/%d unst=%d "
                           "start=%d bar %d: WT1 %.17g vs %.17g, WT2 %.17g vs "
@@ -766,12 +773,15 @@ static ErrorNumber test_wt_aliasing( const TA_History *history )
 static ErrorNumber test_wt_edges( void )
 {
    static const double x[10] = { -2.0, 1.0, 1.0, 3.0, -1.0, 2.0, 5.0, 4.0, -3.0, 1.0 };
+   static const double levels[4] = { 37.42, 99.99, 10.1, 0.07 };
+   static const int channels[3] = { 2, 3, 10 };
    static double flat[100];
    static TA_Real w1[100], w2[100];
+   TA_WAVETREND_Stream *stream = NULL;
    TA_Real ap[10], esa[10], dev[10], d[10], ci;
    TA_RetCode rc;
    TA_Integer begIdx, nbElement, bA, nA, bE, nE, bD, nD;
-   int i;
+   int i, p, v;
 
    rc = TA_WAVETREND( 0, 9, x, x, x, 3, 1, 1, &begIdx, &nbElement, w1, w2 );
    if( rc != TA_SUCCESS || begIdx != 4 || nbElement != 6 )
@@ -825,6 +835,47 @@ static ErrorNumber test_wt_edges( void )
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
       g_wtEdgeCmp += 2;
+   }
+
+   /* A level with no exact double, at the shortest channel too: a step that
+    * does not return the level itself reads the last bit as a trend. */
+   for( p = 0; p < 3; p++ )
+   for( v = 0; v < 4; v++ )
+   {
+      for( i = 0; i < 100; i++ )
+         flat[i] = levels[v];
+      rc = TA_WAVETREND( 0, 99, flat, flat, flat, channels[p], 5, 4,
+                         &begIdx, &nbElement, w1, w2 );
+      if( rc != TA_SUCCESS || begIdx != 2*(channels[p] - 1) + 7 )
+      {
+         printf( "Fail: TA_WAVETREND flat at %g, channel %d: rc=%d begIdx=%d\n",
+                 levels[v], channels[p], (int)rc, (int)begIdx );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( i = 0; i < (int)nbElement; i++ )
+      {
+         if( w1[i] != 0.0 || w2[i] != 0.0 )
+         {
+            printf( "Fail: TA_WAVETREND flat at %g, channel %d, bar %d: WT1 %.17g "
+                    "WT2 %.17g, expected exactly 0\n", levels[v], channels[p],
+                    (int)begIdx + i, w1[i], w2[i] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+         g_wtEdgeCmp += 2;
+      }
+
+      rc = TA_WAVETREND_Open( &stream, flat, flat, flat, (int)begIdx + 1, channels[p], 5, 4,
+                              &w1[0], &w2[0] );
+      for( i = 0; rc == TA_SUCCESS && i < 20 && w1[0] == 0.0 && w2[0] == 0.0; i++ )
+         rc = TA_WAVETREND_Update( stream, flat[0], flat[0], flat[0], &w1[0], &w2[0] );
+      if( rc != TA_SUCCESS || w1[0] != 0.0 || w2[0] != 0.0 )
+      {
+         printf( "Fail: TA_WAVETREND stream flat at %g, channel %d, update %d: rc=%d WT1 %.17g "
+                 "WT2 %.17g, expected exactly 0\n", levels[v], channels[p], i, (int)rc,
+                 w1[0], w2[0] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+      TA_WAVETREND_Close( stream );
    }
 
    return TA_TEST_PASS;

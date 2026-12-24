@@ -19,10 +19,10 @@
  *
  *   Hand-written tests for TA_ERI (Elder Ray Index).
  *
- *   (1) DIFFERENTIAL, bit-exact and non-tautological: TA_EMA(close, n) plus
- *       two subtractions, memcmp'd over a period x startIdx x EMA-unstable-
- *       period grid. The fused loop reproduces ema.c's DEFAULT arm op for op
- *       (seed sum order, warm-up consuming the unstable period), so any
+ *   (1) DIFFERENTIAL, bit-exact and non-tautological: refEmaOneBar(close, n)
+ *       plus two subtractions, memcmp'd over a period x startIdx x EMA-
+ *       unstable-period grid. The fused loop takes that step op for op (seed
+ *       sum order, warm-up consuming the unstable period), so any
  *       transcription slip fails deterministically.
  *
  *   (2) GOLDEN PINS at the defaults, ABSOLUTE tolerance 1e-12, rows pinned
@@ -181,8 +181,8 @@ ErrorNumber test_func_eri( TA_History *history )
                   return e;
                }
             }
-            rc = TA_EMA( startIdx, nbBars - 1, history->close, n,
-                         &begE, &nbE, ema );
+            rc = refEmaOneBar( startIdx, nbBars - 1, history->close, n,
+                               &begE, &nbE, ema );
             if( rc != TA_SUCCESS )
             {
                TA_SetUnstablePeriod( TA_FUNC_UNST_EMA, 0 );
@@ -191,7 +191,7 @@ ErrorNumber test_func_eri( TA_History *history )
             if( beg != begE || nb != nbE )
             {
                printf( "ERI differential Fail [unst %d start %d n %d]: range "
-                       "(%d,%d) vs TA_EMA (%d,%d)\n", eriUnstGrid[u], startIdx,
+                       "(%d,%d) vs the EMA (%d,%d)\n", eriUnstGrid[u], startIdx,
                        n, (int)beg, (int)nb, (int)begE, (int)nbE );
                TA_SetUnstablePeriod( TA_FUNC_UNST_EMA, 0 );
                return TA_TESTUTIL_TFRR_BAD_BEGIDX;
@@ -204,7 +204,7 @@ ErrorNumber test_func_eri( TA_History *history )
                    memcmp( &outBear[i], &refBear[i], sizeof(TA_Real) ) != 0 )
                {
                   printf( "ERI differential Fail [unst %d start %d n %d] bar %d: "
-                          "fused (%.17g,%.17g) != TA_EMA-composed (%.17g,%.17g)\n",
+                          "fused (%.17g,%.17g) != EMA-composed (%.17g,%.17g)\n",
                           eriUnstGrid[u], startIdx, n, (int)beg + i,
                           outBull[i], outBear[i], refBull[i], refBear[i] );
                   TA_SetUnstablePeriod( TA_FUNC_UNST_EMA, 0 );

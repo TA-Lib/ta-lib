@@ -34,6 +34,7 @@
  *  070526 MF,CC  Speed optimization: compute the three EMA in a single
  *                lockstep pass (bit-exact, no temporary buffers).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 TA_LIB_API int TA_TEMA_Lookback( int optInTimePeriod )
@@ -72,6 +73,12 @@ TA_LIB_API TA_RetCode TA_TEMA( int    startIdx,
    double tempReal;
    double optInK_1;
    double emaBeta;
+   double weight1;
+   double weight2;
+   double weight3;
+   double scaled1;
+   double scaled2;
+   double scaled3;
    int i;
    int today;
    int outIdx;
@@ -154,34 +161,34 @@ TA_LIB_API TA_RetCode TA_TEMA( int    startIdx,
     *
     * The arithmetic order below is the bit-exactness contract
     * (do not reorder or fuse operations):
-    *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+    *  - EMA recursion: beta*sum + x, a sum 1/k times the EMA: the k's sit in the
+    *    combine's weights.
     *  - Each EMA's default seed is the sum of its first 'period'
     *    inputs, accumulated from 0.0 in input order (0.0+x is
     *    not x for x=-0.0), divided by the period.
-    *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
-    *    added to EMA3 on the left.
+    *  - The combine is the scaled EMA3, plus the scaled EMA1 less
+    *    the scaled EMA2.
     *
     * In-place (inReal == outReal) is supported: outReal[outIdx]
     * is written only after inReal[startIdx+outIdx] was read.
     */
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
    optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
+   weight1 = 3.0 * optInK_1;
+   weight2 = weight1 * optInK_1;
+   weight3 = optInK_1 * optInK_1 * optInK_1;
    /* The first-bar seed does not move with startIdx: EMA1 starts on
     * inReal[0], each later EMA on the first value of the one feeding it.
     */
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA1 = inReal[0];
+      prevEMA1 = inReal[0] / optInK_1;
       today = 1;
       while( today <= startIdx - lookbackEMA * 2 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
       }
-      prevEMA2 = prevEMA1;
+      prevEMA2 = prevEMA1 / optInK_1;
    } else 
    {
       /* Seed EMA1 with a simple average of the first
@@ -194,13 +201,13 @@ TA_LIB_API TA_RetCode TA_TEMA( int    startIdx,
       {
          tempReal += inReal[today++];
       }
-      prevEMA1 = tempReal / optInTimePeriod;
+      prevEMA1 = tempReal / optInTimePeriod / optInK_1;
       /* Advance EMA1 alone through its unstable period, up to
        * the bar where EMA2 seeding begins.
        */
       while( today <= startIdx - lookbackEMA * 2 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
       }
       /* Seed EMA2 with a simple average of the first 'period'
        * EMA1 values, accumulated as EMA1 produces them.
@@ -210,22 +217,22 @@ TA_LIB_API TA_RetCode TA_TEMA( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          tempReal += prevEMA1;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
+      prevEMA2 = tempReal / optInTimePeriod / optInK_1;
    }
    /* Advance EMA1 and EMA2 in lockstep through the unstable
     * period of EMA2, up to the bar where EMA3 seeding begins.
     */
    while( today <= startIdx - lookbackEMA )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
    }
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA3 = prevEMA2;
+      prevEMA3 = prevEMA2 / optInK_1;
    } else 
    {
       /* Seed EMA3 with a simple average of the first 'period'
@@ -236,32 +243,38 @@ TA_LIB_API TA_RetCode TA_TEMA( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
          tempReal += prevEMA2;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
+      prevEMA3 = tempReal / optInTimePeriod / optInK_1;
    }
    /* Advance all three EMA in lockstep through the unstable
     * period of EMA3, up to the first output bar.
     */
    while( today <= startIdx )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
    }
    /* Stable zone: keep advancing the three EMA in lockstep and
     * write the TEMA into the output.
     */
-   outReal[0] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+   scaled1 = weight1 * prevEMA1;
+   scaled2 = weight2 * prevEMA2;
+   scaled3 = weight3 * prevEMA3;
+   outReal[0] = scaled3 + (scaled1 - scaled2);
    outIdx = 1;
    while( today <= endIdx )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
-      outReal[outIdx++] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
+      scaled1 = weight1 * prevEMA1;
+      scaled2 = weight2 * prevEMA2;
+      scaled3 = weight3 * prevEMA3;
+      outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
    }
    /* Succeed. Indicate where the output starts relative to
     * the caller input.
@@ -286,6 +299,12 @@ TA_RetCode TA_S_TEMA( int    startIdx,
    double tempReal;
    double optInK_1;
    double emaBeta;
+   double weight1;
+   double weight2;
+   double weight3;
+   double scaled1;
+   double scaled2;
+   double scaled3;
    int i;
    int today;
    int outIdx;
@@ -333,19 +352,18 @@ TA_RetCode TA_S_TEMA( int    startIdx,
    }
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
    optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
+   weight1 = 3.0 * optInK_1;
+   weight2 = weight1 * optInK_1;
+   weight3 = optInK_1 * optInK_1 * optInK_1;
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA1 = (double)inReal[0];
+      prevEMA1 = (double)inReal[0] / optInK_1;
       today = 1;
       while( today <= startIdx - lookbackEMA * 2 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
       }
-      prevEMA2 = prevEMA1;
+      prevEMA2 = prevEMA1 / optInK_1;
    } else 
    {
       today = startIdx - lookbackTotal;
@@ -355,29 +373,29 @@ TA_RetCode TA_S_TEMA( int    startIdx,
       {
          tempReal += (double)inReal[today++];
       }
-      prevEMA1 = tempReal / optInTimePeriod;
+      prevEMA1 = tempReal / optInTimePeriod / optInK_1;
       while( today <= startIdx - lookbackEMA * 2 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
       }
       tempReal = 0.0;
       tempReal += prevEMA1;
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
          tempReal += prevEMA1;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
+      prevEMA2 = tempReal / optInTimePeriod / optInK_1;
    }
    while( today <= startIdx - lookbackEMA )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
    }
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
-      prevEMA3 = prevEMA2;
+      prevEMA3 = prevEMA2 / optInK_1;
    } else 
    {
       tempReal = 0.0;
@@ -385,26 +403,32 @@ TA_RetCode TA_S_TEMA( int    startIdx,
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
          tempReal += prevEMA2;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
+      prevEMA3 = tempReal / optInTimePeriod / optInK_1;
    }
    while( today <= startIdx )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
    }
-   outReal[0] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+   scaled1 = weight1 * prevEMA1;
+   scaled2 = weight2 * prevEMA2;
+   scaled3 = weight3 * prevEMA3;
+   outReal[0] = scaled3 + (scaled1 - scaled2);
    outIdx = 1;
    while( today <= endIdx )
    {
-      prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-      prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
-      outReal[outIdx++] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+      prevEMA1 = fma(emaBeta, prevEMA1, (double)inReal[today++]);
+      prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+      prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
+      scaled1 = weight1 * prevEMA1;
+      scaled2 = weight2 * prevEMA2;
+      scaled3 = weight3 * prevEMA3;
+      outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -414,9 +438,11 @@ TA_RetCode TA_S_TEMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_TEMA_Stream {
-   /* The bars this handle has an output for (see TA_TEMA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_TEMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_TEMA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -424,23 +450,26 @@ struct TA_TEMA_Stream {
    double prevEMA2;
    double prevEMA3;
    double pad_0;
-   double optInK_1;
    double emaBeta;
+   double weight1;
+   double weight2;
+   double weight3;
 };
 
 /* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_TEMA_StepImpl( struct TA_TEMA_Stream *sp, double inReal, double *outReal )
 {
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
-   sp->prevEMA1 = fma(sp->emaBeta, sp->prevEMA1, sp->optInK_1 * inReal);
-   sp->prevEMA2 = fma(sp->emaBeta, sp->prevEMA2, sp->optInK_1 * sp->prevEMA1);
-   sp->prevEMA3 = fma(sp->emaBeta, sp->prevEMA3, sp->optInK_1 * sp->prevEMA2);
-   *outReal= sp->prevEMA3 + (3.0 * sp->prevEMA1 - 3.0 * sp->prevEMA2);
+   double scaled1;
+   double scaled2;
+   double scaled3;
+
+   sp->prevEMA1 = fma(sp->emaBeta, sp->prevEMA1, inReal);
+   sp->prevEMA2 = fma(sp->emaBeta, sp->prevEMA2, sp->prevEMA1);
+   sp->prevEMA3 = fma(sp->emaBeta, sp->prevEMA3, sp->prevEMA2);
+   scaled1 = sp->weight1 * sp->prevEMA1;
+   scaled2 = sp->weight2 * sp->prevEMA2;
+   scaled3 = sp->weight3 * sp->prevEMA3;
+   *outReal= scaled3 + (scaled1 - scaled2);
    sp->cur_outReal = *outReal;
 }
 
@@ -497,7 +526,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -508,8 +537,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
       double prevEMA2 = 0.0;
       double prevEMA3 = 0.0;
       double tempReal;
-      double optInK_1 = 0.0;
+      double optInK_1;
       double emaBeta = 0.0;
+      double weight1 = 0.0;
+      double weight2 = 0.0;
+      double weight3 = 0.0;
+      double scaled1;
+      double scaled2;
+      double scaled3;
       int i;
       int today;
       int outIdx;
@@ -559,34 +594,34 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: beta*sum + x, a sum 1/k times the EMA: the k's sit in the
+       *    combine's weights.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
-       *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
-       *    added to EMA3 on the left.
+       *  - The combine is the scaled EMA3, plus the scaled EMA1 less
+       *    the scaled EMA2.
        *
        * In-place (inReal == outReal) is supported: outReal[outIdx]
        * is written only after inReal[startIdx+outIdx] was read.
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
       optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 )
-      {
-         emaBeta = 1.0 - optInK_1;
-      }
+      weight1 = 3.0 * optInK_1;
+      weight2 = weight1 * optInK_1;
+      weight3 = optInK_1 * optInK_1 * optInK_1;
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
-         prevEMA1 = inReal[0];
+         prevEMA1 = inReal[0] / optInK_1;
          today = 1;
          while( today <= startIdx - lookbackEMA * 2 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          }
-         prevEMA2 = prevEMA1;
+         prevEMA2 = prevEMA1 / optInK_1;
       } else 
       {
          /* Seed EMA1 with a simple average of the first
@@ -599,13 +634,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
          {
             tempReal += inReal[today++];
          }
-         prevEMA1 = tempReal / optInTimePeriod;
+         prevEMA1 = tempReal / optInTimePeriod / optInK_1;
          /* Advance EMA1 alone through its unstable period, up to
           * the bar where EMA2 seeding begins.
           */
          while( today <= startIdx - lookbackEMA * 2 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
          }
          /* Seed EMA2 with a simple average of the first 'period'
           * EMA1 values, accumulated as EMA1 produces them.
@@ -615,22 +650,22 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
          i = optInTimePeriod - 1;
          while( i-- > 0 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
             tempReal += prevEMA1;
          }
-         prevEMA2 = tempReal / optInTimePeriod;
+         prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
       while( today <= startIdx - lookbackEMA )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
       }
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
-         prevEMA3 = prevEMA2;
+         prevEMA3 = prevEMA2 / optInK_1;
       } else 
       {
          /* Seed EMA3 with a simple average of the first 'period'
@@ -641,32 +676,38 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
          i = optInTimePeriod - 1;
          while( i-- > 0 )
          {
-            prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-            prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+            prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
             tempReal += prevEMA2;
          }
-         prevEMA3 = tempReal / optInTimePeriod;
+         prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the first output bar.
        */
       while( today <= startIdx )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
       }
       /* Stable zone: keep advancing the three EMA in lockstep and
        * write the TEMA into the output.
        */
-      outReal[0 * outStride] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+      scaled1 = weight1 * prevEMA1;
+      scaled2 = weight2 * prevEMA2;
+      scaled3 = weight3 * prevEMA3;
+      outReal[0 * outStride] = scaled3 + (scaled1 - scaled2);
       outIdx = 1;
       while( today <= endIdx )
       {
-         prevEMA1 = fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
-         outReal[outIdx++ * outStride] = prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+         prevEMA1 = fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = fma(emaBeta, prevEMA3, prevEMA2);
+         scaled1 = weight1 * prevEMA1;
+         scaled2 = weight2 * prevEMA2;
+         scaled3 = weight3 * prevEMA3;
+         outReal[outIdx++ * outStride] = scaled3 + (scaled1 - scaled2);
       }
       /* Succeed. Indicate where the output starts relative to
        * the caller input.
@@ -682,10 +723,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TEMA_OpenImpl( struct TA_TEMA_Stream **s
       sp->prevEMA1 = prevEMA1;
       sp->prevEMA2 = prevEMA2;
       sp->prevEMA3 = prevEMA3;
-      sp->optInK_1 = optInK_1;
       sp->emaBeta = emaBeta;
+      sp->weight1 = weight1;
+      sp->weight2 = weight2;
+      sp->weight3 = weight3;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -756,16 +799,29 @@ TA_RetCode TA_TEMA_OpenAndFillInternal( struct TA_TEMA_Stream **stream, const do
    return TA_FMA_AVAILABLE ? TA_TEMA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_TEMA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_TEMA_UpdateEvent( struct TA_TEMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_TEMA_Update( TA_TEMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_TEMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_TEMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -773,6 +829,9 @@ TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_TEMA_Peek( const TA_TEMA_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_TEMA_Stream *sp = stream;
+   double scaled1;
+   double scaled2;
+   double scaled3;
    double prevEMA1;
    double prevEMA2;
    double prevEMA3;
@@ -787,10 +846,13 @@ TA_LIB_API TA_RetCode TA_TEMA_Peek( const TA_TEMA_Stream *stream, double inReal,
       *outReal= inReal;
       return TA_SUCCESS;
    }
-   prevEMA1 = fma(sp->emaBeta, prevEMA1, sp->optInK_1 * inReal);
-   prevEMA2 = fma(sp->emaBeta, prevEMA2, sp->optInK_1 * prevEMA1);
-   prevEMA3 = fma(sp->emaBeta, prevEMA3, sp->optInK_1 * prevEMA2);
-   *outReal= prevEMA3 + (3.0 * prevEMA1 - 3.0 * prevEMA2);
+   prevEMA1 = fma(sp->emaBeta, prevEMA1, inReal);
+   prevEMA2 = fma(sp->emaBeta, prevEMA2, prevEMA1);
+   prevEMA3 = fma(sp->emaBeta, prevEMA3, prevEMA2);
+   scaled1 = sp->weight1 * prevEMA1;
+   scaled2 = sp->weight2 * prevEMA2;
+   scaled3 = sp->weight3 * prevEMA3;
+   *outReal= scaled3 + (scaled1 - scaled2);
    return TA_SUCCESS;
 }
 
@@ -807,7 +869,7 @@ void TA_TEMA_StepTape( struct TA_TEMA_Stream *sp, const double tape[], int tapeB
    (void)tapeBase;
    (void)tapeMask;
    TA_TEMA_StepImpl( sp, inReal, outReal );
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -837,16 +899,16 @@ TA_LIB_API TA_RetCode TA_TEMA_OutRange( const TA_TEMA_Stream *stream, int *outBe
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_TEMA_Advance( TA_TEMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

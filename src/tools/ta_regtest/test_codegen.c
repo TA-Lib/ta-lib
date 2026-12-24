@@ -910,7 +910,7 @@ static const UnstableLookup UNSTABLE_MAP[] = {
      * KC already carries one -- the map is keyed by function, not by id. */
     {"DOSC",         TA_FUNC_UNST_RSI},
     {"DOSC",         TA_FUNC_UNST_EMA},
-    /* SMI's three EMA stages are seeded and advanced exactly as ema.c does,
+    /* SMI's three EMA stages are seeded exactly as ema.c does,
      * and its lookback is the sum of three ema_lookback() terms, so the whole
      * pipeline shifts with UNST_EMA. Measured: outBegIdx 45 -> 54 at the
      * defaults when the unstable period is set to 3. */
@@ -3921,11 +3921,8 @@ static int stream_build_vectors(const TA_FuncInfo *fi,
      * value at once. The sweep above overwrites exactly ONE enum slot per
      * vector, so a function carrying more than one — MACDEXT (3 MATypes) and
      * STOCH (2) — never sees them non-default TOGETHER, and a specialization
-     * guarded on "all of them are X" is unreachable by construction. That is
-     * the hole issue #181 fell through: MACDEXT's batch body delegates an
-     * all-EMA call to TA_MACD's single lockstep pass, the streaming tier
-     * composes the generic three-MA path instead, and no stream leg ever
-     * selected all-EMA to hold the two to each other. The full cross is M^N
+     * guarded on "all of them are X" is unreachable by construction, as
+     * MACDEXT's all-EMA path is. The full cross is M^N
      * (2197 vectors for MACDEXT at M=13) and is what makes this deliberately
      * uncovered; the diagonal is M-1 and reaches every "all slots equal" guard.
      *
@@ -4084,9 +4081,8 @@ static int stream_build_vectors(const TA_FuncInfo *fi,
             }
         }
     }
-    /* The all-EMA MACDEXT whose three periods differ and fit the series under
-     * an Auto level: its batch delegates to MACD while its stream composes
-     * three MAs, each placed by its own lookback. */
+    /* The all-EMA MACDEXT at periods short enough to leave bars to compare
+     * under an Auto level, where the default ones leave too few. */
     if( strcmp(fi->name, "MACDEXT") == 0 && fi->nbOptInput == 6 && nvec >= STREAM_MAX_VEC )
         (*overflow)++;
     else if( strcmp(fi->name, "MACDEXT") == 0 && fi->nbOptInput == 6 )

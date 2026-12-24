@@ -48,6 +48,7 @@ export function macdfixImpl(
   let prevFast = 0;
   let prevSlow = 0;
   let prevSignal = 0;
+  let signalValue = 0;
   let macdValue = 0;
   let tempReal = 0;
   let slowK = 0;
@@ -93,9 +94,9 @@ export function macdfixImpl(
   slowBeta = 1.0 - slowK;
   slowK = 1.0 - slowBeta;
   /* A signal period of 1 disables signal-line smoothing: the signal IS the
-   * MACD line and the histogram is exactly zero. The recursion
-   * below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-   * -0.0 line value; hence the explicit arm at each step.
+   * MACD line and the histogram is exactly zero. The recursion, at a beta
+   * of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+   * on what is written, not on prevSignal, whose next step waits on it.
    */
   signalBeta = (optInSignalPeriod - 1) / (optInSignalPeriod + 1);
   signalK = 1.0 - signalBeta;
@@ -125,7 +126,8 @@ export function macdfixImpl(
    *
    * The arithmetic order below is the bit-exactness contract
    * (do not reorder or fuse operations):
-   *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+   *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+   *    exactly 1.0, or a flat input drifts off its level.
    *  - Each EMA's default seed is the sum of its first 'period'
    *    inputs, accumulated from 0.0 in input order, divided by
    *    the period. The fast and slow seed windows end on the
@@ -316,32 +318,32 @@ export function macdfixImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     macdValue = prevFast - prevSlow;
-    if (optInSignalPeriod === 1) {
-      prevSignal = macdValue;
-    } else {
-      {
-        const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * macdValue;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+    {
+      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * macdValue;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
   }
   /* Stable zone: keep advancing in lockstep and write the three
    * outputs.
    */
+  signalValue = prevSignal;
+  if (optInSignalPeriod === 1) {
+    signalValue = macdValue;
+  }
   outMACD[0] = macdValue;
-  outMACDSignal[0] = prevSignal;
-  outMACDHist[0] = macdValue - prevSignal;
+  outMACDSignal[0] = signalValue;
+  outMACDHist[0] = macdValue - signalValue;
   outIdx = 1;
   while (today <= endIdx) {
     tempReal = inReal[today++];
@@ -376,28 +378,28 @@ export function macdfixImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     macdValue = prevFast - prevSlow;
+    {
+      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * macdValue;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    signalValue = prevSignal;
     if (optInSignalPeriod === 1) {
-      prevSignal = macdValue;
-    } else {
-      {
-        const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * macdValue;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      signalValue = macdValue;
     }
     outMACD[outIdx] = macdValue;
-    outMACDSignal[outIdx] = prevSignal;
-    outMACDHist[outIdx] = macdValue - prevSignal;
+    outMACDSignal[outIdx] = signalValue;
+    outMACDHist[outIdx] = macdValue - signalValue;
     outIdx += 1;
   }
   /* All done! Indicate the output limits and return success. */

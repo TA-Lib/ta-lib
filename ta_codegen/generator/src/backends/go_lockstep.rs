@@ -76,6 +76,9 @@ pub(super) struct Plan {
     pub lanes: Vec<Lane>,
     /// The lanes' indices move down, so the counter runs from `n-1` to 0.
     pub down: bool,
+    /// Two bars a pass ([`plan_pair`]): the counter moves by two, and a lane
+    /// of element 1 is the cut of element 0 read one further on.
+    pub pair: bool,
     /// The body, then the `for` update, blocks inlined and every step a
     /// statement of its own.
     pub pass: Vec<Statement>,
@@ -196,7 +199,7 @@ pub(super) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         down = true;
         lanes = choose_lanes(&pass, &before, &steps, &facts, env, &f.counter, &trip, -1);
     }
-    let mut plan = Plan { counter: f.counter, trip, steps, facts, lanes, down, pass, before, unroll: None, calls_out: false, scan: None };
+    let mut plan = Plan { counter: f.counter, trip, steps, facts, lanes, down, pair: false, pass, before, unroll: None, calls_out: false, scan: None };
     if tracking {
         plan.scan = Some(scan_shape(&plan, env).ok_or(Refusal::IndexTracking)?);
     } else if plan.lanes.is_empty() {
@@ -216,6 +219,69 @@ pub(super) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         plan.unroll = unroll(&plan, env);
     }
     Ok(plan)
+}
+
+/// `while( c < endIdx ) { ...; c += 2; o += 2; }`: straight-line code over two
+/// bars, each contract array read or written at `v` and at `v + 1` on every
+/// pass, for `v` an index stepped by two at the end of the body, and no index
+/// named anywhere else.
+pub(super) fn plan_pair(cond: &Expr, body: &[Statement], env: &Env) -> Option<Plan> {
+    let Expr::BinOp(c, BinOp::Less, bound) = cond else { return None };
+    let Expr::Var(counter) = c.as_ref() else { return None };
+    if !(env.fixed_end)(bound) || env.nested || env.branched {
+        return None;
+    }
+    let mut steps = BTreeMap::new();
+    let mut pass: Vec<Statement> = body.iter().filter(|s| !matches!(s, Statement::Comment(_))).cloned().collect();
+    while let Some(v) = pass.last().and_then(step_by_two).filter(|v| (env.int_local)(v)).map(str::to_string) {
+        if steps.insert(v, 2).is_some() {
+            return None;
+        }
+        pass.pop();
+    }
+    let plain = pass.iter().all(|s| matches!(s, Statement::Assign { target: Expr::Var(_) | Expr::ArrayAccess(..), .. }));
+    let facts = Facts::of(&pass);
+    if !plain || !steps.contains_key(counter) || steps.keys().any(|v| facts.assigned.contains(v)) {
+        return None;
+    }
+    let mut lanes: Vec<Lane> = Vec::new();
+    let (mut in_lanes, mut mentioned) = (0, 0);
+    for s in &pass {
+        let mut cut = true;
+        each_access(s, &mut |array, idx, reach| {
+            let lane = linear(idx, &steps, &facts).filter(|(_, inv, elem)| {
+                reach == Reach::Every && inv.is_empty() && (0..2).contains(elem) && (env.contract)(array).is_some_and(|c| c != Contract::Scratch)
+            });
+            let Some((var, inv, elem)) = lane else {
+                cut = false;
+                return;
+            };
+            in_lanes += 1;
+            if !lanes.iter().any(|l| l.array == array && l.var == var && l.elem == elem) {
+                lanes.push(Lane { array: array.to_string(), start: shifted(&var, 0), var, inv, elem });
+            }
+        });
+        if !cut {
+            return None;
+        }
+        crate::streaming::walk_stmt_exprs(s, &mut |top| {
+            crate::streaming::walk_expr(top, &mut |e| mentioned += usize::from(matches!(e, Expr::Var(n) if steps.contains_key(n))));
+        });
+    }
+    let paired = |l: &Lane| lanes.iter().any(|m| m.array == l.array && m.var == l.var && m.elem == 1 - l.elem);
+    if lanes.is_empty() || mentioned != in_lanes || !lanes.iter().all(paired) {
+        return None;
+    }
+    lanes.sort_by_key(|l| l.elem);
+    let before = vec![BTreeMap::new(); pass.len()];
+    let trip = Trip::Up { bound: bound.as_ref().clone(), inclusive: true };
+    Some(Plan { counter: counter.clone(), trip, steps, facts, lanes, down: false, pair: true, pass, before, unroll: None, calls_out: false, scan: None })
+}
+
+/// `v += 2` or `v = v + 2`.
+fn step_by_two(s: &Statement) -> Option<&str> {
+    let Statement::Assign { target: Expr::Var(var), value, .. } = s else { return None };
+    (*value == shifted(var, 2)).then_some(var.as_str())
 }
 
 /// A call gc keeps a call at the default GOAMD64: every value live across the
@@ -1008,7 +1074,7 @@ impl Live<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{branched_loops, capped, live_after_loops, plan, Contract, Env, Refusal};
+    use super::{branched_loops, capped, live_after_loops, plan, plan_pair, Contract, Env, Refusal};
     use crate::backends::go_select::addr;
     use crate::backends::lockstep::{bin, int, step, var};
     use crate::ir::{BinOp, Expr, Statement};
@@ -1054,6 +1120,30 @@ mod tests {
     }
     fn le_end() -> Expr {
         bin(var("i"), BinOp::LessEq, var("endIdx"))
+    }
+
+    /// Both bars of every array, or no plan: a cut reached on some passes only
+    /// could panic where the loop as written does not.
+    #[test]
+    fn a_two_bar_pass_cuts_each_array_once() {
+        let by_two = |v: &str| Statement::Assign { target: var(v), value: bin(var(v), BinOp::Add, int(2)), compound: true };
+        let next = |v: &str| bin(var(v), BinOp::Add, int(1));
+        let cond = bin(var("i"), BinOp::Less, var("endIdx"));
+        let pair = |body: &[Statement]| with_env(false, |env| plan_pair(&cond, body, env));
+        let whole = [set(at("out", var("o")), at("in", var("i"))), set(at("out", next("o")), at("in", next("i"))), by_two("o"), by_two("i")];
+        let p = pair(&whole).expect("planned");
+        assert_eq!(p.lanes.iter().map(|l| l.elem).collect::<Vec<_>>(), [0, 0, 1, 1]);
+        assert_eq!(p.steps, [("i".to_string(), 2), ("o".to_string(), 2)].into());
+        let without = |k: usize| whole.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, s)| s.clone()).collect::<Vec<_>>();
+        for k in 0..4 {
+            assert!(pair(&without(k)).is_none(), "statement {k}");
+        }
+        let far = set(at("out", next("o")), at("in", bin(var("i"), BinOp::Add, int(2))));
+        assert!(pair(&[whole[0].clone(), far, by_two("o"), by_two("i")]).is_none());
+        let index_read = set(var("r"), var("i"));
+        assert!(pair(&[whole[0].clone(), whole[1].clone(), index_read, by_two("o"), by_two("i")]).is_none());
+        let other_bound = bin(var("i"), BinOp::Less, var("n"));
+        assert!(with_env(false, |env| plan_pair(&other_bound, &whole, env)).is_none());
     }
 
     /// `out[o++] = in[i++] - in[t++]` steps three indices in one statement,

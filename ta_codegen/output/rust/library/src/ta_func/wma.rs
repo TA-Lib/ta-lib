@@ -339,8 +339,6 @@ impl Core {
 #[doc(alias = "TA_WMA_Stream")]
 pub struct WmaStream {
     state: WmaStreamState,
-    /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -360,12 +358,20 @@ struct WmaStreamState {
     winPos_j: usize,
     winCap_j: usize,
     win_j_inReal: Vec<f64>,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct WmaStreamState {
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
     optInTimePeriod: i32,
     barsUntilAnchor: usize,
     trailingValue: f64,
@@ -393,11 +399,6 @@ impl Core {
         let mut windowSum: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        if sp.optInTimePeriod == 1 {
-            *outReal = inReal;
-            sp.cur_outReal = *outReal;
-            return *outReal;
-        }
         sp.win_j_inReal[sp.winPos_j] = inReal;
         sp.barsUntilAnchor -= 1;
         if sp.barsUntilAnchor <= 0 {
@@ -445,6 +446,15 @@ impl Core {
         if sp.winPos_j >= sp.winCap_j {
             sp.winPos_j = 0;
         }
+        *outReal
+    }
+
+    #[inline]
+    fn wma_rare_step_impl(sp: &mut WmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
+        *outReal = inReal;
+        sp.cur_outReal = *outReal;
         *outReal
     }
 
@@ -521,6 +531,8 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = WmaStreamState {
+                left: 0,
+                beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 barsUntilAnchor: 0_usize,
@@ -547,7 +559,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(WmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(WmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }));
         }
         let mut inIdx: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
@@ -641,6 +653,8 @@ impl Core {
         let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
         win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let state = WmaStreamState {
+            left: 0,
+            beg_idx: 0,
             optInTimePeriod,
             barsUntilAnchor,
             trailingValue,
@@ -656,7 +670,7 @@ impl Core {
             winCap_j: cap_j as usize,
             win_j_inReal,
         };
-        Ok(WmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(WmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
 
     /// Internal startIdx-anchored open behind [`Core::wma_open`] (composition seam).
@@ -781,15 +795,25 @@ impl WmaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_WMA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
-            return Err(RetCode::OutOfRangeEndIndex);
+        if self.state.left <= 0 {
+            unlikely_arm();
+            if self.state.left & 0x7FFF_FFFF == 0 {
+                return Err(RetCode::OutOfRangeEndIndex);
+            }
+            if not_finite(inReal) {
+                return Err(RetCode::BadParam);
+            }
+            let outReal = Core::wma_rare_step_impl(&mut self.state, inReal);
+            self.state.left -= 1;
+            return Ok(outReal);
         }
-        if !inReal.is_finite() {
+        if not_finite(inReal) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::wma_step_impl(&mut self.state, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(outReal)
     }
 
@@ -885,7 +909,8 @@ impl WmaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_WMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        let beg_idx = self.state.beg_idx as usize;
+        OutRange { beg_idx, count: Core::INDEX_MAX + 1 - beg_idx - (self.state.left & 0x7FFF_FFFF) as usize }
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -903,18 +928,27 @@ impl WmaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_WMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.state.left & 0x7FFF_FFFF == 0 {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        self.out.count += 1;
+        self.state.left -= 1;
         Ok(())
+    }
+
+    fn with_range(mut state: WmaStreamState, out: OutRange) -> WmaStream {
+        state.beg_idx = out.beg_idx as i32;
+        state.left = (Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;
+        if state.optInTimePeriod == 1 {
+            state.left |= i32::MIN;
+        }
+        WmaStream { state }
     }
 }
 
 impl WmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let outReal = Core::wma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
-        self.out.count += 1;
+        self.state.left -= 1;
         outReal
     }
 

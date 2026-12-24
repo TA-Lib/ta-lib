@@ -103,8 +103,43 @@ export class MaStream {
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('MA update', 'real');
     }
-    maStepImpl(this, real);
-    this.outRangeCount++;
+    switch (this.arm) {
+      case 0:
+        this.cur_outReal = (this.sub as SmaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 2:
+        this.cur_outReal = (this.sub as WmaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 4:
+        this.cur_outReal = (this.sub as TemaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 5:
+        this.cur_outReal = (this.sub as TrimaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 8:
+        this.cur_outReal = (this.sub as T3Stream).update(real);
+        this.outRangeCount++;
+        break;
+      case 9:
+        this.cur_outReal = (this.sub as HmaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 11:
+        this.cur_outReal = (this.sub as RmaStream).update(real);
+        this.outRangeCount++;
+        break;
+      case 13:
+        this.cur_outReal = (this.sub as AlmaStream).update(real);
+        this.outRangeCount++;
+        break;
+      default:
+        this.cur_outReal = real;
+        maStepImpl(this);
+    }
     return this.cur_outReal;
   }
 
@@ -205,79 +240,97 @@ export class MaStream {
   }
 }
 
-function maStepImpl(sp: MaStream, inReal: number): void {
+function maStepImpl(sp: MaStream): void {
+  const inReal = sp.cur_outReal;
   const sub = sp.sub;
   switch (sp.arm) {
     case -1:
-      sp.cur_outReal = inReal;
+      sp.outRangeCount++;
       return;
     case 0: {
       sp.cur_outReal = (sub as SmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 1: {
       sp.cur_outReal = (sub as EmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 2: {
       sp.cur_outReal = (sub as WmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 3: {
       sp.cur_outReal = (sub as DemaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 4: {
       sp.cur_outReal = (sub as TemaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 5: {
       sp.cur_outReal = (sub as TrimaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 6: {
       sp.cur_outReal = (sub as KamaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 7: {
       const subOut = (scratchMamaOut ??= new MamaOut());
       (sub as MamaStream).update(inReal, subOut);
       sp.cur_outReal = subOut.outMama;
+      sp.outRangeCount++;
       return;
     }
     case 8: {
       sp.cur_outReal = (sub as T3Stream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 9: {
       sp.cur_outReal = (sub as HmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 10: {
       sp.cur_outReal = (sub as ZlemaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 11: {
       sp.cur_outReal = (sub as RmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 12: {
       sp.cur_outReal = (sub as VidyaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 13: {
       sp.cur_outReal = (sub as AlmaStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 14: {
       sp.cur_outReal = (sub as SsfStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     case 15: {
       sp.cur_outReal = (sub as UsfStream).update(inReal);
+      sp.outRangeCount++;
       return;
     }
     default:
+      sp.outRangeCount++;
       return;
   }
 }

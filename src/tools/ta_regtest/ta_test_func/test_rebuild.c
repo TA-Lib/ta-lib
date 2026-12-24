@@ -40,8 +40,8 @@
  *        Update after a Peek of the same bar; then both stream legs opened
  *        mid-interval.
  *     C. For the copies, in C, against the same function composed from
- *        public calls, bit for bit. B cannot see a missing re-sum: its
- *        tolerance holds without one.
+ *        public calls, bit for bit but for WAVETREND's line. B cannot see a
+ *        missing re-sum: its tolerance holds without one.
  */
 
 /**** Headers ****/
@@ -865,7 +865,7 @@ static ErrorNumber rs_ac_open( const RbCall *c )
    return TA_TEST_PASS;
 }
 
-/* TA_RSI, two TA_EMA and TA_SMA, each entered at its callee's lookback. */
+/* TA_RSI, two refEmaOneBar and TA_SMA, each entered at its callee's lookback. */
 static ErrorNumber rs_dosc( const RbCall *c )
 {
    double *rsi = g_tmp[0], *e1 = g_tmp[1], *e2 = g_tmp[2], *sg = g_tmp[3], *ref = g_tmp[4];
@@ -875,11 +875,11 @@ static ErrorNumber rs_dosc( const RbCall *c )
    ErrorNumber err;
 
    if( TA_RSI( TA_RSI_Lookback( t ), RS_BARS-1, s_close, t, &bR, &nR, rsi ) != TA_SUCCESS
-       || TA_EMA( 0, (int)nR - 1, rsi, f, &b1, &n1, e1 ) != TA_SUCCESS
-       || TA_EMA( 0, (int)n1 - 1, e1, sp, &b2, &n2, e2 ) != TA_SUCCESS
+       || refEmaOneBar( 0, (int)nR - 1, rsi, f, &b1, &n1, e1 ) != TA_SUCCESS
+       || refEmaOneBar( 0, (int)n1 - 1, e1, sp, &b2, &n2, e2 ) != TA_SUCCESS
        || bR + b1 + b2 + lg != c->beg )
    {
-      printf( "REBUILD [%s]: the TA_RSI, TA_EMA chain failed or starts off its lookback\n",
+      printf( "REBUILD [%s]: the TA_RSI, EMA chain failed or starts off its lookback\n",
               c->what );
       return TA_REBUILD_RESUM_IDENTITY;
    }
@@ -891,16 +891,22 @@ static ErrorNumber rs_dosc( const RbCall *c )
    return rs_cmp( c, 0, ref, c->beg, nS );
 }
 
-/* TA_TYPPRICE, TA_EMA, the absolute distance, TA_EMA, the quotient, TA_EMA
- * and TA_SMA, with neither of WAVETREND's guards: on this series the
- * fixpoint test holds on no bar, which the composition asserts. */
+/* Absolute. TA_WAVETREND smooths unscaled sums, TA_EMA the scaled average, and
+ * the line crosses zero: worst 2.3e-13. */
+#define RS_WT_ABS 1e-12
+
+/* TA_TYPPRICE, TA_EMA, the absolute distance, TA_EMA, the quotient and TA_EMA,
+ * with neither of WAVETREND's guards: on this series the fixpoint test holds
+ * on no bar, which the composition asserts. Within RS_WT_ABS of the line at a
+ * signal period of 1, whose TA_SMA is then the signal bit for bit: a tolerance
+ * there would not see a missing re-sum. */
 static ErrorNumber rs_wavetrend( const RbCall *c )
 {
    double *ap = g_tmp[0], *esa = g_tmp[1], *dev = g_tmp[2], *d = g_tmp[3];
-   double *ci = g_tmp[4], *w1 = g_tmp[5], *w2 = g_tmp[6], num;
+   double *ci = g_tmp[4], *w1 = g_tmp[5], *w2 = g_tmp[6], *line = g_tmp[7], num;
    int n1 = (int)c->opt[0], n2 = (int)c->opt[1], n3 = (int)c->opt[2];
    int lg = TA_SMA_Lookback( n3 ), k, fix = 0;
-   TA_Integer bA, nA, bE, nE, bD, nD, b1, nW1, b2, nW2;
+   TA_Integer bA, nA, bE, nE, bD, nD, b1, nW1, b2, nW2, bL, nL;
    ErrorNumber err;
 
    if( TA_TYPPRICE( 0, RS_BARS-1, s_high, s_low, s_close, &bA, &nA, ap ) != TA_SUCCESS
@@ -927,9 +933,24 @@ static ErrorNumber rs_wavetrend( const RbCall *c )
               "fixpoint on %d bar(s)\n", c->what, fix );
       return TA_REBUILD_RESUM_IDENTITY;
    }
-   err = rs_sma( c, w1, 0, (int)nW1 - 1, n3, w2, &b2, &nW2 );
+   if( TA_WAVETREND( 0, RS_BARS-1, s_high, s_low, s_close, n1, n2, 1,
+                     &bL, &nL, line, w2 ) != TA_SUCCESS
+       || bL != bA + bE + bD + b1 || nL != nW1 )
+   {
+      printf( "REBUILD [%s]: the line at a signal period of 1 failed or starts "
+              "off its lookback\n", c->what );
+      return TA_REBUILD_RESUM_IDENTITY;
+   }
+   for( k = 0; k < nL; k++ )
+      if( !checkOracleValue( line[k], w1[k], 0.0, RS_WT_ABS, NULL, NULL ) )
+      {
+         printf( "REBUILD [%s] line bar %d: %.17g, composed %.17g\n",
+                 c->what, (int)bL + k, line[k], w1[k] );
+         return TA_REBUILD_RESUM_IDENTITY;
+      }
+   err = rs_sma( c, line, 0, (int)nL - 1, n3, w2, &b2, &nW2 );
    if( err == TA_TEST_PASS )
-      err = rs_cmp( c, 0, w1 + lg, c->beg, nW2 );
+      err = rs_cmp( c, 0, line + lg, c->beg, nW2 );
    return err != TA_TEST_PASS ? err : rs_cmp( c, 1, w2, c->beg, nW2 );
 }
 

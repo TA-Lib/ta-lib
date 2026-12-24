@@ -22,14 +22,14 @@
  *   Test TA_MASSI (Mass Index).
  *
  *   Legs:
- *     1. DIFFERENTIAL against a compose over TA_EMA -> TA_EMA -> per-element
- *        ratio -> TA_SUM, at memcmp exactness, over a fast x slow grid, two
+ *     1. DIFFERENTIAL against a compose over EMA -> EMA (refEmaOneBar) -> per-
+ *        element ratio -> TA_SUM, at memcmp exactness, over a fast x slow grid, two
  *        corpora, three anchors and three EMA unstable periods. The grid
  *        includes pairs with fast > slow, which is where pandas-ta-classic
  *        swaps the two and TA_MASSI must not.
  *
  *        Two things make this leg evidence rather than decoration. The
- *        reference is ANCHORED at startIdx - lookback, because TA_EMA re-seeds
+ *        reference is ANCHORED at startIdx - lookback, because an EMA re-seeds
  *        at startIdx - its own lookback and an unanchored reference is a
  *        DIFFERENT function once startIdx clears the lookback -- leg 2 proves
  *        the grid separates the two. And the grid is crossed with an
@@ -276,8 +276,8 @@ ErrorNumber test_func_massi( TA_History *history )
 
 /**** Local functions definitions. ****/
 
-/* Rebuild MASSI from shipped primitives only: TA_EMA of the high-low range,
- * TA_EMA of that, their per-element ratio, TA_SUM of it.
+/* Rebuild MASSI: the EMA of the high-low range, the EMA of that, their
+ * per-element ratio, TA_SUM of it.
  *
  * `base` is the first input bar the caller is allowed to consume. Passing
  * (refStart - lookback) anchors the reference exactly where TA_MASSI anchors;
@@ -296,9 +296,9 @@ static int massi_build_reference( const TA_Real *high, const TA_Real *low,
    for( i = 0; i < n; i++ )
       hl[i] = high[base+i] - low[base+i];
 
-   if( TA_EMA( 0, n-1, hl, fast, &begE1, &nbE1, e1 ) != TA_SUCCESS || nbE1 <= 0 )
+   if( refEmaOneBar( 0, n-1, hl, fast, &begE1, &nbE1, e1 ) != TA_SUCCESS || nbE1 <= 0 )
       return 0;
-   if( TA_EMA( 0, nbE1-1, e1, fast, &begE2, &nbE2, e2 ) != TA_SUCCESS || nbE2 <= 0 )
+   if( refEmaOneBar( 0, nbE1-1, e1, fast, &begE2, &nbE2, e2 ) != TA_SUCCESS || nbE2 <= 0 )
       return 0;
    for( i = 0; i < nbE2; i++ )
       ratio[i] = ( e2[i] == 0.0 ) ? 1.0 : e1[begE2+i] / e2[i];
@@ -312,7 +312,7 @@ static int massi_build_reference( const TA_Real *high, const TA_Real *low,
 
 /* (1) TA_MASSI against that compose, memcmp-exact.
  *
- * The fused body keeps TA_EMA's seed accumulation and recursion and TA_SUM's
+ * The fused body keeps refEmaOneBar's seed accumulation and recursion and TA_SUM's
  * add-publish-subtract order verbatim, so the two paths are the same
  * arithmetic in the same order and the only admissible difference is none at
  * all. A reordered accumulation shows up here at ~1e-16 and a wrong formula at

@@ -1229,7 +1229,6 @@ static ErrorNumber test_pctb_all( void )
       { "degenerate",            102890, &g_pctbDegenCmp    },
       { "sub-ulp width",           650, &g_pctbSubUlpCmp   },
       { "stream",                47696, &g_pctbStreamCmp   },
-      { "stream near 1e15",         53, &g_pctbStreamHuge  },
    };
    ErrorNumber err;
    unsigned int c;
@@ -1260,6 +1259,13 @@ static ErrorNumber test_pctb_all( void )
                  "written with\n", cov[c].leg, *cov[c].got, cov[c].want );
          bad = 1;
       }
+   }
+
+   /* A floor: which bars land there turns on the last bit of the bands. */
+   if( g_pctbStreamHuge < 20 )
+   {
+      printf( "PERCENTB Fail: only %d stream bar(s) near 1e15\n", g_pctbStreamHuge );
+      bad = 1;
    }
 
    return bad ? TA_TESTUTIL_TFRR_BAD_CALCULATION : TA_TEST_PASS;

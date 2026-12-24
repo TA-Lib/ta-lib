@@ -326,10 +326,9 @@ func (c *Core) KAMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [KAMAStream.Clone] forks it.
 type KAMAStream struct {
-	core                    *Core
 	lag1_inReal             float64
-	outRangeBegIdx          int
-	outRangeCount           int
+	left                    int32
+	outRangeBegIdx          int32
 	optInTimePeriod         int32
 	constMax                float64
 	constDiff               float64
@@ -346,17 +345,17 @@ type KAMAStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.KAMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *KAMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *KAMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -364,30 +363,35 @@ func (sp *KAMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *KAMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if inReal-inReal != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
+		sp.cur_outReal = inReal
+		return sp.cur_outReal, nil
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
+	sp.left = left - 1
 	var tempReal float64
 	var tempReal2 float64
 	var periodROC float64
 	var live int32
 	var ringPosL_trailingIdx int32
 	var ringCapL_trailingIdx int32
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
 	tempReal = inReal
 	tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
 	periodROC = tempReal - tempReal2
 	sp.sumROC1 -= math.Abs(sp.trailingValue - tempReal2)
-	_e5 := math.Abs(tempReal - sp.lag1_inReal)
-	sp.sumROC1 += _e5
-	live = b2i(!(_e5 <= 0.0))
+	_e6 := math.Abs(tempReal - sp.lag1_inReal)
+	sp.sumROC1 += _e6
+	live = b2i(!(_e6 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.nullRun = sp.optInTimePeriod
@@ -468,7 +472,7 @@ func (sp *KAMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *KAMAStream) Clone() *KAMAStream {
 	cl := *sp
 	cl.ring_trailingIdx_inReal = append(sp.ring_trailingIdx_inReal[:0:0], sp.ring_trailingIdx_inReal...)
@@ -564,9 +568,9 @@ func (c *Core) kamaOpenImpl(sp *KAMAStream, inReal []float64, startIdx, optInTim
 		tempReal = inReal[today]
 		today++
 		tempReal -= inReal[today]
-		_e6 := math.Abs(tempReal)
-		sumROC1 += _e6
-		live = b2i(!(_e6 <= 0.0))
+		_e7 := math.Abs(tempReal)
+		sumROC1 += _e7
+		live = b2i(!(_e7 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 	}
 	prevKAMA = inReal[today-1]
@@ -593,9 +597,9 @@ func (c *Core) kamaOpenImpl(sp *KAMAStream, inReal []float64, startIdx, optInTim
 		trailingIdx++
 		periodROC = tempReal - tempReal2
 		sumROC1 -= math.Abs(trailingValue - tempReal2)
-		_e7 := math.Abs(tempReal - inReal[today-1])
-		sumROC1 += _e7
-		live = b2i(!(_e7 <= 0.0))
+		_e8 := math.Abs(tempReal - inReal[today-1])
+		sumROC1 += _e8
+		live = b2i(!(_e8 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 		if nullRun >= optInTimePeriod {
 			nullRun = optInTimePeriod
@@ -624,9 +628,9 @@ func (c *Core) kamaOpenImpl(sp *KAMAStream, inReal []float64, startIdx, optInTim
 		trailingIdx++
 		periodROC = tempReal - tempReal2
 		sumROC1 -= math.Abs(trailingValue - tempReal2)
-		_e8 := math.Abs(tempReal - inReal[today-1])
-		sumROC1 += _e8
-		live = b2i(!(_e8 <= 0.0))
+		_e9 := math.Abs(tempReal - inReal[today-1])
+		sumROC1 += _e9
+		live = b2i(!(_e9 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
 		if nullRun >= optInTimePeriod {
 			nullRun = optInTimePeriod
@@ -671,24 +675,30 @@ func (c *Core) kamaOpenImpl(sp *KAMAStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) kamaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*KAMAStream, error) {
-	sp := &KAMAStream{core: c}
+	sp := &KAMAStream{}
 	if retCode := c.kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) kamaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*KAMAStream, error) {
-	sp := &KAMAStream{core: c}
+	sp := &KAMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -760,9 +770,9 @@ func kamaStepTape(sp *KAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 	periodROC = tempReal - tempReal2
 	sp.sumROC1 -= math.Abs(sp.trailingValue - tempReal2)
-	_e9 := math.Abs(tempReal - sp.lag1_inReal)
-	sp.sumROC1 += _e9
-	live = b2i(!(_e9 <= 0.0))
+	_e10 := math.Abs(tempReal - sp.lag1_inReal)
+	sp.sumROC1 += _e10
+	live = b2i(!(_e10 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.nullRun = sp.optInTimePeriod
@@ -782,7 +792,7 @@ func kamaStepTape(sp *KAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	sp.prevKAMA = math.FMA(inReal-sp.prevKAMA, tempReal, sp.prevKAMA)
 	sp.cur_outReal = sp.prevKAMA
 	sp.lag1_inReal = inReal
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 
@@ -800,9 +810,9 @@ func kamaPeekTape(sp *KAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 	periodROC = tempReal - tempReal2
 	sumROC1 -= math.Abs(trailingValue - tempReal2)
-	_e10 := math.Abs(tempReal - sp.lag1_inReal)
-	sumROC1 += _e10
-	live = b2i(!(_e10 <= 0.0))
+	_e11 := math.Abs(tempReal - sp.lag1_inReal)
+	sumROC1 += _e11
+	live = b2i(!(_e11 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
 		tempReal = 1.0

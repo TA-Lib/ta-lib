@@ -254,33 +254,32 @@ func (c *Core) SSF(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [SSFStream.Clone] forks it.
 type SSFStream struct {
-	core            *Core
 	x1              float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	left            int32
+	outRangeBegIdx  int32
 	optInTimePeriod int32
-	c1h             float64
+	y1              float64
 	c2              float64
 	c3              float64
-	y1              float64
 	y2              float64
+	c1h             float64
 	cur_outReal     float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SSF] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *SSFStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *SSFStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -288,26 +287,21 @@ func (sp *SSFStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *SSFStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left <= 0 {
 		return 0, OutOfRangeEndIndex
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
-	var x0 float64
-	var y float64
+	sp.left--
 	if sp.optInTimePeriod == 1 {
 		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
+		return inReal, nil
 	}
-	x0 = inReal
-	y = math.FMA(sp.c2, sp.y1, math.FMA(sp.c3, sp.y2, float64(sp.c1h*(x0+sp.x1))))
-	sp.x1 = x0
-	sp.y2 = sp.y1
-	sp.y1 = y
-	sp.cur_outReal = y
-	return sp.cur_outReal, nil
+	sp.x1, inReal = inReal, float64(sp.c1h*(inReal+sp.x1))
+	sp.y1, sp.y2 = math.FMA(sp.c2, sp.y1, math.FMA(sp.c3, sp.y2, inReal)), sp.y1
+	sp.cur_outReal = sp.y1
+	return sp.y1, nil
 }
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
@@ -338,7 +332,7 @@ func (sp *SSFStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *SSFStream) Clone() *SSFStream {
 	cl := *sp
 	return &cl
@@ -470,24 +464,24 @@ func (c *Core) ssfOpenImpl(sp *SSFStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) ssfOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SSFStream, error) {
-	sp := &SSFStream{core: c}
+	sp := &SSFStream{}
 	if retCode := c.ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
 	return sp, nil
 }
 
 func (c *Core) ssfOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SSFStream, error) {
-	sp := &SSFStream{core: c}
+	sp := &SSFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
 	return sp, nil
 }
 
@@ -552,7 +546,7 @@ func (c *Core) SSFOpenAndFill(inReal []float64, optInTimePeriod int, outReal []f
 
 func ssfStepTape(sp *SSFStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	ssfStepImpl(sp, inReal)
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 

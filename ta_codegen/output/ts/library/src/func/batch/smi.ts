@@ -134,8 +134,8 @@ export function smiImpl(
    * which must be smoothed separately before they are divided.
    *
    * Each of the three stages seeds the way ema.c does -- by default a simple
-   * average of that stage's first 'period' inputs -- so the result is
-   * bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+   * average of that stage's first 'period' inputs -- so the result
+   * agrees, to rounding, with TA_MAX + TA_MIN then four TA_EMA calls. The stage
    * boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
    * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
    * from the values its predecessor would have published, exactly as the

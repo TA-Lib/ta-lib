@@ -28,6 +28,7 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
 TA_LIB_API int TA_TSI_Lookback( int optInFirstPeriod, int optInSecondPeriod )
@@ -126,15 +127,14 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
     * magnitude are carried through the same two EMA stages, then divided.
     *
     * Each stage seeds the way ema.c does -- by default a simple average of that
-    * stage's first 'period' inputs -- so the result is bit-identical to
-    * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+    * stage's first 'period' inputs -- so the result agrees, to rounding, with
+    * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
     * the callee LOOKBACK, not (period-1), so that a warm
     * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
     * seeds from the values the first would have published. The seed sums
-    * accumulate from 0.0 in production order and the recurrence is
-    * k*x + beta*prev with ema.c's k and beta; do
-    * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-    * bit-exactness contract against the composed reference.
+    * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+    * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+    * the scale cancels in the quotient.
     *
     * prevClose is carried in a scalar rather than re-read from inReal[t-1]
     * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -142,16 +142,8 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
     */
    betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
    kFirst = 1.0 - betaFirst;
-   if( betaFirst < 0.5 )
-   {
-      betaFirst = 1.0 - kFirst;
-   }
    betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
    kSecond = 1.0 - betaSecond;
-   if( betaSecond < 0.5 )
-   {
-      betaSecond = 1.0 - kSecond;
-   }
    lookbackFirst = TA_EMA_Lookback(optInFirstPeriod);
    emaFirstNum = 0.0;
    emaFirstDen = 0.0;
@@ -176,23 +168,23 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
          absMom = fabs(mom);
          if( nBar == 0 )
          {
-            emaFirstNum = mom;
-            emaFirstDen = absMom;
+            emaFirstNum = mom / kFirst;
+            emaFirstDen = absMom / kFirst;
          } else 
          {
-            emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+            emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+            emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
          }
          if( nBar >= startIdx - lookbackTotal + lookbackFirst )
          {
             if( nBar == startIdx - lookbackTotal + lookbackFirst )
             {
-               emaSecondNum = emaFirstNum;
-               emaSecondDen = emaFirstDen;
+               emaSecondNum = emaFirstNum / kSecond;
+               emaSecondDen = emaFirstDen / kSecond;
             } else 
             {
-               emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+               emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
             }
          }
          nBar = nBar + 1;
@@ -219,13 +211,13 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
             sumFirstDen = sumFirstDen + absMom;
             if( nBar == optInFirstPeriod - 1 )
             {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+               emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+               emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
             }
          } else 
          {
-            emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+            emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+            emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
          }
          /* Stage 2: the second EMA, over what stage 1 publishes.
           *
@@ -248,13 +240,13 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
                sumSecondDen = sumSecondDen + emaFirstDen;
                if( nSecond == optInSecondPeriod - 1 )
                {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                  emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                }
             } else 
             {
-               emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+               emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
             }
          }
          nBar = nBar + 1;
@@ -271,7 +263,7 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
     */
    if( emaSecondDen >= 2.2250738585072014e-308 )
    {
-      tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
    } else 
    {
       tsiValue = 0.0;
@@ -284,13 +276,14 @@ TA_LIB_API TA_RetCode TA_TSI( int    startIdx,
       mom = inReal[today] - prevClose;
       prevClose = inReal[today];
       absMom = fabs(mom);
-      emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-      emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
-      emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-      emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+      /* In any other order Go 1.27 reloads one of these sums every bar. */
+      emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
+      emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+      emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+      emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
       if( emaSecondDen >= 2.2250738585072014e-308 )
       {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else 
       {
          tsiValue = 0.0;
@@ -370,16 +363,8 @@ TA_RetCode TA_S_TSI( int    startIdx,
    *outBegIdx= startIdx;
    betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
    kFirst = 1.0 - betaFirst;
-   if( betaFirst < 0.5 )
-   {
-      betaFirst = 1.0 - kFirst;
-   }
    betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
    kSecond = 1.0 - betaSecond;
-   if( betaSecond < 0.5 )
-   {
-      betaSecond = 1.0 - kSecond;
-   }
    lookbackFirst = TA_EMA_Lookback(optInFirstPeriod);
    emaFirstNum = 0.0;
    emaFirstDen = 0.0;
@@ -401,23 +386,23 @@ TA_RetCode TA_S_TSI( int    startIdx,
          absMom = fabs(mom);
          if( nBar == 0 )
          {
-            emaFirstNum = mom;
-            emaFirstDen = absMom;
+            emaFirstNum = mom / kFirst;
+            emaFirstDen = absMom / kFirst;
          } else 
          {
-            emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+            emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+            emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
          }
          if( nBar >= startIdx - lookbackTotal + lookbackFirst )
          {
             if( nBar == startIdx - lookbackTotal + lookbackFirst )
             {
-               emaSecondNum = emaFirstNum;
-               emaSecondDen = emaFirstDen;
+               emaSecondNum = emaFirstNum / kSecond;
+               emaSecondDen = emaFirstDen / kSecond;
             } else 
             {
-               emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+               emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
             }
          }
          nBar = nBar + 1;
@@ -439,13 +424,13 @@ TA_RetCode TA_S_TSI( int    startIdx,
             sumFirstDen = sumFirstDen + absMom;
             if( nBar == optInFirstPeriod - 1 )
             {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+               emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+               emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
             }
          } else 
          {
-            emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+            emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+            emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
          }
          if( nBar >= lookbackFirst )
          {
@@ -456,13 +441,13 @@ TA_RetCode TA_S_TSI( int    startIdx,
                sumSecondDen = sumSecondDen + emaFirstDen;
                if( nSecond == optInSecondPeriod - 1 )
                {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                  emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                }
             } else 
             {
-               emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+               emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
             }
          }
          nBar = nBar + 1;
@@ -471,7 +456,7 @@ TA_RetCode TA_S_TSI( int    startIdx,
    }
    if( emaSecondDen >= 2.2250738585072014e-308 )
    {
-      tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
    } else 
    {
       tsiValue = 0.0;
@@ -483,13 +468,13 @@ TA_RetCode TA_S_TSI( int    startIdx,
       mom = (double)inReal[today] - prevClose;
       prevClose = (double)inReal[today];
       absMom = fabs(mom);
-      emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-      emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
-      emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-      emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+      emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
+      emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+      emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+      emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
       if( emaSecondDen >= 2.2250738585072014e-308 )
       {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else 
       {
          tsiValue = 0.0;
@@ -513,8 +498,6 @@ struct TA_TSI_Stream {
    double cur_outReal;
    int optInFirstPeriod;
    int optInSecondPeriod;
-   double kFirst;
-   double kSecond;
    double betaFirst;
    double betaSecond;
    double pad_0;
@@ -534,13 +517,14 @@ static TA_FMA_STEP_INLINE void TA_TSI_StepImpl( struct TA_TSI_Stream *sp, double
    mom = inReal - sp->prevClose;
    sp->prevClose = inReal;
    absMom = fabs(mom);
-   sp->emaFirstNum = fma(sp->betaFirst, sp->emaFirstNum, sp->kFirst * mom);
-   sp->emaFirstDen = fma(sp->betaFirst, sp->emaFirstDen, sp->kFirst * absMom);
-   sp->emaSecondNum = fma(sp->betaSecond, sp->emaSecondNum, sp->kSecond * sp->emaFirstNum);
-   sp->emaSecondDen = fma(sp->betaSecond, sp->emaSecondDen, sp->kSecond * sp->emaFirstDen);
+   /* In any other order Go 1.27 reloads one of these sums every bar. */
+   sp->emaFirstDen = fma(sp->betaFirst, sp->emaFirstDen, absMom);
+   sp->emaFirstNum = fma(sp->betaFirst, sp->emaFirstNum, mom);
+   sp->emaSecondNum = fma(sp->betaSecond, sp->emaSecondNum, sp->emaFirstNum);
+   sp->emaSecondDen = fma(sp->betaSecond, sp->emaSecondDen, sp->emaFirstDen);
    if( sp->emaSecondDen >= 2.2250738585072014e-308 )
    {
-      tsiValue = 100.0 * sp->emaSecondNum / sp->emaSecondDen;
+      tsiValue = 100.0 * (sp->emaSecondNum / sp->emaSecondDen);
    } else 
    {
       tsiValue = 0.0;
@@ -576,8 +560,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
    endIdx = historyLen - 1;
 
    {
-      double kFirst = 0.0;
-      double kSecond = 0.0;
+      double kFirst;
+      double kSecond;
       double betaFirst = 0.0;
       double betaSecond = 0.0;
       double emaFirstNum = 0.0;
@@ -614,15 +598,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
        * magnitude are carried through the same two EMA stages, then divided.
        *
        * Each stage seeds the way ema.c does -- by default a simple average of that
-       * stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+       * stage's first 'period' inputs -- so the result agrees, to rounding, with
+       * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
-       * accumulate from 0.0 in production order and the recurrence is
-       * k*x + beta*prev with ema.c's k and beta; do
-       * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-       * bit-exactness contract against the composed reference.
+       * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+       * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+       * the scale cancels in the quotient.
        *
        * prevClose is carried in a scalar rather than re-read from inReal[t-1]
        * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -630,16 +613,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
        */
       betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       kFirst = 1.0 - betaFirst;
-      if( betaFirst < 0.5 )
-      {
-         betaFirst = 1.0 - kFirst;
-      }
       betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
       kSecond = 1.0 - betaSecond;
-      if( betaSecond < 0.5 )
-      {
-         betaSecond = 1.0 - kSecond;
-      }
       lookbackFirst = TA_EMA_Lookback(optInFirstPeriod);
       emaFirstNum = 0.0;
       emaFirstDen = 0.0;
@@ -664,23 +639,23 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
             absMom = fabs(mom);
             if( nBar == 0 )
             {
-               emaFirstNum = mom;
-               emaFirstDen = absMom;
+               emaFirstNum = mom / kFirst;
+               emaFirstDen = absMom / kFirst;
             } else 
             {
-               emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+               emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
             }
             if( nBar >= startIdx - lookbackTotal + lookbackFirst )
             {
                if( nBar == startIdx - lookbackTotal + lookbackFirst )
                {
-                  emaSecondNum = emaFirstNum;
-                  emaSecondDen = emaFirstDen;
+                  emaSecondNum = emaFirstNum / kSecond;
+                  emaSecondDen = emaFirstDen / kSecond;
                } else 
                {
-                  emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -707,13 +682,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
                sumFirstDen = sumFirstDen + absMom;
                if( nBar == optInFirstPeriod - 1 )
                {
-                  emaFirstNum = sumFirstNum / optInFirstPeriod;
-                  emaFirstDen = sumFirstDen / optInFirstPeriod;
+                  emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
                }
             } else 
             {
-               emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+               emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
             }
             /* Stage 2: the second EMA, over what stage 1 publishes.
              *
@@ -736,13 +711,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
                   sumSecondDen = sumSecondDen + emaFirstDen;
                   if( nSecond == optInSecondPeriod - 1 )
                   {
-                     emaSecondNum = sumSecondNum / optInSecondPeriod;
-                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                     emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                   }
                } else 
                {
-                  emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -759,7 +734,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
        */
       if( emaSecondDen >= 2.2250738585072014e-308 )
       {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else 
       {
          tsiValue = 0.0;
@@ -772,13 +747,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
          mom = inReal[today] - prevClose;
          prevClose = inReal[today];
          absMom = fabs(mom);
-         emaFirstNum = fma(betaFirst, emaFirstNum, kFirst * mom);
-         emaFirstDen = fma(betaFirst, emaFirstDen, kFirst * absMom);
-         emaSecondNum = fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-         emaSecondDen = fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+         /* In any other order Go 1.27 reloads one of these sums every bar. */
+         emaFirstDen = fma(betaFirst, emaFirstDen, absMom);
+         emaFirstNum = fma(betaFirst, emaFirstNum, mom);
+         emaSecondNum = fma(betaSecond, emaSecondNum, emaFirstNum);
+         emaSecondDen = fma(betaSecond, emaSecondDen, emaFirstDen);
          if( emaSecondDen >= 2.2250738585072014e-308 )
          {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
          } else 
          {
             tsiValue = 0.0;
@@ -795,8 +771,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_TSI_OpenImpl( struct TA_TSI_Stream **str
       memset( sp, 0, sizeof(*sp) );
       sp->optInFirstPeriod = optInFirstPeriod;
       sp->optInSecondPeriod = optInSecondPeriod;
-      sp->kFirst = kFirst;
-      sp->kSecond = kSecond;
       sp->betaFirst = betaFirst;
       sp->betaSecond = betaSecond;
       sp->emaFirstNum = emaFirstNum;
@@ -912,13 +886,14 @@ TA_LIB_API TA_RetCode TA_TSI_Peek( const TA_TSI_Stream *stream, double inReal, d
    mom = inReal - prevClose;
    prevClose = inReal;
    absMom = fabs(mom);
-   emaFirstNum = fma(sp->betaFirst, emaFirstNum, sp->kFirst * mom);
-   emaFirstDen = fma(sp->betaFirst, emaFirstDen, sp->kFirst * absMom);
-   emaSecondNum = fma(sp->betaSecond, emaSecondNum, sp->kSecond * emaFirstNum);
-   emaSecondDen = fma(sp->betaSecond, emaSecondDen, sp->kSecond * emaFirstDen);
+   /* In any other order Go 1.27 reloads one of these sums every bar. */
+   emaFirstDen = fma(sp->betaFirst, emaFirstDen, absMom);
+   emaFirstNum = fma(sp->betaFirst, emaFirstNum, mom);
+   emaSecondNum = fma(sp->betaSecond, emaSecondNum, emaFirstNum);
+   emaSecondDen = fma(sp->betaSecond, emaSecondDen, emaFirstDen);
    if( emaSecondDen >= 2.2250738585072014e-308 )
    {
-      tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
    } else 
    {
       tsiValue = 0.0;

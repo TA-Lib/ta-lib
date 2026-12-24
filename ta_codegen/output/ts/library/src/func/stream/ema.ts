@@ -25,14 +25,18 @@ import type { ema } from '../batch/ema.ts';
 export class EmaStream {
   /** @internal */
   core: Core;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
   /** @internal */
-  optInTimePeriod: number = 0;
+  nextEvent: number = 0;
   /** @internal */
-  emaBeta: number = 0;
+  emaBeta2: number = 0;
   /** @internal */
-  optInK_1: number = 0;
+  backMA: number = 0;
   /** @internal */
-  prevMA: number = 0;
+  emaK: number = 0;
+  /** @internal */
+  held: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   /** @internal */
@@ -82,13 +86,13 @@ export class EmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('EMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +emaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('EMA update', 'real');
     }
-    emaStepImpl(this, real);
+    emaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -107,15 +111,16 @@ export class EmaStream {
     }
     const sp = this;
     const inReal = real;
-    let cur_outReal = 0;
-    let prevMA = sp.prevMA;
-    if (sp.optInTimePeriod === 1) {
-      cur_outReal = inReal;
-      return cur_outReal;
+    let backMA = sp.backMA;
+    let held = sp.held;
+    if (sp.nextEvent === 0) {
+      return inReal;
     }
-    prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * inReal);
-    cur_outReal = prevMA;
-    return cur_outReal;
+    let tempReal = inReal;
+    let tempK = sp.emaK * tempReal;
+    let newMA = held + tempK;
+    newMA = fma(sp.emaBeta2, backMA, newMA);
+    return newMA;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -131,24 +136,58 @@ export class EmaStream {
    */
   clone(): EmaStream {
     const c = new EmaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.emaBeta = this.emaBeta;
-    c.optInK_1 = this.optInK_1;
-    c.prevMA = this.prevMA;
+    c.emaBeta2 = this.emaBeta2;
+    c.backMA = this.backMA;
+    c.emaK = this.emaK;
+    c.held = this.held;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
 }
 
+function emaUpdateEvent(sp: EmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('EMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('EMA update', 'real');
+  }
+  emaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function emaFastStepImpl(sp: EmaStream, inReal: number): void {
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
+  tempReal = inReal;
+  tempK = sp.emaK * tempReal;
+  newMA = sp.held + tempK;
+  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  sp.backMA = sp.cur_outReal;
+  sp.cur_outReal = newMA;
+}
+
 function emaStepImpl(sp: EmaStream, inReal: number): void {
-  if (sp.optInTimePeriod === 1) {
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
+  if (sp.nextEvent === 0) {
     sp.cur_outReal = inReal;
     return;
   }
-  sp.prevMA = fma(sp.emaBeta, sp.prevMA, sp.optInK_1 * inReal);
-  sp.cur_outReal = sp.prevMA;
+  tempReal = inReal;
+  tempK = sp.emaK * tempReal;
+  newMA = sp.held + tempK;
+  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
+  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  sp.backMA = sp.cur_outReal;
+  sp.cur_outReal = newMA;
 }
 
 function emaOpenImpl(
@@ -162,10 +201,16 @@ function emaOpenImpl(
   outStride: number,
 ): RetCode {
   const core = sp.core;
-  let emaBeta = 0;
-  let optInK_1 = 0;
-  let tempReal = 0;
   let prevMA = 0;
+  let emaBeta2 = 0;
+  let backMA = 0;
+  let emaK = 0;
+  let held = 0;
+  let emaBackK = 0;
+  let emaBeta = 0;
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
   let i = 0;
   let today = 0;
   let outIdx = 0;
@@ -193,10 +238,10 @@ function emaOpenImpl(
     if (historyLen < fillLb + 1) {
       return RetCode.INSUFFICIENT_HISTORY;
     }
-    sp.optInTimePeriod = optInTimePeriod;
-    sp.emaBeta = 0;
-    sp.optInK_1 = 0;
-    sp.prevMA = 0;
+    sp.emaBeta2 = 0;
+    sp.backMA = 0;
+    sp.emaK = 0;
+    sp.held = 0;
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
     if (outStride === 0) {
@@ -217,19 +262,21 @@ function emaOpenImpl(
    * restored around every fma call of the loops below, one more instruction
    * per bar.
    *
-   * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-   * its level. Each subtraction is exact only from an operand in
-   * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
+   * The EMA taken two bars back: beta^2 times the output before last, plus
+   * the last two inputs at weights emaBackK and emaK. Split 1 - beta^2 as
+   * rounded between them, one to beta: a flat input shows a sum that is off 1,
+   * and an input that alternates in sign a ratio that is off beta, many times
+   * over.
    *
-   * Above it emaBeta stays as the divide wrote it: the second subtraction
-   * would not change a bit, and a register last written by a subtraction
-   * costs each FMA reading it one more cycle on Intel P-cores.
+   * Keep tempK in a statement of its own: inside the sum it is one more fused
+   * operation a bar. Write held ahead of the fused step: where that is a
+   * library call, nothing then has to survive it.
    */
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
-  optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
+  emaBeta2 = emaBeta * emaBeta;
+  emaBackK = 1.0 - emaBeta2;
+  emaK = emaBackK / (1.0 + emaBeta);
+  emaBackK = emaBackK - emaK;
   /* Move up the start index if there is not
    * enough initial data.
    */
@@ -243,7 +290,6 @@ function emaOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   outBegIdx.value = startIdx;
-  /* Do the EMA calculation using tight loops. */
   /* The first-bar seed does not move with startIdx. */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevMA = inReal[0];
@@ -257,20 +303,38 @@ function emaOpenImpl(
     }
     prevMA = tempReal / optInTimePeriod;
   }
+  /* Makes the first step the one-bar form, emaBeta*prevMA + emaK*x. */
+  held = emaBeta * prevMA;
+  /* 0, taken from emaBeta: Go hands out registers by what is still in use
+   * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+   */
+  backMA = emaBeta * 0.0;
   while (today <= startIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+    tempReal = inReal[today++];
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    newMA = fma(emaBeta2, backMA, newMA);
+    backMA = prevMA;
+    prevMA = newMA;
   }
   outReal[((0 * outStride) | 0)] = prevMA;
   outIdx = 1;
   while (today <= endIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+    tempReal = inReal[today++];
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    newMA = fma(emaBeta2, backMA, newMA);
+    backMA = prevMA;
+    prevMA = newMA;
     outReal[((outIdx++ * outStride) | 0)] = prevMA;
   }
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.emaBeta = emaBeta;
-  sp.optInK_1 = optInK_1;
-  sp.prevMA = prevMA;
+  sp.emaBeta2 = emaBeta2;
+  sp.backMA = backMA;
+  sp.emaK = emaK;
+  sp.held = held;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }
@@ -289,6 +353,7 @@ export function emaOpenAndFillInternal(
   const retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -315,6 +380,7 @@ export function emaOpenInternal(
   const retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

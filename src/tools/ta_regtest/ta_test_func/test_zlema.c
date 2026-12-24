@@ -335,10 +335,10 @@ static ErrorNumber test_zlema_oracle( const TA_History *history )
  * This is the strongest gate available and it is bit-exact only because of
  * three choices in zlema.c: the de-lag is 2.0*c - l (one rounding), the seed
  * sum accumulates sequentially from 0.0, and the recursion is
- * k*v + beta*prevMA with ema.c's own k and beta, which the C emitter fuses
- * into fma(beta, prevMA, k*v) exactly as it fuses TA_EMA's. If this leg ever
- * needs a tolerance the implementation has drifted from the composition; do not
- * paper over it with an epsilon.
+ * ema.c's own step, in its order and with its weights, which the C emitter
+ * fuses exactly as it fuses TA_EMA's. If this leg ever needs a tolerance the
+ * implementation has drifted from the composition; do not paper over it with
+ * an epsilon.
  *
  * It proves the fusion, NEVER the formula: both sides carry the same de-lag.
  * That is what leg (1) is for.

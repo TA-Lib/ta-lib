@@ -111,6 +111,7 @@
       double prevFast;
       double prevSlow;
       double prevSignal;
+      double signalValue;
       double macdValue;
       double tempReal;
       double slowK;
@@ -186,9 +187,9 @@
          fastBeta = 1.0 - fastK;
       }
       /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD line and the histogram is exactly zero. The recursion
-       * below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-       * -0.0 line value; hence the explicit arm at each step.
+       * MACD line and the histogram is exactly zero. The recursion, at a beta
+       * of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+       * on what is written, not on prevSignal, whose next step waits on it.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -217,7 +218,8 @@
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
        *    the period. The signal EMA's is formed the same way from the
@@ -245,9 +247,9 @@
       } else {
          /* Seed each price EMA with a simple average of its first
           * 'period' price bars, each window placed by that EMA's own
-          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
-          * for bit. The slow EMA then runs alone to the end of the fast
-          * window.
+          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) to
+          * rounding from its first bar. The slow EMA then runs alone to the
+          * end of the fast window.
           *
           * ema_lookback(n) - n must never decrease as n grows: a fast
           * window ending before the slow one would skip bars of the fast
@@ -304,32 +306,32 @@
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
       }
       /* Stable zone: keep advancing in lockstep and write the three
        * outputs.
        */
+      signalValue = prevSignal;
+      if( optInSignalPeriod == 1 ) {
+         signalValue = macdValue;
+      }
       outMACD[0] = macdValue;
-      outMACDSignal[0] = prevSignal;
-      outMACDHist[0] = macdValue - prevSignal;
+      outMACDSignal[0] = signalValue;
+      outMACDHist[0] = macdValue - signalValue;
       outIdx = 1;
       while( today <= endIdx ) {
          tempReal = inReal[today++];
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+         signalValue = prevSignal;
          if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+            signalValue = macdValue;
          }
          outMACD[outIdx] = macdValue;
-         outMACDSignal[outIdx] = prevSignal;
-         outMACDHist[outIdx] = macdValue - prevSignal;
+         outMACDSignal[outIdx] = signalValue;
+         outMACDHist[outIdx] = macdValue - signalValue;
          outIdx += 1;
       }
       /* All done! Indicate the output limits and return success. */
@@ -352,6 +354,7 @@
       double prevFast;
       double prevSlow;
       double prevSignal;
+      double signalValue;
       double macdValue;
       double tempReal;
       double slowK;
@@ -486,29 +489,29 @@
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+      }
+      signalValue = prevSignal;
+      if( optInSignalPeriod == 1 ) {
+         signalValue = macdValue;
       }
       outMACD[0] = macdValue;
-      outMACDSignal[0] = prevSignal;
-      outMACDHist[0] = macdValue - prevSignal;
+      outMACDSignal[0] = signalValue;
+      outMACDHist[0] = macdValue - signalValue;
       outIdx = 1;
       while( today <= endIdx ) {
          tempReal = (double)inReal[today++];
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+         signalValue = prevSignal;
          if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+            signalValue = macdValue;
          }
          outMACD[outIdx] = macdValue;
-         outMACDSignal[outIdx] = prevSignal;
-         outMACDHist[outIdx] = macdValue - prevSignal;
+         outMACDSignal[outIdx] = signalValue;
+         outMACDHist[outIdx] = macdValue - signalValue;
          outIdx += 1;
       }
       outBegIdx.value = startIdx;
@@ -695,12 +698,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
-      private double prevFast;
-      private double prevSlow;
       private double prevSignal;
       private double slowK;
       private double fastK;
@@ -710,11 +707,15 @@
       private double signalBeta;
       private double cur_outMACD;
       private double cur_outMACDSignal;
+      private double prevFast;
       private double cur_outMACDHist;
+      private double prevSlow;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private MacdStream( Core core ) { this.core = core; }
+      private MacdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -730,7 +731,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -745,16 +746,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("MACD advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private MacdStream( MacdStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevSignal = other.prevSignal;
@@ -767,8 +766,6 @@
          this.cur_outMACD = other.cur_outMACD;
          this.cur_outMACDSignal = other.cur_outMACDSignal;
          this.cur_outMACDHist = other.cur_outMACDHist;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -790,13 +787,25 @@
        * start a new one.
        */
       public void update( double inReal, MacdOut out ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("MACD update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("MACD update", RetCode.OUT_OF_RANGE_END_INDEX);
+            requireArgument("MACD update", "out", out);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("MACD update", "inReal");
+            Core.macdRareStepImpl(this, inReal);
+            this.left = left - 1;
+            out.macd = this.cur_outMACD;
+            out.macdSignal = this.cur_outMACDSignal;
+            out.macdHist = this.cur_outMACDHist;
+            return;
+         }
          requireArgument("MACD update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MACD update", "inReal");
-         core.macdStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.macdStepImpl(this, inReal);
+         this.left = left - 1;
          out.macd = this.cur_outMACD;
          out.macdSignal = this.cur_outMACDSignal;
          out.macdHist = this.cur_outMACDHist;
@@ -815,6 +824,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MACD peek", "inReal");
          MacdStream sp = this;
+         double signalValue;
          double macdValue;
          double tempReal;
          double cur_outMACD;
@@ -827,14 +837,14 @@
          prevFast = Math.fma(sp.fastBeta, prevFast, sp.fastK * tempReal);
          prevSlow = Math.fma(sp.slowBeta, prevSlow, sp.slowK * tempReal);
          macdValue = prevFast - prevSlow;
-         if( sp.optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(sp.signalBeta, prevSignal, sp.signalK * macdValue);
+         prevSignal = Math.fma(sp.signalBeta, prevSignal, sp.signalK * macdValue);
+         signalValue = prevSignal;
+         if( sp.left < 0 ) {
+            signalValue = macdValue;
          }
          cur_outMACD = macdValue;
-         cur_outMACDSignal = prevSignal;
-         cur_outMACDHist = macdValue - prevSignal;
+         cur_outMACDSignal = signalValue;
+         cur_outMACDHist = macdValue - signalValue;
          out.macd = cur_outMACD;
          out.macdSignal = cur_outMACDSignal;
          out.macdHist = cur_outMACDHist;
@@ -855,9 +865,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -893,28 +901,45 @@
       /** MACD minus signal line. */
       public double macdHist;
    }
-   private void macdStepImpl( MacdStream sp, double inReal )
+   private static void macdStepImpl( MacdStream sp, double inReal )
    {
+      double signalValue;
       double macdValue;
       double tempReal;
       tempReal = inReal;
       sp.prevFast = Math.fma(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
       sp.prevSlow = Math.fma(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
       macdValue = sp.prevFast - sp.prevSlow;
-      if( sp.optInSignalPeriod == 1 ) {
-         sp.prevSignal = macdValue;
-      } else {
-         sp.prevSignal = Math.fma(sp.signalBeta, sp.prevSignal, sp.signalK * macdValue);
+      sp.prevSignal = Math.fma(sp.signalBeta, sp.prevSignal, sp.signalK * macdValue);
+      signalValue = sp.prevSignal;
+      sp.cur_outMACD = macdValue;
+      sp.cur_outMACDSignal = signalValue;
+      sp.cur_outMACDHist = macdValue - signalValue;
+   }
+   private static void macdRareStepImpl( MacdStream sp, double inReal )
+   {
+      double signalValue;
+      double macdValue;
+      double tempReal;
+      tempReal = inReal;
+      sp.prevFast = Math.fma(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
+      sp.prevSlow = Math.fma(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
+      macdValue = sp.prevFast - sp.prevSlow;
+      sp.prevSignal = Math.fma(sp.signalBeta, sp.prevSignal, sp.signalK * macdValue);
+      signalValue = sp.prevSignal;
+      if( sp.left < 0 ) {
+         signalValue = macdValue;
       }
       sp.cur_outMACD = macdValue;
-      sp.cur_outMACDSignal = sp.prevSignal;
-      sp.cur_outMACDHist = macdValue - sp.prevSignal;
+      sp.cur_outMACDSignal = signalValue;
+      sp.cur_outMACDHist = macdValue - signalValue;
    }
    private RetCode macdOpenImpl( MacdStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[], int outStride )
    {
       double prevFast;
       double prevSlow;
       double prevSignal;
+      double signalValue;
       double macdValue;
       double tempReal = 0;
       double slowK;
@@ -991,9 +1016,9 @@
          fastBeta = 1.0 - fastK;
       }
       /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD line and the histogram is exactly zero. The recursion
-       * below, at a k of 1.0 and a beta of 0.0, does not keep the sign of a
-       * -0.0 line value; hence the explicit arm at each step.
+       * MACD line and the histogram is exactly zero. The recursion, at a beta
+       * of 0.0 and a k of 1.0, loses the sign of a -0.0 line value; the arm sits
+       * on what is written, not on prevSignal, whose next step waits on it.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -1022,7 +1047,8 @@
        *
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
        *    the period. The signal EMA's is formed the same way from the
@@ -1050,9 +1076,9 @@
       } else {
          /* Seed each price EMA with a simple average of its first
           * 'period' price bars, each window placed by that EMA's own
-          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
-          * for bit. The slow EMA then runs alone to the end of the fast
-          * window.
+          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) to
+          * rounding from its first bar. The slow EMA then runs alone to the
+          * end of the fast window.
           *
           * ema_lookback(n) - n must never decrease as n grows: a fast
           * window ending before the slow one would skip bars of the fast
@@ -1109,41 +1135,38 @@
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
       }
       /* Stable zone: keep advancing in lockstep and write the three
        * outputs.
        */
+      signalValue = prevSignal;
+      if( optInSignalPeriod == 1 ) {
+         signalValue = macdValue;
+      }
       outMACD[0 * outStride] = macdValue;
-      outMACDSignal[0 * outStride] = prevSignal;
-      outMACDHist[0 * outStride] = macdValue - prevSignal;
+      outMACDSignal[0 * outStride] = signalValue;
+      outMACDHist[0 * outStride] = macdValue - signalValue;
       outIdx = 1;
       while( today <= endIdx ) {
          tempReal = inReal[today++];
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
          prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
          macdValue = prevFast - prevSlow;
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+         signalValue = prevSignal;
          if( optInSignalPeriod == 1 ) {
-            prevSignal = macdValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * macdValue);
+            signalValue = macdValue;
          }
          outMACD[outIdx * outStride] = macdValue;
-         outMACDSignal[outIdx * outStride] = prevSignal;
-         outMACDHist[outIdx * outStride] = macdValue - prevSignal;
+         outMACDSignal[outIdx * outStride] = signalValue;
+         outMACDHist[outIdx * outStride] = macdValue - signalValue;
          outIdx += 1;
       }
       /* All done! Indicate the output limits and return success. */
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevSignal = prevSignal;
@@ -1161,10 +1184,10 @@
    /* macdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdStream macdOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[] )
    {
-      MacdStream sp = new MacdStream(this);
+      MacdStream sp = new MacdStream();
       RetCode retCode = macdOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInSignalPeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -1176,7 +1199,7 @@
    /* Internal startIdx-anchored open behind macdOpen (composition seam). */
    MacdStream macdOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdStream sp = new MacdStream(this);
+      MacdStream sp = new MacdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACD = new double[1];
@@ -1184,7 +1207,7 @@
       double[] sink_outMACDHist = new double[1];
       RetCode retCode = macdOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInSignalPeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }

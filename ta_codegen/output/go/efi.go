@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -22,10 +24,16 @@ func (c *Core) efiLookback(optInTimePeriod int32) int32 {
 }
 
 func (c *Core) efiImpl(startIdx, endIdx int32, inClose, inVolume []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
-	var emaBeta float64
-	var optInK_1 float64
-	var tempReal float64
 	var prevMA float64
+	var emaBeta2 float64
+	var backMA float64
+	var emaK float64
+	var held float64
+	var emaBackK float64
+	var emaBeta float64
+	var tempReal float64
+	var tempK float64
+	var newMA float64
 	var prevClose float64
 	var force float64
 	var i int32
@@ -44,11 +52,6 @@ func (c *Core) efiImpl(startIdx, endIdx int32, inClose, inVolume []float64, optI
 		return BadParam
 	}
 	lookbackTotal = c.efiLookback(optInTimePeriod)
-	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
@@ -76,6 +79,11 @@ func (c *Core) efiImpl(startIdx, endIdx int32, inClose, inVolume []float64, optI
 		*outNBElement = outIdx
 		return Success
 	}
+	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
+	emaBeta2 = float64(emaBeta * emaBeta)
+	emaBackK = 1.0 - emaBeta2
+	emaK = emaBackK / (1.0 + emaBeta)
+	emaBackK = emaBackK - emaK
 	*outBegIdx = startIdx
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevClose = inClose[0]
@@ -101,29 +109,48 @@ func (c *Core) efiImpl(startIdx, endIdx int32, inClose, inVolume []float64, optI
 		}
 		prevMA = tempReal / float64(optInTimePeriod)
 	}
-	if _n6 := int(startIdx) - int(today) + 1; _n6 > 0 {
-		_r8 := inClose[today:][:_n6]
-		_r9 := inVolume[today:][:_n6]
-		for _k7 := range _r8 {
-			force = float64((_r8[_k7] - prevClose) * _r9[_k7])
-			prevClose = _r8[_k7]
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*force))
-		}
-		today += int32(_n6)
+	held = float64(emaBeta * prevMA)
+	backMA = float64(emaBeta * 0.0)
+	for today <= startIdx {
+		tempReal = float64((inClose[today] - prevClose) * inVolume[today])
+		prevClose = inClose[today]
+		tempK = float64(emaK * tempReal)
+		newMA = held + tempK
+		held = float64(emaBackK * tempReal)
+		newMA = math.FMA(emaBeta2, backMA, newMA)
+		backMA = prevMA
+		prevMA = newMA
+		today = today + 1
 	}
 	outReal[0] = prevMA
 	outIdx = 1
-	if _n10 := int(endIdx) - int(today) + 1; _n10 > 0 {
-		_r12 := inClose[today:][:_n10]
-		_r13 := inVolume[today:][:_n10]
-		_r14 := outReal[outIdx:][:_n10]
-		for _k11 := range _r12 {
-			force = float64((_r12[_k11] - prevClose) * _r13[_k11])
-			prevClose = _r12[_k11]
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*force))
-			_r14[_k11] = prevMA
+	if _n6 := (int(endIdx) - int(today) + 1) &^ 1; _n6 > 0 {
+		_r8 := inClose[today:][:_n6]
+		_r9 := inVolume[today:][:_n6]
+		_r10 := outReal[outIdx:][:_n6]
+		for _k7 := 0; _k7 < len(_r8)-1; _k7 += 2 {
+			tempReal = float64((_r8[_k7] - prevClose) * _r9[_k7])
+			prevClose = _r8[_k7]
+			tempK = float64(emaK * tempReal)
+			backMA = math.FMA(emaBeta2, backMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			tempReal = float64((_r8[_k7+1] - prevClose) * _r9[_k7+1])
+			prevClose = _r8[_k7+1]
+			tempK = float64(emaK * tempReal)
+			prevMA = math.FMA(emaBeta2, prevMA, held+tempK)
+			held = float64(emaBackK * tempReal)
+			_r10[_k7] = backMA
+			_r10[_k7+1] = prevMA
 		}
-		outIdx += int32(_n10)
+		outIdx += int32(_n6)
+		today += int32(_n6)
+	}
+	if today <= endIdx {
+		tempReal = float64((inClose[today] - prevClose) * inVolume[today])
+		tempK = float64(emaK * tempReal)
+		backMA = math.FMA(emaBeta2, backMA, held+tempK)
+		outReal[outIdx] = backMA
+		outIdx = outIdx + 1
 	}
 	*outNBElement = outIdx
 	return Success
@@ -238,31 +265,31 @@ func (c *Core) EFI(startIdx, endIdx int, inClose, inVolume []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [EFIStream.Clone] forks it.
 type EFIStream struct {
-	core            *Core
-	prevClose       float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	emaBeta         float64
-	optInK_1        float64
-	prevMA          float64
-	cur_outReal     float64
+	backMA         float64
+	left           int32
+	outRangeBegIdx int32
+	cur_outReal    float64
+	_              float64
+	held           float64
+	prevClose      float64
+	emaBeta2       float64
+	emaK           float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.EFI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *EFIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *EFIStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -271,26 +298,37 @@ func (sp *EFIStream) Advance() error {
 // [OutOfRangeEndIndex] once OutRange reaches bar [IndexMax], both before
 // anything changes.
 func (sp *EFIStream) Update(inClose, inVolume float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
-	}
-	if (inClose-inClose)+(inVolume-inVolume) != 0 {
-		return 0, BadParam
-	}
-	sp.outRangeCount++
-	if sp.optInTimePeriod == 1 {
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if (inClose-inClose)+(inVolume-inVolume) != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
 		var force float64
 		force = float64((inClose - sp.prevClose) * inVolume)
 		sp.prevClose = inClose
 		sp.cur_outReal = force
-	} else {
-		var force float64
-		force = float64((inClose - sp.prevClose) * inVolume)
-		sp.prevClose = inClose
-		sp.prevMA = math.FMA(sp.emaBeta, sp.prevMA, float64(sp.optInK_1*force))
-		sp.cur_outReal = sp.prevMA
+		return force, nil
 	}
-	return sp.cur_outReal, nil
+	if (inClose-inClose)+(inVolume-inVolume) != 0 {
+		return 0, BadParam
+	}
+	sp.left = left - 1
+	var tempReal float64
+	var tempK float64
+	var newMA float64
+	tempReal = float64((inClose - sp.prevClose) * inVolume)
+	sp.prevClose = inClose
+	tempK = float64(sp.emaK * tempReal)
+	newMA = sp.held + tempK
+	sp.held = float64((1.0 - sp.emaBeta2 - sp.emaK) * tempReal)
+	newMA = math.FMA(sp.emaBeta2, sp.backMA, newMA)
+	sp.backMA = sp.cur_outReal
+	sp.cur_outReal = newMA
+	return newMA, nil
 }
 
 // Peek returns what Update would return for the bar (inClose and inVolume),
@@ -300,18 +338,23 @@ func (sp *EFIStream) Peek(inClose, inVolume float64) (float64, error) {
 		return 0, BadParam
 	}
 	var cur_outReal float64
-	if sp.optInTimePeriod == 1 {
+	if sp.left < 0 {
 		var force float64
 		prevClose := sp.prevClose
 		force = float64((inClose - prevClose) * inVolume)
 		cur_outReal = force
 	} else {
-		var force float64
+		var tempReal float64
+		var tempK float64
+		var newMA float64
+		backMA := sp.backMA
+		held := sp.held
 		prevClose := sp.prevClose
-		prevMA := sp.prevMA
-		force = float64((inClose - prevClose) * inVolume)
-		prevMA = math.FMA(sp.emaBeta, prevMA, float64(sp.optInK_1*force))
-		cur_outReal = prevMA
+		tempReal = float64((inClose - prevClose) * inVolume)
+		tempK = float64(sp.emaK * tempReal)
+		newMA = held + tempK
+		newMA = math.FMA(sp.emaBeta2, backMA, newMA)
+		cur_outReal = newMA
 	}
 	return cur_outReal, nil
 }
@@ -322,7 +365,7 @@ func (sp *EFIStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *EFIStream) Clone() *EFIStream {
 	cl := *sp
 	return &cl
@@ -343,20 +386,16 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 		return BadParam
 	}
 	if optInTimePeriod == 1 {
-		var emaBeta float64
-		var optInK_1 float64
-		var prevMA float64
+		var emaBeta2 float64
+		var backMA float64
+		var emaK float64
+		var held float64
 		var prevClose float64
 		var force float64
 		var today int32
 		var outIdx int32
 		var lookbackTotal int32
 		lookbackTotal = c.efiLookback(optInTimePeriod)
-		emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-		optInK_1 = 1.0 - emaBeta
-		if emaBeta < 0.5 {
-			emaBeta = 1.0 - optInK_1
-		}
 		if startIdx < lookbackTotal {
 			startIdx = lookbackTotal
 		}
@@ -377,18 +416,24 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 			today = today + 1
 		}
 		*outNBElement = outIdx
-		sp.optInTimePeriod = optInTimePeriod
 		sp.prevClose = prevClose
-		sp.emaBeta = emaBeta
-		sp.optInK_1 = optInK_1
-		sp.prevMA = prevMA
+		sp.emaBeta2 = emaBeta2
+		sp.backMA = backMA
+		sp.emaK = emaK
+		sp.held = held
 		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 		return Success
 	} else {
-		var emaBeta float64
-		var optInK_1 float64
-		var tempReal float64
 		var prevMA float64
+		var emaBeta2 float64
+		var backMA float64
+		var emaK float64
+		var held float64
+		var emaBackK float64
+		var emaBeta float64
+		var tempReal float64
+		var tempK float64
+		var newMA float64
 		var prevClose float64
 		var force float64
 		var i int32
@@ -396,11 +441,6 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 		var outIdx int32
 		var lookbackTotal int32
 		lookbackTotal = c.efiLookback(optInTimePeriod)
-		emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
-		optInK_1 = 1.0 - emaBeta
-		if emaBeta < 0.5 {
-			emaBeta = 1.0 - optInK_1
-		}
 		if startIdx < lookbackTotal {
 			startIdx = lookbackTotal
 		}
@@ -409,6 +449,11 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 			*outNBElement = 0
 			return InsufficientHistory
 		}
+		emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
+		emaBeta2 = float64(emaBeta * emaBeta)
+		emaBackK = 1.0 - emaBeta2
+		emaK = emaBackK / (1.0 + emaBeta)
+		emaBackK = emaBackK - emaK
 		*outBegIdx = startIdx
 		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 			prevClose = inClose[0]
@@ -434,52 +479,70 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 			}
 			prevMA = tempReal / float64(optInTimePeriod)
 		}
+		held = float64(emaBeta * prevMA)
+		backMA = float64(emaBeta * 0.0)
 		for today <= startIdx {
-			force = float64((inClose[today] - prevClose) * inVolume[today])
+			tempReal = float64((inClose[today] - prevClose) * inVolume[today])
 			prevClose = inClose[today]
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*force))
+			tempK = float64(emaK * tempReal)
+			newMA = held + tempK
+			held = float64(emaBackK * tempReal)
+			newMA = math.FMA(emaBeta2, backMA, newMA)
+			backMA = prevMA
+			prevMA = newMA
 			today = today + 1
 		}
 		outReal[0*outStride] = prevMA
 		outIdx = 1
 		for today <= endIdx {
-			force = float64((inClose[today] - prevClose) * inVolume[today])
+			tempReal = float64((inClose[today] - prevClose) * inVolume[today])
 			prevClose = inClose[today]
-			prevMA = math.FMA(emaBeta, prevMA, float64(optInK_1*force))
+			tempK = float64(emaK * tempReal)
+			newMA = held + tempK
+			held = float64(emaBackK * tempReal)
+			newMA = math.FMA(emaBeta2, backMA, newMA)
+			backMA = prevMA
+			prevMA = newMA
 			outReal[outIdx*outStride] = prevMA
 			outIdx = outIdx + 1
 			today = today + 1
 		}
 		*outNBElement = outIdx
-		sp.optInTimePeriod = optInTimePeriod
 		sp.prevClose = prevClose
-		sp.emaBeta = emaBeta
-		sp.optInK_1 = optInK_1
-		sp.prevMA = prevMA
+		sp.emaBeta2 = emaBeta2
+		sp.backMA = backMA
+		sp.emaK = emaK
+		sp.held = held
 		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 		return Success
 	}
 }
 
 func (c *Core) efiOpenAndFillInternal(inClose, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*EFIStream, error) {
-	sp := &EFIStream{core: c}
+	sp := &EFIStream{}
 	if retCode := c.efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) efiOpenInternal(inClose, inVolume []float64, startIdx, optInTimePeriod int32) (*EFIStream, error) {
-	sp := &EFIStream{core: c}
+	sp := &EFIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 

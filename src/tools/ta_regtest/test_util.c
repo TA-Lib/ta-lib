@@ -1637,6 +1637,57 @@ int checkOracleValue( double got, double want,
    return ad <= ( absTol + relTerm );
 }
 
+/* See ta_test_priv.h. Below a beta of 0.5, 1 - beta rounds: beta is then taken
+ * back from k, so that the two add to exactly 1. */
+TA_RetCode refEmaOneBar( int startIdx, int endIdx, const TA_Real *in, int period,
+                         TA_Integer *outBegIdx, TA_Integer *outNBElement, TA_Real *out )
+{
+   int lookback = TA_EMA_Lookback( period );
+   double beta = (double)(period - 1) / (double)(period + 1);
+   double k = 1.0 - beta, prev = 0.0;
+   int today, i;
+
+   if( beta < 0.5 )
+      beta = 1.0 - k;
+
+   *outBegIdx = 0;
+   *outNBElement = 0;
+   if( startIdx < lookback )
+      startIdx = lookback;
+   if( startIdx > endIdx )
+      return TA_SUCCESS;
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+
+   if( period == 1 )
+   {
+      memcpy( out, &in[startIdx], (size_t)*outNBElement * sizeof(TA_Real) );
+      return TA_SUCCESS;
+   }
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prev = in[0];
+      today = 1;
+   }
+   else
+   {
+      today = startIdx - lookback;
+      for( i = 0; i < period; i++ )
+         prev += in[today++];
+      prev /= period;
+   }
+   for( ; today <= startIdx; today++ )
+      prev = fma( beta, prev, k * in[today] );
+   out[0] = prev;
+   for( ; today <= endIdx; today++ )
+   {
+      prev = fma( beta, prev, k * in[today] );
+      out[today - startIdx] = prev;
+   }
+   return TA_SUCCESS;
+}
+
 /* Hand-kept beside the generator's own choice of which loops become
  * TA_VMATH_MAP. A name missing here fails a kernel build loudly; a name too
  * many loosens that function's comparisons on a kernel build only. */

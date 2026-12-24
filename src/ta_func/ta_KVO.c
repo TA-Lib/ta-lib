@@ -163,7 +163,7 @@ TA_LIB_API TA_RetCode TA_KVO( int    startIdx,
     * a built series in test_kvo.c, not by the corpus.
     *
     * All three EMAs seed raw on the first volume force, not on an SMA as
-    * TA_EMA does. Each k + beta pair must sum to exactly 1.0, as in ema.c.
+    * TA_EMA does. Each k + beta pair must sum to exactly 1.0.
     */
    lookbackTotal = TA_KVO_Lookback(optInFastPeriod,optInSlowPeriod,optInSignalPeriod);
    /* Move up the start index if there is not
@@ -688,7 +688,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_KVO_OpenImpl( struct TA_KVO_Stream **str
        * a built series in test_kvo.c, not by the corpus.
        *
        * All three EMAs seed raw on the first volume force, not on an SMA as
-       * TA_EMA does. Each k + beta pair must sum to exactly 1.0, as in ema.c.
+       * TA_EMA does. Each k + beta pair must sum to exactly 1.0.
        */
       lookbackTotal = TA_KVO_Lookback(optInFastPeriod,optInSlowPeriod,optInSignalPeriod);
       /* Move up the start index if there is not

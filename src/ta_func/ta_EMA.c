@@ -29,7 +29,10 @@
  *  080926 MF,CC Explicit no-smoothing copy at a period of 1.
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  */
+
+/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_NOINLINE TA_LIB_API int TA_EMA_Lookback( int optInTimePeriod )
 {
@@ -58,10 +61,16 @@ TA_LIB_API TA_RetCode TA_EMA( int    startIdx,
                               int          *outNBElement,
                               double        outReal[] )
 {
-   double emaBeta;
-   double optInK_1;
-   double tempReal;
    double prevMA;
+   double emaBeta2;
+   double backMA;
+   double emaK;
+   double held;
+   double emaBackK;
+   double emaBeta;
+   double tempReal;
+   double tempK;
+   double newMA;
    int i;
    int today;
    int outIdx;
@@ -83,48 +92,22 @@ TA_LIB_API TA_RetCode TA_EMA( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* Identify the minimum number of price bar needed
-    * to calculate at least one output.
-    */
    lookbackTotal = TA_EMA_Lookback(optInTimePeriod);
-   /* After the lookback call: a double live across a call is saved and
-    * restored around every fma call of the loops below, one more instruction
-    * per bar.
-    *
-    * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-    * its level. Each subtraction is exact only from an operand in
-    * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
-    *
-    * Above it emaBeta stays as the divide wrote it: the second subtraction
-    * would not change a bit, and a register last written by a subtraction
-    * costs each FMA reading it one more cycle on Intel P-cores.
-    */
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
-   /* Move up the start index if there is not
-    * enough initial data.
-    */
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* No smoothing at period of 1: the output is a copy of the input
-    * (same convention as TA_MA for every MAType). Explicit because the
-    * recursion below, at a k of 1.0 and a beta of 0.0, does not keep the
-    * sign of a -0.0 input. The unstable period still delays the first
-    * output.
-    */
    if( optInTimePeriod == 1 )
    {
       *outBegIdx= startIdx;
@@ -138,8 +121,6 @@ TA_LIB_API TA_RetCode TA_EMA( int    startIdx,
       return TA_SUCCESS;
    }
    *outBegIdx= startIdx;
-   /* Do the EMA calculation using tight loops. */
-   /* The first-bar seed does not move with startIdx. */
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
       prevMA = inReal[0];
@@ -155,16 +136,39 @@ TA_LIB_API TA_RetCode TA_EMA( int    startIdx,
       }
       prevMA = tempReal / optInTimePeriod;
    }
+   held = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
    while( today <= startIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+      tempReal = inReal[today++];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = fma(emaBeta2, backMA, newMA);
+      backMA = prevMA;
+      prevMA = newMA;
    }
    outReal[0] = prevMA;
    outIdx = 1;
-   while( today <= endIdx )
+   while( today < endIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
-      outReal[outIdx++] = prevMA;
+      tempReal = inReal[today];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = inReal[today + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx + 1] = prevMA;
+      outIdx += 2;
+      today += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempK = emaK * inReal[today];
+      outReal[outIdx++] = fma(emaBeta2, backMA, held + tempK);
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -179,10 +183,16 @@ TA_RetCode TA_S_EMA( int    startIdx,
                      int          *outNBElement,
                      double        outReal[] )
 {
-   double emaBeta;
-   double optInK_1;
-   double tempReal;
    double prevMA;
+   double emaBeta2;
+   double backMA;
+   double emaK;
+   double held;
+   double emaBackK;
+   double emaBeta;
+   double tempReal;
+   double tempK;
+   double newMA;
    int i;
    int today;
    int outIdx;
@@ -206,11 +216,10 @@ TA_RetCode TA_S_EMA( int    startIdx,
 
    lookbackTotal = TA_EMA_Lookback(optInTimePeriod);
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
@@ -249,16 +258,39 @@ TA_RetCode TA_S_EMA( int    startIdx,
       }
       prevMA = tempReal / optInTimePeriod;
    }
+   held = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
    while( today <= startIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (double)inReal[today++]);
+      tempReal = (double)inReal[today++];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = fma(emaBeta2, backMA, newMA);
+      backMA = prevMA;
+      prevMA = newMA;
    }
    outReal[0] = prevMA;
    outIdx = 1;
-   while( today <= endIdx )
+   while( today < endIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (double)inReal[today++]);
-      outReal[outIdx++] = prevMA;
+      tempReal = (double)inReal[today];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = (double)inReal[today + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx + 1] = prevMA;
+      outIdx += 2;
+      today += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempK = emaK * (double)inReal[today];
+      outReal[outIdx++] = fma(emaBeta2, backMA, held + tempK);
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -267,30 +299,33 @@ TA_RetCode TA_S_EMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_EMA_Stream {
-   /* The bars this handle has an output for (see TA_EMA_OutRange). */
+   /* The outputs at the last two bars, the older one in slot left & 1. */
+   double prevMASlots[2];
+   double held;
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_EMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_EMA_Value). */
-   double cur_outReal;
-   int optInTimePeriod;
-   double emaBeta;
-   double optInK_1;
-   double pad_0;
-   double prevMA;
+   double emaBeta2;
+   double emaK;
+   double emaBackK;
 };
 
 /* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_EMA_StepImpl( struct TA_EMA_Stream *sp, double inReal, double *outReal )
 {
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
-   sp->prevMA = fma(sp->emaBeta, sp->prevMA, sp->optInK_1 * inReal);
-   *outReal= sp->prevMA;
-   sp->cur_outReal = *outReal;
+   double tempReal;
+   double tempK;
+   double newMA;
+
+   tempReal = inReal;
+   tempK = sp->emaK * tempReal;
+   newMA = sp->held + tempK;
+   sp->held = sp->emaBackK * tempReal;
+   newMA = fma(sp->emaBeta2, sp->prevMASlots[sp->left & 1], newMA);
+   sp->prevMASlots[sp->left & 1] = newMA;
+   *outReal= newMA;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -328,7 +363,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
       sp = (struct TA_EMA_Stream *)TA_Malloc( sizeof(*sp) );
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
-      sp->optInTimePeriod = optInTimePeriod;
       {
          int fillIdx;
          *outBegIdx = fillLb;
@@ -346,17 +380,27 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
-      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
+      sp->prevMASlots[~sp->left & 1] = outReal[(*outNBElement - 1) * outStride];
+      /* With these an ordinary bar returns its input, the sign of a zero included. */
+      sp->emaBeta2 = -0.0;
+      sp->held = -0.0;
+      sp->emaK = 1.0;
       *stream = sp;
       return TA_SUCCESS;
    }
 
    {
-      double emaBeta = 0.0;
-      double optInK_1 = 0.0;
+      double prevMA;
+      double emaBeta2 = 0.0;
+      double backMA = 0.0;
+      double emaK = 0.0;
+      double held = 0.0;
+      double emaBackK = 0.0;
+      double emaBeta;
       double tempReal;
-      double prevMA = 0.0;
+      double tempK;
+      double newMA;
       int i;
       int today;
       int outIdx;
@@ -369,20 +413,21 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
        * restored around every fma call of the loops below, one more instruction
        * per bar.
        *
-       * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-       * its level. Each subtraction is exact only from an operand in
-       * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
+       * The EMA taken two bars back: beta^2 times the output before last, plus
+       * the last two inputs at weights emaBackK and emaK. Split 1 - beta^2 as
+       * rounded between them, one to beta: a flat input shows a sum that is off 1,
+       * and an input that alternates in sign a ratio that is off beta, many times
+       * over.
        *
-       * Above it emaBeta stays as the divide wrote it: the second subtraction
-       * would not change a bit, and a register last written by a subtraction
-       * costs each FMA reading it one more cycle on Intel P-cores.
+       * Keep tempK in a statement of its own: inside the sum it is one more fused
+       * operation a bar. Write held ahead of the fused step: where that is a
+       * library call, nothing then has to survive it.
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 )
-      {
-         emaBeta = 1.0 - optInK_1;
-      }
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -398,7 +443,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
          return TA_INSUFFICIENT_HISTORY;
       }
       *outBegIdx= startIdx;
-      /* Do the EMA calculation using tight loops. */
       /* The first-bar seed does not move with startIdx. */
       if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
       {
@@ -415,15 +459,33 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      /* Makes the first step the one-bar form, emaBeta*prevMA + emaK*x. */
+      held = emaBeta * prevMA;
+      /* 0, taken from emaBeta: Go hands out registers by what is still in use
+       * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+       */
+      backMA = emaBeta * 0.0;
       while( today <= startIdx )
       {
-         prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+         tempReal = inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
       }
       outReal[0 * outStride] = prevMA;
       outIdx = 1;
       while( today <= endIdx )
       {
-         prevMA = fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
+         tempReal = inReal[today++];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          outReal[outIdx++ * outStride] = prevMA;
       }
       *outNBElement= outIdx;
@@ -432,13 +494,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_EMA_OpenImpl( struct TA_EMA_Stream **str
       sp = (struct TA_EMA_Stream *)TA_Malloc( sizeof(*sp) );
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
-      sp->optInTimePeriod = optInTimePeriod;
-      sp->emaBeta = emaBeta;
-      sp->optInK_1 = optInK_1;
-      sp->prevMA = prevMA;
+      sp->emaBeta2 = emaBeta2;
+      sp->emaK = emaK;
+      sp->held = held;
+      sp->emaBackK = emaBackK;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
-      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
+      sp->prevMASlots[sp->left & 1] = backMA;
+      sp->prevMASlots[~sp->left & 1] = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
    }
@@ -508,16 +571,30 @@ TA_RetCode TA_EMA_OpenAndFillInternal( struct TA_EMA_Stream **stream, const doub
    return TA_FMA_AVAILABLE ? TA_EMA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_EMA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_EMA_UpdateEvent( struct TA_EMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->prevMASlots[sp->left & 1] = *outReal;
+   sp->prevMASlots[~sp->left & 1] = 0.0;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_EMA_Update( TA_EMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_EMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_EMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -525,18 +602,22 @@ TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_EMA_Peek( const TA_EMA_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_EMA_Stream *sp = stream;
-   double prevMA;
+   double tempReal;
+   double tempK;
+   double newMA;
+   double backMA;
+   double held;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
-   prevMA = sp->prevMA;
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      return TA_SUCCESS;
-   }
-   prevMA = fma(sp->emaBeta, prevMA, sp->optInK_1 * inReal);
-   *outReal= prevMA;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   backMA = sp->prevMASlots[sp->left & 1];
+   held = sp->held;
+   tempReal = inReal;
+   tempK = sp->emaK * tempReal;
+   newMA = held + tempK;
+   held = sp->emaBackK * tempReal;
+   newMA = fma(sp->emaBeta2, backMA, newMA);
+   *outReal= newMA;
    return TA_SUCCESS;
 }
 
@@ -553,7 +634,7 @@ void TA_EMA_StepTape( struct TA_EMA_Stream *sp, const double tape[], int tapeBas
    (void)tapeBase;
    (void)tapeMask;
    TA_EMA_StepImpl( sp, inReal, outReal );
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -575,7 +656,7 @@ int TA_EMA_TapeDetach( struct TA_EMA_Stream *sp )
 TA_LIB_API TA_RetCode TA_EMA_Value( const TA_EMA_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
-   *outReal = stream->cur_outReal;
+   *outReal = stream->prevMASlots[~stream->left & 1];
    return TA_SUCCESS;
 }
 
@@ -583,16 +664,21 @@ TA_LIB_API TA_RetCode TA_EMA_OutRange( const TA_EMA_Stream *stream, int *outBegI
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_EMA_Advance( TA_EMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
+   {
+      double older = stream->prevMASlots[0];
+      stream->prevMASlots[0] = stream->prevMASlots[1];
+      stream->prevMASlots[1] = older;
+   }
    return TA_SUCCESS;
 }
 

@@ -43,10 +43,8 @@ TA_RetCode eri(int startIdx, int endIdx,
     *
     * One fused loop, not ema() + a combine map: a composed form cannot
     * stream (raw bar inputs are outside check_map_step's provenance), which
-    * is the same reason ACCBANDS is fused. The EMA is ema.c op for op --
-    * sequential seed sum from 0.0 then one divide, the unstable-period
-    * warm-up consumed bar by bar -- so the differential against shipped
-    * TA_EMA holds bitwise.
+    * is the same reason ACCBANDS is fused. The seed and the unstable period
+    * are TA_EMA's, so the two agree to rounding.
     *
     * No division in the per-bar map: no 0/0, no NaN path (#112 by
     * construction). Bull >= Bear on every bar since high >= low.

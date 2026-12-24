@@ -26,7 +26,10 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#347).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: each output from the one two bars back.
  */
+
+/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_LIB_API int TA_ZLEMA_Lookback( int optInTimePeriod )
 {
@@ -58,10 +61,16 @@ TA_LIB_API TA_RetCode TA_ZLEMA( int    startIdx,
                                 int          *outNBElement,
                                 double        outReal[] )
 {
-   double emaBeta;
-   double optInK_1;
-   double tempReal;
    double prevMA;
+   double emaBeta;
+   double backMA;
+   double emaBeta2;
+   double held;
+   double emaK;
+   double emaBackK;
+   double tempReal;
+   double tempK;
+   double newMA;
    int i;
    int today;
    int trailingIdx;
@@ -86,41 +95,22 @@ TA_LIB_API TA_RetCode TA_ZLEMA( int    startIdx,
       return TA_BAD_PARAM;
 
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
-   /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
-    * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-    * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-    * bit-for-bit equal to an EMA over a materialised de-lagged series, which
-    * is the strongest gate this function has. Reordering any one breaks that equality silently, and
-    * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
-    * twice, which is 5e-12 relative where 2c - l cancels.
-    */
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
    lag = (optInTimePeriod - 1) / 2;
    lookbackTotal = TA_ZLEMA_Lookback(optInTimePeriod);
-   /* Move up the start index if there is not
-    * enough initial data.
-    */
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* No smoothing at period of 1: the output is a copy of the input, the
-    * convention TA_MA applies to every MAType. Explicit, because at period 1
-    * lag is 0 and the recursion below, at a k of 1.0 and a beta of 0.0, does
-    * not keep the sign of a -0.0 input. The unstable period still delays the
-    * first output.
-    */
    if( optInTimePeriod == 1 )
    {
       *outBegIdx= startIdx;
@@ -134,10 +124,6 @@ TA_LIB_API TA_RetCode TA_ZLEMA( int    startIdx,
       return TA_SUCCESS;
    }
    *outBegIdx= startIdx;
-   /* In-place safe (outReal == inReal): both of a bar's reads precede its
-    * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
-    * read never reaches a slot already written.
-    */
    if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
    {
       trailingIdx = 0;
@@ -159,20 +145,44 @@ TA_LIB_API TA_RetCode TA_ZLEMA( int    startIdx,
       }
       prevMA = tempReal / optInTimePeriod;
    }
+   held = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
    while( today <= startIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = fma(emaBeta2, backMA, newMA);
+      backMA = prevMA;
+      prevMA = newMA;
       today += 1;
       trailingIdx += 1;
    }
    outReal[0] = prevMA;
    outIdx = 1;
-   while( today <= endIdx )
+   while( today < endIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
-      today += 1;
-      trailingIdx += 1;
-      outReal[outIdx++] = prevMA;
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * inReal[today + 1] - inReal[trailingIdx + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx + 1] = prevMA;
+      outIdx += 2;
+      today += 2;
+      trailingIdx += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      outReal[outIdx++] = backMA;
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -187,10 +197,16 @@ TA_RetCode TA_S_ZLEMA( int    startIdx,
                        int          *outNBElement,
                        double        outReal[] )
 {
-   double emaBeta;
-   double optInK_1;
-   double tempReal;
    double prevMA;
+   double emaBeta;
+   double backMA;
+   double emaBeta2;
+   double held;
+   double emaK;
+   double emaBackK;
+   double tempReal;
+   double tempK;
+   double newMA;
    int i;
    int today;
    int trailingIdx;
@@ -215,11 +231,10 @@ TA_RetCode TA_S_ZLEMA( int    startIdx,
       return TA_BAD_PARAM;
 
    emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 )
-   {
-      emaBeta = 1.0 - optInK_1;
-   }
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
    lag = (optInTimePeriod - 1) / 2;
    lookbackTotal = TA_ZLEMA_Lookback(optInTimePeriod);
    if( startIdx < lookbackTotal )
@@ -266,20 +281,44 @@ TA_RetCode TA_S_ZLEMA( int    startIdx,
       }
       prevMA = tempReal / optInTimePeriod;
    }
+   held = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
    while( today <= startIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * (double)inReal[today] - (double)inReal[trailingIdx]));
+      tempReal = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = fma(emaBeta2, backMA, newMA);
+      backMA = prevMA;
+      prevMA = newMA;
       today += 1;
       trailingIdx += 1;
    }
    outReal[0] = prevMA;
    outIdx = 1;
-   while( today <= endIdx )
+   while( today < endIdx )
    {
-      prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * (double)inReal[today] - (double)inReal[trailingIdx]));
-      today += 1;
-      trailingIdx += 1;
-      outReal[outIdx++] = prevMA;
+      tempReal = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * (double)inReal[today + 1] - (double)inReal[trailingIdx + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx + 1] = prevMA;
+      outIdx += 2;
+      today += 2;
+      trailingIdx += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempReal = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      outReal[outIdx++] = backMA;
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -288,16 +327,16 @@ TA_RetCode TA_S_ZLEMA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ZLEMA_Stream {
-   /* The bars this handle has an output for (see TA_ZLEMA_OutRange). */
+   /* The outputs at the last two bars, the older one in slot left & 1. */
+   double prevMASlots[2];
+   double held;
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_ZLEMA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
-   /* The value(s) at the last bar the stream counted (see TA_ZLEMA_Value). */
-   double cur_outReal;
-   int optInTimePeriod;
-   double emaBeta;
-   double optInK_1;
-   double pad_0;
-   double prevMA;
+   double emaBeta2;
+   double emaK;
    int ringPos_trailingIdx;
    int ringCap_trailingIdx;
    double *ring_trailingIdx_inReal;
@@ -314,21 +353,22 @@ static void TA_ZLEMA_ReleaseImpl( struct TA_ZLEMA_Stream *sp )
 /* Private function, not in public API. */
 static TA_FMA_STEP_INLINE void TA_ZLEMA_StepImpl( struct TA_ZLEMA_Stream *sp, double inReal, double *outReal )
 {
+   double tempReal;
+   double tempK;
+   double newMA;
    int ringPosL_trailingIdx;
 
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      return;
-   }
    if( sp->ringCap_trailingIdx == 0 )
    {
       sp->ring_trailingIdx_inReal[0] = inReal;
    }
-   sp->prevMA = fma(sp->emaBeta, sp->prevMA, sp->optInK_1 * (2.0 * inReal - sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx]));
-   *outReal= sp->prevMA;
-   sp->cur_outReal = *outReal;
+   tempReal = 2.0 * inReal - sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
+   tempK = sp->emaK * tempReal;
+   newMA = sp->held + tempK;
+   sp->held = (1.0 - sp->emaBeta2 - sp->emaK) * tempReal;
+   newMA = fma(sp->emaBeta2, sp->prevMASlots[sp->left & 1], newMA);
+   sp->prevMASlots[sp->left & 1] = newMA;
+   *outReal= newMA;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
    sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
    ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
@@ -374,7 +414,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
       sp = (struct TA_ZLEMA_Stream *)TA_Malloc( sizeof(*sp) );
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
-      sp->optInTimePeriod = optInTimePeriod;
       sp->ringCap_trailingIdx = 0;
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
@@ -399,32 +438,38 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
-      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
+      sp->prevMASlots[~sp->left & 1] = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
    }
 
    {
+      double prevMA;
       double emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
-      double optInK_1 = 1.0 - emaBeta;
+      double backMA = 0.0;
+      double emaBeta2 = 0.0;
+      double held = 0.0;
+      double emaK = 0.0;
+      double emaBackK = 0.0;
       double tempReal;
-      double prevMA = 0.0;
+      double tempK;
+      double newMA;
       int i;
       int today;
       int trailingIdx;
       int outIdx;
       int lag;
       int lookbackTotal;
-      if( emaBeta < 0.5 )
-      {
-         emaBeta = 1.0 - optInK_1;
-      }
+      emaBeta2 = emaBeta * emaBeta;
+      emaBackK = 1.0 - emaBeta2;
+      emaK = emaBackK / (1.0 + emaBeta);
+      emaBackK = emaBackK - emaK;
       /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
        * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-       * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-       * bit-for-bit equal to an EMA over a materialised de-lagged series, which
-       * is the strongest gate this function has. Reordering any one breaks that equality silently, and
+       * ema.c's step. Together they make ZLEMA bit-for-bit equal to an EMA over a
+       * materialised de-lagged series, which is the strongest gate this function
+       * has. Reordering any one breaks that equality silently, and
        * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
        * twice, which is 5e-12 relative where 2c - l cancels.
        */
@@ -470,9 +515,20 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
          }
          prevMA = tempReal / optInTimePeriod;
       }
+      held = emaBeta * prevMA;
+      /* 0, taken from emaBeta: Go hands out registers by what is still in use
+       * here, and a plain 0.0 has the paired loop swap its two sums every pass.
+       */
+      backMA = emaBeta * 0.0;
       while( today <= startIdx )
       {
-         prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+         tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          today += 1;
          trailingIdx += 1;
       }
@@ -480,7 +536,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
       outIdx = 1;
       while( today <= endIdx )
       {
-         prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+         tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+         tempK = emaK * tempReal;
+         newMA = held + tempK;
+         held = emaBackK * tempReal;
+         newMA = fma(emaBeta2, backMA, newMA);
+         backMA = prevMA;
+         prevMA = newMA;
          today += 1;
          trailingIdx += 1;
          outReal[outIdx++ * outStride] = prevMA;
@@ -491,10 +553,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
       sp = (struct TA_ZLEMA_Stream *)TA_Malloc( sizeof(*sp) );
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
-      sp->optInTimePeriod = optInTimePeriod;
-      sp->emaBeta = emaBeta;
-      sp->optInK_1 = optInK_1;
-      sp->prevMA = prevMA;
+      sp->emaBeta2 = emaBeta2;
+      sp->held = held;
+      sp->emaK = emaK;
       sp->ringCap_trailingIdx = (int)(today - trailingIdx);
       if( sp->ringCap_trailingIdx < 0 || sp->ringCap_trailingIdx > historyLen ) { TA_ZLEMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(404); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
@@ -504,8 +565,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ZLEMA_OpenImpl( struct TA_ZLEMA_Stream *
       }
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
-      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
+      sp->prevMASlots[sp->left & 1] = backMA;
+      sp->prevMASlots[~sp->left & 1] = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
    }
@@ -575,16 +637,30 @@ TA_RetCode TA_ZLEMA_OpenAndFillInternal( struct TA_ZLEMA_Stream **stream, const 
    return TA_FMA_AVAILABLE ? TA_ZLEMA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_ZLEMA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_ZLEMA_UpdateEvent( struct TA_ZLEMA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->prevMASlots[sp->left & 1] = *outReal;
+   sp->prevMASlots[~sp->left & 1] = 0.0;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_ZLEMA_Update( TA_ZLEMA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_ZLEMA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_ZLEMA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -592,27 +668,36 @@ TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_ZLEMA_Peek( const TA_ZLEMA_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_ZLEMA_Stream *sp = stream;
-   double prevMA;
+   double tempReal;
+   double tempK;
+   double newMA;
+   double backMA;
+   double held;
    double *ring_trailingIdx_inReal;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
-   prevMA = sp->prevMA;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   backMA = sp->prevMASlots[sp->left & 1];
+   held = sp->held;
    ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      return TA_SUCCESS;
-   }
    if( sp->ringCap_trailingIdx == 0 )
    {
+      if( sp->left < 0 )
+      {
+         *outReal= inReal;
+         return TA_SUCCESS;
+      }
       pkSlot0 = 0;
       pkVal0 = inReal;
    }
-   prevMA = fma(sp->emaBeta, prevMA, sp->optInK_1 * (2.0 * inReal - ((sp->ringPos_trailingIdx != pkSlot0) ? ring_trailingIdx_inReal[sp->ringPos_trailingIdx] : pkVal0)));
-   *outReal= prevMA;
+   tempReal = 2.0 * inReal - ((sp->ringPos_trailingIdx != pkSlot0) ? ring_trailingIdx_inReal[sp->ringPos_trailingIdx] : pkVal0);
+   tempK = sp->emaK * tempReal;
+   newMA = held + tempK;
+   held = (1.0 - sp->emaBeta2 - sp->emaK) * tempReal;
+   newMA = fma(sp->emaBeta2, backMA, newMA);
+   *outReal= newMA;
    return TA_SUCCESS;
 }
 
@@ -625,24 +710,41 @@ TA_LIB_API TA_RetCode TA_ZLEMA_Close( TA_ZLEMA_Stream *stream )
 /* Private function, not in public API. */
 void TA_ZLEMA_StepTape( struct TA_ZLEMA_Stream *sp, const double tape[], int tapeBase, int tapeMask, double inReal, double *outReal )
 {
-   sp->prevMA = fma(sp->emaBeta, sp->prevMA, sp->optInK_1 * (2.0 * inReal - tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask]));
-   *outReal= sp->prevMA;
-   sp->cur_outReal = *outReal;
-   sp->outRangeCount++;
+   double tempReal;
+   double tempK;
+   double newMA;
+
+   tempReal = 2.0 * inReal - tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
+   tempK = sp->emaK * tempReal;
+   newMA = sp->held + tempK;
+   sp->held = (1.0 - sp->emaBeta2 - sp->emaK) * tempReal;
+   newMA = fma(sp->emaBeta2, sp->prevMASlots[sp->left & 1], newMA);
+   sp->prevMASlots[sp->left & 1] = newMA;
+   *outReal= newMA;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
 void TA_ZLEMA_PeekTape( const struct TA_ZLEMA_Stream *sp, const double tape[], int tapeBase, int tapeMask, double inReal, double *outReal )
 {
-   double prevMA;
+   double tempReal;
+   double tempK;
+   double newMA;
+   double backMA;
+   double held;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
-   prevMA = sp->prevMA;
+   backMA = sp->prevMASlots[sp->left & 1];
+   held = sp->held;
    pkSlot0 = tapeBase & tapeMask;
    pkVal0 = inReal;
-   prevMA = fma(sp->emaBeta, prevMA, sp->optInK_1 * (2.0 * inReal - ((((tapeBase - sp->ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask] : pkVal0)));
-   *outReal= prevMA;
+   tempReal = 2.0 * inReal - ((((tapeBase - sp->ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask] : pkVal0);
+   tempK = sp->emaK * tempReal;
+   newMA = held + tempK;
+   held = (1.0 - sp->emaBeta2 - sp->emaK) * tempReal;
+   newMA = fma(sp->emaBeta2, backMA, newMA);
+   *outReal= newMA;
 }
 
 /* Private function, not in public API. */
@@ -657,7 +759,7 @@ int TA_ZLEMA_TapeDetach( struct TA_ZLEMA_Stream *sp )
 TA_LIB_API TA_RetCode TA_ZLEMA_Value( const TA_ZLEMA_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
-   *outReal = stream->cur_outReal;
+   *outReal = stream->prevMASlots[~stream->left & 1];
    return TA_SUCCESS;
 }
 
@@ -665,16 +767,21 @@ TA_LIB_API TA_RetCode TA_ZLEMA_OutRange( const TA_ZLEMA_Stream *stream, int *out
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ZLEMA_Advance( TA_ZLEMA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
+   {
+      double older = stream->prevMASlots[0];
+      stream->prevMASlots[0] = stream->prevMASlots[1];
+      stream->prevMASlots[1] = older;
+   }
    return TA_SUCCESS;
 }
 

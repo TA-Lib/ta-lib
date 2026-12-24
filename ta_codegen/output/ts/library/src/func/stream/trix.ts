@@ -32,13 +32,11 @@ export class TrixStream {
   /** @internal */
   prevEMA1: number = 0;
   /** @internal */
+  emaBeta: number = 0;
+  /** @internal */
   prevEMA2: number = 0;
   /** @internal */
   prevEMA3: number = 0;
-  /** @internal */
-  optInK_1: number = 0;
-  /** @internal */
-  emaBeta: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   /** @internal */
@@ -120,7 +118,7 @@ export class TrixStream {
     let prevEMA3 = sp.prevEMA3;
     tempReal = prevEMA3;
     {
-      const _a: number = sp.emaBeta, _b: number = prevEMA1, _c: number = sp.optInK_1 * inReal;
+      const _a: number = sp.emaBeta, _b: number = prevEMA1, _c: number = inReal;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -135,7 +133,7 @@ export class TrixStream {
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = sp.emaBeta, _b: number = prevEMA2, _c: number = sp.optInK_1 * prevEMA1;
+      const _a: number = sp.emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -150,7 +148,7 @@ export class TrixStream {
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = sp.emaBeta, _b: number = prevEMA3, _c: number = sp.optInK_1 * prevEMA2;
+      const _a: number = sp.emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -187,10 +185,9 @@ export class TrixStream {
     const c = new TrixStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevEMA1 = this.prevEMA1;
+    c.emaBeta = this.emaBeta;
     c.prevEMA2 = this.prevEMA2;
     c.prevEMA3 = this.prevEMA3;
-    c.optInK_1 = this.optInK_1;
-    c.emaBeta = this.emaBeta;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -202,7 +199,7 @@ function trixStepImpl(sp: TrixStream, inReal: number): void {
   let tempReal = 0;
   tempReal = sp.prevEMA3;
   {
-    const _a: number = sp.emaBeta, _b: number = sp.prevEMA1, _c: number = sp.optInK_1 * inReal;
+    const _a: number = sp.emaBeta, _b: number = sp.prevEMA1, _c: number = inReal;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -217,7 +214,7 @@ function trixStepImpl(sp: TrixStream, inReal: number): void {
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
-    const _a: number = sp.emaBeta, _b: number = sp.prevEMA2, _c: number = sp.optInK_1 * sp.prevEMA1;
+    const _a: number = sp.emaBeta, _b: number = sp.prevEMA2, _c: number = sp.prevEMA1;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -232,7 +229,7 @@ function trixStepImpl(sp: TrixStream, inReal: number): void {
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
-    const _a: number = sp.emaBeta, _b: number = sp.prevEMA3, _c: number = sp.optInK_1 * sp.prevEMA2;
+    const _a: number = sp.emaBeta, _b: number = sp.prevEMA3, _c: number = sp.prevEMA2;
     const _p = _a * _b;
     let _t = 134217729 * _a;
     const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -265,11 +262,11 @@ function trixOpenImpl(
 ): RetCode {
   const core = sp.core;
   let prevEMA1 = 0;
+  let emaBeta = 0;
   let prevEMA2 = 0;
   let prevEMA3 = 0;
   let tempReal = 0;
   let optInK_1 = 0;
-  let emaBeta = 0;
   let i = 0;
   let today = 0;
   let outIdx = 0;
@@ -314,18 +311,15 @@ function trixOpenImpl(
    */
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
   optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
   /* The first-bar seed does not move with startIdx: EMA1 starts on
    * inReal[0], each later EMA on the first value of the one feeding it.
    */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
-    prevEMA1 = inReal[0];
+    prevEMA1 = inReal[0] / optInK_1;
     today = 1;
     while (today <= startIdx - (((lookbackEMA * 2) | 0) + 1)) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -340,7 +334,7 @@ function trixOpenImpl(
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
-    prevEMA2 = prevEMA1;
+    prevEMA2 = prevEMA1 / optInK_1;
   } else {
     /* Seed EMA1 with a simple average of the first
      * 'period' price bars.
@@ -351,13 +345,13 @@ function trixOpenImpl(
     while (i-- > 0) {
       tempReal += inReal[today++];
     }
-    prevEMA1 = tempReal / optInTimePeriod;
+    prevEMA1 = tempReal / optInTimePeriod / optInK_1;
     /* Advance EMA1 alone through its unstable period, up to
      * the bar where EMA2 seeding begins.
      */
     while (today <= startIdx - (((lookbackEMA * 2) | 0) + 1)) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -380,7 +374,7 @@ function trixOpenImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -396,14 +390,14 @@ function trixOpenImpl(
       }
       tempReal += prevEMA1;
     }
-    prevEMA2 = tempReal / optInTimePeriod;
+    prevEMA2 = tempReal / optInTimePeriod / optInK_1;
   }
   /* Advance EMA1 and EMA2 in lockstep through the unstable
    * period of EMA2, up to the bar where EMA3 seeding begins.
    */
   while (today <= startIdx - (lookbackEMA + 1)) {
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -418,7 +412,7 @@ function trixOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -434,7 +428,7 @@ function trixOpenImpl(
     }
   }
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
-    prevEMA3 = prevEMA2;
+    prevEMA3 = prevEMA2 / optInK_1;
   } else {
     /* Seed EMA3 with a simple average of the first 'period'
      * EMA2 values, accumulated as EMA2 produces them.
@@ -444,7 +438,7 @@ function trixOpenImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -459,7 +453,7 @@ function trixOpenImpl(
           : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
-        const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+        const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
         const _p = _a * _b;
         let _t = 134217729 * _a;
         const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -475,14 +469,14 @@ function trixOpenImpl(
       }
       tempReal += prevEMA2;
     }
-    prevEMA3 = tempReal / optInTimePeriod;
+    prevEMA3 = tempReal / optInTimePeriod / optInK_1;
   }
   /* Advance all three EMA in lockstep through the unstable
    * period of EMA3, up to the bar before the first output.
    */
   while (today <= startIdx - 1) {
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -497,7 +491,7 @@ function trixOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -512,7 +506,7 @@ function trixOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = optInK_1 * prevEMA2;
+      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -534,7 +528,7 @@ function trixOpenImpl(
   while (today <= endIdx) {
     tempReal = prevEMA3;
     {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
+      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -549,7 +543,7 @@ function trixOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
+      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -564,7 +558,7 @@ function trixOpenImpl(
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = optInK_1 * prevEMA2;
+      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -591,10 +585,9 @@ function trixOpenImpl(
   outNBElement.value = outIdx;
   sp.optInTimePeriod = optInTimePeriod;
   sp.prevEMA1 = prevEMA1;
+  sp.emaBeta = emaBeta;
   sp.prevEMA2 = prevEMA2;
   sp.prevEMA3 = prevEMA3;
-  sp.optInK_1 = optInK_1;
-  sp.emaBeta = emaBeta;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

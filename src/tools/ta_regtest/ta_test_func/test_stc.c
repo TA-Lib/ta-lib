@@ -21,8 +21,8 @@
  *   Test TA_STC (Schaff Trend Cycle).
  *
  *   Legs:
- *     1. Composite, bit-exact: TA_EMA(fast) - TA_EMA(slow) from the line's
- *        first bar (and TA_MACD's line at a zero EMA unstable period), TA_MIN /
+ *     1. Composite, bit-exact: refEmaOneBar(fast) - refEmaOneBar(slow) from the
+ *        line's first bar (and TA_MACD's line at a zero EMA unstable period), TA_MIN /
  *        TA_MAX over it and over PF, the held fractions and the two 0.5
  *        smoothers, over tuples, both unstable ids and swept start indexes.
  *     2. Lookback and both unstable ids, and the shift identity in the STC id.
@@ -53,12 +53,12 @@
 /* LEAN computes in decimal: worst 4.6e-11 over the six rows. */
 #define STC_LEAN_ABS  2e-10
 /* The early rows come from an unfused re-derivation; the library fuses each
- * EMA step into fma(), as TA_EMA does, which moves them by up to 1.6e-12 (bar
+ * EMA step into fma(), which moves them by up to 1.6e-12 (bar
  * 86). The seed rule they pin moves bar 86 by 5.4e-3. */
 #define STC_EARLY_ABS 5e-12
 
-/* TA_EMA against stcRefEma, relative. Worst over the grid: 2.6e-16. */
-#define STC_EMA_REL 8e-16
+/* TA_EMA against refEmaOneBar, relative. Worst over the grid: 1.3e-15. */
+#define STC_EMA_REL 5e-15
 
 #define STC_COMPOSITE_CMP 2030877
 #define STC_EMA_CMP       4299024
@@ -118,12 +118,13 @@ static int g_stcTrendCmp;
 static int g_stcFlatCmp;
 static int g_stcSwapCmp;
 static int g_stcInplaceCmp;
-/* Under TA_EMAVariation_FIRST_BAR_SEED the line's two legs and TA_EMA both
- * start on bar 0 whatever L0 is, so the composite holds unchanged but the
- * SMA-seeded stcRefEma does not apply. */
+/* Under TA_EMAVariation_FIRST_BAR_SEED the line's two legs, TA_EMA and
+ * refEmaOneBar all start on bar 0 whatever L0 is, so the composite holds
+ * unchanged. Counted apart. */
 static int g_stcFirstBar;
 static int g_stcFirstBarCmp;
 static int g_stcFirstBarMacdCmp;
+static int g_stcFirstBarEmaCmp;
 
 static void        stcWalk( double *c, int nb );
 static void        stcSin( double *c, int nb );
@@ -159,15 +160,16 @@ ErrorNumber test_func_stc( TA_History *history )
    if( err == TA_TEST_PASS )
    {
       g_stcFirstBar = 1;
-      g_stcFirstBarCmp = g_stcFirstBarMacdCmp = 0;
+      g_stcFirstBarCmp = g_stcFirstBarMacdCmp = g_stcFirstBarEmaCmp = 0;
       TA_SetEMAVariation( TA_EMAVariation_FIRST_BAR_SEED );
       err = test_stc_composite();
       TA_SetEMAVariation( TA_EMAVariation_SMA_SEED );
       g_stcFirstBar = 0;
-      if( err == TA_TEST_PASS && (g_stcFirstBarCmp == 0 || g_stcFirstBarMacdCmp == 0) )
+      if( err == TA_TEST_PASS && (g_stcFirstBarCmp == 0 || g_stcFirstBarMacdCmp == 0
+                                  || g_stcFirstBarEmaCmp == 0) )
       {
-         printf( "STC Fail: the first-bar seed composite compared nothing (%d, %d)\n",
-                 g_stcFirstBarCmp, g_stcFirstBarMacdCmp );
+         printf( "STC Fail: the first-bar seed composite compared nothing (%d, %d, %d)\n",
+                 g_stcFirstBarCmp, g_stcFirstBarMacdCmp, g_stcFirstBarEmaCmp );
          err = TA_STC_VACUOUS;
       }
    }
@@ -402,52 +404,6 @@ static void stcStage( const double *x, int n, int cycle, double *outSm,
    }
 }
 
-/* TA_EMA's contract with the recurrence spelled prev + k*(x - prev). Keep it
- * independent of the form TA_EMA uses: STC_EMA_REL holds TA_EMA to it, a check
- * the compositions built from TA_EMA cannot make. */
-static TA_RetCode stcRefEma( int startIdx, int endIdx, const double *in, int period,
-                             TA_Integer *outBegIdx, TA_Integer *outNBElement, double *out )
-{
-   int lookback = TA_EMA_Lookback( period );
-   double k = 2.0 / (double)(period + 1), prev = 0.0;
-   int today, i, outIdx = 0;
-
-   *outBegIdx = 0;
-   *outNBElement = 0;
-   if( startIdx < lookback )
-      startIdx = lookback;
-   if( startIdx > endIdx )
-      return TA_SUCCESS;
-   *outBegIdx = startIdx;
-
-   if( period == 1 )
-   {
-      for( today = startIdx; today <= endIdx; today++ )
-         out[outIdx++] = in[today];
-      *outNBElement = outIdx;
-      return TA_SUCCESS;
-   }
-
-   today = startIdx - lookback;
-   for( i = 0; i < period; i++ )
-      prev += in[today++];
-   prev /= period;
-   while( today <= startIdx )
-   {
-      prev = fma( in[today] - prev, k, prev );
-      today++;
-   }
-   out[outIdx++] = prev;
-   while( today <= endIdx )
-   {
-      prev = fma( in[today] - prev, k, prev );
-      today++;
-      out[outIdx++] = prev;
-   }
-   *outNBElement = outIdx;
-   return TA_SUCCESS;
-}
-
 /* (1) The line is fed from L0 = startIdx - 2*(cycle-1) - u, so PFF is seeded
  * at startIdx - u. A chain fed from the EMA seed bar reads red at (k,u) = (5,0). */
 static ErrorNumber stcComposite( const char *tag, const double *c, int nb,
@@ -477,17 +433,11 @@ static ErrorNumber stcComposite( const char *tag, const double *c, int nb,
       printf( "STC %s Fail: TA_EMA(%d) answered (%d,%d) (%d,%d)\n", tag, L0, b1, n1, b2, n2 );
       return TA_STC_VACUOUS;
    }
-   if( g_stcFirstBar )
-   {
-      for( j = 0; j < nL; j++ )
-         line[j] = ef[j] - es[j];
-      goto composed;
-   }
-   rc  = stcRefEma( L0, nb-1, c, t->fast, &b1, &n1, rf );
-   rc |= stcRefEma( L0, nb-1, c, t->slow, &b2, &n2, rs );
+   rc  = refEmaOneBar( L0, nb-1, c, t->fast, &b1, &n1, rf );
+   rc |= refEmaOneBar( L0, nb-1, c, t->slow, &b2, &n2, rs );
    if( rc != TA_SUCCESS || b1 != L0 || b2 != L0 || n1 != nL || n2 != nL )
    {
-      printf( "STC %s Fail: stcRefEma(%d) answered (%d,%d) (%d,%d)\n", tag, L0, b1, n1, b2, n2 );
+      printf( "STC %s Fail: refEmaOneBar(%d) answered (%d,%d) (%d,%d)\n", tag, L0, b1, n1, b2, n2 );
       return TA_STC_VACUOUS;
    }
    for( j = 0; j < nL; j++ )
@@ -500,11 +450,10 @@ static ErrorNumber stcComposite( const char *tag, const double *c, int nb,
                  t->slow, k, startIdx, L0 + j, ef[j], es[j], rf[j], rs[j], STC_EMA_REL );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
-      line[j] = ef[j] - es[j];
+      line[j] = rf[j] - rs[j];
    }
-   g_stcEmaCmp += 2 * nL;
-
-composed:
+   if( g_stcFirstBar ) g_stcFirstBarEmaCmp += 2 * nL;
+   else                g_stcEmaCmp += 2 * nL;
 
    /* Under a level the signal EMA of period 1 adds no bar, as at a count of 0. */
    if( k == 0 || k > TA_INDEX_MAX )
@@ -513,7 +462,7 @@ composed:
       if( rc != TA_SUCCESS || b1 != L0 || n1 != nL
           || memcmp( mac, line, (size_t)nL * sizeof(double) ) != 0 )
       {
-         printf( "STC %s Fail [%d,%d start %d]: TA_EMA - TA_EMA is not TA_MACD's line\n",
+         printf( "STC %s Fail [%d,%d start %d]: EMA - EMA is not TA_MACD's line\n",
                  tag, t->fast, t->slow, startIdx );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }

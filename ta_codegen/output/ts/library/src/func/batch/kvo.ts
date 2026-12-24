@@ -108,7 +108,7 @@ export function kvoImpl(
    * a built series in test_kvo.c, not by the corpus.
    *
    * All three EMAs seed raw on the first volume force, not on an SMA as
-   * TA_EMA does. Each k + beta pair must sum to exactly 1.0, as in ema.c.
+   * TA_EMA does. Each k + beta pair must sum to exactly 1.0.
    */
   lookbackTotal = kvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   /* Move up the start index if there is not

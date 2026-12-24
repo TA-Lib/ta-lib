@@ -5,6 +5,7 @@ pub mod c_hygiene;
 pub mod c_stream;
 pub mod cmake_lists;
 pub mod common;
+pub mod countdown;
 pub mod cond_fold;
 pub mod range_type_copy;
 pub mod divisor_guard;

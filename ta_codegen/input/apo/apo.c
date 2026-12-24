@@ -32,6 +32,7 @@ int apo_lookback(int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType
    return ma_lookback( max(optInSlowPeriod,optInFastPeriod), optInMAType );
 }
 
+/* PRAGMA TA_STREAM_ARM=TA_MAType_EMA */
 TA_RetCode apo(int startIdx, int endIdx,
    const double inReal[],
    int optInFastPeriod,
@@ -252,11 +253,10 @@ TA_RetCode apo(int startIdx, int endIdx,
 
    if( optInMAType == TA_MAType_EMA )
    {
-      /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-       * the general path only while each EMA is seeded on the bar TA_EMA seeds
-       * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-       * starts earlier than the slow one, and a shared seed bar would change
-       * every output.
+      /* EMA fast path: both recursions in one loop, no buffer. Agrees
+       * with the general path, to rounding, only while each EMA is seeded on
+       * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+       * than the slow one, and a shared seed bar would change every output.
        */
       double _eFastK, _eSlowK, _eFast, _eSlow, _eX;
       double _eFastBeta, _eSlowBeta;
@@ -286,7 +286,7 @@ TA_RetCode apo(int startIdx, int endIdx,
       _eSlowToday = _eSlowStart - ema_lookback( optInSlowPeriod );
 
       /* The first-bar seed: both EMA start on inReal[0], as each does in
-       * the general path, so the two stay bit-identical.
+       * the general path.
        */
       if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
       {

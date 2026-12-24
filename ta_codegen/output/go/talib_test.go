@@ -14,7 +14,9 @@ import (
 	"go/parser"
 	"go/token"
 	"math"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -764,7 +766,115 @@ func TestIndexCeiling(t *testing.T) {
 			t.Errorf("MACD Peek at the ceiling: %v", err)
 		}
 	}
+	// These two count down to the ceiling.
+	e, _, err := c.EMAOpen(in, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, _, err := c.KAMAOpen(in, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// At a period of 1 the sign of left is set as well.
+	e1, _, err := c.EMAOpen(in, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k1, _, err := c.KAMAOpen(in, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.left, k.left = 1, 1
+	e1.left, k1.left = math.MinInt32+1, math.MinInt32+1
+	for name, h := range map[string]interface {
+		Advance() error
+		Update(float64) (float64, error)
+	}{"EMA": e.Clone(), "KAMA": k.Clone(), "EMA advanced": e, "KAMA advanced": k,
+		"EMA(1)": e1.Clone(), "KAMA(1)": k1.Clone(), "EMA(1) advanced": e1, "KAMA(1) advanced": k1} {
+		if strings.HasSuffix(name, "advanced") {
+			err = h.Advance()
+		} else {
+			_, err = h.Update(101)
+		}
+		if err != nil {
+			t.Fatalf("%s bar IndexMax: %v", name, err)
+		}
+		if _, err := h.Update(102); err != OutOfRangeEndIndex {
+			t.Errorf("%s Update past the ceiling: %v", name, err)
+		}
+		if err := h.Advance(); err != OutOfRangeEndIndex {
+			t.Errorf("%s Advance past the ceiling: %v", name, err)
+		}
+	}
 }
+
+// One of these that outgrows the inliner's budget costs its caller's loop more
+// than twice as much, with no other sign.
+func TestShortStepsInline(t *testing.T) {
+	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
+		t.Skip("math.FMA is a call here, and its cost is over the budget")
+	}
+	out, err := exec.Command("go", "build", "-gcflags=-m", ".").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, f := range []string{
+		"EMAStream).Update", "DEMAStream).Update", "SSFStream).Update",
+		"SMAStream).Peek", "EMAStream).Peek", "DEMAStream).Peek", "SSFStream).Peek",
+	} {
+		if !strings.Contains(string(out), "can inline (*"+f+"\n") {
+			t.Errorf("%s is not inlined", f)
+		}
+	}
+}
+
+// These handles keep their last two values: Value and Advance must agree with
+// Update on which one is the last.
+func TestValueAndAdvanceAgreeWithUpdate(t *testing.T) {
+	type handle interface {
+		Update(float64) (float64, error)
+		Advance() error
+		Value() float64
+		OutRange() OutRange
+	}
+	c, in := NewCore(), series(64)
+	open := map[string]func(n, period int) (handle, error){
+		"EMA":   func(n, period int) (handle, error) { h, _, err := c.EMAOpen(in[:n], period); return h, err },
+		"ZLEMA": func(n, period int) (handle, error) { h, _, err := c.ZLEMAOpen(in[:n], period); return h, err },
+		"EFI": func(n, period int) (handle, error) {
+			h, _, err := c.EFIOpen(in[:n], in[:n], period)
+			return efiBar{h}, err
+		},
+	}
+	for name, open := range open {
+		for _, period := range []int{1, 2, 5} {
+			for n := 40; n < 42; n++ {
+				h, err := open(n, period)
+				if err != nil {
+					t.Fatal(err)
+				}
+				plain, _ := open(n, period)
+				for i, x := range in[n:] {
+					if i%3 == 1 {
+						before, count := h.Value(), h.OutRange().NBElement
+						if err := h.Advance(); err != nil || h.Value() != before || h.OutRange().NBElement != count+1 {
+							t.Fatalf("%s(%d) from %d, bar %d: Advance moved the value or not the range", name, period, n, i)
+						}
+					}
+					got, _ := h.Update(x)
+					want, _ := plain.Update(x)
+					if got != want || h.Value() != want {
+						t.Fatalf("%s(%d) from %d, bar %d: %v, Value %v, want %v", name, period, n, i, got, h.Value(), want)
+					}
+				}
+			}
+		}
+	}
+}
+
+type efiBar struct{ *EFIStream }
+
+func (h efiBar) Update(x float64) (float64, error) { return h.EFIStream.Update(x, x) }
 
 // No opener selects arm 99: only a corrupted handle reaches the guard.
 func TestInternalErrorIsReturned(t *testing.T) {

@@ -14,9 +14,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::candle_settings::detect_candle_settings;
 use crate::ir::{BinOp, CircBuf, Expr, FuncDef, Lang, ParamType, Statement, Tier, VarType};
 use crate::streaming::periodic::{self, EventFrame};
-use crate::streaming::{self, StreamModel, StreamPlan};
+use crate::streaming::{self, ArmBody, StreamModel, StreamPlan};
 
 use super::common;
+use super::countdown;
 use super::ctype::CType;
 use super::fma::{self, FmaVarSets};
 use super::go::{self, go_ident, Ctx, Ret, Scope, Services};
@@ -382,6 +383,9 @@ struct Em<'a> {
     labels: &'a Cell<usize>,
     names: GoStreamNames,
     camel: String,
+    /// The tier is a streamed arm's: undocumented, and only what the public
+    /// handle that owns it calls.
+    arm: bool,
 }
 
 /// Line-building with Go's tab indentation.
@@ -422,6 +426,10 @@ impl B {
 }
 
 impl<'a> Em<'a> {
+    fn docs(&self, docs: String) -> String {
+        if self.arm { String::new() } else { docs }
+    }
+
     fn lookback_impl(&self) -> String {
         format!("c.{}", go::go_names(&self.func.name).lookback)
     }
@@ -631,6 +639,10 @@ fn last_strided(arr: &str) -> String {
 /// The streaming tier of one function's file.
 #[must_use]
 pub(super) fn generate(func: &FuncDef, svc: &Services) -> String {
+    generate_tier(func, svc, false)
+}
+
+fn generate_tier(func: &FuncDef, svc: &Services, arm: bool) -> String {
     let resolved = func.resolved_for(Lang::Go);
     let func: &FuncDef = &resolved;
     assert!(func.streaming, "go_stream::generate called without a streaming declaration");
@@ -652,8 +664,9 @@ pub(super) fn generate(func: &FuncDef, svc: &Services) -> String {
         fma: &stream_fma,
         counter: &counter,
         labels: &labels,
-        names: go_stream_names(&func.name),
+        names: if arm { own_arm_names(&func.name) } else { go_stream_names(&func.name) },
         camel: common::camel_words(&func.name),
+        arm,
     };
 
     let mut o = String::new();
@@ -665,7 +678,12 @@ pub(super) fn generate(func: &FuncDef, svc: &Services) -> String {
         StreamPlan::DualMode(dmp) => emit_dual_mode(&mut o, &em, dmp),
         StreamPlan::Dispatch(dp) => emit_dispatch(&mut o, &em, dp),
         StreamPlan::PeriodBank(pb) => emit_period_bank(&mut o, &em, pb),
-        StreamPlan::Composed(cp) => emit_composed(&mut o, &em, cp),
+        StreamPlan::Composed(cp) => {
+            emit_composed(&mut o, &em, cp);
+            if let Some(ArmBody::Own(own)) = cp.arm.as_ref().map(|a| &a.body) {
+                o.push_str(&generate_tier(own, svc, true));
+            }
+        }
     }
     o.replace(&format!("\t{LABEL}"), "")
 }
@@ -692,12 +710,21 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         .map(PeekFrame::falls_through);
     let step = with_core(step_body(em, model, &fields, &step_settings, None, ev_frame));
     let lead = handle_layout::lead_fields(em.func, &[model]);
-    let members = match &event {
-        Some(_) => Members { decls: vec![("nextEvent".to_string(), "int".to_string())], copy: Vec::new() },
-        None => Members::default(),
-    };
+    let members = if event.is_some() { next_event() } else { Members::default() };
+    let rare = if event.is_none() { periodic::rare_exit(model, &GoNames) } else { None };
+    let short = rare.as_ref().and_then(|_| inlinable_step(&step, &streaming::input_array_names(em.func)));
+    let seeded = rare.clone().filter(|_| short.is_some() && countdown::lag_pair(model).is_some());
+    let leaves = rare.filter(|r| short.is_none() && r.body.is_some());
     let handle_at = o.len();
-    emit_handle(o, em, &fields, &lead, &members, frame.as_ref(), Step::Inline(&step));
+    if let Some(short) = &short {
+        emit_handle(o, em, &fields, &lead, &next_event(), frame.as_ref(), Step::Short(short));
+    } else if let Some(rare) = &leaves {
+        let hot = with_core(step_body(em, model, &fields, &step_settings, None, EventFrame::Hot));
+        let arm = rare_step(em, model, &fields, &step_settings, rare);
+        emit_leaving_handle(o, em, &fields, &lead, frame.as_ref(), &hot, &arm);
+    } else {
+        emit_handle(o, em, &fields, &lead, &members, frame.as_ref(), Step::Inline(&step));
+    }
     if let Some(ev) = &event {
         let handle = o.split_off(handle_at);
         o.push_str(&go_event_methods(em, model, ev, &handle, &fields, &step_settings));
@@ -717,10 +744,204 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         let opened = o.split_off(open_at);
         o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}sp.runEvents()\n")));
     }
+    if short.is_some() {
+        open_next_event(o, open_at, None);
+    } else if let Some(rare) = &leaves {
+        open_next_event(o, open_at, Some(&period_above_1(em, &fields, rare)));
+    }
     if em.svc.registry.in_tape_set(&em.func.name.to_lowercase()) {
         let tier = TapeTier { models: &[model], dual: None, fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
     }
+    if short.is_some() || leaves.is_some() {
+        let lag = countdown::lag_pair(model);
+        let period = leaves.as_ref().or(seeded.as_ref()).map(|r| period_1(em, &fields, r));
+        let handle = countdown::go(&o.split_off(handle_at), &em.names.stream, period.as_deref(), lag.as_ref());
+        o.push_str(&handle);
+    }
+}
+
+/// The period that leaves the step, tested over Open's own parameters.
+fn period_1(em: &Em, fields: &[Field], rare: &periodic::RareArm) -> String {
+    let ctx = em.frame_ctx(&[], fields, None, &BTreeSet::new(), false, Ret::Code);
+    cond_text(&ctx, &params_on_state(em.func, &rare.guard))
+}
+
+/// The most lines the step of a period above 1 can have in `Update` and still
+/// leave it inlinable; SSF's five cost 80.
+const INLINABLE_LINES: usize = 5;
+
+/// Where `line` names the local `name`: not a field, nor part of a longer name.
+fn local_uses(line: &str, name: &str) -> Vec<usize> {
+    let joins = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
+    line.match_indices(name)
+        .map(|(i, _)| i)
+        .filter(|&i| {
+            !line[..i].ends_with(joins)
+                && !line[i + name.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+        })
+        .collect()
+}
+
+/// A short straight-line `step` in the form the inliner charges least for, or
+/// `None`. Go inlines a method of cost 80 at most, and EMA's `Update` in the
+/// caller's loop runs a third faster than a call. Each path returns the value it
+/// just computed, and a temporary is declared where it is set, a copy of a bar or
+/// a scaled input not at all.
+fn inlinable_step(step: &[String], bars: &[String]) -> Option<Vec<String>> {
+    if step.iter().any(|l| l.contains('[') || l.trim_start().starts_with("for ")) {
+        return None;
+    }
+    let (vars, code): (Vec<&String>, Vec<&String>) = step.iter().partition(|l| l.starts_with("var "));
+    let [test, set, leave, close, rest @ ..] = code.as_slice() else { return None };
+    let answer = |line: &str| line.trim_start().strip_prefix("sp.cur_").and_then(|l| l.split_once(" = ")).map(|(_, v)| format!("return {v}, nil"));
+    let first = answer(set)?;
+    if !test.starts_with("if ") || leave.trim_start() != "return" || close.as_str() != "}" {
+        return None;
+    }
+    // The checks below read whole lines, so a write inside a block would escape them.
+    if !bars.iter().any(|b| first == format!("return {b}, nil")) || rest.iter().any(|l| l.contains("return") || l.starts_with(['\t', '}']) || l.ends_with('{')) {
+        return None;
+    }
+    let mut rest: Vec<String> = rest.iter().map(|l| (*l).clone()).collect();
+    for name in vars.iter().filter_map(|v| v["var ".len()..].split(' ').next()) {
+        let set = format!("{name} = ");
+        let at = rest.iter().position(|l| l.starts_with(&set))?;
+        let value = rest[at][set.len()..].to_string();
+        if rest.iter().any(|l| l.strip_prefix(name).is_some_and(|r| !r.starts_with(" = ") && r.starts_with(' '))) {
+            return None;
+        }
+        let sets = rest.iter().filter(|l| l.starts_with(&set)).count();
+        let uses: usize = rest[at + 1..].iter().map(|l| local_uses(l, name).len()).sum();
+        let plain = bars.contains(&value) && !rest.iter().any(|l| l.starts_with(&format!("{value} ")));
+        let next_only = uses == 1 && rest.get(at + 1).is_some_and(|l| local_uses(l, name).len() == 1) && one_product(&value);
+        if sets == 1 && (plain || next_only) {
+            rest.remove(at);
+            let value = closed_up(&value);
+            for l in &mut rest[at..] {
+                for i in local_uses(l, name).into_iter().rev() {
+                    l.replace_range(i..i + name.len(), &value);
+                }
+            }
+        } else {
+            rest[at] = format!("{name} := {value}");
+            if sets == 2 {
+                join_second_set(&mut rest, at, name);
+            }
+        }
+    }
+    if rest.len() > INLINABLE_LINES {
+        return None;
+    }
+    let last = rest.last()?;
+    let (cur, value) = last.split_once(" = ")?;
+    let is_name = value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    let last = if is_name { answer(last)? } else { answer(last).map(|_| format!("return {cur}, nil"))? };
+    let mut out = vec![(*test).clone(), (*set).clone(), format!("\t{first}"), "}".to_string()];
+    out.append(&mut rest);
+    out.push(last);
+    // Without its conversion a product fuses on ARM64, and only there.
+    let conversions = |lines: &[String]| lines.iter().map(|l| l.matches("float64(").count()).sum::<usize>();
+    assert_eq!(conversions(&out), conversions(&step[vars.len()..]), "a folded step keeps every conversion");
+    Some(out)
+}
+
+/// Joins `name := a`, at `at`, and its later `name = f(.., name, ..)` into one
+/// line, when no line between them writes what `f` reads or reads `name`.
+fn join_second_set(lines: &mut Vec<String>, at: usize, name: &str) {
+    let set = format!("{name} = ");
+    let Some(second) = (at + 1..lines.len()).find(|&j| lines[j].starts_with(&set)) else { return };
+    let (first, joined) = (lines[at].split_once(" := ").expect("just declared").1.to_string(), lines[second][set.len()..].to_string());
+    let between = &lines[at + 1..second];
+    let writes = |l: &String| l.split_once(" = ").is_none_or(|(to, _)| joined.contains(to));
+    let [i] = local_uses(&joined, name)[..] else { return };
+    let whole_argument = (joined[..i].ends_with(", ") || joined[..i].ends_with('(')) && joined[i + name.len()..].starts_with([',', ')']);
+    if !whole_argument || between.iter().any(|l| writes(l) || !local_uses(l, name).is_empty()) {
+        return;
+    }
+    lines[at] = format!("{name} := {}{}{}", &joined[..i], closed_up(&first), &joined[i + name.len()..]);
+    lines.remove(second);
+}
+
+/// gofmt closes up an operand of a longer expression.
+fn closed_up(value: &str) -> String {
+    value.replace(" * ", "*").replace(" + ", "+").replace(" - ", "-").replace(" / ", "/")
+}
+
+/// `float64( ... )` and nothing after it.
+fn one_product(value: &str) -> bool {
+    let Some(inner) = value.strip_prefix("float64(") else { return false };
+    let mut depth = 1;
+    inner.char_indices().find_map(|(i, c)| {
+        depth += i32::from(c == '(') - i32::from(c == ')');
+        (depth == 0).then_some(i + 1 == inner.len())
+    }) == Some(true)
+}
+
+/// The arm a period of 1 takes, and nothing else.
+fn rare_step(em: &Em, model: &StreamModel, fields: &[Field], step_settings: &BTreeSet<String>, rare: &periodic::RareArm) -> Vec<String> {
+    let arm = rare.body.as_deref().expect("an arm of its own");
+    let ctx = em.frame_ctx(&[], fields, Some(model), step_settings, false, Ret::Code);
+    ctx.update_frame.set(true);
+    let mut b = B::default();
+    for (name, ty) in &streaming::temps_used(&model.temps, arm) {
+        b.line(local_decl(name, ty));
+    }
+    b.extend(render(&ctx, arm));
+    with_core(b.lines)
+}
+
+/// The handle of a function whose only event is its [`periodic::RareArm`]:
+/// `Update` tests one count and takes `hot`; past it, it checks the bar in full
+/// and takes `arm`. A call there would cost every bar on ARM64 a stack frame.
+fn emit_leaving_handle(
+    o: &mut String,
+    em: &Em,
+    fields: &[Field],
+    lead: &BTreeSet<String>,
+    frame: Option<&PeekFrame>,
+    hot: &[String],
+    arm: &[String],
+) {
+    let func = em.func;
+    let st = &em.names.stream;
+    let sig = format!("func (sp *{st}) Update({}) {} {{\n", bar_sig(func), results(&value_types(func), true));
+    let mut past = String::new();
+    emit_update_method(&mut past, em, Step::Inline(arm));
+    let past = past[past.find(&sig).expect("the arm's Update") + sig.len()..].trim_end().strip_suffix('}').expect("a method");
+    let ceiling = format!("\tif sp.outRangeBegIdx+sp.outRangeCount > IndexMax {{\n\t\t{}\n\t}}\n", fail_return(func, "OutOfRangeEndIndex"));
+    assert!(past.starts_with(&ceiling), "{}: Update opens with the ceiling", func.name);
+    let mut handle = String::new();
+    emit_handle(&mut handle, em, fields, lead, &next_event(), frame, Step::Leaving(hot));
+    let at = handle.find(&sig).expect("the handle's Update") + sig.len();
+    assert!(handle[at..].starts_with(&ceiling), "{}: Update opens with the ceiling", func.name);
+    let past = past.trim_end().replace('\n', "\n\t");
+    handle.replace_range(at..at + ceiling.len(), &format!("\tif sp.outRangeCount >= sp.nextEvent {{\n\t{past}\n\t}}\n"));
+    o.push_str(&handle);
+}
+
+/// The count `Update` tests: the first bar it cannot take its fast path at.
+fn next_event() -> Members {
+    Members { decls: vec![("nextEvent".to_string(), "int".to_string())], copy: Vec::new() }
+}
+
+/// The condition under which only the ceiling stops the fast path.
+fn period_above_1(em: &Em, fields: &[Field], rare: &periodic::RareArm) -> String {
+    let ctx = em.frame_ctx(&[], fields, None, &BTreeSet::new(), false, Ret::Code);
+    match params_on_state(em.func, &rare.guard) {
+        Expr::BinOp(a, BinOp::Eq, b) => cond_text(&ctx, &Expr::BinOp(a, BinOp::NotEq, b)),
+        other => panic!("{}: a period test, not {other:?}", em.func.name),
+    }
+}
+
+/// Has the opens emitted from `at` set `nextEvent` to the ceiling wherever they
+/// set the count, `when` the fast path runs at all.
+fn open_next_event(o: &mut String, at: usize, when: Option<&str>) {
+    let opened = periodic::after_lines(&o.split_off(at), "sp.outRangeCount = ", &|pad| {
+        let set = "sp.nextEvent = IndexMax + 1 - sp.outRangeBegIdx\n";
+        when.map_or_else(|| format!("{pad}{set}"), |w| format!("{pad}if {w} {{\n{pad}\t{set}{pad}}}\n"))
+    });
+    o.push_str(&opened);
 }
 
 /// The periodic event a loop model's step and peek leave out.
@@ -871,6 +1092,10 @@ enum Step<'a> {
     /// nothing, so a rejected bar still changes no count.
     InlineFallible(&'a [String]),
     Fallible,
+    /// The steady step of [`emit_leaving_handle`].
+    Leaving(&'a [String]),
+    /// An [`inlinable_step`], which holds its own returns.
+    Short(&'a [String]),
 }
 
 /// `lead` ([`handle_layout::lead_fields`]) is declared right after `core`,
@@ -880,48 +1105,57 @@ fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String
     let st = &em.names.stream;
     let (first, rest): (Vec<&Field>, Vec<&Field>) = fields.iter().partition(|f| lead.contains(&f.name));
     assert_eq!(first.len(), lead.len(), "{}: a lead field the handle does not declare: {lead:?}", func.name);
-    let range = [("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
+    let mut range = vec![("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
+    // Beside the count it is compared with, ARM64 loads the two as a pair.
+    let mut decls = members.decls.clone();
+    if matches!(step, Step::Short(_) | Step::Leaving(_)) {
+        range.append(&mut decls);
+    }
     let mut decl: Vec<(String, String)> = vec![("core".to_string(), "*Core".to_string())];
     decl.extend(first.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
     if !first.is_empty() {
         decl.extend(range.iter().cloned());
     }
     decl.extend(rest.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
-    decl.extend(members.decls.iter().cloned());
+    decl.extend(decls);
     if first.is_empty() {
         decl.extend(range);
     }
-    o.push_str(&go_doc::stream_type_docs(func));
+    o.push_str(&em.docs(go_doc::stream_type_docs(func)));
     o.push_str(&format!("\ntype {st} struct {{\n"));
     for l in struct_lines(&decl) {
         o.push_str(&format!("\t{l}\n"));
     }
     o.push_str("}\n");
 
-    doc_fn(
-        o,
-        &go_doc::stream_method_docs(func, StreamMethod::OutRange),
-        &format!("func (sp *{st}) OutRange() OutRange"),
-        &["return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}".to_string()],
-    );
-    let mut b = B::default();
-    b.guard("sp.outRangeBegIdx+sp.outRangeCount > IndexMax", "return OutOfRangeEndIndex");
-    b.line("sp.outRangeCount++");
-    b.line("return nil");
-    doc_fn(
-        o,
-        &go_doc::stream_method_docs(func, StreamMethod::Advance),
-        &format!("func (sp *{st}) Advance() error"), &b.lines);
+    if !em.arm {
+        doc_fn(
+            o,
+            &go_doc::stream_method_docs(func, StreamMethod::OutRange),
+            &format!("func (sp *{st}) OutRange() OutRange"),
+            &["return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}".to_string()],
+        );
+        let mut b = B::default();
+        b.guard("sp.outRangeBegIdx+sp.outRangeCount > IndexMax", "return OutOfRangeEndIndex");
+        b.line("sp.outRangeCount++");
+        b.line("return nil");
+        doc_fn(
+            o,
+            &go_doc::stream_method_docs(func, StreamMethod::Advance),
+            &format!("func (sp *{st}) Advance() error"), &b.lines);
+    }
 
     emit_update_method(o, em, step);
     emit_peek_method(o, em, frame);
 
-    doc_fn(
-        o,
-        &go_doc::stream_method_docs(func, StreamMethod::Value),
-        &format!("func (sp *{st}) Value() {}", results(&value_types(func), false)),
-        &[format!("return {}", cur_list(func, "sp."))],
-    );
+    if !em.arm {
+        doc_fn(
+            o,
+            &go_doc::stream_method_docs(func, StreamMethod::Value),
+            &format!("func (sp *{st}) Value() {}", results(&value_types(func), false)),
+            &[format!("return {}", cur_list(func, "sp."))],
+        );
+    }
 
     let mut b = B::default();
     b.line("cl := *sp");
@@ -932,7 +1166,7 @@ fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String
     b.line("return &cl");
     doc_fn(
         o,
-        &go_doc::stream_method_docs(func, StreamMethod::Clone),
+        &em.docs(go_doc::stream_method_docs(func, StreamMethod::Clone)),
         &format!("func (sp *{st}) Clone() *{st}"), &b.lines);
 }
 
@@ -962,13 +1196,19 @@ fn finite_check(b: &mut B, func: &FuncDef) {
 fn emit_update_method(o: &mut String, em: &Em, step: Step) {
     let func = em.func;
     let mut b = B::default();
-    b.guard("sp.outRangeBegIdx+sp.outRangeCount > IndexMax", fail_return(func, "OutOfRangeEndIndex"));
+    let short = matches!(step, Step::Short(_));
+    let ceiling = if short { "sp.outRangeCount >= sp.nextEvent" } else { "sp.outRangeBegIdx+sp.outRangeCount > IndexMax" };
+    b.guard(ceiling, fail_return(func, "OutOfRangeEndIndex"));
     finite_check(&mut b, func);
     let done = format!("return {}, nil", cur_list(func, "sp."));
     match step {
+        Step::Short(lines) => {
+            b.line("sp.outRangeCount++");
+            b.extend(lines.to_vec());
+        }
         // The count moves ahead of the body, which never reads it, so the
         // body's early exits can return directly.
-        Step::Inline(lines) => {
+        Step::Inline(lines) | Step::Leaving(lines) => {
             b.line("sp.outRangeCount++");
             let body: Vec<String> = lines
                 .iter()
@@ -1021,10 +1261,12 @@ fn emit_update_method(o: &mut String, em: &Em, step: Step) {
             b.line("sp.outRangeCount++");
         }
     }
-    b.line(done);
+    if !short {
+        b.line(done);
+    }
     doc_fn(
         o,
-        &go_doc::stream_method_docs(func, StreamMethod::Update),
+        &em.docs(go_doc::stream_method_docs(func, StreamMethod::Update)),
         &format!("func (sp *{}) Update({}) {}", em.names.stream, bar_sig(func), results(&value_types(func), true)),
         &b.lines,
     );
@@ -1051,7 +1293,7 @@ fn emit_peek_method(o: &mut String, em: &Em, frame: Option<&PeekFrame>) {
     }
     doc_fn(
         o,
-        &go_doc::stream_method_docs(func, StreamMethod::Peek),
+        &em.docs(go_doc::stream_method_docs(func, StreamMethod::Peek)),
         &format!("func (sp *{}) Peek({}) {}", em.names.stream, bar_sig(func), results(&value_types(func), true)),
         &b.lines,
     );
@@ -2266,6 +2508,9 @@ fn emit_open_wrappers(o: &mut String, em: &Em, merged: bool, last_bar_only: bool
     let func = em.func;
     let st = &em.names.stream;
     emit_open_internal_seam(o, em, merged, last_bar_only, sink_frame);
+    if em.arm {
+        return;
+    }
 
     let open_fail = format!("nil, {}", func.outputs.iter().map(|_| "0").collect::<Vec<_>>().join(", "));
     let mut b = B::default();
@@ -2426,11 +2671,20 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     b.close("}");
     let step = with_core(b.lines);
     let lead = handle_layout::lead_fields(func, &[ma, mb]);
-    emit_handle(o, em, &fields, &lead, &Members::default(), dual_frame.as_ref(), Step::Inline(&step));
+    let handle_at = o.len();
+    let rare = periodic::rare_mode(dmp, &GoNames).filter(|r| r.body.is_some());
+    if let Some(rare) = &rare {
+        let hot = with_core(step_body(em, mb, &fields, &step_settings, None, EventFrame::Whole));
+        let arm = rare_step(em, ma, &fields, &step_settings, rare);
+        emit_leaving_handle(o, em, &fields, &lead, dual_frame.as_ref(), &hot, &arm);
+    } else {
+        emit_handle(o, em, &fields, &lead, &Members::default(), dual_frame.as_ref(), Step::Inline(&step));
+    }
     if step_called_by_tape(em, &[ma, mb]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));
     }
 
+    let open_at = o.len();
     let mut b = B::default();
     emit_open_head(&mut b, em);
     emit_open_validation(&mut b, em, OutMode::Core);
@@ -2468,9 +2722,16 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     o.push_str(&go::func_text(&open_sig(em, OutMode::Core), &b.lines));
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
+    if let Some(rare) = &rare {
+        open_next_event(o, open_at, Some(&period_above_1(em, &fields, rare)));
+    }
     if em.svc.registry.in_tape_set(&func.name.to_lowercase()) {
         let tier = TapeTier { models: &[ma, mb], dual: Some(dmp), fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
+    }
+    if let Some(rare) = &rare {
+        let handle = countdown::go(&o.split_off(handle_at), &em.names.stream, Some(&period_1(em, &fields, rare)), countdown::lag_pair(mb).as_ref());
+        o.push_str(&handle);
     }
 }
 
@@ -2720,8 +2981,9 @@ fn emit_dispatch_open(o: &mut String, em: &Em, dp: &streaming::DispatchPlan, mod
                 a.extend(callee_impl_opts(em, &arm.callee, &arm.opt_args, ctx));
                 b.line(format!("sub, err := c.{}({})", cn.open_internal, a.join(", ")));
                 b.guard("err != nil", "return err.(RetCode)");
-                b.line("sp.outRangeBegIdx = sub.outRangeBegIdx");
-                b.line("sp.outRangeCount = sub.outRangeCount");
+                b.line("r := sub.OutRange()");
+                b.line("sp.outRangeBegIdx = r.BegIdx");
+                b.line("sp.outRangeCount = r.NBElement");
             }
             OutMode::Fill | OutMode::FillInternal => {
                 let callee_outs = &callee_def(em, &arm.callee).outputs;
@@ -2764,7 +3026,8 @@ fn emit_dispatch_open(o: &mut String, em: &Em, dp: &streaming::DispatchPlan, mod
         let callee_out_names = em.svc.registry.callee_outputs(&arm.callee);
         for (i, slot) in arm.out_map.iter().enumerate() {
             if let streaming::OutSlot::Forward(k) = slot {
-                b.line(format!("sp.cur_{} = sub.cur_{}", outputs[*k], callee_out_names[i]));
+                let value = if callee_out_names.len() == 1 { "Value()".to_string() } else { format!("cur_{}", callee_out_names[i]) };
+                b.line(format!("sp.cur_{} = sub.{value}", outputs[*k]));
             }
         }
         b.depth -= 1;
@@ -3366,6 +3629,16 @@ fn emit_composed_open(o: &mut String, em: &Em, cp: &streaming::ComposedPlan, ste
     emit_open_head(&mut b, em);
     emit_open_validation(&mut b, em, OutMode::Core);
     emit_anchor_guard(&mut b);
+    if let Some(arm) = &cp.arm {
+        let mut args = vec!["sp".to_string()];
+        args.extend(bars(func).iter().map(|x| go_ident(x)));
+        args.push("startIdx".to_string());
+        args.extend(opt_fwd(func));
+        args.extend(["outBegIdx".to_string(), "outNBElement".to_string()]);
+        args.extend(outputs.iter().map(|x| go_ident(x)));
+        args.push("outStride".to_string());
+        b.guard(cond_text(&ctx, &arm.guard), format!("return c.{}OpenArm({})", em.camel, args.join(", ")));
+    }
     // A sub's rejection would carry the callee's name; past this point one is
     // a bug in this function's lookback.
     b.guard(format!("historyLen < {}+1", em.lookback_call("c")), "return InsufficientHistory");
@@ -3491,6 +3764,57 @@ fn emit_composed_open(o: &mut String, em: &Em, cp: &streaming::ComposedPlan, ste
     }
     b.line("return Success");
     o.push_str(&go::func_text(&open_sig(em, OutMode::Core), &b.lines));
+}
+
+fn arm_names(em: &Em, arm: &streaming::StreamedArm) -> GoStreamNames {
+    match &arm.body {
+        ArmBody::Callee { callee, .. } => callee_names(em, callee),
+        ArmBody::Own(own) => own_arm_names(&own.name),
+    }
+}
+
+fn own_arm_names(name: &str) -> GoStreamNames {
+    GoStreamNames { stream: format!("{}Stream", common::camel_words(name)), ..go_stream_names(name) }
+}
+
+/// Opens the arm's stream into a handle that holds nothing else.
+fn emit_open_streamed_arm(o: &mut String, em: &Em, arm: &streaming::StreamedArm) {
+    let func = em.func;
+    let names = arm_names(em, arm);
+    let mut args: Vec<String> = bars(func).iter().map(|x| go_ident(x)).collect();
+    args.push("startIdx".to_string());
+    match &arm.body {
+        ArmBody::Callee { callee, opt_args } => args.extend(callee_impl_opts(em, callee, opt_args, &em.open_ctx(&[]))),
+        ArmBody::Own(_) => args.extend(opt_fwd(func)),
+    }
+    let args = args.join(", ");
+    let outs = func.outputs.iter().map(|x| go_ident(&x.name)).collect::<Vec<_>>().join(", ");
+    let mut b = B::default();
+    b.line(format!("var arm *{}", names.stream));
+    b.line("var err error");
+    b.open("if outStride == 1 {");
+    b.line(format!("arm, err = c.{}({args}, outBegIdx, outNBElement, {outs})", names.open_and_fill_internal));
+    b.mid("} else {");
+    b.line(format!("arm, err = c.{}({args})", names.open_internal));
+    b.close("}");
+    b.guard("err != nil", "return err.(RetCode)");
+    b.open("if outStride == 0 {");
+    b.line("*outBegIdx = int32(arm.outRangeBegIdx)");
+    b.line("*outNBElement = int32(arm.outRangeCount)");
+    for out in &func.outputs {
+        b.line(format!("{}[0] = arm.cur_{}", go_ident(&out.name), out.name));
+    }
+    b.close("}");
+    b.line("sp.arm = arm");
+    for p in &func.optional_inputs {
+        b.line(format!("sp.{} = {}", p.name, go_ident(&p.name)));
+    }
+    for out in &func.outputs {
+        b.line(format!("sp.cur_{0} = arm.cur_{0}", out.name));
+    }
+    b.line("return Success");
+    let sig = open_sig(em, OutMode::Core).replacen(&em.names.open_impl, &format!("{}OpenArm", em.camel), 1);
+    o.push_str(&go::func_text(&sig, &b.lines));
 }
 
 /// Renders the composed Open's delay-line actions in Go.
@@ -3631,9 +3955,39 @@ fn emit_composed(o: &mut String, em: &Em, cp: &streaming::ComposedPlan) {
         members.decls.push((format!("sub{si}"), format!("*{cls}")));
         members.copy.push(format!("cl.sub{si} = sp.sub{si}.Clone()"));
     }
-    let frame = composed_step(em, cp, &step_settings, &outputs, &fields, true).map(PeekFrame::falls_through);
-    let step = with_core(composed_step(em, cp, &step_settings, &outputs, &fields, false).expect("a composed step always renders"));
+    let mut frame = composed_step(em, cp, &step_settings, &outputs, &fields, true).map(PeekFrame::falls_through);
+    let mut step = with_core(composed_step(em, cp, &step_settings, &outputs, &fields, false).expect("a composed step always renders"));
+    if let Some(arm) = &cp.arm {
+        members.decls.push(("arm".to_string(), format!("*{}", arm_names(em, arm).stream)));
+        // Ahead of the sub-streams' copies: such a handle has none.
+        let mut b = B::default();
+        b.open("if sp.arm != nil {");
+        b.line("cl.arm = sp.arm.Clone()");
+        b.line("return &cl");
+        b.close("}");
+        members.copy.splice(0..0, b.lines);
+
+        let mut b = B::default();
+        b.guard("sp.arm != nil", format!("return sp.arm.Peek({})", bar_args(func)));
+        if let Some(frame) = &mut frame {
+            frame.lines.splice(0..0, b.lines);
+        }
+
+        // Last, so that no sub-stream call follows a `cur_*` write.
+        let mut b = B::default();
+        b.open("if sp.arm == nil {");
+        b.extend(step);
+        b.close("}");
+        b.line(format!("{}, err := sp.arm.Update({})", cur_list(func, ""), bar_args(func)));
+        b.guard("err != nil", "return err");
+        b.line(format!("{} = {}", cur_list(func, "sp."), cur_list(func, "")));
+        b.line("return nil");
+        step = b.lines;
+    }
     emit_handle(o, em, &fields, &BTreeSet::new(), &members, frame.as_ref(), Step::InlineFallible(&step));
+    if let Some(arm) = &cp.arm {
+        emit_open_streamed_arm(o, em, arm);
+    }
     emit_composed_open(o, em, cp, &step_settings, &outputs);
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
@@ -3665,5 +4019,32 @@ mod lift_tests {
         assert!(reaches_handle(&loop_of(vec![call("sp.sub0.Update", vec![Expr::Var("x".into())])]), &by));
         let reassign = Statement::Assign { target: Expr::Var("sp.ring".into()), value: Expr::Var("other".into()), compound: false };
         assert!(reaches_handle(&loop_of(vec![reassign]), &by));
+    }
+
+    /// Each refused step would still compile once folded, and compute another value.
+    #[test]
+    fn a_short_step_folds_only_what_keeps_its_value() {
+        let short = |code: &[&str]| {
+            let head = ["var a float64", "var y float64", "if sp.p == 1 {", "\tsp.cur_o = inReal", "\treturn", "}"];
+            let step: Vec<String> = head.iter().chain(code).map(ToString::to_string).collect();
+            super::inlinable_step(&step, &["inReal".to_string()])
+        };
+        let folded = short(&["a = inReal", "sp.h = float64(sp.b * a)", "y = float64(sp.k * a)", "sp.cur_o = sp.h + y"]).expect("short");
+        assert_eq!(folded[4..6], ["sp.h = float64(sp.b * inReal)", "sp.cur_o = sp.h + float64(sp.k*inReal)"]);
+        let kept = short(&["a = y", "y = sp.b", "sp.cur_o = a"]).expect("short");
+        assert!(kept.contains(&"a := y".to_string()), "{kept:?}");
+        let sum = short(&["a = float64(sp.k * inReal) + sp.c", "sp.d = sp.d - a", "y = sp.b", "sp.cur_o = y"]).expect("short");
+        assert!(sum.contains(&"a := float64(sp.k * inReal) + sp.c".to_string()), "{sum:?}");
+        assert!(short(&["a = inReal", "a += sp.x", "y = a", "sp.cur_o = y"]).is_none());
+        assert!(short(&["a = inReal", "if sp.c > 0 {", "\ta = 2.0", "}", "sp.d = inReal", "sp.cur_o = a"]).is_none());
+        let counts_twice = ["var a float64", "if sp.p == 1 {", "\tsp.cur_o = sp.cur_o + inReal", "\treturn", "}", "a = inReal", "sp.cur_o = a"].map(String::from);
+        assert!(super::inlinable_step(&counts_twice, &["inReal".to_string()]).is_none());
+        let twice = |between: &str| {
+            short(&["a = sp.h + float64(sp.k * inReal)", between, "a = math.FMA(sp.b, sp.q, a)", "y = a", "sp.cur_o = y"]).expect("short")[4].clone()
+        };
+        assert_eq!(twice("sp.h = inReal"), "a := math.FMA(sp.b, sp.q, sp.h+float64(sp.k*inReal))");
+        for held in ["sp.q = inReal", "sp.h = a"] {
+            assert_eq!(twice(held), "a := sp.h + float64(sp.k * inReal)", "{held}");
+        }
     }
 }

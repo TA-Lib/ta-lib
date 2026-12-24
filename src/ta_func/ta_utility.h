@@ -278,6 +278,34 @@
  * Inf that poisons every later arithmetic. */
 #define TA_IS_FINITE(v) (isfinite(v))
 
+/* The same answer in fewer instructions, for a stream's incoming bar only: in a
+ * loop it can turn a predicted branch into a select. v-v is a zero for every
+ * finite v and NaN otherwise. An infinity or a signalling NaN raises FE_INVALID,
+ * which isfinite would not. TA_BARS_ARE_FINITE tests two values for one branch. */
+#if defined(__aarch64__) && defined(__GNUC__)
+/* Bit 62 is set in every NaN and clear in a zero of either sign. Apple cores
+ * make one float compare a cycle, and clang turns a test that shifts or masks
+ * the sign away back into one. */
+static inline unsigned long long taBitsOf( double v )
+{
+   unsigned long long bits;
+   __builtin_memcpy( &bits, &v, sizeof(bits) );
+   return bits;
+}
+#define TA_BAR_IS_FINITE(v)    (!((taBitsOf( (v) - (v) ) >> 62) & 1))
+#define TA_BARS_ARE_FINITE(v,w) (!(((taBitsOf( (v) - (v) ) | taBitsOf( (w) - (w) )) >> 62) & 1))
+#else
+/* Compared with itself, not with 0.0, which costs a constant and a second branch. */
+#define TA_BAR_IS_FINITE(v) (((v) - (v)) == ((v) - (v)))
+/* `==` between two values takes two branches; isunordered is a library call
+ * under MSVC. */
+#if defined(__GNUC__) || defined(__clang__)
+#define TA_BARS_ARE_FINITE(v,w) (!__builtin_isunordered( (v) - (v), (w) - (w) ))
+#else
+#define TA_BARS_ARE_FINITE(v,w) (((v) - (v)) >= ((w) - (w)))
+#endif
+#endif
+
 /* The following macros are being used to do
  * the Hilbert Transform logic as documented
  * in John Ehlers books "Rocket Science For Traders".

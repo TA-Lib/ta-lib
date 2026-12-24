@@ -14,6 +14,7 @@
  *  080926 MF,CC Explicit no-smoothing copy at a period of 1.
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
  *
  */
 
@@ -29,8 +30,8 @@ TA_RetCode ema(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double *outReal)
 {
-   double emaBeta, optInK_1;
-   double tempReal, prevMA;
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK, newMA;
    int i, today, outIdx, lookbackTotal;
 
    /* Identify the minimum number of price bar needed
@@ -42,17 +43,21 @@ TA_RetCode ema(int startIdx, int endIdx,
     * restored around every fma call of the loops below, one more instruction
     * per bar.
     *
-    * emaBeta + optInK_1 must be exactly 1.0, or a flat input drifts off
-    * its level. Each subtraction is exact only from an operand in
-    * [0.5,1): at a period of 2 that is optInK_1, above it emaBeta.
+    * The EMA taken two bars back: beta^2 times the output before last, plus
+    * the last two inputs at weights emaBackK and emaK. Split 1 - beta^2 as
+    * rounded between them, one to beta: a flat input shows a sum that is off 1,
+    * and an input that alternates in sign a ratio that is off beta, many times
+    * over.
     *
-    * Above it emaBeta stays as the divide wrote it: the second subtraction
-    * would not change a bit, and a register last written by a subtraction
-    * costs each FMA reading it one more cycle on Intel P-cores.
+    * Keep tempK in a statement of its own: inside the sum it is one more fused
+    * operation a bar. Write held ahead of the fused step: where that is a
+    * library call, nothing then has to survive it.
     */
-   emaBeta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
-   optInK_1 = 1.0 - emaBeta;
-   if( emaBeta < 0.5 ) emaBeta = 1.0 - optInK_1;
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
 
    /* Move up the start index if there is not
     * enough initial data.
@@ -70,7 +75,7 @@ TA_RetCode ema(int startIdx, int endIdx,
 
    /* No smoothing at period of 1: the output is a copy of the input
     * (same convention as TA_MA for every MAType). Explicit because the
-    * recursion below, at a k of 1.0 and a beta of 0.0, does not keep the
+    * recursion below, at a beta of 0.0, does not keep the
     * sign of a -0.0 input. The unstable period still delays the first
     * output.
     */
@@ -86,8 +91,6 @@ TA_RetCode ema(int startIdx, int endIdx,
    }
 
    *outBegIdx = startIdx;
-
-   /* Do the EMA calculation using tight loops. */
 
    /* The first-bar seed does not move with startIdx. */
    if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
@@ -106,16 +109,137 @@ TA_RetCode ema(int startIdx, int endIdx,
       prevMA = tempReal / optInTimePeriod;
    }
 
+   /* Makes the first step the one-bar form, emaBeta*prevMA + emaK*x. */
+   held   = emaBeta * prevMA;
+   /* 0, taken from emaBeta: Go hands out registers by what is still in use
+    * here, and a plain 0.0 has the paired loop swap its two sums every pass. */
+   backMA = emaBeta * 0.0;
+
    while( today <= startIdx )
-      prevMA = optInK_1 * inReal[today++] + emaBeta * prevMA;
+   {
+      tempReal = inReal[today++];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
+   }
 
    outReal[0] = prevMA;
    outIdx = 1;
 
    while( today <= endIdx )
    {
-      prevMA = optInK_1 * inReal[today++] + emaBeta * prevMA;
+      tempReal = inReal[today++];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
       outReal[outIdx++] = prevMA;
+   }
+
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,ALL_LANGUAGES} two bars a pass, the sums trading places: no copy in the carried path */
+TA_RetCode ema_ALT1(int startIdx, int endIdx,
+   const double *inReal,
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double *outReal)
+{
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK, newMA;
+   int i, today, outIdx, lookbackTotal;
+
+   lookbackTotal = ema_lookback( optInTimePeriod );
+
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+         outReal[outIdx++] = inReal[today++];
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   *outBegIdx = startIdx;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prevMA = inReal[0];
+      today = 1;
+   }
+   else
+   {
+      today = startIdx-lookbackTotal;
+      i = optInTimePeriod;
+      tempReal = 0.0;
+      while( i-- > 0 )
+         tempReal += inReal[today++];
+
+      prevMA = tempReal / optInTimePeriod;
+   }
+
+   held   = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
+
+   while( today <= startIdx )
+   {
+      tempReal = inReal[today++];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
+   }
+
+   outReal[0] = prevMA;
+   outIdx = 1;
+
+   while( today < endIdx )
+   {
+      tempReal = inReal[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = inReal[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx+1] = prevMA;
+      outIdx += 2;
+      today += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempK = emaK * inReal[today];
+      outReal[outIdx++] = emaBeta2 * backMA + (held + tempK);
    }
 
    *outNBElement = outIdx;

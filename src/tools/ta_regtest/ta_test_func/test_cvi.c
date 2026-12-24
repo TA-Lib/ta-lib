@@ -21,13 +21,13 @@
  *   Test TA_CVI (Chaikin's Volatility).
  *
  *   Legs:
- *     1. DIFFERENTIAL against a compose over TA_SUB / TA_EMA / TA_ROCP, at
+ *     1. DIFFERENTIAL against a compose over TA_SUB / EMA / TA_ROCP, at
  *        memcmp exactness, over an optInTimePeriod x optInROCPeriod grid, two
  *        corpora, three anchors and two EMA unstable periods. This is the
  *        PRIMARY gate and the ONLY one that reaches
  *        optInROCPeriod != optInTimePeriod: every published implementation of
  *        CVI collapses the author's two lengths into one, so no external
- *        oracle exists for that regime. The TA_EMA call is anchored at
+ *        oracle exists for that regime. The EMA is refEmaOneBar, anchored at
  *        startIdx - optInROCPeriod so both paths seed their recursion on the
  *        same bar; anchoring it anywhere else compares two different EMAs and
  *        the leg means nothing.
@@ -228,9 +228,9 @@ ErrorNumber test_func_cvi( TA_History *history )
 
 /**** Local functions definitions. ****/
 
-/* (1) TA_CVI against TA_SUB -> TA_EMA -> TA_ROCP, memcmp-exact.
+/* (1) TA_CVI against TA_SUB -> refEmaOneBar -> TA_ROCP, memcmp-exact.
  *
- * The fused body keeps TA_EMA's seed accumulation and recursion and TA_ROCP's
+ * The fused body keeps that EMA's seed accumulation and recursion and TA_ROCP's
  * ratio and zero guard verbatim, so the two paths are the same arithmetic in
  * the same order and the only admissible difference is none at all.
  *
@@ -278,12 +278,12 @@ static ErrorNumber test_cvi_differential( const char *tag, const TA_Real *high,
                if( startIdx > nbBars-1 )
                   continue;
 
-               if( TA_EMA( startIdx-m, nbBars-1, spread, n,
-                           &begE, &nbE, emaBuf ) != TA_SUCCESS
+               if( refEmaOneBar( startIdx-m, nbBars-1, spread, n,
+                                 &begE, &nbE, emaBuf ) != TA_SUCCESS
                    || begE != startIdx-m )
                {
                   printf( "CVI differential [%s N=%d M=%d K=%d start=%d]: "
-                          "reference TA_EMA anchored at %d, expected %d\n",
+                          "reference EMA anchored at %d, expected %d\n",
                           tag, n, m, UNST[unst], startIdx, begE, startIdx-m );
                   return TA_TESTUTIL_TFRR_BAD_BEGIDX;
                }

@@ -33,6 +33,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121526 MF,CC  Single-mode stream alternate (#690).
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122226 MF,CC  Fix #690. Faster: the last two averages carried unscaled.
  */
 
 TA_LIB_API int TA_WAVETREND_Lookback( int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod )
@@ -82,6 +83,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
    double beta1;
    double k2;
    double beta2;
+   double devScale;
+   double wt1Sum;
    double ap;
    double esa;
    double dev;
@@ -164,7 +167,7 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
     * an SMA and takes the mean deviation around that window's own SMA, where
     * this uses two exponential averages.
     *
-    * Bit-identical to the composed chain on moving data: each stage seeds as
+    * Agrees with the composed chain to rounding: each stage seeds as
     * ema.c and sma.c do, and each stage boundary is the callee's LOOKBACK,
     * never (period-1), or an EMA unstable period breaks it.
     */
@@ -203,11 +206,11 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
    wtBuffer_Idx = 0;
    lookbackChannel = TA_EMA_Lookback(optInChannelPeriod);
    lookbackAverage = TA_EMA_Lookback(optInAveragePeriod);
-   /* k and beta must sum to exactly 1.0, or a flat input drifts off its
-    * level. Each subtraction is exact only from an operand in [0.5,1): at a
-    * period of 2 or less that is k, above it beta. Above it beta stays as the
-    * divide wrote it: a register last written by a subtraction costs each FMA
-    * reading it one more cycle on Intel P-cores.
+   /* k1 and beta1 sum to exactly 1.0. Each subtraction is exact only from an
+    * operand in [0.5,1): at a period of 2 or less that is k, above it beta.
+    * Above a period of 2 beta stays as the divide wrote it: a register last
+    * written by a subtraction costs each FMA reading it one more cycle on Intel
+    * P-cores.
     */
    beta1 = (double)(optInChannelPeriod - 1) / (double)(optInChannelPeriod + 1);
    k1 = 1.0 - beta1;
@@ -216,15 +219,13 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
       beta1 = 1.0 - k1;
    }
    beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
-   k2 = 1.0 - beta2;
-   if( beta2 < 0.5 )
-   {
-      beta2 = 1.0 - k2;
-   }
+   k2 = TA_RELOAD(1.0 - beta2);
+   devScale = 0.015 * k1;
    esa = 0.0;
    d = 0.0;
    ci = 0.0;
    wt1 = 0.0;
+   wt1Sum = 0.0;
    sumEsa = 0.0;
    sumD = 0.0;
    sumCi = 0.0;
@@ -259,14 +260,14 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
             dev = fabs(num);
             if( nAp == startIdx - lookbackTotal + lookbackChannel )
             {
-               d = dev;
+               d = dev / k1;
             } else 
             {
-               d = fma(beta1, d, k1 * dev);
+               d = fma(beta1, d, dev);
             }
             if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
             {
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                {
                   ci = num / scaledDev;
@@ -276,10 +277,12 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
                }
                if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
                {
+                  wt1Sum = ci / k2;
                   wt1 = ci;
                } else 
                {
-                  wt1 = fma(beta2, wt1, k2 * ci);
+                  wt1Sum = fma(beta2, wt1Sum, ci);
+                  wt1 = k2 * wt1Sum;
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
                {
@@ -348,11 +351,11 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
                sumD = sumD + dev;
                if( nDev == optInChannelPeriod - 1 )
                {
-                  d = sumD / optInChannelPeriod;
+                  d = sumD / optInChannelPeriod / k1;
                }
             } else 
             {
-               d = fma(beta1, d, k1 * dev);
+               d = fma(beta1, d, dev);
             }
             /* Stage 3: the oscillator, then its own smoothing. */
             if( nDev >= lookbackChannel )
@@ -364,7 +367,7 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
                 * average distance -- so the oscillator reads its neutral 0.0
                 * (#112), as tsi.c does.
                 */
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                {
                   ci = num / scaledDev;
@@ -378,10 +381,12 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
                   if( nCi == optInAveragePeriod - 1 )
                   {
                      wt1 = sumCi / optInAveragePeriod;
+                     wt1Sum = wt1 / k2;
                   }
                } else 
                {
-                  wt1 = fma(beta2, wt1, k2 * ci);
+                  wt1Sum = fma(beta2, wt1Sum, ci);
+                  wt1 = k2 * wt1Sum;
                }
                if( nCi >= lookbackAverage )
                {
@@ -417,8 +422,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
             num = 0.0;
          }
          dev = fabs(num);
-         d = fma(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
+         d = fma(beta1, d, dev);
+         scaledDev = devScale * d;
          if( scaledDev > 0.0 )
          {
             ci = num / scaledDev;
@@ -426,7 +431,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
          {
             ci = 0.0;
          }
-         wt1 = fma(beta2, wt1, k2 * ci);
+         wt1Sum = fma(beta2, wt1Sum, ci);
+         wt1 = k2 * wt1Sum;
          outWT1[outIdx] = wt1;
          outWT2[outIdx] = wt1;
          outIdx = outIdx + 1;
@@ -458,8 +464,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
                num = 0.0;
             }
             dev = fabs(num);
-            d = fma(beta1, d, k1 * dev);
-            scaledDev = 0.015 * d;
+            d = fma(beta1, d, dev);
+            scaledDev = devScale * d;
             if( scaledDev > 0.0 )
             {
                ci = num / scaledDev;
@@ -467,7 +473,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND( int    startIdx,
             {
                ci = 0.0;
             }
-            wt1 = fma(beta2, wt1, k2 * ci);
+            wt1Sum = fma(beta2, wt1Sum, ci);
+            wt1 = k2 * wt1Sum;
             /* sma.c's step. */
             sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
             wtBuffer[wtBuffer_Idx] = wt1;
@@ -576,6 +583,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
    double beta1;
    double k2;
    double beta2;
+   double devScale;
+   double wt1Sum;
    double ap;
    double esa;
    double dev;
@@ -678,15 +687,13 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
       beta1 = 1.0 - k1;
    }
    beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
-   k2 = 1.0 - beta2;
-   if( beta2 < 0.5 )
-   {
-      beta2 = 1.0 - k2;
-   }
+   k2 = TA_RELOAD(1.0 - beta2);
+   devScale = 0.015 * k1;
    esa = 0.0;
    d = 0.0;
    ci = 0.0;
    wt1 = 0.0;
+   wt1Sum = 0.0;
    sumEsa = 0.0;
    sumD = 0.0;
    sumCi = 0.0;
@@ -717,14 +724,14 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
             dev = fabs(num);
             if( nAp == startIdx - lookbackTotal + lookbackChannel )
             {
-               d = dev;
+               d = dev / k1;
             } else 
             {
-               d = fma(beta1, d, k1 * dev);
+               d = fma(beta1, d, dev);
             }
             if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
             {
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                {
                   ci = num / scaledDev;
@@ -734,10 +741,12 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
                }
                if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
                {
+                  wt1Sum = ci / k2;
                   wt1 = ci;
                } else 
                {
-                  wt1 = fma(beta2, wt1, k2 * ci);
+                  wt1Sum = fma(beta2, wt1Sum, ci);
+                  wt1 = k2 * wt1Sum;
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
                {
@@ -784,16 +793,16 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
                sumD = sumD + dev;
                if( nDev == optInChannelPeriod - 1 )
                {
-                  d = sumD / optInChannelPeriod;
+                  d = sumD / optInChannelPeriod / k1;
                }
             } else 
             {
-               d = fma(beta1, d, k1 * dev);
+               d = fma(beta1, d, dev);
             }
             if( nDev >= lookbackChannel )
             {
                nCi = nDev - lookbackChannel;
-               scaledDev = 0.015 * d;
+               scaledDev = devScale * d;
                if( scaledDev > 0.0 )
                {
                   ci = num / scaledDev;
@@ -807,10 +816,12 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
                   if( nCi == optInAveragePeriod - 1 )
                   {
                      wt1 = sumCi / optInAveragePeriod;
+                     wt1Sum = wt1 / k2;
                   }
                } else 
                {
-                  wt1 = fma(beta2, wt1, k2 * ci);
+                  wt1Sum = fma(beta2, wt1Sum, ci);
+                  wt1 = k2 * wt1Sum;
                }
                if( nCi >= lookbackAverage )
                {
@@ -842,8 +853,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
             num = 0.0;
          }
          dev = fabs(num);
-         d = fma(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
+         d = fma(beta1, d, dev);
+         scaledDev = devScale * d;
          if( scaledDev > 0.0 )
          {
             ci = num / scaledDev;
@@ -851,7 +862,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
          {
             ci = 0.0;
          }
-         wt1 = fma(beta2, wt1, k2 * ci);
+         wt1Sum = fma(beta2, wt1Sum, ci);
+         wt1 = k2 * wt1Sum;
          outWT1[outIdx] = wt1;
          outWT2[outIdx] = wt1;
          outIdx = outIdx + 1;
@@ -883,8 +895,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
                num = 0.0;
             }
             dev = fabs(num);
-            d = fma(beta1, d, k1 * dev);
-            scaledDev = 0.015 * d;
+            d = fma(beta1, d, dev);
+            scaledDev = devScale * d;
             if( scaledDev > 0.0 )
             {
                ci = num / scaledDev;
@@ -892,7 +904,8 @@ TA_RetCode TA_S_WAVETREND( int    startIdx,
             {
                ci = 0.0;
             }
-            wt1 = fma(beta2, wt1, k2 * ci);
+            wt1Sum = fma(beta2, wt1Sum, ci);
+            wt1 = k2 * wt1Sum;
             sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
             wtBuffer[wtBuffer_Idx] = wt1;
             outWT1[outIdx] = wt1;
@@ -998,10 +1011,11 @@ struct TA_WAVETREND_Stream {
    double beta1;
    double k2;
    double beta2;
+   double devScale;
    double pad_0;
+   double wt1Sum;
    double esa;
    double d;
-   double wt1;
    double prevEsa;
    double sumSignal;
    int wtBuffer_Idx;
@@ -1118,14 +1132,13 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
    double ap;
    double dev;
    double ci;
+   double wt1;
    double num;
    double scaledDev;
    double sum;
    double esa;
-   double wt1;
 
    esa = sp->esa;
-   wt1 = sp->wt1;
    ap = (inHigh + inLow + inClose) / 3.0;
    esa = fma(sp->beta1, esa, sp->k1 * ap);
    num = ap - esa;
@@ -1134,8 +1147,8 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
       num = 0.0;
    }
    dev = fabs(num);
-   sp->d = fma(sp->beta1, sp->d, sp->k1 * dev);
-   scaledDev = 0.015 * sp->d;
+   sp->d = fma(sp->beta1, sp->d, dev);
+   scaledDev = sp->devScale * sp->d;
    if( scaledDev > 0.0 )
    {
       ci = num / scaledDev;
@@ -1143,7 +1156,8 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
    {
       ci = 0.0;
    }
-   wt1 = fma(sp->beta2, wt1, sp->k2 * ci);
+   sp->wt1Sum = fma(sp->beta2, sp->wt1Sum, ci);
+   wt1 = sp->k2 * sp->wt1Sum;
    sum = sp->sumSignal + (wt1 - sp->cb_wtBuffer[sp->wtBuffer_Idx]);
    sp->sumSignal = sum;
    sp->cb_wtBuffer[sp->wtBuffer_Idx] = wt1;
@@ -1159,7 +1173,6 @@ static TA_FMA_STEP_INLINE void TA_WAVETREND_StepImpl( struct TA_WAVETREND_Stream
    sp->cur_outWT1 = *outWT1;
    sp->cur_outWT2 = *outWT2;
    sp->esa = esa;
-   sp->wt1 = wt1;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outWT1[], double outWT2[], int outStride )
@@ -1201,12 +1214,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       double beta1 = 0.0;
       double k2 = 0.0;
       double beta2 = 0.0;
+      double devScale = 0.0;
+      double wt1Sum = 0.0;
       double ap;
       double esa = 0.0;
       double dev;
       double d = 0.0;
       double ci;
-      double wt1 = 0.0;
+      double wt1;
       double prevAp = 0.0;
       double prevEsa = 0.0;
       double num;
@@ -1267,15 +1282,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
          beta1 = 1.0 - k1;
       }
       beta2 = (double)(optInAveragePeriod - 1) / (double)(optInAveragePeriod + 1);
-      k2 = 1.0 - beta2;
-      if( beta2 < 0.5 )
-      {
-         beta2 = 1.0 - k2;
-      }
+      k2 = TA_RELOAD(1.0 - beta2);
+      devScale = 0.015 * k1;
       esa = 0.0;
       d = 0.0;
       ci = 0.0;
       wt1 = 0.0;
+      wt1Sum = 0.0;
       sumEsa = 0.0;
       sumD = 0.0;
       sumCi = 0.0;
@@ -1306,14 +1319,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
                dev = fabs(num);
                if( nAp == startIdx - lookbackTotal + lookbackChannel )
                {
-                  d = dev;
+                  d = dev / k1;
                } else 
                {
-                  d = fma(beta1, d, k1 * dev);
+                  d = fma(beta1, d, dev);
                }
                if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
                {
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 )
                   {
                      ci = num / scaledDev;
@@ -1323,10 +1336,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
                   }
                   if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel )
                   {
+                     wt1Sum = ci / k2;
                      wt1 = ci;
                   } else 
                   {
-                     wt1 = fma(beta2, wt1, k2 * ci);
+                     wt1Sum = fma(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage )
                   {
@@ -1373,16 +1388,16 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
                   sumD = sumD + dev;
                   if( nDev == optInChannelPeriod - 1 )
                   {
-                     d = sumD / optInChannelPeriod;
+                     d = sumD / optInChannelPeriod / k1;
                   }
                } else 
                {
-                  d = fma(beta1, d, k1 * dev);
+                  d = fma(beta1, d, dev);
                }
                if( nDev >= lookbackChannel )
                {
                   nCi = nDev - lookbackChannel;
-                  scaledDev = 0.015 * d;
+                  scaledDev = devScale * d;
                   if( scaledDev > 0.0 )
                   {
                      ci = num / scaledDev;
@@ -1396,10 +1411,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
                      if( nCi == optInAveragePeriod - 1 )
                      {
                         wt1 = sumCi / optInAveragePeriod;
+                        wt1Sum = wt1 / k2;
                      }
                   } else 
                   {
-                     wt1 = fma(beta2, wt1, k2 * ci);
+                     wt1Sum = fma(beta2, wt1Sum, ci);
+                     wt1 = k2 * wt1Sum;
                   }
                   if( nCi >= lookbackAverage )
                   {
@@ -1510,8 +1527,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
             num = 0.0;
          }
          dev = fabs(num);
-         d = fma(beta1, d, k1 * dev);
-         scaledDev = 0.015 * d;
+         d = fma(beta1, d, dev);
+         scaledDev = devScale * d;
          if( scaledDev > 0.0 )
          {
             ci = num / scaledDev;
@@ -1519,7 +1536,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
          {
             ci = 0.0;
          }
-         wt1 = fma(beta2, wt1, k2 * ci);
+         wt1Sum = fma(beta2, wt1Sum, ci);
+         wt1 = k2 * wt1Sum;
          sum = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
          sumSignal = sum;
          wtBuffer[wtBuffer_Idx] = wt1;
@@ -1546,9 +1564,10 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_WAVETREND_OpenImpl( struct TA_WAVETREND_
       sp->beta1 = beta1;
       sp->k2 = k2;
       sp->beta2 = beta2;
+      sp->devScale = devScale;
+      sp->wt1Sum = wt1Sum;
       sp->esa = esa;
       sp->d = d;
-      sp->wt1 = wt1;
       sp->prevAp = prevAp;
       sp->prevEsa = prevEsa;
       sp->sumSignal = sumSignal;
@@ -1673,13 +1692,14 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
    double ap;
    double dev;
    double ci;
+   double wt1;
    double num;
    double scaledDev;
    double sum;
    double d;
    double esa;
    double sumSignal;
-   double wt1;
+   double wt1Sum;
    double *cb_wtBuffer;
 
    if( !stream || !outWT1 || !outWT2 ) return TA_BAD_PARAM;
@@ -1687,7 +1707,7 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
    d = sp->d;
    esa = sp->esa;
    sumSignal = sp->sumSignal;
-   wt1 = sp->wt1;
+   wt1Sum = sp->wt1Sum;
    cb_wtBuffer = sp->cb_wtBuffer;
    ap = (inHigh + inLow + inClose) / 3.0;
    esa = fma(sp->beta1, esa, sp->k1 * ap);
@@ -1697,8 +1717,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
       num = 0.0;
    }
    dev = fabs(num);
-   d = fma(sp->beta1, d, sp->k1 * dev);
-   scaledDev = 0.015 * d;
+   d = fma(sp->beta1, d, dev);
+   scaledDev = sp->devScale * d;
    if( scaledDev > 0.0 )
    {
       ci = num / scaledDev;
@@ -1706,7 +1726,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, doub
    {
       ci = 0.0;
    }
-   wt1 = fma(sp->beta2, wt1, sp->k2 * ci);
+   wt1Sum = fma(sp->beta2, wt1Sum, ci);
+   wt1 = sp->k2 * wt1Sum;
    sum = sumSignal + (wt1 - cb_wtBuffer[sp->wtBuffer_Idx]);
    sumSignal = sum;
    *outWT1= wt1;

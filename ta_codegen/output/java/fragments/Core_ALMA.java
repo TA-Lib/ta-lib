@@ -517,10 +517,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AlmaStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInSigma;
-      private double optInOffset;
+      private double cur_outReal;
       private int lookbackTotal;
       private int weights_Idx;
       private int maxIdx_weights;
@@ -528,11 +525,12 @@
       private int winCap_j;
       private double[] win_j_inReal;
       private double[] cb_weights;
-      private double cur_outReal;
+      /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+         period of 1: update's fast path tests this alone. */
+      private int left;
       private int outRangeBegIdx;
-      private int outRangeCount;
 
-      private AlmaStream( Core core ) { this.core = core; }
+      private AlmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -548,7 +546,7 @@
        * {@code update} and {@code advance} throw
        * {@link IndexOutOfBoundsException}.
        */
-      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
 
       /**
        * Count one bar this stream was not fed: {@link #outRange()} advances
@@ -563,16 +561,14 @@
        * throws the same there.
        */
       public void advance() {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+         if( (this.left & 0x7FFFFFFF) == 0 )
             throw failure("ALMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
-         this.outRangeCount++;
+         this.left--;
       }
 
       private AlmaStream( AlmaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInSigma = other.optInSigma;
-         this.optInOffset = other.optInOffset;
+         this.left = other.left;
+         this.outRangeBegIdx = other.outRangeBegIdx;
          this.lookbackTotal = other.lookbackTotal;
          this.weights_Idx = other.weights_Idx;
          this.maxIdx_weights = other.maxIdx_weights;
@@ -581,8 +577,6 @@
          this.win_j_inReal = other.win_j_inReal.clone();
          this.cb_weights = other.cb_weights.clone();
          this.cur_outReal = other.cur_outReal;
-         this.outRangeBegIdx = other.outRangeBegIdx;
-         this.outRangeCount = other.outRangeCount;
       }
 
       /**
@@ -604,12 +598,20 @@
        * start a new one.
        */
       public double update( double inReal ) {
-         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
-            throw failure("ALMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+         int left = this.left;
+         if( left <= 0 ) {
+            if( (left & 0x7FFFFFFF) == 0 )
+               throw failure("ALMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+            if( !Double.isFinite(inReal) )
+               throw nonFiniteBar("ALMA update", "inReal");
+            Core.almaRareStepImpl(this, inReal);
+            this.left = left - 1;
+            return this.cur_outReal;
+         }
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ALMA update", "inReal");
-         core.almaStepImpl(this, inReal);
-         this.outRangeCount++;
+         Core.almaStepImpl(this, inReal);
+         this.left = left - 1;
          return this.cur_outReal;
       }
 
@@ -632,7 +634,7 @@
          int pkSlot0;
          double pkVal0;
          int pkIdx0;
-         if( sp.optInTimePeriod == 1 ) {
+         if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
@@ -661,9 +663,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -675,15 +675,11 @@
          return new AlmaStream(this);
       }
    }
-   private void almaStepImpl( AlmaStream sp, double inReal )
+   private static void almaStepImpl( AlmaStream sp, double inReal )
    {
       double sum;
       int j;
       int w;
-      if( sp.optInTimePeriod == 1 ) {
-         sp.cur_outReal = inReal;
-         return ;
-      }
       sp.win_j_inReal[sp.winPos_j] = inReal;
       sum = 0.0;
       w = 0;
@@ -696,6 +692,10 @@
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
       }
+   }
+   private static void almaRareStepImpl( AlmaStream sp, double inReal )
+   {
+      sp.cur_outReal = inReal;
    }
    private RetCode almaOpenImpl( AlmaStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInSigma, double optInOffset, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -744,9 +744,6 @@
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
-         sp.optInSigma = optInSigma;
-         sp.optInOffset = optInOffset;
          sp.lookbackTotal = 0;
          sp.weights_Idx = 0;
          sp.maxIdx_weights = 0;
@@ -825,9 +822,6 @@
       if( capCb_weights > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInSigma = optInSigma;
-      sp.optInOffset = optInOffset;
       sp.lookbackTotal = lookbackTotal;
       sp.weights_Idx = weights_Idx;
       sp.maxIdx_weights = maxIdx_weights;
@@ -841,10 +835,10 @@
    /* almaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AlmaStream almaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInSigma, double optInOffset, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AlmaStream sp = new AlmaStream(this);
+      AlmaStream sp = new AlmaStream();
       RetCode retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -856,13 +850,13 @@
    /* Internal startIdx-anchored open behind almaOpen (composition seam). */
    AlmaStream almaOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInSigma, double optInOffset )
    {
-      AlmaStream sp = new AlmaStream(this);
+      AlmaStream sp = new AlmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
       RetCode retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx.value;
-      sp.outRangeCount = outNBElement.value;
+      sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
       if( retCode == RetCode.SUCCESS ) {
          return sp;
       }
@@ -924,7 +918,7 @@
          w += 1;
       }
       sp.cur_outReal = sum;
-      sp.outRangeCount++;
+      sp.left--;
       return sp.cur_outReal;
    }
    private double almaPeekTape( AlmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )

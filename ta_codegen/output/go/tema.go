@@ -30,6 +30,12 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var tempReal float64
 	var optInK_1 float64
 	var emaBeta float64
+	var weight1 float64
+	var weight2 float64
+	var weight3 float64
+	var scaled1 float64
+	var scaled2 float64
+	var scaled3 float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -87,20 +93,20 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
 	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	weight1 = float64(3.0 * optInK_1)
+	weight2 = float64(weight1 * optInK_1)
+	weight3 = float64(float64(optInK_1*optInK_1) * optInK_1)
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA1 = inReal[0]
+		prevEMA1 = inReal[0] / optInK_1
 		today = 1
 		if _n9 := int(startIdx-lookbackEMA*2) - int(today) + 1; _n9 > 0 {
 			_r11 := inReal[today:][:_n9]
 			for _k10 := range _r11 {
-				prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r11[_k10]))
+				prevEMA1 = math.FMA(emaBeta, prevEMA1, _r11[_k10])
 			}
 			today += int32(_n9)
 		}
-		prevEMA2 = prevEMA1
+		prevEMA2 = prevEMA1 / optInK_1
 	} else {
 		today = startIdx - lookbackTotal
 		i = optInTimePeriod
@@ -114,11 +120,11 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			tempReal += inReal[today]
 			today++
 		}
-		prevEMA1 = tempReal / float64(optInTimePeriod)
+		prevEMA1 = tempReal / float64(optInTimePeriod) / optInK_1
 		if _n13 := int(startIdx-lookbackEMA*2) - int(today) + 1; _n13 > 0 {
 			_r15 := inReal[today:][:_n13]
 			for _k14 := range _r15 {
-				prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r15[_k14]))
+				prevEMA1 = math.FMA(emaBeta, prevEMA1, _r15[_k14])
 			}
 			today += int32(_n13)
 		}
@@ -131,22 +137,22 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			if !_C16 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 			tempReal += prevEMA1
 		}
-		prevEMA2 = tempReal / float64(optInTimePeriod)
+		prevEMA2 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	if _n17 := int(startIdx-lookbackEMA) - int(today) + 1; _n17 > 0 {
 		_r19 := inReal[today:][:_n17]
 		for _k18 := range _r19 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r19[_k18]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r19[_k18])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 		}
 		today += int32(_n17)
 	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA3 = prevEMA2
+		prevEMA3 = prevEMA2 / optInK_1
 	} else {
 		tempReal = 0.0
 		tempReal += prevEMA2
@@ -157,32 +163,38 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			if !_C20 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 			tempReal += prevEMA2
 		}
-		prevEMA3 = tempReal / float64(optInTimePeriod)
+		prevEMA3 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	if _n21 := int(startIdx) - int(today) + 1; _n21 > 0 {
 		_r23 := inReal[today:][:_n21]
 		for _k22 := range _r23 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r23[_k22]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-			prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r23[_k22])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+			prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 		}
 		today += int32(_n21)
 	}
-	outReal[0] = prevEMA3 + (float64(3.0*prevEMA1) - float64(3.0*prevEMA2))
+	scaled1 = float64(weight1 * prevEMA1)
+	scaled2 = float64(weight2 * prevEMA2)
+	scaled3 = float64(weight3 * prevEMA3)
+	outReal[0] = scaled3 + (scaled1 - scaled2)
 	outIdx = 1
 	if _n24 := int(endIdx) - int(today) + 1; _n24 > 0 {
 		_r26 := inReal[today:][:_n24]
 		_r27 := outReal[outIdx:][:_n24]
 		for _k25 := range _r26 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*_r26[_k25]))
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-			prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
-			_r27[_k25] = prevEMA3 + (float64(3.0*prevEMA1) - float64(3.0*prevEMA2))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, _r26[_k25])
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+			prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
+			scaled1 = float64(weight1 * prevEMA1)
+			scaled2 = float64(weight2 * prevEMA2)
+			scaled3 = float64(weight3 * prevEMA3)
+			_r27[_k25] = scaled3 + (scaled1 - scaled2)
 		}
 		outIdx += int32(_n24)
 	}
@@ -296,32 +308,33 @@ func (c *Core) TEMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [TEMAStream.Clone] forks it.
 type TEMAStream struct {
-	core            *Core
+	left            int32
+	outRangeBegIdx  int32
 	optInTimePeriod int32
 	prevEMA1        float64
 	prevEMA2        float64
 	prevEMA3        float64
-	optInK_1        float64
 	emaBeta         float64
+	weight1         float64
+	weight2         float64
+	weight3         float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TEMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *TEMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: IndexMax + 1 - int(sp.outRangeBegIdx) - int(sp.left&0x7FFFFFFF)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
 // Value keeps its previous answer. It returns [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax].
 func (sp *TEMAStream) Advance() error {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
+	if sp.left&0x7FFFFFFF == 0 {
 		return OutOfRangeEndIndex
 	}
-	sp.outRangeCount++
+	sp.left--
 	return nil
 }
 
@@ -329,21 +342,32 @@ func (sp *TEMAStream) Advance() error {
 // [BadParam] for a bar value that is not finite and [OutOfRangeEndIndex] once
 // OutRange reaches bar [IndexMax], both before anything changes.
 func (sp *TEMAStream) Update(inReal float64) (float64, error) {
-	if sp.outRangeBegIdx+sp.outRangeCount > IndexMax {
-		return 0, OutOfRangeEndIndex
+	left := sp.left
+	if left <= 0 {
+		if left&0x7FFFFFFF == 0 {
+			return 0, OutOfRangeEndIndex
+		}
+		if inReal-inReal != 0 {
+			return 0, BadParam
+		}
+		sp.left = left - 1
+		sp.cur_outReal = inReal
+		return sp.cur_outReal, nil
 	}
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	sp.outRangeCount++
-	if sp.optInTimePeriod == 1 {
-		sp.cur_outReal = inReal
-		return sp.cur_outReal, nil
-	}
-	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, float64(sp.optInK_1*inReal))
-	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, float64(sp.optInK_1*sp.prevEMA1))
-	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, float64(sp.optInK_1*sp.prevEMA2))
-	sp.cur_outReal = sp.prevEMA3 + (float64(3.0*sp.prevEMA1) - float64(3.0*sp.prevEMA2))
+	sp.left = left - 1
+	var scaled1 float64
+	var scaled2 float64
+	var scaled3 float64
+	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, inReal)
+	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, sp.prevEMA1)
+	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, sp.prevEMA2)
+	scaled1 = float64(sp.weight1 * sp.prevEMA1)
+	scaled2 = float64(sp.weight2 * sp.prevEMA2)
+	scaled3 = float64(sp.weight3 * sp.prevEMA3)
+	sp.cur_outReal = scaled3 + (scaled1 - scaled2)
 	return sp.cur_outReal, nil
 }
 
@@ -353,6 +377,9 @@ func (sp *TEMAStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
+	var scaled1 float64
+	var scaled2 float64
+	var scaled3 float64
 	var cur_outReal float64
 	prevEMA1 := sp.prevEMA1
 	prevEMA2 := sp.prevEMA2
@@ -361,10 +388,13 @@ func (sp *TEMAStream) Peek(inReal float64) (float64, error) {
 		cur_outReal = inReal
 		return cur_outReal, nil
 	}
-	prevEMA1 = math.FMA(sp.emaBeta, prevEMA1, float64(sp.optInK_1*inReal))
-	prevEMA2 = math.FMA(sp.emaBeta, prevEMA2, float64(sp.optInK_1*prevEMA1))
-	prevEMA3 = math.FMA(sp.emaBeta, prevEMA3, float64(sp.optInK_1*prevEMA2))
-	cur_outReal = prevEMA3 + (float64(3.0*prevEMA1) - float64(3.0*prevEMA2))
+	prevEMA1 = math.FMA(sp.emaBeta, prevEMA1, inReal)
+	prevEMA2 = math.FMA(sp.emaBeta, prevEMA2, prevEMA1)
+	prevEMA3 = math.FMA(sp.emaBeta, prevEMA3, prevEMA2)
+	scaled1 = float64(sp.weight1 * prevEMA1)
+	scaled2 = float64(sp.weight2 * prevEMA2)
+	scaled3 = float64(sp.weight3 * prevEMA3)
+	cur_outReal = scaled3 + (scaled1 - scaled2)
 	return cur_outReal, nil
 }
 
@@ -374,21 +404,27 @@ func (sp *TEMAStream) Value() float64 {
 }
 
 // Clone returns an independent copy of the stream at the same bar: the two
-// evolve separately and share only the [Core].
+// evolve separately.
 func (sp *TEMAStream) Clone() *TEMAStream {
 	cl := *sp
 	return &cl
 }
 
 func temaStepImpl(sp *TEMAStream, inReal float64) {
+	var scaled1 float64
+	var scaled2 float64
+	var scaled3 float64
 	if sp.optInTimePeriod == 1 {
 		sp.cur_outReal = inReal
 		return
 	}
-	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, float64(sp.optInK_1*inReal))
-	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, float64(sp.optInK_1*sp.prevEMA1))
-	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, float64(sp.optInK_1*sp.prevEMA2))
-	sp.cur_outReal = sp.prevEMA3 + (float64(3.0*sp.prevEMA1) - float64(3.0*sp.prevEMA2))
+	sp.prevEMA1 = math.FMA(sp.emaBeta, sp.prevEMA1, inReal)
+	sp.prevEMA2 = math.FMA(sp.emaBeta, sp.prevEMA2, sp.prevEMA1)
+	sp.prevEMA3 = math.FMA(sp.emaBeta, sp.prevEMA3, sp.prevEMA2)
+	scaled1 = float64(sp.weight1 * sp.prevEMA1)
+	scaled2 = float64(sp.weight2 * sp.prevEMA2)
+	scaled3 = float64(sp.weight3 * sp.prevEMA3)
+	sp.cur_outReal = scaled3 + (scaled1 - scaled2)
 }
 
 func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
@@ -398,6 +434,12 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 	var tempReal float64
 	var optInK_1 float64
 	var emaBeta float64
+	var weight1 float64
+	var weight2 float64
+	var weight3 float64
+	var scaled1 float64
+	var scaled2 float64
+	var scaled3 float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -430,8 +472,10 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 		sp.prevEMA1 = 0
 		sp.prevEMA2 = 0
 		sp.prevEMA3 = 0
-		sp.optInK_1 = 0
 		sp.emaBeta = 0
+		sp.weight1 = 0
+		sp.weight2 = 0
+		sp.weight3 = 0
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
 		if outStride == 0 {
@@ -456,17 +500,17 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 	}
 	emaBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod+1)
 	optInK_1 = 1.0 - emaBeta
-	if emaBeta < 0.5 {
-		emaBeta = 1.0 - optInK_1
-	}
+	weight1 = float64(3.0 * optInK_1)
+	weight2 = float64(weight1 * optInK_1)
+	weight3 = float64(float64(optInK_1*optInK_1) * optInK_1)
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA1 = inReal[0]
+		prevEMA1 = inReal[0] / optInK_1
 		today = 1
 		for today <= startIdx-lookbackEMA*2 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 		}
-		prevEMA2 = prevEMA1
+		prevEMA2 = prevEMA1 / optInK_1
 	} else {
 		today = startIdx - lookbackTotal
 		i = optInTimePeriod
@@ -480,9 +524,9 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 			tempReal += inReal[today]
 			today++
 		}
-		prevEMA1 = tempReal / float64(optInTimePeriod)
+		prevEMA1 = tempReal / float64(optInTimePeriod) / optInK_1
 		for today <= startIdx-lookbackEMA*2 {
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 		}
 		tempReal = 0.0
@@ -494,19 +538,19 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 			if !_C1 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
 			tempReal += prevEMA1
 		}
-		prevEMA2 = tempReal / float64(optInTimePeriod)
+		prevEMA2 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	for today <= startIdx-lookbackEMA {
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 	}
 	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-		prevEMA3 = prevEMA2
+		prevEMA3 = prevEMA2 / optInK_1
 	} else {
 		tempReal = 0.0
 		tempReal += prevEMA2
@@ -517,27 +561,33 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 			if !_C2 {
 				break
 			}
-			prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+			prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 			today++
-			prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
+			prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
 			tempReal += prevEMA2
 		}
-		prevEMA3 = tempReal / float64(optInTimePeriod)
+		prevEMA3 = tempReal / float64(optInTimePeriod) / optInK_1
 	}
 	for today <= startIdx {
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-		prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+		prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
 	}
-	outReal[0*outStride] = prevEMA3 + (float64(3.0*prevEMA1) - float64(3.0*prevEMA2))
+	scaled1 = float64(weight1 * prevEMA1)
+	scaled2 = float64(weight2 * prevEMA2)
+	scaled3 = float64(weight3 * prevEMA3)
+	outReal[0*outStride] = scaled3 + (scaled1 - scaled2)
 	outIdx = 1
 	for today <= endIdx {
-		prevEMA1 = math.FMA(emaBeta, prevEMA1, float64(optInK_1*inReal[today]))
+		prevEMA1 = math.FMA(emaBeta, prevEMA1, inReal[today])
 		today++
-		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
-		prevEMA3 = math.FMA(emaBeta, prevEMA3, float64(optInK_1*prevEMA2))
-		outReal[outIdx*outStride] = prevEMA3 + (float64(3.0*prevEMA1) - float64(3.0*prevEMA2))
+		prevEMA2 = math.FMA(emaBeta, prevEMA2, prevEMA1)
+		prevEMA3 = math.FMA(emaBeta, prevEMA3, prevEMA2)
+		scaled1 = float64(weight1 * prevEMA1)
+		scaled2 = float64(weight2 * prevEMA2)
+		scaled3 = float64(weight3 * prevEMA3)
+		outReal[outIdx*outStride] = scaled3 + (scaled1 - scaled2)
 		outIdx++
 	}
 	*outBegIdx = startIdx
@@ -546,31 +596,39 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 	sp.prevEMA1 = prevEMA1
 	sp.prevEMA2 = prevEMA2
 	sp.prevEMA3 = prevEMA3
-	sp.optInK_1 = optInK_1
 	sp.emaBeta = emaBeta
+	sp.weight1 = weight1
+	sp.weight2 = weight2
+	sp.weight3 = weight3
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }
 
 func (c *Core) temaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TEMAStream, error) {
-	sp := &TEMAStream{core: c}
+	sp := &TEMAStream{}
 	if retCode := c.temaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = *outBegIdx
+	sp.left = IndexMax + 1 - *outBegIdx - *outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
 func (c *Core) temaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*TEMAStream, error) {
-	sp := &TEMAStream{core: c}
+	sp := &TEMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.temaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = outBegIdx
+	sp.left = IndexMax + 1 - outBegIdx - outNBElement
+	if sp.optInTimePeriod == 1 {
+		sp.left += -1 << 31
+	}
 	return sp, nil
 }
 
@@ -635,7 +693,7 @@ func (c *Core) TEMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal []
 
 func temaStepTape(sp *TEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	temaStepImpl(sp, inReal)
-	sp.outRangeCount++
+	sp.left--
 	return sp.cur_outReal
 }
 

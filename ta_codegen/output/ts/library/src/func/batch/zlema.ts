@@ -14,18 +14,21 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#347).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: each output from the one two bars back.
  */
 
 import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
+import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
 import type { ZlemaOptions, ZlemaResult, zlemaLookback } from '../shared/zlema.ts';
+
+/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function zlemaImpl(
@@ -38,10 +41,16 @@ export function zlemaImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
-  let emaBeta = 0;
-  let optInK_1 = 0;
-  let tempReal = 0;
   let prevMA = 0;
+  let emaBeta = 0;
+  let backMA = 0;
+  let emaBeta2 = 0;
+  let held = 0;
+  let emaK = 0;
+  let emaBackK = 0;
+  let tempReal = 0;
+  let tempK = 0;
+  let newMA = 0;
   let i = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -60,38 +69,20 @@ export function zlemaImpl(
     return RetCode.BAD_PARAM;
   }
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
-  optInK_1 = 1.0 - emaBeta;
-  if (emaBeta < 0.5) {
-    emaBeta = 1.0 - optInK_1;
-  }
-  /* KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
-   * (2.0*c - l, not c + (c - l)), the seed sum accumulating from 0.0, and
-   * k*v + beta*prevMA with ema.c's k and beta. Together they make ZLEMA
-   * bit-for-bit equal to an EMA over a materialised de-lagged series, which
-   * is the strongest gate this function has. Reordering any one breaks that equality silently, and
-   * the de-lag spelling is worth more than rounding noise: c + (c - l) rounds
-   * twice, which is 5e-12 relative where 2c - l cancels.
-   */
+  emaBeta2 = emaBeta * emaBeta;
+  emaBackK = 1.0 - emaBeta2;
+  emaK = emaBackK / (1.0 + emaBeta);
+  emaBackK = emaBackK - emaK;
   lag = (((optInTimePeriod - 1) / 2) | 0);
   lookbackTotal = zlemaLookbackPositional(optInTimePeriod, core);
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* No smoothing at period of 1: the output is a copy of the input, the
-   * convention TA_MA applies to every MAType. Explicit, because at period 1
-   * lag is 0 and the recursion below, at a k of 1.0 and a beta of 0.0, does
-   * not keep the sign of a -0.0 input. The unstable period still delays the
-   * first output.
-   */
   if (optInTimePeriod === 1) {
     outBegIdx.value = startIdx;
     outIdx = 0;
@@ -116,10 +107,6 @@ export function zlemaImpl(
     return RetCode.SUCCESS;
   }
   outBegIdx.value = startIdx;
-  /* In-place safe (outReal == inReal): both of a bar's reads precede its
-   * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
-   * read never reaches a slot already written.
-   */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     trailingIdx = 0;
     today = lag;
@@ -138,18 +125,83 @@ export function zlemaImpl(
     }
     prevMA = tempReal / optInTimePeriod;
   }
+  held = emaBeta * prevMA;
+  backMA = emaBeta * 0.0;
   while (today <= startIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
+    tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+    tempK = emaK * tempReal;
+    newMA = held + tempK;
+    held = emaBackK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = backMA, _c: number = newMA;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      newMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    backMA = prevMA;
+    prevMA = newMA;
     today += 1;
     trailingIdx += 1;
   }
   outReal[0] = prevMA;
   outIdx = 1;
-  while (today <= endIdx) {
-    prevMA = fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
-    today += 1;
-    trailingIdx += 1;
-    outReal[outIdx++] = prevMA;
+  while (today < endIdx) {
+    tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+    tempK = emaK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = backMA, _c: number = held + tempK;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      backMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    held = emaBackK * tempReal;
+    tempReal = 2.0 * inReal[today + 1] - inReal[trailingIdx + 1];
+    tempK = emaK * tempReal;
+    {
+      const _a: number = emaBeta2, _b: number = prevMA, _c: number = held + tempK;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      prevMA = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    held = emaBackK * tempReal;
+    outReal[outIdx] = backMA;
+    outReal[outIdx + 1] = prevMA;
+    outIdx += 2;
+    today += 2;
+    trailingIdx += 2;
+  }
+  if (today <= endIdx) {
+    tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+    tempK = emaK * tempReal;
+    backMA = fma(emaBeta2, backMA, held + tempK);
+    outReal[outIdx++] = backMA;
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

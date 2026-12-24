@@ -773,10 +773,14 @@ fn decl_members(lines: &[String], k: usize) -> Vec<(Vec<String>, String, String)
 /// The head line of each aarch64-only struct, with its groups of reals: each
 /// run of reals side by side, in order. `aarch64_layout` keeps every group in
 /// one run and puts a member between two, so the runs are the groups exactly
-/// until a member goes: a dropped separator would merge two runs.
+/// until a member goes: a dropped separator would merge two runs. A struct
+/// `#[repr(C)]` for the other targets too has an order of its own in both.
 fn aarch64_groups(lines: &[String]) -> Vec<(String, Vec<Vec<String>>)> {
+    let others = decl_under(lines, &format!("#[cfg(not({AARCH64}))]"));
+    let ordered = |head: &String| others.iter().any(|&k| lines[k] == *head && lines[..k].iter().rev().take_while(|l| l.starts_with("#[")).any(|l| l == "#[repr(C)]"));
     decl_under(lines, &format!("#[cfg({AARCH64})]"))
         .into_iter()
+        .filter(|&k| !ordered(&lines[k]))
         .map(|k| {
             let mut groups: Vec<Vec<String>> = vec![Vec::new()];
             for (_, n, t) in decl_members(lines, k) {

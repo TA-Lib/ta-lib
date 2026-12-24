@@ -194,13 +194,6 @@
           * to its single-pass implementation. Period 1 stays on the generic
           * path: ma() copies the input for it instead of running an EMA
           * recursion.
-          *
-          * This block is a batch-only specialization: the generator strips it
-          * from the streaming tier, which composes the general three-MA path for
-          * every parameter value. The two agreeing bit for bit is not assumed --
-          * stream_verify's multi-enum diagonal selects all-EMA and holds this
-          * block to the composed path (issue #181). Keep the comment INSIDE the
-          * block: above it, the stream inherits it and reads as if it delegated.
           */
          OutRange _xr0 = macd(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist);
          outBegIdx.value = _xr0.begIdx();
@@ -644,6 +637,7 @@
       private MaStream sub0;
       private MaStream sub1;
       private MaStream sub2;
+      private MacdStream arm;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -694,9 +688,10 @@
          this.cur_outMACD = other.cur_outMACD;
          this.cur_outMACDSignal = other.cur_outMACDSignal;
          this.cur_outMACDHist = other.cur_outMACDHist;
-         this.sub0 = new MaStream(other.sub0);
-         this.sub1 = new MaStream(other.sub1);
-         this.sub2 = new MaStream(other.sub2);
+         this.sub0 = other.sub0 == null ? null : new MaStream(other.sub0);
+         this.sub1 = other.sub1 == null ? null : new MaStream(other.sub1);
+         this.sub2 = other.sub2 == null ? null : new MaStream(other.sub2);
+         this.arm = other.arm == null ? null : new MacdStream(other.arm);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -725,7 +720,15 @@
          requireArgument("MACDEXT update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MACDEXT update", "inReal");
-         core.macdextStepImpl(this, inReal);
+         if( this.arm != null ) {
+            MacdOut armOut = new MacdOut();
+            this.arm.update(inReal, armOut);
+            this.cur_outMACD = armOut.macd;
+            this.cur_outMACDSignal = armOut.macdSignal;
+            this.cur_outMACDHist = armOut.macdHist;
+         } else {
+            core.macdextStepImpl(this, inReal);
+         }
          this.outRangeCount++;
          out.macd = this.cur_outMACD;
          out.macdSignal = this.cur_outMACDSignal;
@@ -745,6 +748,14 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MACDEXT peek", "inReal");
          MacdextStream sp = this;
+         if( sp.arm != null ) {
+            MacdOut armOut = new MacdOut();
+            sp.arm.peek(inReal, armOut);
+            out.macd = armOut.macd;
+            out.macdSignal = armOut.macdSignal;
+            out.macdHist = armOut.macdHist;
+            return;
+         }
          double cur_slowMABuffer = 0.0;
          double cur_fastMABuffer = 0.0;
          double cur_outMACDSignal = 0.0;
@@ -835,21 +846,30 @@
       sp.cur_outMACDSignal = cur_outMACDSignal;
       sp.cur_outMACDHist = cur_outMACDHist;
    }
+   private RetCode macdextOpenArm( MacdextStream sp, double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[], int outStride )
+   {
+      MacdStream arm;
+      if( outStride == 1 ) {
+         arm = macdOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+      } else {
+         arm = macdOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+         outBegIdx.value = arm.outRange().begIdx();
+         outNBElement.value = arm.outRange().count();
+      }
+      sp.arm = arm;
+      sp.optInFastPeriod = optInFastPeriod;
+      sp.optInFastMAType = optInFastMAType;
+      sp.optInSlowPeriod = optInSlowPeriod;
+      sp.optInSlowMAType = optInSlowMAType;
+      sp.optInSignalPeriod = optInSignalPeriod;
+      sp.optInSignalMAType = optInSignalMAType;
+      sp.cur_outMACD = arm.cur_outMACD;
+      sp.cur_outMACDSignal = arm.cur_outMACDSignal;
+      sp.cur_outMACDHist = arm.cur_outMACDHist;
+      return RetCode.SUCCESS;
+   }
    private RetCode macdextOpenImpl( MacdextStream sp, double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[], int outStride )
    {
-      double[] slowMABuffer;
-      double[] fastMABuffer;
-      RetCode retCode;
-      int tempInteger;
-      MInteger outBegIdx1 = new MInteger();
-      MInteger outNbElement1 = new MInteger();
-      MInteger outBegIdx2 = new MInteger();
-      MInteger outNbElement2 = new MInteger();
-      int lookbackTotal;
-      int lookbackSignal;
-      int lookbackLargest;
-      int i;
-      MAType tempMAType;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -887,6 +907,22 @@
       if( historyLen < macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) + 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
+      if( optInFastMAType == MAType.EMA && optInSlowMAType == MAType.EMA && optInSignalMAType == MAType.EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 ) {
+         return macdextOpenArm(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, outStride);
+      }
+      double[] slowMABuffer;
+      double[] fastMABuffer;
+      RetCode retCode;
+      int tempInteger;
+      MInteger outBegIdx1 = new MInteger();
+      MInteger outNbElement1 = new MInteger();
+      MInteger outBegIdx2 = new MInteger();
+      MInteger outNbElement2 = new MInteger();
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackLargest;
+      int i;
+      MAType tempMAType;
       double[] sc_outMACD = outStride == 1 ? outMACD : new double[historyLen];
       double[] sc_outMACDSignal = outStride == 1 ? outMACDSignal : new double[historyLen];
       double[] sc_outMACDHist = outStride == 1 ? outMACDHist : new double[historyLen];

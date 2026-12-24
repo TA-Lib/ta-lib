@@ -92,6 +92,7 @@ that names no indicator.
 | `backends/go.rs`, `go_fmt.rs`, `go_prune.rs` | Go: one file per function, lowered at render time (steps, ternaries, `&&` operands needing statements); `go_fmt` prints gofmt's spacing; `go_prune` drops unread locals. Every real product is emitted as `float64(a*b)`, or Go may fuse it; a literal-only real operation takes `float64(lit)` operands, or Go folds it exactly where C rounds each step |
 | `backends/{c,rust,java,csharp,ts,go}_stream.rs` | The streaming emitters, each rendering the *same* backend-neutral analysis from `streaming.rs`. A new backend means writing only its emitter |
 | `backends/rust_doc.rs`, `csharp_doc.rs`, `ts_doc.rs`, `go_doc.rs` | Per-language rendering of each function's canonical `<name>.md` |
+| `backends/countdown.rs` | The stream handles that end early at a period of 1: one field counts down to the end of the index range and carries that flag |
 | `backends/ir_cleanup.rs` | Backend-selected, length-preserving IR passes between the streaming decision and rendering |
 | `attributes` | The attribute keys (`levels`, ...): one row per key, and the canonical JSON form of a value |
 | `backends/abstract_rows.rs` | The backend-neutral `ta_abstract` row model, rendered by Rust, Java, C#, TS and Go, but deliberately not by C (below) |

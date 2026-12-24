@@ -6742,7 +6742,7 @@ func svAC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -6817,7 +6817,7 @@ func svAC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -7202,7 +7202,7 @@ func svACCBANDS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -7329,7 +7329,7 @@ func svACCBANDS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -7600,7 +7600,7 @@ func svACOS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -7675,7 +7675,7 @@ func svACOS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -7944,7 +7944,7 @@ func svAD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -8019,7 +8019,7 @@ func svAD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -8288,7 +8288,7 @@ func svADD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -8363,7 +8363,7 @@ func svADD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -8638,7 +8638,7 @@ func svADOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -8713,7 +8713,7 @@ func svADOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -8983,7 +8983,7 @@ func svADR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -9058,7 +9058,7 @@ func svADR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -9332,7 +9332,7 @@ func svADX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -9407,7 +9407,7 @@ func svADX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -9681,7 +9681,7 @@ func svADXR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -9756,7 +9756,7 @@ func svADXR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -10150,7 +10150,7 @@ func svALLIGATOR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -10277,7 +10277,7 @@ func svALLIGATOR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -10551,7 +10551,7 @@ func svALMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -10626,7 +10626,7 @@ func svALMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -10897,7 +10897,7 @@ func svAO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -10972,7 +10972,7 @@ func svAO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -11269,7 +11269,7 @@ func svAPO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -11344,7 +11344,7 @@ func svAPO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -11673,7 +11673,7 @@ func svAROON(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -11774,7 +11774,7 @@ func svAROON(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -12045,7 +12045,7 @@ func svAROONOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -12120,7 +12120,7 @@ func svAROONOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -12390,7 +12390,7 @@ func svASI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -12465,7 +12465,7 @@ func svASI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -12734,7 +12734,7 @@ func svASIN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -12809,7 +12809,7 @@ func svASIN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -13078,7 +13078,7 @@ func svATAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -13153,7 +13153,7 @@ func svATAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -13427,7 +13427,7 @@ func svATR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -13502,7 +13502,7 @@ func svATR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -13772,7 +13772,7 @@ func svAVGDEV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -13847,7 +13847,7 @@ func svAVGDEV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -14116,7 +14116,7 @@ func svAVGPRICE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -14191,7 +14191,7 @@ func svAVGPRICE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -14604,7 +14604,7 @@ func svBBANDS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -14731,7 +14731,7 @@ func svBBANDS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -15031,7 +15031,7 @@ func svBBW(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -15106,7 +15106,7 @@ func svBBW(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -15376,7 +15376,7 @@ func svBETA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -15451,7 +15451,7 @@ func svBETA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -15720,7 +15720,7 @@ func svBOP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -15795,7 +15795,7 @@ func svBOP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -16065,7 +16065,7 @@ func svCCI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -16140,7 +16140,7 @@ func svCCI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -16412,7 +16412,7 @@ func svCDL2CROWS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -16487,7 +16487,7 @@ func svCDL2CROWS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -16759,7 +16759,7 @@ func svCDL3BLACKCROWS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -16834,7 +16834,7 @@ func svCDL3BLACKCROWS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -17106,7 +17106,7 @@ func svCDL3INSIDE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -17181,7 +17181,7 @@ func svCDL3INSIDE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -17453,7 +17453,7 @@ func svCDL3LINESTRIKE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -17528,7 +17528,7 @@ func svCDL3LINESTRIKE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -17800,7 +17800,7 @@ func svCDL3OUTSIDE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -17875,7 +17875,7 @@ func svCDL3OUTSIDE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -18147,7 +18147,7 @@ func svCDL3STARSINSOUTH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -18222,7 +18222,7 @@ func svCDL3STARSINSOUTH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -18494,7 +18494,7 @@ func svCDL3WHITESOLDIERS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -18569,7 +18569,7 @@ func svCDL3WHITESOLDIERS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -18842,7 +18842,7 @@ func svCDLABANDONEDBABY(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -18917,7 +18917,7 @@ func svCDLABANDONEDBABY(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -19189,7 +19189,7 @@ func svCDLADVANCEBLOCK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -19264,7 +19264,7 @@ func svCDLADVANCEBLOCK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -19536,7 +19536,7 @@ func svCDLBELTHOLD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -19611,7 +19611,7 @@ func svCDLBELTHOLD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -19883,7 +19883,7 @@ func svCDLBREAKAWAY(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -19958,7 +19958,7 @@ func svCDLBREAKAWAY(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -20230,7 +20230,7 @@ func svCDLCLOSINGMARUBOZU(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -20305,7 +20305,7 @@ func svCDLCLOSINGMARUBOZU(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -20577,7 +20577,7 @@ func svCDLCONCEALBABYSWALL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -20652,7 +20652,7 @@ func svCDLCONCEALBABYSWALL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -20924,7 +20924,7 @@ func svCDLCOUNTERATTACK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -20999,7 +20999,7 @@ func svCDLCOUNTERATTACK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -21272,7 +21272,7 @@ func svCDLDARKCLOUDCOVER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -21347,7 +21347,7 @@ func svCDLDARKCLOUDCOVER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -21619,7 +21619,7 @@ func svCDLDOJI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -21694,7 +21694,7 @@ func svCDLDOJI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -21966,7 +21966,7 @@ func svCDLDOJISTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -22041,7 +22041,7 @@ func svCDLDOJISTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -22313,7 +22313,7 @@ func svCDLDRAGONFLYDOJI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -22388,7 +22388,7 @@ func svCDLDRAGONFLYDOJI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -22660,7 +22660,7 @@ func svCDLENGULFING(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -22735,7 +22735,7 @@ func svCDLENGULFING(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -23008,7 +23008,7 @@ func svCDLEVENINGDOJISTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -23083,7 +23083,7 @@ func svCDLEVENINGDOJISTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -23356,7 +23356,7 @@ func svCDLEVENINGSTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -23431,7 +23431,7 @@ func svCDLEVENINGSTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -23703,7 +23703,7 @@ func svCDLGAPSIDESIDEWHITE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -23778,7 +23778,7 @@ func svCDLGAPSIDESIDEWHITE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -24050,7 +24050,7 @@ func svCDLGRAVESTONEDOJI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -24125,7 +24125,7 @@ func svCDLGRAVESTONEDOJI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -24397,7 +24397,7 @@ func svCDLHAMMER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -24472,7 +24472,7 @@ func svCDLHAMMER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -24744,7 +24744,7 @@ func svCDLHANGINGMAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -24819,7 +24819,7 @@ func svCDLHANGINGMAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -25091,7 +25091,7 @@ func svCDLHARAMI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -25166,7 +25166,7 @@ func svCDLHARAMI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -25438,7 +25438,7 @@ func svCDLHARAMICROSS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -25513,7 +25513,7 @@ func svCDLHARAMICROSS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -25785,7 +25785,7 @@ func svCDLHIGHWAVE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -25860,7 +25860,7 @@ func svCDLHIGHWAVE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -26132,7 +26132,7 @@ func svCDLHIKKAKE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -26207,7 +26207,7 @@ func svCDLHIKKAKE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -26479,7 +26479,7 @@ func svCDLHIKKAKEMOD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -26554,7 +26554,7 @@ func svCDLHIKKAKEMOD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -26826,7 +26826,7 @@ func svCDLHOMINGPIGEON(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -26901,7 +26901,7 @@ func svCDLHOMINGPIGEON(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -27173,7 +27173,7 @@ func svCDLIDENTICAL3CROWS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -27248,7 +27248,7 @@ func svCDLIDENTICAL3CROWS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -27520,7 +27520,7 @@ func svCDLINNECK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -27595,7 +27595,7 @@ func svCDLINNECK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -27867,7 +27867,7 @@ func svCDLINVERTEDHAMMER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -27942,7 +27942,7 @@ func svCDLINVERTEDHAMMER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -28214,7 +28214,7 @@ func svCDLKICKING(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -28289,7 +28289,7 @@ func svCDLKICKING(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -28561,7 +28561,7 @@ func svCDLKICKINGBYLENGTH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -28636,7 +28636,7 @@ func svCDLKICKINGBYLENGTH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -28908,7 +28908,7 @@ func svCDLLADDERBOTTOM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -28983,7 +28983,7 @@ func svCDLLADDERBOTTOM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -29255,7 +29255,7 @@ func svCDLLONGLEGGEDDOJI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -29330,7 +29330,7 @@ func svCDLLONGLEGGEDDOJI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -29602,7 +29602,7 @@ func svCDLLONGLINE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -29677,7 +29677,7 @@ func svCDLLONGLINE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -29949,7 +29949,7 @@ func svCDLMARUBOZU(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -30024,7 +30024,7 @@ func svCDLMARUBOZU(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -30296,7 +30296,7 @@ func svCDLMATCHINGLOW(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -30371,7 +30371,7 @@ func svCDLMATCHINGLOW(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -30644,7 +30644,7 @@ func svCDLMATHOLD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -30719,7 +30719,7 @@ func svCDLMATHOLD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -30992,7 +30992,7 @@ func svCDLMORNINGDOJISTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -31067,7 +31067,7 @@ func svCDLMORNINGDOJISTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -31340,7 +31340,7 @@ func svCDLMORNINGSTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -31415,7 +31415,7 @@ func svCDLMORNINGSTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -31687,7 +31687,7 @@ func svCDLONNECK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -31762,7 +31762,7 @@ func svCDLONNECK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -32034,7 +32034,7 @@ func svCDLPIERCING(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -32109,7 +32109,7 @@ func svCDLPIERCING(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -32381,7 +32381,7 @@ func svCDLRICKSHAWMAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -32456,7 +32456,7 @@ func svCDLRICKSHAWMAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -32728,7 +32728,7 @@ func svCDLRISEFALL3METHODS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -32803,7 +32803,7 @@ func svCDLRISEFALL3METHODS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -33075,7 +33075,7 @@ func svCDLSEPARATINGLINES(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -33150,7 +33150,7 @@ func svCDLSEPARATINGLINES(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -33422,7 +33422,7 @@ func svCDLSHOOTINGSTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -33497,7 +33497,7 @@ func svCDLSHOOTINGSTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -33769,7 +33769,7 @@ func svCDLSHORTLINE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -33844,7 +33844,7 @@ func svCDLSHORTLINE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -34116,7 +34116,7 @@ func svCDLSPINNINGTOP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -34191,7 +34191,7 @@ func svCDLSPINNINGTOP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -34463,7 +34463,7 @@ func svCDLSTALLEDPATTERN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -34538,7 +34538,7 @@ func svCDLSTALLEDPATTERN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -34810,7 +34810,7 @@ func svCDLSTICKSANDWICH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -34885,7 +34885,7 @@ func svCDLSTICKSANDWICH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -35157,7 +35157,7 @@ func svCDLTAKURI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -35232,7 +35232,7 @@ func svCDLTAKURI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -35504,7 +35504,7 @@ func svCDLTASUKIGAP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -35579,7 +35579,7 @@ func svCDLTASUKIGAP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -35851,7 +35851,7 @@ func svCDLTHRUSTING(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -35926,7 +35926,7 @@ func svCDLTHRUSTING(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -36198,7 +36198,7 @@ func svCDLTRISTAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -36273,7 +36273,7 @@ func svCDLTRISTAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -36545,7 +36545,7 @@ func svCDLUNIQUE3RIVER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -36620,7 +36620,7 @@ func svCDLUNIQUE3RIVER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -36892,7 +36892,7 @@ func svCDLUPSIDEGAP2CROWS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -36967,7 +36967,7 @@ func svCDLUPSIDEGAP2CROWS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -37239,7 +37239,7 @@ func svCDLXSIDEGAP3METHODS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -37314,7 +37314,7 @@ func svCDLXSIDEGAP3METHODS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -37648,7 +37648,7 @@ func svCE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -37749,7 +37749,7 @@ func svCE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -38019,7 +38019,7 @@ func svCEIL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -38094,7 +38094,7 @@ func svCEIL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -38364,7 +38364,7 @@ func svCG(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -38439,7 +38439,7 @@ func svCG(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -38709,7 +38709,7 @@ func svCHOP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -38784,7 +38784,7 @@ func svCHOP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -39054,7 +39054,7 @@ func svCHOPTR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -39129,7 +39129,7 @@ func svCHOPTR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -39464,7 +39464,7 @@ func svCKSP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -39565,7 +39565,7 @@ func svCKSP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -39836,7 +39836,7 @@ func svCMF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -39911,7 +39911,7 @@ func svCMF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -40185,7 +40185,7 @@ func svCMO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -40260,7 +40260,7 @@ func svCMO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -40530,7 +40530,7 @@ func svCMOU(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -40605,7 +40605,7 @@ func svCMOU(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -40877,7 +40877,7 @@ func svCOPPOCK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -40952,7 +40952,7 @@ func svCOPPOCK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -41222,7 +41222,7 @@ func svCORREL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -41297,7 +41297,7 @@ func svCORREL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -41566,7 +41566,7 @@ func svCOS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -41641,7 +41641,7 @@ func svCOS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -41910,7 +41910,7 @@ func svCOSH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -41985,7 +41985,7 @@ func svCOSH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -42369,7 +42369,7 @@ func svCPR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -42496,7 +42496,7 @@ func svCPR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -42774,7 +42774,7 @@ func svCRSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -42849,7 +42849,7 @@ func svCRSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -43119,7 +43119,7 @@ func svCTI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -43194,7 +43194,7 @@ func svCTI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -43463,7 +43463,7 @@ func svCUMSUM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -43538,7 +43538,7 @@ func svCUMSUM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -43813,7 +43813,7 @@ func svCVI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -43888,7 +43888,7 @@ func svCVI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -44162,7 +44162,7 @@ func svDEMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -44237,7 +44237,7 @@ func svDEMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -44533,7 +44533,7 @@ func svDISPARITY(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -44608,7 +44608,7 @@ func svDISPARITY(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -44877,7 +44877,7 @@ func svDIV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -44952,7 +44952,7 @@ func svDIV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -45337,7 +45337,7 @@ func svDONCHIAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -45464,7 +45464,7 @@ func svDONCHIAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -45746,7 +45746,7 @@ func svDOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -45821,7 +45821,7 @@ func svDOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -46091,7 +46091,7 @@ func svDPO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -46166,7 +46166,7 @@ func svDPO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -46440,7 +46440,7 @@ func svDX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -46515,7 +46515,7 @@ func svDX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -46789,7 +46789,7 @@ func svEFI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -46864,7 +46864,7 @@ func svEFI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -47138,7 +47138,7 @@ func svEMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -47213,7 +47213,7 @@ func svEMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -47484,7 +47484,7 @@ func svEMV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -47559,7 +47559,7 @@ func svEMV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -47829,7 +47829,7 @@ func svER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -47904,7 +47904,7 @@ func svER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -48237,7 +48237,7 @@ func svERI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -48338,7 +48338,7 @@ func svERI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -48608,7 +48608,7 @@ func svEXP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -48683,7 +48683,7 @@ func svEXP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -49016,7 +49016,7 @@ func svFISHER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -49117,7 +49117,7 @@ func svFISHER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -49387,7 +49387,7 @@ func svFLOOR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -49462,7 +49462,7 @@ func svFLOOR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -49732,7 +49732,7 @@ func svFOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -49807,7 +49807,7 @@ func svFOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -50131,7 +50131,7 @@ func svFRACTAL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -50232,7 +50232,7 @@ func svFRACTAL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -50507,7 +50507,7 @@ func svFRAMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -50582,7 +50582,7 @@ func svFRAMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -50920,7 +50920,7 @@ func svGATOR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -51021,7 +51021,7 @@ func svGATOR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -51466,7 +51466,7 @@ func svHA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -51619,7 +51619,7 @@ func svHA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -51892,7 +51892,7 @@ func svHMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -51967,7 +51967,7 @@ func svHMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -52240,7 +52240,7 @@ func svHT_DCPERIOD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -52315,7 +52315,7 @@ func svHT_DCPERIOD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -52588,7 +52588,7 @@ func svHT_DCPHASE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -52663,7 +52663,7 @@ func svHT_DCPHASE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -52995,7 +52995,7 @@ func svHT_PHASOR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -53096,7 +53096,7 @@ func svHT_PHASOR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -53429,7 +53429,7 @@ func svHT_SINE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -53530,7 +53530,7 @@ func svHT_SINE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -53804,7 +53804,7 @@ func svHT_TRENDLINE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -53879,7 +53879,7 @@ func svHT_TRENDLINE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -54149,7 +54149,7 @@ func svHT_TRENDMODE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -54224,7 +54224,7 @@ func svHT_TRENDMODE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -54495,7 +54495,7 @@ func svHV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -54570,7 +54570,7 @@ func svHV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -54839,7 +54839,7 @@ func svIBS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -54914,7 +54914,7 @@ func svIBS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -55357,7 +55357,7 @@ func svICHIMOKU(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -55510,7 +55510,7 @@ func svICHIMOKU(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -55783,7 +55783,7 @@ func svIMI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -55858,7 +55858,7 @@ func svIMI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -56132,7 +56132,7 @@ func svKAMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -56207,7 +56207,7 @@ func svKAMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -56601,7 +56601,7 @@ func svKC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -56728,7 +56728,7 @@ func svKC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -57144,7 +57144,7 @@ func svKDJ(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -57271,7 +57271,7 @@ func svKDJ(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -57610,7 +57610,7 @@ func svKST(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -57711,7 +57711,7 @@ func svKST(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -58076,7 +58076,7 @@ func svKSTEXT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -58177,7 +58177,7 @@ func svKSTEXT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -58448,7 +58448,7 @@ func svKURTOSIS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -58523,7 +58523,7 @@ func svKURTOSIS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -58858,7 +58858,7 @@ func svKVO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -58959,7 +58959,7 @@ func svKVO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -59230,7 +59230,7 @@ func svLINEARREG(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -59305,7 +59305,7 @@ func svLINEARREG(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -59575,7 +59575,7 @@ func svLINEARREG_ANGLE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -59650,7 +59650,7 @@ func svLINEARREG_ANGLE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -59920,7 +59920,7 @@ func svLINEARREG_INTERCEPT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -59995,7 +59995,7 @@ func svLINEARREG_INTERCEPT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -60265,7 +60265,7 @@ func svLINEARREG_SLOPE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -60340,7 +60340,7 @@ func svLINEARREG_SLOPE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -60609,7 +60609,7 @@ func svLN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -60684,7 +60684,7 @@ func svLN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -60953,7 +60953,7 @@ func svLOG10(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -61028,7 +61028,7 @@ func svLOG10(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -61302,7 +61302,7 @@ func svLRSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -61377,7 +61377,7 @@ func svLRSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -61673,7 +61673,7 @@ func svMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -61748,7 +61748,7 @@ func svMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -62139,7 +62139,7 @@ func svMACD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -62266,7 +62266,7 @@ func svMACD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -62683,7 +62683,7 @@ func svMACDEXT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -62810,7 +62810,7 @@ func svMACDEXT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -63201,7 +63201,7 @@ func svMACDFIX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -63328,7 +63328,7 @@ func svMACDFIX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -63724,7 +63724,7 @@ func svMACDV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -63851,7 +63851,7 @@ func svMACDV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -64266,7 +64266,7 @@ func svMAENV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -64393,7 +64393,7 @@ func svMAENV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -64729,7 +64729,7 @@ func svMAMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -64830,7 +64830,7 @@ func svMAMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -65100,7 +65100,7 @@ func svMARKETFI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -65175,7 +65175,7 @@ func svMARKETFI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -65450,7 +65450,7 @@ func svMASSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -65525,7 +65525,7 @@ func svMASSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -65825,7 +65825,7 @@ func svMAVP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -65900,7 +65900,7 @@ func svMAVP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -66170,7 +66170,7 @@ func svMAX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -66245,7 +66245,7 @@ func svMAX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -66515,7 +66515,7 @@ func svMAXDD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -66590,7 +66590,7 @@ func svMAXDD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -66857,7 +66857,7 @@ func svMAXINDEX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -66932,7 +66932,7 @@ func svMAXINDEX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -67206,7 +67206,7 @@ func svMCGD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -67281,7 +67281,7 @@ func svMCGD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -67551,7 +67551,7 @@ func svMEDIAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -67626,7 +67626,7 @@ func svMEDIAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -67895,7 +67895,7 @@ func svMEDPRICE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -67970,7 +67970,7 @@ func svMEDPRICE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -68240,7 +68240,7 @@ func svMFI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -68315,7 +68315,7 @@ func svMFI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -68585,7 +68585,7 @@ func svMIDPOINT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -68660,7 +68660,7 @@ func svMIDPOINT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -68930,7 +68930,7 @@ func svMIDPRICE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -69005,7 +69005,7 @@ func svMIDPRICE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -69275,7 +69275,7 @@ func svMIN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -69350,7 +69350,7 @@ func svMIN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -69617,7 +69617,7 @@ func svMININDEX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -69692,7 +69692,7 @@ func svMININDEX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -70021,7 +70021,7 @@ func svMINMAX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -70122,7 +70122,7 @@ func svMINMAX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -70446,7 +70446,7 @@ func svMINMAXINDEX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -70547,7 +70547,7 @@ func svMINMAXINDEX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -70822,7 +70822,7 @@ func svMINUS_DI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -70897,7 +70897,7 @@ func svMINUS_DI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -71171,7 +71171,7 @@ func svMINUS_DM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -71246,7 +71246,7 @@ func svMINUS_DM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -71516,7 +71516,7 @@ func svMOM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -71591,7 +71591,7 @@ func svMOM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -71860,7 +71860,7 @@ func svMULT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -71935,7 +71935,7 @@ func svMULT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -72209,7 +72209,7 @@ func svNATR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -72284,7 +72284,7 @@ func svNATR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -72553,7 +72553,7 @@ func svNVI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -72628,7 +72628,7 @@ func svNVI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -72897,7 +72897,7 @@ func svOBV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -72972,7 +72972,7 @@ func svOBV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -73270,7 +73270,7 @@ func svPERCENTB(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -73345,7 +73345,7 @@ func svPERCENTB(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -73616,7 +73616,7 @@ func svPERCENTILE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -73691,7 +73691,7 @@ func svPERCENTILE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -73961,7 +73961,7 @@ func svPERCENTRANK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -74036,7 +74036,7 @@ func svPERCENTRANK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -74310,7 +74310,7 @@ func svPLUS_DI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -74385,7 +74385,7 @@ func svPLUS_DI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -74659,7 +74659,7 @@ func svPLUS_DM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -74734,7 +74734,7 @@ func svPLUS_DM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -75031,7 +75031,7 @@ func svPPO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -75106,7 +75106,7 @@ func svPPO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -75381,7 +75381,7 @@ func svPSO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -75456,7 +75456,7 @@ func svPSO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -75726,7 +75726,7 @@ func svPSY(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -75801,7 +75801,7 @@ func svPSY(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -76070,7 +76070,7 @@ func svPVI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -76145,7 +76145,7 @@ func svPVI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -76442,7 +76442,7 @@ func svPVO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -76517,7 +76517,7 @@ func svPVO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -76786,7 +76786,7 @@ func svPVT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -76861,7 +76861,7 @@ func svPVT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -77131,7 +77131,7 @@ func svQSTICK(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -77206,7 +77206,7 @@ func svQSTICK(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -77480,7 +77480,7 @@ func svRMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -77555,7 +77555,7 @@ func svRMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -77825,7 +77825,7 @@ func svROC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -77900,7 +77900,7 @@ func svROC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -78170,7 +78170,7 @@ func svROCP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -78245,7 +78245,7 @@ func svROCP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -78515,7 +78515,7 @@ func svROCR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -78590,7 +78590,7 @@ func svROCR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -78860,7 +78860,7 @@ func svROCR100(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -78935,7 +78935,7 @@ func svROCR100(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -79206,7 +79206,7 @@ func svROGERSSATCHELL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -79281,7 +79281,7 @@ func svROGERSSATCHELL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -79556,7 +79556,7 @@ func svROOFING(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -79631,7 +79631,7 @@ func svROOFING(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -79905,7 +79905,7 @@ func svRSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -79980,7 +79980,7 @@ func svRSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -80255,7 +80255,7 @@ func svRVI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -80330,7 +80330,7 @@ func svRVI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -80605,7 +80605,7 @@ func svRVIR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -80680,7 +80680,7 @@ func svRVIR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -80950,7 +80950,7 @@ func svRVOL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -81025,7 +81025,7 @@ func svRVOL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -81296,7 +81296,7 @@ func svSAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -81371,7 +81371,7 @@ func svSAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -81648,7 +81648,7 @@ func svSAREXT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -81723,7 +81723,7 @@ func svSAREXT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -81995,7 +81995,7 @@ func svSHARPE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -82070,7 +82070,7 @@ func svSHARPE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -82340,7 +82340,7 @@ func svSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -82415,7 +82415,7 @@ func svSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -82684,7 +82684,7 @@ func svSIN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -82759,7 +82759,7 @@ func svSIN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -83028,7 +83028,7 @@ func svSINH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -83103,7 +83103,7 @@ func svSINH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -83373,7 +83373,7 @@ func svSKEW(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -83448,7 +83448,7 @@ func svSKEW(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -83718,7 +83718,7 @@ func svSMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -83793,7 +83793,7 @@ func svSMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -84129,7 +84129,7 @@ func svSMI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -84230,7 +84230,7 @@ func svSMI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -84503,7 +84503,7 @@ func svSORTINO(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -84578,7 +84578,7 @@ func svSORTINO(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -84847,7 +84847,7 @@ func svSQRT(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -84922,7 +84922,7 @@ func svSQRT(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -85253,7 +85253,7 @@ func svSQZMOM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -85354,7 +85354,7 @@ func svSQZMOM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -85629,7 +85629,7 @@ func svSSF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -85704,7 +85704,7 @@ func svSSF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -85983,7 +85983,7 @@ func svSTC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -86058,7 +86058,7 @@ func svSTC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -86329,7 +86329,7 @@ func svSTDDEV(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -86404,7 +86404,7 @@ func svSTDDEV(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -86762,7 +86762,7 @@ func svSTOCH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -86863,7 +86863,7 @@ func svSTOCH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -87220,7 +87220,7 @@ func svSTOCHF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -87321,7 +87321,7 @@ func svSTOCHF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -87682,7 +87682,7 @@ func svSTOCHRSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -87783,7 +87783,7 @@ func svSTOCHRSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -88053,7 +88053,7 @@ func svSUB(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -88128,7 +88128,7 @@ func svSUB(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -88398,7 +88398,7 @@ func svSUM(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -88473,7 +88473,7 @@ func svSUM(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -88804,7 +88804,7 @@ func svSUPERTREND(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -88905,7 +88905,7 @@ func svSUPERTREND(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -89180,7 +89180,7 @@ func svSWAK_2PHP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -89255,7 +89255,7 @@ func svSWAK_2PHP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -89530,7 +89530,7 @@ func svSWAK_BP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -89605,7 +89605,7 @@ func svSWAK_BP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -89879,7 +89879,7 @@ func svSWAK_BUTTER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -89954,7 +89954,7 @@ func svSWAK_BUTTER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -90228,7 +90228,7 @@ func svSWAK_GAUSS(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -90303,7 +90303,7 @@ func svSWAK_GAUSS(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -90577,7 +90577,7 @@ func svSWAK_HP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -90652,7 +90652,7 @@ func svSWAK_HP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -90921,7 +90921,7 @@ func svSWMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -90996,7 +90996,7 @@ func svSWMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -91271,7 +91271,7 @@ func svT3(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -91346,7 +91346,7 @@ func svT3(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -91615,7 +91615,7 @@ func svTAN(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -91690,7 +91690,7 @@ func svTAN(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -91959,7 +91959,7 @@ func svTANH(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -92034,7 +92034,7 @@ func svTANH(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -92308,7 +92308,7 @@ func svTEMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -92383,7 +92383,7 @@ func svTEMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -92652,7 +92652,7 @@ func svTRANGE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -92727,7 +92727,7 @@ func svTRANGE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -92997,7 +92997,7 @@ func svTRIMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -93072,7 +93072,7 @@ func svTRIMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -93346,7 +93346,7 @@ func svTRIX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -93421,7 +93421,7 @@ func svTRIX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -93691,7 +93691,7 @@ func svTSF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -93766,7 +93766,7 @@ func svTSF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -94041,7 +94041,7 @@ func svTSI(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -94116,7 +94116,7 @@ func svTSI(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -94385,7 +94385,7 @@ func svTYPPRICE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -94460,7 +94460,7 @@ func svTYPPRICE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -94730,7 +94730,7 @@ func svULCER(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -94805,7 +94805,7 @@ func svULCER(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -95075,7 +95075,7 @@ func svULCER_ROLL(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -95150,7 +95150,7 @@ func svULCER_ROLL(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -95422,7 +95422,7 @@ func svULTOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -95497,7 +95497,7 @@ func svULTOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -95771,7 +95771,7 @@ func svUNIOSC(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -95846,7 +95846,7 @@ func svUNIOSC(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -96120,7 +96120,7 @@ func svUSF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -96195,7 +96195,7 @@ func svUSF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -96466,7 +96466,7 @@ func svVAR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -96541,7 +96541,7 @@ func svVAR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -96811,7 +96811,7 @@ func svVHF(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -96886,7 +96886,7 @@ func svVHF(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -97161,7 +97161,7 @@ func svVIDYA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -97236,7 +97236,7 @@ func svVIDYA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -97565,7 +97565,7 @@ func svVORTEX(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -97666,7 +97666,7 @@ func svVORTEX(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -97936,7 +97936,7 @@ func svVWAP(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -98011,7 +98011,7 @@ func svVWAP(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -98281,7 +98281,7 @@ func svVWMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -98356,7 +98356,7 @@ func svVWMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -98625,7 +98625,7 @@ func svWAD(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -98700,7 +98700,7 @@ func svWAD(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -99035,7 +99035,7 @@ func svWAVETREND(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -99136,7 +99136,7 @@ func svWAVETREND(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -99406,7 +99406,7 @@ func svWCLPRICE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -99481,7 +99481,7 @@ func svWCLPRICE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -99751,7 +99751,7 @@ func svWILLR(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -99826,7 +99826,7 @@ func svWILLR(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -100096,7 +100096,7 @@ func svWMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -100171,7 +100171,7 @@ func svWMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -100554,7 +100554,7 @@ func svZIGZAG(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -100681,7 +100681,7 @@ func svZIGZAG(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -100957,7 +100957,7 @@ func svZLEMA(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -101032,7 +101032,7 @@ func svZLEMA(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`
@@ -101302,7 +101302,7 @@ func svZSCORE(s *server, p params) string {
 					}
 				}
 				sb := sa.Clone()
-				if sb.Advance() != nil || sb.Advance() != nil {
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
 					forked = false
 					cloneOk = false
 					if diag == "" {
@@ -101377,7 +101377,7 @@ func svZSCORE(s *server, p params) string {
 							diag = `,"copyRangeSrc":1`
 						}
 					}
-					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
 						rangeOk = false
 						if diag == "" {
 							diag = `,"copyRange":1`

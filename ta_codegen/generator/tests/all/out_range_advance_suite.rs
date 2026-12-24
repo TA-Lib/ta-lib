@@ -63,6 +63,10 @@ fn streaming_funcs() -> Vec<String> {
 }
 
 fn section(name: &str, lang: &str) -> String {
+    common::as_counting_up(lang, &raw_section(name, lang))
+}
+
+fn raw_section(name: &str, lang: &str) -> String {
     let (func, enums) = load(name);
     let registry = common::make_registry();
     let helpers = common::make_helpers();
@@ -216,6 +220,20 @@ fn assert_ceiling_is_answered_first(what: &str, lang: &str, body: &str) {
     );
 }
 
+/// The bars past the event count where `Update` takes them inline, as the block
+/// that count's test opens.
+fn inline_event(lang: &str, hot: &str) -> Option<String> {
+    let lines: Vec<&str> = hot.lines().collect();
+    let at = lines.iter().position(|l| !matches!(l.trim(), "" | "{"))?;
+    let counted = lines[at].contains("nextEvent") || lines[at].contains("next_event");
+    if !counted || lines.get(at + 1)?.trim() != ceiling_needle(lang) {
+        return None;
+    }
+    let pad = &lines[at][..lines[at].len() - lines[at].trim_start().len()];
+    let end = lines.iter().skip(at).position(|l| *l == format!("{pad}}}")).expect("the block closes") + at;
+    Some(lines[at + 1..end].join("\n"))
+}
+
 /// The cold event body a periodic `Update` leaves for, once its first test,
 /// the handle check aside, is the event count. Java's hot path folds the finite
 /// test into that one condition, so its accepted bar must sit behind it.
@@ -257,13 +275,21 @@ fn periodic_event(name: &str, lang: &str, upper: &str, src: &str, hot: &str) -> 
 /// handle as `sp` and has no presence check of its own.
 fn assert_event_answers_ceiling_first(what: &str, lang: &str, body: &str) {
     match lang {
-        "c" => assert!(
-            body.starts_with(concat!(
-                "{\n   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )\n",
-                "      return TA_OUT_OF_RANGE_END_INDEX;\n"
-            )),
-            "{what}: rule rU4 is not answered first:\n{body}"
-        ),
+        "c" => {
+            let code: String = body
+                .lines()
+                .skip(1)
+                .skip_while(|l| l.is_empty() || (l.starts_with("   double ") || l.starts_with("   int ")) && l.ends_with(';') && !l.contains('='))
+                .map(|l| format!("{l}\n"))
+                .collect();
+            assert!(
+                code.starts_with(concat!(
+                    "   if( sp->outRangeBegIdx + sp->outRangeCount > TA_INDEX_MAX )\n",
+                    "      return TA_OUT_OF_RANGE_END_INDEX;\n"
+                )),
+                "{what}: rule rU4 is not answered first:\n{body}"
+            );
+        }
         "ts" => assert_ceiling_is_answered_first(what, lang, &body.replace("sp.", "this.")),
         "rust" => {
             let head: Vec<&str> = body.trim_start_matches(['{', '\n']).lines().map(str::trim).take(2).collect();
@@ -280,7 +306,7 @@ fn assert_event_answers_ceiling_first(what: &str, lang: &str, body: &str) {
 /// The full non-finite test, as that backend spells it — every bar input, joined
 /// exactly as the emitter joins them, so an anchor here cannot drift off a
 /// renamed or re-ordered condition and start matching nothing.
-fn finite_test(lang: &str, bars: &[String]) -> String {
+fn finite_test(lang: &str, bars: &[String], src: &str) -> String {
     if lang == "go" {
         let terms: Vec<String> = bars.iter().map(|b| {
             let x = backends::go::go_ident(b);
@@ -291,10 +317,18 @@ fn finite_test(lang: &str, bars: &[String]) -> String {
             many => format!("{} != 0", many.iter().map(|t| format!("({t})")).collect::<Vec<_>>().join("+")),
         };
     }
+    if lang == "c" && src.contains("TA_BAR") {
+        let terms: Vec<String> = bars
+            .chunks(2)
+            .map(|p| if p.len() == 1 { format!("!TA_BAR_IS_FINITE( {} )", p[0]) } else { format!("!TA_BARS_ARE_FINITE( {} )", p.join(", ")) })
+            .collect();
+        return terms.join(" || ");
+    }
     let terms: Vec<String> = bars
         .iter()
         .map(|b| match lang {
             "c" => format!("!TA_IS_FINITE( {b} )"),
+            "rust" if src.contains(&format!("not_finite({b})")) => format!("not_finite({b})"),
             "rust" => format!("!{b}.is_finite()"),
             "java" => format!("!Double.isFinite({b})"),
             "csharp" => format!("!double.IsFinite({b})"),
@@ -426,6 +460,17 @@ fn only_an_accepted_bar_advances_the_range() {
     // reaching `advance` would still saturate theirs.
     let mut ceilings = 0usize;
     let mut no_bars = Vec::new();
+    let (mut inlined, mut limits, mut seeded) = (0usize, 0usize, 0usize);
+    // Go's EMA takes the ordinary step at a period of 1, on a state seeded with
+    // the bar: ahead of its finite test, and harmless, since a period of 1 reads
+    // that state only after seeding it again.
+    let seeds = regex::Regex::new(r"\tif sp\.outRangeCount >= sp\.nextEvent \{\n\t\tif (.+) \{\n\t\t\treturn 0, OutOfRangeEndIndex\n\t\t\}\n\t\tsp\.held, sp\.backMA = inReal, inReal\n\t\}\n").unwrap();
+    let once = regex::Regex::new(
+        r#"^\{\n +int left = this\.left;\n +if\( (?P<bad>.+) \) throw Core\.RefusedBar\(left, "\w+", [^\n]+\);\n +\w+ value;\n +if\( left > 0 \)\n(?P<step> +value = Core\.\w+StepImpl\([^\n]+\n) +else if\( \(left & 0x7FFFFFFF\) != 0 \)\n(?P<rare> +value = Core\.\w+RareStepImpl\([^\n]+\n) +else\n +(?P<past>throw Core\.StreamFailure\([^\n]+RetCode\.OutOfRangeEndIndex\);)\n +outRangeCount\+\+;\n(?P<back> +return value;\n) +\}"#,
+    )
+    .unwrap();
+    let whole_opens = regex::Regex::new(r"\bsp\.outRangeBegIdx = (?:fillLb;\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - \(historyLen - fillLb\)|outBegIdx\.value;\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - outNBElement\.value|sub\.outRange\(\)\.begIdx\(\);\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - sub\.outRange\(\)\.count\(\));").unwrap();
+    let (mut tested_once, mut signed, mut by_product, mut whole) = (0usize, 0usize, 0usize, 0usize);
     for name in streaming_funcs() {
         let upper = name.to_uppercase();
         let (func, _) = load(&name);
@@ -440,12 +485,74 @@ fn only_an_accepted_bar_advances_the_range() {
             let s = section(&name, lang);
             let (advance, reject) = spellings(lang);
 
-            let hot = entry_body(&s, lang, &upper, "update");
+            let mut hot = entry_body(&s, lang, &upper, "update");
+            // Where nothing else is scheduled, Go's count is the ceiling itself.
+            let limit = "if sp.outRangeCount >= sp.nextEvent {";
+            if lang == "go" && hot.contains(&format!("{limit}\n\t\treturn 0, OutOfRangeEndIndex\n")) {
+                assert!(raw_section(&name, lang).contains("\n\tsp.left = IndexMax + 1 - outBegIdx - outNBElement\n") && s.contains("cl := *sp\n"), "{name}: go's limit");
+                hot = hot.replacen(limit, ceiling_needle(lang), 1);
+                limits += 1;
+            }
+            if lang == "go" {
+                if let Some(c) = seeds.captures(&hot.clone()) {
+                    hot = hot.replacen(&c[0], &format!("\tif {} {{\n\t\treturn 0, OutOfRangeEndIndex\n\t}}\n", &c[1]), 1);
+                    seeded += 1;
+                }
+            }
+            // C# tests its bar once, ahead of the count, and its refusal looks at
+            // the ceiling: spelled here as the two paths the others have.
+            if lang == "csharp" {
+                if let Some(c) = once.captures(&hot.clone()) {
+                    assert_eq!(&c["bad"], finite_test(lang, &bars, &s), "{name}: C#'s finite test");
+                    let (count, back) = ("         outRangeCount++;\n", &c["back"]);
+                    hot = format!(
+                        "{{\n         if( outRangeCount >= nextEvent ) {{\n            if( {} )\n               {}\n            if( {} ) {reject}\"\");\n{}{count}{back}         }}\n         if( {} ) {reject}\"\");\n{}{count}{back}      }}\n",
+                        ceiling_needle(lang).trim_start_matches("if( ").trim_end_matches(" )"), &c["past"], &c["bad"], &c["rare"], &c["bad"], &c["step"]
+                    );
+                    tested_once += 1;
+                }
+            }
+            // Below 0 at a period of 1, Go's count reaches its limit under the sign.
+            let raw = raw_section(&name, lang);
+            // Tested whole, a Java count must carry no sign, and every open and the
+            // clone must set it.
+            if lang == "java" && raw.contains("this.left <= 0") {
+                let opens = raw.matches("sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - ").count();
+                assert_eq!(whole_opens.find_iter(&raw).count(), opens, "{name}: an open of java's miscounts its bars");
+                assert!(raw.contains("return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - left); }"), "{name}: java's outRange() is not what is left");
+                let filled = raw.matches("outBegIdx.value = sub.outRange().begIdx();\n").count();
+                assert!(filled > 0 && raw.matches("outBegIdx.value = sub.outRange()").count() == filled, "{name}: a fill of java's starts elsewhere than its sub-stream");
+                assert!(!raw.contains("& 0x7FFFFFFF") && !raw.contains("MIN_VALUE : 0)"), "{name}: java tests a signed count whole");
+                assert!(opens > 0 && raw.matches("sp.outRangeBegIdx = ").count() == opens && raw.matches("this.left = other.left;").count() == 1, "{name}: java's count is not opened, or not cloned");
+                whole += 1;
+            }
+            // One test of the product the step starts with, before any store, stands
+            // for the bar's own there: read as written out in `Update`.
+            if lang == "java" && raw.contains("RefuseBar(\"") {
+                let scalar_test = finite_test(lang, &bars, &s);
+                assert_eq!(name, "efi", "another step starts with a product");
+                let refuses = |pad: &str, close: &str, entry: &str| {
+                    format!("{pad}tempReal = (inClose - {close}) * inVolume;\n{pad}if( !Double.isFinite(tempReal) )\n{pad}   efiRefuseBar(\"EFI {entry}\", inClose, inVolume);\n")
+                };
+                let helper = format!("efiRefuseBar( String where, double inClose, double inVolume )\n   {{\n      if( {scalar_test} )\n         throw nonFiniteBar(where, !Double.isFinite(inClose) ? \"inClose\" : \"inVolume\");\n   }}\n");
+                for (what, text) in [("the step", refuses("      ", "sp.prevClose", "update") + "      sp.prevClose = inClose;\n"), ("peek", refuses("            ", "prevClose", "peek")), ("the helper", helper)] {
+                    assert!(raw.matches(&text).count() == 1, "{name}: {what} does not refuse a bar by its product:\n{text}");
+                }
+                let step = hot.rfind("         Core.").expect("the ordinary step");
+                hot.insert_str(step, &format!("         if( {scalar_test} )\n            {reject}\"{upper} update\", \"\");\n"));
+                by_product += 1;
+            }
+            if lang == "go" && raw.contains("sp.left += -1 << 31") {
+                assert!(raw.matches("left&0x7FFFFFFF == 0 {").count() == 2 && !raw.contains("left == 0"), "{name}: go's limit under the sign");
+                signed += 1;
+            }
             // A periodic event's `Update` tests one count first and leaves for
             // the event, which then answers every rule below.
-            let event = periodic_event(&name, lang, &upper, &s, &hot);
+            let inline = inline_event(lang, &hot);
+            inlined += usize::from(inline.is_some());
+            let event = if inline.is_some() { None } else { periodic_event(&name, lang, &upper, &s, &hot) };
             let upd = event.clone().unwrap_or_else(|| hot.clone());
-            let scalar = finite_test(lang, &bars);
+            let scalar = finite_test(lang, &bars, &s);
             if event.is_some() && lang != "java" {
                 no_advance_on_any_reject(&format!("{name}/{lang} Update"), &hot, &scalar, advance, reject);
             }
@@ -465,6 +572,11 @@ fn only_an_accepted_bar_advances_the_range() {
                 !advances.is_empty(),
                 "{name}: {lang} Update no longer counts the accepted bar:\n{upd}"
             );
+            if let Some(inline) = &inline {
+                assert_eq!(positions(inline, advance).len(), 1, "{name}: {lang}'s inline event counts its bar once:\n{inline}");
+                assert_eq!(advances.len(), 2, "{name}: {lang} Update counts a bar on each path:\n{upd}");
+                assert_eq!(positions(&upd, &scalar).len(), 2, "{name}: {lang} Update tests the bar on each path:\n{upd}");
+            }
             // rU1/rU2: the presence guards answer before any bar is looked at, and
             // a call that never reached the series must not move its count.
             let at_test = upd.find(&scalar).expect("the finite test");
@@ -485,6 +597,37 @@ fn only_an_accepted_bar_advances_the_range() {
             );
             advancers += 1;
 
+            if event.is_some() || inline.is_some() {
+                let first = hot.lines().find(|l| l.contains("nextEvent") || l.contains("next_event")).expect("the count test");
+                let want = match lang {
+                    "c" => ">= stream->nextEvent",
+                    "rust" => ">= self.next_event",
+                    "java" if inline.is_some() => ">= this.nextEvent",
+                    "java" => "< this.nextEvent",
+                    "csharp" => ">= nextEvent",
+                    "ts" => ">= this.nextEvent",
+                    _ => ">= sp.nextEvent",
+                };
+                assert!(first.contains(want), "{name}: {lang} takes its fast path one bar past the count: {first}");
+            }
+            if lang == "ts" && event.is_some() {
+                assert!(s.contains("    c.nextEvent = this.nextEvent;\n"), "{name}: ts's count is not cloned");
+                if let Some(sink) = upd.find("throw badSink(") {
+                    assert!(sink < upd.find(&scalar).expect("the finite test"), "{name}: ts's event tests the bar before the sink:\n{upd}");
+                }
+            }
+            if inline.is_some() {
+                let opened: &[&str] = match lang {
+                    "rust" => &["(Core::INDEX_MAX + 1 - out.beg_idx - out.count) as i32;\n        if ", "left |= i32::MIN;\n"],
+                    "go" => &[" == 1 {\n\t\tsp.left += -1 << 31\n\t}\n", "cl := *sp\n"],
+                    _ => &["sp.left = (", " : 0) + ", " + 1 - ", "sp.outRangeBegIdx - outNBElement", "this.left = other.left;"],
+                };
+                let s = raw_section(&name, lang);
+                for l in opened {
+                    assert!(s.contains(l), "{name}: {lang}'s count is not opened, or not cloned, by {l:?}");
+                }
+            }
+
             let peek = entry_body(&s, lang, &upper, "peek");
             assert!(
                 !peek.contains(advance),
@@ -496,7 +639,7 @@ fn only_an_accepted_bar_advances_the_range() {
 
             // Rule rU4, on the two entry points that count a bar. `Peek` is
             // exempt and must stay so.
-            for (verb, body) in [("Update", &upd), ("Advance", &adv)] {
+            for (verb, body) in [("Update", inline.as_ref().unwrap_or(&upd)), ("Advance", &adv)] {
                 if event.is_some() && verb == "Update" {
                     assert_event_answers_ceiling_first(&format!("{name}/{lang} UpdateEvent"), lang, body);
                     ceilings += 1;
@@ -544,6 +687,10 @@ fn only_an_accepted_bar_advances_the_range() {
         common::sweep_filtered() || ceilings >= 1600,
         "only {ceilings} rule-U4 guards were checked"
     );
+    assert!(
+        common::sweep_filtered() || inlined >= 48 && limits >= 2 && seeded == 1 && tested_once == 15 && signed == 11 && by_product == 1 && whole == 1,
+        "only {inlined} inline events, {limits} limits, {seeded} seeded steps, {tested_once} bars tested once, {by_product} by its product, {signed} signed counts and {whole} counts tested whole were checked"
+    );
     println!(
         "checked {updates} Update reject sites, {peeks} peeks, {guards} guards, \
          {advancers} advance() bodies, {ceilings} rU4 ceilings across {} backends",
@@ -580,7 +727,8 @@ fn every_c_handle_answers_its_own_range() {
         let body = body_of(&s, move |l: &str| l == want);
         assert!(
             body.contains("*outBegIdx = stream->outRangeBegIdx;")
-                && body.contains("*outNBElement = stream->outRangeCount;"),
+                && (body.contains("*outNBElement = stream->outRangeCount;")
+                    || body.contains("*outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);")),
             "{name}: OutRange does not answer the head in its declared order:\n{body}"
         );
         assert!(

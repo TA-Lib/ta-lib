@@ -326,8 +326,13 @@ fn stream_census(seed_yaml: bool) -> i32 {
                                 format!("loop/{}", m.tier.as_str())
                             });
                         let series = cmp.series.as_deref().unwrap_or("-");
+                        let arm = match cmp.arm.as_ref().map(|a| &a.body) {
+                            None => String::new(),
+                            Some(ta_codegen_lib::streaming::ArmBody::Callee { callee, .. }) => format!(" arm={callee}"),
+                            Some(ta_codegen_lib::streaming::ArmBody::Own(_)) => " arm=own".to_string(),
+                        };
                         println!(
-                            "{:<10} {:<14} TC composed({series}) producer={producer} subs={} inter={}",
+                            "{:<10} {:<14} TC composed({series}) producer={producer} subs={} inter={}{arm}",
                             status,
                             func.name,
                             cmp.subs.len(),

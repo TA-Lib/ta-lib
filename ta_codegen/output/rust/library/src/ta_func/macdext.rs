@@ -210,13 +210,6 @@ impl Core {
             // to its single-pass implementation. Period 1 stays on the generic
             // path: ma() copies the input for it instead of running an EMA
             // recursion.
-            //
-            // This block is a batch-only specialization: the generator strips it
-            // from the streaming tier, which composes the general three-MA path for
-            // every parameter value. The two agreeing bit for bit is not assumed --
-            // stream_verify's multi-enum diagonal selects all-EMA and holds this
-            // block to the composed path (issue #181). Keep the comment INSIDE the
-            // block: above it, the stream inherits it and reads as if it delegated.
             let _xr0 = match self.macd(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist) { Ok(_r) => _r, Err(_e) => return _e };
             *outBegIdx = _xr0.beg_idx;
             *outNBElement = _xr0.count;
@@ -470,9 +463,15 @@ impl Core {
 #[derive(Debug, Clone)]
 #[doc(alias = "TA_MACDEXT_Stream")]
 pub struct MacdextStream {
-    state: MacdextStreamState,
+    state: MacdextStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
     out: OutRange,
+}
+
+#[derive(Debug, Clone)]
+enum MacdextStreamRun {
+    Arm(MacdStream),
+    Composed(MacdextStreamState),
 }
 
 #[derive(Debug, Clone)]
@@ -553,6 +552,10 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        if optInFastMAType == MAType::EMA && optInSlowMAType == MAType::EMA && optInSignalMAType == MAType::EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 {
+            let arm = self.macd_open_impl(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, outStride)?;
+            return Ok(MacdextStream { state: MacdextStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+        }
         let mut owned_sc_outMACD: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
         let sc_outMACD: &mut [f64] =
@@ -716,7 +719,7 @@ impl Core {
             let last_sc_outMACDHist = sc_outMACDHist[*outNBElement - 1];
             outMACDHist[0] = last_sc_outMACDHist;
         }
-        Ok(MacdextStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MacdextStream { state: MacdextStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
     /// Internal startIdx-anchored open behind [`Core::macdext_open`] (composition seam).
@@ -866,10 +869,18 @@ impl MacdextStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let (outMACD, outMACDSignal, outMACDHist) = Core::macdext_step_impl(&mut self.state, inReal)?;
-        self.state.cur_outMACD = outMACD;
-        self.state.cur_outMACDSignal = outMACDSignal;
-        self.state.cur_outMACDHist = outMACDHist;
+        let state = match &mut self.state {
+            MacdextStreamRun::Arm(arm) => {
+                let (outMACD, outMACDSignal, outMACDHist) = arm.update(inReal)?;
+                self.out.count += 1;
+                return Ok((outMACD, outMACDSignal, outMACDHist));
+            }
+            MacdextStreamRun::Composed(state) => state,
+        };
+        let (outMACD, outMACDSignal, outMACDHist) = Core::macdext_step_impl(state, inReal)?;
+        state.cur_outMACD = outMACD;
+        state.cur_outMACDSignal = outMACDSignal;
+        state.cur_outMACDHist = outMACDHist;
         self.out.count += 1;
         Ok((outMACD, outMACDSignal, outMACDHist))
     }
@@ -894,8 +905,12 @@ impl MacdextStream {
         let mut outMACD: f64 = 0.0_f64;
         let mut outMACDSignal: f64 = 0.0_f64;
         let mut outMACDHist: f64 = 0.0_f64;
+        let state = match &self.state {
+            MacdextStreamRun::Arm(arm) => return arm.peek(inReal),
+            MacdextStreamRun::Composed(state) => state,
+        };
         {
-            let sp = &self.state;
+            let sp = state;
             let outMACD = &mut outMACD;
             let outMACDSignal = &mut outMACDSignal;
             let outMACDHist = &mut outMACDHist;
@@ -929,7 +944,10 @@ impl MacdextStream {
     #[must_use]
     #[doc(alias = "TA_MACDEXT_Value")]
     pub fn value(&self) -> (f64, f64, f64) {
-        (self.state.cur_outMACD, self.state.cur_outMACDSignal, self.state.cur_outMACDHist)
+        match &self.state {
+            MacdextStreamRun::Arm(arm) => arm.value(),
+            MacdextStreamRun::Composed(state) => (state.cur_outMACD, state.cur_outMACDSignal, state.cur_outMACDHist),
+        }
     }
 
     /// The bars this stream has an output for, in the input series'
