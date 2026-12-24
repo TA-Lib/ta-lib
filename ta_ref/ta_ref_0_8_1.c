@@ -6,7 +6,8 @@
  * on a tie (#503), inputs near the domain bound for six of the rows, the
  * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), COPPOCK
  * on a rate of change past 1e6 percent (#692), and NATR at a period of 1
- * (#738). */
+ * (#738). The adapter takes the current 50 for 0.8.1's 0 on an MFI window with
+ * no money flow (#760). */
 
 #include <math.h>
 #include <stddef.h>
@@ -332,6 +333,44 @@ static int waive( const TaRefCase *c )
    return flat( c->close, from, from + seed ) && !flat( c->close, from, c->endIdx ) ? W_RSI : -1;
 }
 
+/* Replays the current library's money flow bit-exactly: a drift either fails
+ * ref or adapts a real difference. A frozen value other than 0 is left to
+ * fail. */
+#define MFI_EPSILON 1e-14 /* TA_EPSILON */
+static int mfi_empty_window( const TaRefCase *c, int outBegIdx, int outNBElement,
+                             double *const *outReal )
+{
+   int period = (int)ta_ref_opt( c, "optInTimePeriod", 0 );
+   int j, run = 0, nb = 0;
+   double prev, tp, d, scale, flow;
+
+   if( strcmp( c->func, "MFI" ) != 0 || period < 1 || outBegIdx < period
+       || outBegIdx + outNBElement > c->n ) return 0;
+   j = outBegIdx - period;
+   prev = (c->high[j] + c->low[j] + c->close[j]) / 3.0;
+   for( j++; j < outBegIdx + outNBElement; j++ )
+   {
+      tp = (c->high[j] + c->low[j] + c->close[j]) / 3.0;
+      d = tp - prev;
+      scale = fabs( tp ) + fabs( prev );
+      prev = tp;
+      flow = fabs( d ) <= MFI_EPSILON * scale ? 0.0 : tp * c->volume[j];
+      run = flow == 0.0 ? run + 1 : 0;
+      if( j >= outBegIdx && run >= period && outReal[0][j-outBegIdx] == 0.0 )
+      {
+         outReal[0][j-outBegIdx] = 50.0;
+         nb++;
+      }
+   }
+   return nb;
+}
+
+static const TaRefAdapter ADAPTERS[] = {
+   { "mfi_empty_760",
+     "MFI over a window with no money flow, where 0.8.1 answers 0 for 0/0 and the current library 50 (#760)",
+     mfi_empty_window },
+};
+
 const TaRefMember ta_ref_member = {
    .commit      = "5e766ddf650bbd4f5b49ac3c03489559ee094f28",
    .nbFunctions = 201,
@@ -340,4 +379,6 @@ const TaRefMember ta_ref_member = {
    .waivers     = WAIVERS,
    .nbWaivers   = (int)(sizeof(WAIVERS) / sizeof(WAIVERS[0])),
    .waive       = waive,
+   .adapters    = ADAPTERS,
+   .nbAdapters  = (int)(sizeof(ADAPTERS) / sizeof(ADAPTERS[0])),
 };

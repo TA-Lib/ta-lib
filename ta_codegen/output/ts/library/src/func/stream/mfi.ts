@@ -152,13 +152,14 @@ export class MfiStream {
     negSumMF += negFlow;
     nullRun = (moneyFlow === 0.0) ? nullRun + 1 : 0;
     if (nullRun >= sp.optInTimePeriod) {
+      nullRun = sp.optInTimePeriod;
       posSumMF = 0.0;
       negSumMF = 0.0;
     }
     tempValue1 = posSumMF + negSumMF;
     posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
     if (tempValue1 <= 0.0) {
-      cur_outReal = 0.0;
+      cur_outReal = (nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
     } else {
       cur_outReal = 100.0 * (posClamped / tempValue1);
     }
@@ -228,7 +229,7 @@ function mfiStepImpl(sp: MfiStream, inHigh: number, inLow: number, inClose: numb
   tempValue1 = sp.posSumMF + sp.negSumMF;
   posClamped = (sp.posSumMF < 0.0) ? 0.0 : ((sp.posSumMF > tempValue1) ? tempValue1 : sp.posSumMF);
   if (tempValue1 <= 0.0) {
-    sp.cur_outReal = 0.0;
+    sp.cur_outReal = (sp.nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
   } else {
     sp.cur_outReal = 100.0 * (posClamped / tempValue1);
   }
@@ -368,9 +369,9 @@ function mfiOpenImpl(
    *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
    * The second equation is used here for speed optimization.
    *
-   * Both sums are non-negative, so the total is zero only for a window that
-   * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-   * the total itself, not on a fixed threshold: money flow is a price times
+   * An empty window is recognized by the zero-flow count, not by the sums,
+   * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+   * on the total itself, not on a fixed threshold: money flow is a price times
    * a volume, so any constant compared against it is a constant in some
    * arbitrary unit, and would zero a healthy index for any instrument
    * quoted small enough to fall under it (issue #244).
@@ -385,7 +386,7 @@ function mfiOpenImpl(
   tempValue1 = posSumMF + negSumMF;
   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
   if (tempValue1 <= 0.0) {
-    outReal[((outIdx++ * outStride) | 0)] = 0.0;
+    outReal[((outIdx++ * outStride) | 0)] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
   } else {
     outReal[((outIdx++ * outStride) | 0)] = 100.0 * (posClamped / tempValue1);
   }
@@ -417,7 +418,7 @@ function mfiOpenImpl(
     tempValue1 = posSumMF + negSumMF;
     posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
     if (tempValue1 <= 0.0) {
-      outReal[((outIdx++ * outStride) | 0)] = 0.0;
+      outReal[((outIdx++ * outStride) | 0)] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
     } else {
       outReal[((outIdx++ * outStride) | 0)] = 100.0 * (posClamped / tempValue1);
     }

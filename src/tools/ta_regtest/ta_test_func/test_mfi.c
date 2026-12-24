@@ -46,7 +46,7 @@
  *        sums drift a few ulp as the window slides and a sum whose true value
  *        is near zero can drift negative, which used to emit values outside
  *        the documented range.
- *     5. The empty-window ruling (0/0 -> 0.0), which NEITHER oracle covers:
+ *     5. The empty-window ruling (0/0 -> 50), which NEITHER oracle covers:
  *        both divide unguarded and produce NaN there. It is ours by
  *        convention, so it is pinned here rather than borrowed.
  *
@@ -418,7 +418,7 @@ static ErrorNumber test_mfi_range( const TA_History *history )
 }
 
 /* LEG 5: the empty window. Neither oracle covers this -- both divide
- * unguarded and return NaN -- so the 0.0 ruling is pinned here.
+ * unguarded and return NaN -- so the 50 ruling is pinned here.
  *
  * Two ways a bar contributes nothing: the typical price does not move, or it
  * moves but carries no volume. A window of either is 0/0. The running sums
@@ -505,12 +505,12 @@ static ErrorNumber test_mfi_empty( void )
 
       /* The last bar's window is entirely inside the dead stretch. */
       k = nbElement - 1;
-      if( out[k] != 0.0 )
+      if( out[k] != 50.0 )
       {
          printf( "MFI empty-window Fail (shape %d, phase %d): out[%d] = %.17g, expected"
-                 " exactly 0.0. A window with no money flow at all is 0/0; TA-Lib"
-                 " reports 0. A non-zero here is the accumulators' rounding residue"
-                 " divided by itself.\n",
+                 " exactly 50. A window with no money flow at all is 0/0; TA-Lib"
+                 " reports the neutral 50. Any other value is the accumulators'"
+                 " rounding residue, read as a total or divided by itself.\n",
                  shape, ph, k, out[k] );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }

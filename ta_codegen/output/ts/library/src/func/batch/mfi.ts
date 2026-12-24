@@ -30,6 +30,7 @@
  *               branchlessly; clamp the emitted ratio into [0,100].
  *  092526 MF,CC #442. Allocate the money-flow ring only when there is output.
  *  102326 MF,CC #554 rare reset.
+ *  122426 MF,CC #760. An empty window answers the neutral 50, not 0.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -184,9 +185,9 @@ export function mfiImpl(
    *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
    * The second equation is used here for speed optimization.
    *
-   * Both sums are non-negative, so the total is zero only for a window that
-   * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-   * the total itself, not on a fixed threshold: money flow is a price times
+   * An empty window is recognized by the zero-flow count, not by the sums,
+   * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+   * on the total itself, not on a fixed threshold: money flow is a price times
    * a volume, so any constant compared against it is a constant in some
    * arbitrary unit, and would zero a healthy index for any instrument
    * quoted small enough to fall under it (issue #244).
@@ -201,7 +202,7 @@ export function mfiImpl(
   tempValue1 = posSumMF + negSumMF;
   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
   if (tempValue1 <= 0.0) {
-    outReal[outIdx++] = 0.0;
+    outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
   } else {
     outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
   }
@@ -233,7 +234,7 @@ export function mfiImpl(
     tempValue1 = posSumMF + negSumMF;
     posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
     if (tempValue1 <= 0.0) {
-      outReal[outIdx++] = 0.0;
+      outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
     } else {
       outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
     }
@@ -361,11 +362,11 @@ export function mfiPositional(
  *   to zero or below; the index is then written as 0, and no error is returned.
  * - When the typical price is unchanged from the prior bar, that bar's money flow
  *   is counted as neither positive nor negative.
- * - A window in which no bar contributed any money flow — every typical price
- *   unchanged, or no volume traded — leaves the index undefined (0/0); 0 is
- *   returned. The result does not otherwise depend on the size of the money flow:
- *   scaling every volume, or quoting the instrument in a different unit, leaves
- *   the index unchanged.
+ * - When no bar of the window contributed any money flow (every typical price
+ *   unchanged, or no volume traded), the index is 0/0: the output is the neutral 50.
+ *   Up to 0.8.4 it was 0, which was wrongly read as oversold. The result does not
+ *   otherwise depend on the size of the money flow: scaling every volume, or
+ *   quoting the instrument in a different unit, leaves the index unchanged.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

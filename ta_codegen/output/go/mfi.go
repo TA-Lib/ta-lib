@@ -144,70 +144,82 @@ func (c *Core) mfiImpl(startIdx, endIdx int32, inHigh, inLow, inClose, inVolume 
 	}
 	posClamped = _T9
 	if tempValue1 <= 0.0 {
-		outReal[outIdx] = 0.0
+		var _T10 float64
+		if nullRun >= optInTimePeriod {
+			_T10 = 50.0
+		} else {
+			_T10 = 0.0
+		}
+		outReal[outIdx] = _T10
 		outIdx++
 	} else {
 		outReal[outIdx] = float64(100.0 * (posClamped / tempValue1))
 		outIdx++
 	}
-	if _n10 := int(endIdx) - int(today) + 1; _n10 > 0 {
-		_r12 := inHigh[today:][:_n10]
-		_r13 := inLow[today:][:_n10]
-		_r14 := inClose[today:][:_n10]
-		_r15 := inVolume[today:][:_n10]
-		_r16 := outReal[outIdx:][:_n10]
-		for _k11 := range _r12 {
+	if _n11 := int(endIdx) - int(today) + 1; _n11 > 0 {
+		_r13 := inHigh[today:][:_n11]
+		_r14 := inLow[today:][:_n11]
+		_r15 := inClose[today:][:_n11]
+		_r16 := inVolume[today:][:_n11]
+		_r17 := outReal[outIdx:][:_n11]
+		for _k12 := range _r13 {
 			posSumMF -= mflow_positive[mflow_Idx]
 			negSumMF -= mflow_negative[mflow_Idx]
-			tempValue1 = (_r12[_k11] + _r13[_k11] + _r14[_k11]) / 3.0
+			tempValue1 = (_r13[_k12] + _r14[_k12] + _r15[_k12]) / 3.0
 			tempValue2 = tempValue1 - prevValue
 			tempValue3 = math.Abs(tempValue1) + math.Abs(prevValue)
 			prevValue = tempValue1
-			tempValue1 = float64(tempValue1 * _r15[_k11])
-			var _T17 float64
+			tempValue1 = float64(tempValue1 * _r16[_k12])
+			var _T18 float64
 			if isZeroScaled(tempValue2, tempValue3) {
-				_T17 = 0.0
+				_T18 = 0.0
 			} else {
-				_T17 = tempValue1
+				_T18 = tempValue1
 			}
-			moneyFlow = _T17
+			moneyFlow = _T18
 			posFlow = selF(tempValue2 < 0.0, 0.0, moneyFlow)
 			negFlow = selF(tempValue2 < 0.0, moneyFlow, 0.0)
 			mflow_positive[mflow_Idx] = posFlow
 			mflow_negative[mflow_Idx] = negFlow
 			posSumMF += posFlow
 			negSumMF += negFlow
-			var _T18 int32
+			var _T19 int32
 			if moneyFlow == 0.0 {
-				_T18 = nullRun + 1
+				_T19 = nullRun + 1
 			} else {
-				_T18 = 0
+				_T19 = 0
 			}
-			nullRun = _T18
+			nullRun = _T19
 			if nullRun >= optInTimePeriod {
 				nullRun = optInTimePeriod
 				posSumMF = 0.0
 				negSumMF = 0.0
 			}
 			tempValue1 = posSumMF + negSumMF
-			var _T19 float64
+			var _T20 float64
 			if posSumMF < 0.0 {
-				_T19 = 0.0
+				_T20 = 0.0
 			} else {
-				_T19 = selF(posSumMF > tempValue1, tempValue1, posSumMF)
+				_T20 = selF(posSumMF > tempValue1, tempValue1, posSumMF)
 			}
-			posClamped = _T19
+			posClamped = _T20
 			if tempValue1 <= 0.0 {
-				_r16[_k11] = 0.0
+				var _T21 float64
+				if nullRun >= optInTimePeriod {
+					_T21 = 50.0
+				} else {
+					_T21 = 0.0
+				}
+				_r17[_k12] = _T21
 			} else {
-				_r16[_k11] = float64(100.0 * (posClamped / tempValue1))
+				_r17[_k12] = float64(100.0 * (posClamped / tempValue1))
 			}
 			mflow_Idx++
 			if mflow_Idx > maxIdx_mflow {
 				mflow_Idx = 0
 			}
 		}
-		outIdx += int32(_n10)
+		outIdx += int32(_n11)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -387,41 +399,47 @@ func (sp *MFIStream) Update(inHigh, inLow, inClose, inVolume float64) (float64, 
 	tempValue3 = math.Abs(tempValue1) + math.Abs(sp.prevValue)
 	sp.prevValue = tempValue1
 	tempValue1 = float64(tempValue1 * inVolume)
-	var _T3 float64
+	var _T4 float64
 	if isZeroScaled(tempValue2, tempValue3) {
-		_T3 = 0.0
+		_T4 = 0.0
 	} else {
-		_T3 = tempValue1
+		_T4 = tempValue1
 	}
-	moneyFlow = _T3
+	moneyFlow = _T4
 	posFlow = selF(tempValue2 < 0.0, 0.0, moneyFlow)
 	negFlow = selF(tempValue2 < 0.0, moneyFlow, 0.0)
 	sp.cb_mflow_positive[sp.mflow_Idx] = posFlow
 	sp.cb_mflow_negative[sp.mflow_Idx] = negFlow
 	sp.posSumMF += posFlow
 	sp.negSumMF += negFlow
-	var _T4 int32
+	var _T5 int32
 	if moneyFlow == 0.0 {
-		_T4 = sp.nullRun + 1
+		_T5 = sp.nullRun + 1
 	} else {
-		_T4 = 0
+		_T5 = 0
 	}
-	sp.nullRun = _T4
+	sp.nullRun = _T5
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.nullRun = sp.optInTimePeriod
 		sp.posSumMF = 0.0
 		sp.negSumMF = 0.0
 	}
 	tempValue1 = sp.posSumMF + sp.negSumMF
-	var _T5 float64
+	var _T6 float64
 	if sp.posSumMF < 0.0 {
-		_T5 = 0.0
+		_T6 = 0.0
 	} else {
-		_T5 = selF(sp.posSumMF > tempValue1, tempValue1, sp.posSumMF)
+		_T6 = selF(sp.posSumMF > tempValue1, tempValue1, sp.posSumMF)
 	}
-	posClamped = _T5
+	posClamped = _T6
 	if tempValue1 <= 0.0 {
-		sp.cur_outReal = 0.0
+		var _T7 float64
+		if sp.nullRun >= sp.optInTimePeriod {
+			_T7 = 50.0
+		} else {
+			_T7 = 0.0
+		}
+		sp.cur_outReal = _T7
 	} else {
 		sp.cur_outReal = float64(100.0 * (posClamped / tempValue1))
 	}
@@ -476,6 +494,7 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	}
 	nullRun = _T1
 	if nullRun >= sp.optInTimePeriod {
+		nullRun = sp.optInTimePeriod
 		posSumMF = 0.0
 		negSumMF = 0.0
 	}
@@ -488,7 +507,13 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	}
 	posClamped = _T2
 	if tempValue1 <= 0.0 {
-		cur_outReal = 0.0
+		var _T3 float64
+		if nullRun >= sp.optInTimePeriod {
+			_T3 = 50.0
+		} else {
+			_T3 = 0.0
+		}
+		cur_outReal = _T3
 	} else {
 		cur_outReal = float64(100.0 * (posClamped / tempValue1))
 	}
@@ -577,26 +602,26 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 		prevValue = tempValue1
 		tempValue1 = float64(tempValue1 * inVolume[today])
 		today++
-		var _T6 float64
+		var _T8 float64
 		if isZeroScaled(tempValue2, tempValue3) {
-			_T6 = 0.0
+			_T8 = 0.0
 		} else {
-			_T6 = tempValue1
+			_T8 = tempValue1
 		}
-		moneyFlow = _T6
+		moneyFlow = _T8
 		posFlow = selF(tempValue2 < 0.0, 0.0, moneyFlow)
 		negFlow = selF(tempValue2 < 0.0, moneyFlow, 0.0)
 		mflow_positive[mflow_Idx] = posFlow
 		mflow_negative[mflow_Idx] = negFlow
 		posSumMF += posFlow
 		negSumMF += negFlow
-		var _T7 int32
+		var _T9 int32
 		if moneyFlow == 0.0 {
-			_T7 = nullRun + 1
+			_T9 = nullRun + 1
 		} else {
-			_T7 = 0
+			_T9 = 0
 		}
-		nullRun = _T7
+		nullRun = _T9
 		if nullRun >= optInTimePeriod {
 			nullRun = optInTimePeriod
 			posSumMF = 0.0
@@ -608,21 +633,27 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 		}
 	}
 	tempValue1 = posSumMF + negSumMF
-	var _T9 float64
+	var _T11 float64
 	if posSumMF < 0.0 {
-		_T9 = 0.0
+		_T11 = 0.0
 	} else {
-		var _T8 float64
+		var _T10 float64
 		if posSumMF > tempValue1 {
-			_T8 = tempValue1
+			_T10 = tempValue1
 		} else {
-			_T8 = posSumMF
+			_T10 = posSumMF
 		}
-		_T9 = _T8
+		_T11 = _T10
 	}
-	posClamped = _T9
+	posClamped = _T11
 	if tempValue1 <= 0.0 {
-		outReal[outIdx*outStride] = 0.0
+		var _T12 float64
+		if nullRun >= optInTimePeriod {
+			_T12 = 50.0
+		} else {
+			_T12 = 0.0
+		}
+		outReal[outIdx*outStride] = _T12
 		outIdx++
 	} else {
 		outReal[outIdx*outStride] = float64(100.0 * (posClamped / tempValue1))
@@ -637,41 +668,47 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 		prevValue = tempValue1
 		tempValue1 = float64(tempValue1 * inVolume[today])
 		today++
-		var _T10 float64
+		var _T13 float64
 		if isZeroScaled(tempValue2, tempValue3) {
-			_T10 = 0.0
+			_T13 = 0.0
 		} else {
-			_T10 = tempValue1
+			_T13 = tempValue1
 		}
-		moneyFlow = _T10
+		moneyFlow = _T13
 		posFlow = selF(tempValue2 < 0.0, 0.0, moneyFlow)
 		negFlow = selF(tempValue2 < 0.0, moneyFlow, 0.0)
 		mflow_positive[mflow_Idx] = posFlow
 		mflow_negative[mflow_Idx] = negFlow
 		posSumMF += posFlow
 		negSumMF += negFlow
-		var _T11 int32
+		var _T14 int32
 		if moneyFlow == 0.0 {
-			_T11 = nullRun + 1
+			_T14 = nullRun + 1
 		} else {
-			_T11 = 0
+			_T14 = 0
 		}
-		nullRun = _T11
+		nullRun = _T14
 		if nullRun >= optInTimePeriod {
 			nullRun = optInTimePeriod
 			posSumMF = 0.0
 			negSumMF = 0.0
 		}
 		tempValue1 = posSumMF + negSumMF
-		var _T12 float64
+		var _T15 float64
 		if posSumMF < 0.0 {
-			_T12 = 0.0
+			_T15 = 0.0
 		} else {
-			_T12 = selF(posSumMF > tempValue1, tempValue1, posSumMF)
+			_T15 = selF(posSumMF > tempValue1, tempValue1, posSumMF)
 		}
-		posClamped = _T12
+		posClamped = _T15
 		if tempValue1 <= 0.0 {
-			outReal[outIdx*outStride] = 0.0
+			var _T16 float64
+			if nullRun >= optInTimePeriod {
+				_T16 = 50.0
+			} else {
+				_T16 = 0.0
+			}
+			outReal[outIdx*outStride] = _T16
 			outIdx++
 		} else {
 			outReal[outIdx*outStride] = float64(100.0 * (posClamped / tempValue1))

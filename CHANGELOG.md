@@ -35,6 +35,9 @@ now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 EMV: a bar far out of line with its neighbours (a bad tick) no longer costs the bars after it
 their digits. Values move in the last digits. (#742)
 
+MFI: a window in which no bar carried money flow (every typical price unchanged, or no volume)
+answers the neutral 50 instead of 0, which was wrongly read as oversold. (#760)
+
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.

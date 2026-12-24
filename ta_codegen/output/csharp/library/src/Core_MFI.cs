@@ -40,6 +40,7 @@ public partial class Core
     *               branchlessly; clamp the emitted ratio into [0,100].
     *  092526 MF,CC #442. Allocate the money-flow ring only when there is output.
     *  102326 MF,CC #554 rare reset.
+    *  122426 MF,CC #760. An empty window answers the neutral 50, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Mfi</c> consumes before it can produce its
@@ -207,9 +208,9 @@ public partial class Core
        *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
        * The second equation is used here for speed optimization.
        *
-       * Both sums are non-negative, so the total is zero only for a window that
-       * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-       * the total itself, not on a fixed threshold: money flow is a price times
+       * An empty window is recognized by the zero-flow count, not by the sums,
+       * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+       * on the total itself, not on a fixed threshold: money flow is a price times
        * a volume, so any constant compared against it is a constant in some
        * arbitrary unit, and would zero a healthy index for any instrument
        * quoted small enough to fall under it (issue #244).
@@ -224,7 +225,7 @@ public partial class Core
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
       }
@@ -256,7 +257,7 @@ public partial class Core
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
          }
@@ -359,7 +360,7 @@ public partial class Core
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
       }
@@ -387,7 +388,7 @@ public partial class Core
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
          }
@@ -411,7 +412,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</description></item>
    /// <item><description>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</description></item>
-   /// <item><description>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</description></item>
+   /// <item><description>When no bar of the window contributed any money flow (every typical price unchanged, or no volume traded), the index is 0/0: the output is the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -499,7 +500,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</description></item>
    /// <item><description>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</description></item>
-   /// <item><description>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</description></item>
+   /// <item><description>When no bar of the window contributed any money flow (every typical price unchanged, or no volume traded), the index is 0/0: the output is the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -748,13 +749,14 @@ public partial class Core
          negSumMF += negFlow;
          nullRun = (moneyFlow == 0.0) ? nullRun + 1 : 0;
          if( nullRun >= sp.optInTimePeriod ) {
+            nullRun = sp.optInTimePeriod;
             posSumMF = 0.0;
             negSumMF = 0.0;
          }
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
          if( tempValue1 <= 0.0 ) {
-            cur_outReal = 0.0;
+            cur_outReal = (nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
          } else {
             cur_outReal = 100.0 * (posClamped / tempValue1);
          }
@@ -813,7 +815,7 @@ public partial class Core
       tempValue1 = sp.posSumMF + sp.negSumMF;
       posClamped = (sp.posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, sp.posSumMF);
       if( tempValue1 <= 0.0 ) {
-         sp.cur_outReal = 0.0;
+         sp.cur_outReal = (sp.nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
       } else {
          sp.cur_outReal = 100.0 * (posClamped / tempValue1);
       }
@@ -940,9 +942,9 @@ public partial class Core
        *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
        * The second equation is used here for speed optimization.
        *
-       * Both sums are non-negative, so the total is zero only for a window that
-       * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-       * the total itself, not on a fixed threshold: money flow is a price times
+       * An empty window is recognized by the zero-flow count, not by the sums,
+       * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+       * on the total itself, not on a fixed threshold: money flow is a price times
        * a volume, so any constant compared against it is a constant in some
        * arbitrary unit, and would zero a healthy index for any instrument
        * quoted small enough to fall under it (issue #244).
@@ -957,7 +959,7 @@ public partial class Core
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++ * outStride] = 0.0;
+         outReal[outIdx++ * outStride] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++ * outStride] = 100.0 * (posClamped / tempValue1);
       }
@@ -989,7 +991,7 @@ public partial class Core
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : MinLt(tempValue1, posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++ * outStride] = 100.0 * (posClamped / tempValue1);
          }

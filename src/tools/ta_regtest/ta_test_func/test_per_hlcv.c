@@ -205,14 +205,13 @@ ErrorNumber test_func_per_hlcv( TA_History *history )
  *
  * Here every (high+low+close) sums to 8.29 mathematically; only one bar's FP
  * sum differs (in its last bit), so the CORRECT answer is "no movement" and MFI
- * must be 0.0 for the whole flat window. Pre-fix, the first output is ~57.69.
+ * must be 50 for the whole flat window. Pre-fix, the first output is ~57.69.
  */
 static ErrorNumber test_mfi_epsilon_issue107( void )
 {
    /* All triples sum to 8.29; only bar #1 (2.86+2.70+2.73) lands on
     * 8.290000000000001, the others on exactly 8.29 — a pure machine-epsilon
-    * spread, not a real price move. Volumes are large so the misclassified
-    * money flow (TP*volume) clears the internal `<1.0` floor and surfaces. */
+    * spread, not a real price move. */
    static const TA_Real high[]   = { 2.81, 2.86, 2.80, 2.79, 2.83, 2.84, 2.82, 2.85 };
    static const TA_Real low[]    = { 2.70, 2.70, 2.71, 2.72, 2.68, 2.69, 2.71, 2.67 };
    static const TA_Real close[]  = { 2.78, 2.73, 2.78, 2.78, 2.78, 2.76, 2.76, 2.77 };
@@ -244,10 +243,10 @@ static ErrorNumber test_mfi_epsilon_issue107( void )
 
    for( i=0; i < outNbElement; i++ )
    {
-      if( fabs(out[i]) > 1e-9 )
+      if( fabs(out[i]-50.0) > 1e-9 )
       {
          printf( "  issue#107: MFI[%d]=%.6f but the window is flat within machine "
-                 "epsilon, so MFI must be 0.0 (epsilon misclassified as a real move)\n",
+                 "epsilon, so MFI must be 50 (epsilon misclassified as a real move)\n",
                  i, out[i] );
          return TA_MFI_EPSILON_ISSUE107_WRONG_VALUE;
       }
