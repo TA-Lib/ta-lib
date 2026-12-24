@@ -96052,7 +96052,7 @@ class Core {
         * <li>The output is the raw ratio in {@code [-1, +1]}, matching every published definition. Some retail platforms display it multiplied by 100; that is a presentation choice, not a different indicator.</li>
         * <li>Each bar's close is expected to lie within its own {@code [low, high]}, and its volume to be finite and non-negative. A close outside its bar makes the multiplier exceed ±1 and is passed through unclamped, exactly as <a href="https://ta-lib.org/functions/ad">{@code AD}</a> does.</li>
         * <li>A bar whose high equals its low has no range for the close to sit inside, so it contributes exactly zero money flow volume rather than dividing by zero. Its volume still counts toward the divisor.</li>
-        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; a successful CMF call never returns NaN.</li>
+        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0, not NaN. Published references are silent here and other implementations divide by zero.</li>
         * <li>Bars where the low exceeds the high are malformed rather than degenerate, and also contribute zero.</li>
         * <li>The default period of 20 follows the original write-up, which describes 20 or 21 bars.</li>
         * </ul>
@@ -96142,7 +96142,7 @@ class Core {
         * <li>The output is the raw ratio in {@code [-1, +1]}, matching every published definition. Some retail platforms display it multiplied by 100; that is a presentation choice, not a different indicator.</li>
         * <li>Each bar's close is expected to lie within its own {@code [low, high]}, and its volume to be finite and non-negative. A close outside its bar makes the multiplier exceed ±1 and is passed through unclamped, exactly as <a href="https://ta-lib.org/functions/ad">{@code AD}</a> does.</li>
         * <li>A bar whose high equals its low has no range for the close to sit inside, so it contributes exactly zero money flow volume rather than dividing by zero. Its volume still counts toward the divisor.</li>
-        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; a successful CMF call never returns NaN.</li>
+        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0, not NaN. Published references are silent here and other implementations divide by zero.</li>
         * <li>Bars where the low exceeds the high are malformed rather than degenerate, and also contribute zero.</li>
         * <li>The default period of 20 follows the original write-up, which describes 20 or 21 bars.</li>
         * </ul>
@@ -101736,7 +101736,7 @@ class Core {
         * href="https://ta-lib.org/functions/cosh">ta-lib.org/functions/cosh</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive infinity.</li>
+        * <li>An input beyond about 709 in magnitude can overflow a double and come out positive infinity.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -101792,7 +101792,7 @@ class Core {
         * href="https://ta-lib.org/functions/cosh">ta-lib.org/functions/cosh</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive infinity.</li>
+        * <li>An input beyond about 709 in magnitude can overflow a double and come out positive infinity.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -117950,7 +117950,7 @@ class Core {
         * href="https://ta-lib.org/functions/exp">ta-lib.org/functions/exp</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input above about 709.78 has a result too large for a double, so those elements come out positive infinity.</li>
+        * <li>An input above about 709 can overflow a double and come out positive infinity.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -118005,7 +118005,7 @@ class Core {
         * href="https://ta-lib.org/functions/exp">ta-lib.org/functions/exp</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input above about 709.78 has a result too large for a double, so those elements come out positive infinity.</li>
+        * <li>An input above about 709 can overflow a double and come out positive infinity.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -223952,7 +223952,7 @@ class Core {
         * href="https://ta-lib.org/functions/sinh">ta-lib.org/functions/sinh</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive or negative infinity.</li>
+        * <li>An input beyond about 709 in magnitude can overflow a double and come out positive or negative infinity.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -224007,7 +224007,7 @@ class Core {
         * href="https://ta-lib.org/functions/sinh">ta-lib.org/functions/sinh</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive or negative infinity.</li>
+        * <li>An input beyond about 709 in magnitude can overflow a double and come out positive or negative infinity.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -275752,7 +275752,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "85acbe8b8f01ca5e";
+    static final String SPLICED_GENCODE_DIGEST = "31918baf9bc4afc8";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

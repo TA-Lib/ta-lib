@@ -114,8 +114,7 @@ export function expPositional(
  * [ta-lib.org/functions/exp](https://ta-lib.org/functions/exp).
  *
  * **Notes**
- * - An input above about 709.78 has a result too large for a double, so those
- *   elements come out positive infinity.
+ * - An input above about 709 can overflow a double and come out positive infinity.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

@@ -1416,7 +1416,7 @@ fn emit_handle_struct(o: &mut String, func: &FuncDef) {
     } else {
         "/// over the same series. Open with"
     };
-    let non_finite = if crate::backends::examples::allows_infinity(func) {
+    let non_finite = if crate::backends::examples::may_be_non_finite(func) {
         format!(
             "///\n\
              /// A bar that is accepted can still have no finite result: the value is then NaN\n\

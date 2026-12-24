@@ -340,8 +340,8 @@ export function cmfPositional(
  *   it contributes exactly zero money flow volume rather than dividing by zero.
  *   Its volume still counts toward the divisor.
  * - A window whose volume is entirely zero has no money flow to distribute and
- *   reports 0.0. Published references are silent here and other implementations
- *   divide by zero; a successful CMF call never returns NaN.
+ *   reports 0.0, not NaN. Published references are silent here and other
+ *   implementations divide by zero.
  * - Bars where the low exceeds the high are malformed rather than degenerate, and
  *   also contribute zero.
  * - The default period of 20 follows the original write-up, which describes 20 or

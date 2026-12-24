@@ -92,7 +92,7 @@
     * href="https://ta-lib.org/functions/exp">ta-lib.org/functions/exp</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>An input above about 709.78 has a result too large for a double, so those elements come out positive infinity.</li>
+    * <li>An input above about 709 can overflow a double and come out positive infinity.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -147,7 +147,7 @@
     * href="https://ta-lib.org/functions/exp">ta-lib.org/functions/exp</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>An input above about 709.78 has a result too large for a double, so those elements come out positive infinity.</li>
+    * <li>An input above about 709 can overflow a double and come out positive infinity.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a

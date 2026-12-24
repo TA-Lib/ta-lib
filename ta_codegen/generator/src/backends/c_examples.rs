@@ -74,7 +74,7 @@ pub fn example(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> Option<Snipp
         }
     }
     if let Some((_, var)) = func.outputs.iter().zip(&out_vars).find(|(o, _)| o.param_type != ParamType::Integer) {
-        let helper = if examples::allows_infinity(func) { "no_nan" } else { "all_finite" };
+        let helper = if examples::may_be_non_finite(func) { "no_nan" } else { "all_finite" };
         body.push(hidden(format!(
             "if( !check( \"{name}\", {helper}( {var}, outNBElement ) ) ) {{ TA_Shutdown(); return 1; }}"
         )));
