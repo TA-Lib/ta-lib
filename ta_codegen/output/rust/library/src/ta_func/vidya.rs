@@ -207,7 +207,7 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        alpha = 2.0 / ((optInTimePeriod + 1) as f64);
+        alpha = settled!(2.0 / ((optInTimePeriod + 1) as f64));
         // The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
         // that from the first full window on VIDYA equals the composite of TA_CMOU,
         // capped at 100, bit for bit. The recursion is seeded on the window's first

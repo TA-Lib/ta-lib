@@ -163,7 +163,7 @@ impl Core {
         }
         let inReal = &inReal[..=endIdx];
         dPeriod = optInTimePeriod as f64;
-        invPeriod = 1.0 / dPeriod;
+        invPeriod = settled!(1.0 / dPeriod);
         sqrtAnnual = optInAnnualization.sqrt();
         // The window holds the returns of the bars after trailingIdx up to i; a
         // bar's return reads the price before it.

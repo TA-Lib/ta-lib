@@ -208,9 +208,9 @@ impl Core {
         // prevClose is carried in a scalar rather than re-read from inReal[t-1]
         // because outReal may alias inReal: the slot holding close[t-1] may already
         // hold an output written a bar earlier.
-        betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
+        betaFirst = settled!(((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64));
         kFirst = 1.0 - betaFirst;
-        betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
+        betaSecond = settled!(((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64));
         kSecond = 1.0 - betaSecond;
         lookbackFirst = self.ema_lookback(optInFirstPeriod).unwrap_or(usize::MAX);
         emaFirstNum = 0.0;

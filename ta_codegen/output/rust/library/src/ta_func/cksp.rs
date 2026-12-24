@@ -302,7 +302,7 @@ impl Core {
         // distances in that order; the seed summed from 0.0 over the first 'period'
         // True Ranges and divided once; the same two Wilder coefficients, wBeta
         // rounded and wAlpha derived from it, in one fused statement.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         today = startIdx - lookbackTotal + 1;
         periodTotal = 0.0;

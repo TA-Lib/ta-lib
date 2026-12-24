@@ -184,9 +184,9 @@ impl Core {
         // guarantees a full window at the first emitted bar, so the estimator is
         // never handed fewer than four points and needs no runtime branch for it.
         dPeriod = optInTimePeriod as f64;
-        coefA = dPeriod * (dPeriod + 1.0) / ((dPeriod - 1.0) * (dPeriod - 2.0) * (dPeriod - 3.0));
-        coefB = 3.0 * (dPeriod - 1.0) * (dPeriod - 1.0) / ((dPeriod - 2.0) * (dPeriod - 3.0));
-        invPeriod = 1.0 / dPeriod;
+        coefA = settled!(dPeriod * (dPeriod + 1.0) / ((dPeriod - 1.0) * (dPeriod - 2.0) * (dPeriod - 3.0)));
+        coefB = settled!(3.0 * (dPeriod - 1.0) * (dPeriod - 1.0) / ((dPeriod - 2.0) * (dPeriod - 3.0)));
+        invPeriod = settled!(1.0 / dPeriod);
         // Deviations are measured against a shift near the window, so the running
         // sums stay at deviation scale instead of at price scale, and the central
         // moments are recovered from them by the binomial expansion below. The

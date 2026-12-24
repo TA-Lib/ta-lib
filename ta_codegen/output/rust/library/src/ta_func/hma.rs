@@ -216,7 +216,7 @@ impl Core {
         // wmaStartIdx >= optInTimePeriod-1 is implied by the clamp above.
         wmaStartIdx = startIdx - lookbackSqrt;
         weightFull = optInTimePeriod as f64;
-        dividerFull = (optInTimePeriod as f64) * ((optInTimePeriod + 1) as f64) / 2.0;
+        dividerFull = settled!((optInTimePeriod as f64) * (((optInTimePeriod + 1)) as f64) / 2.0);
         // Each WMA stage counts its first bar as due for a re-anchor, as TA_WMA
         // does: the window scan also primes the totals.
         lookbackFull = (optInTimePeriod - 1) as usize;
@@ -273,8 +273,8 @@ impl Core {
             // sqrtPeriod >= 2 -- no period-1 special cases below this point.
             weightHalf = halfPeriod as f64;
             weightSqrt = sqrtPeriod as f64;
-            dividerHalf = (halfPeriod as f64) * ((halfPeriod + 1) as f64) / 2.0;
-            dividerSqrt = (sqrtPeriod as f64) * ((sqrtPeriod + 1) as f64) / 2.0;
+            dividerHalf = settled!((halfPeriod as f64) * (((halfPeriod + 1)) as f64) / 2.0);
+            dividerSqrt = settled!((sqrtPeriod as f64) * (((sqrtPeriod + 1)) as f64) / 2.0);
             lookbackHalf = halfPeriod - 1;
             periodSubHalf = 0.0;
             periodSumHalf = 0.0;

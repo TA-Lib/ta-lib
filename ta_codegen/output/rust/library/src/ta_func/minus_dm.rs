@@ -233,7 +233,7 @@ impl Core {
             *outNBElement = outIdx;
             return RetCode::Success;
         }
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         // Process the initial DM
         *outBegIdx = startIdx;
         prevMinusDM = 0.0;

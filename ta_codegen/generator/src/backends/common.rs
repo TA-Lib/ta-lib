@@ -448,6 +448,43 @@ pub(crate) fn reload_coefficient_assigns(body: &[Statement]) -> Vec<(String, Exp
     hits
 }
 
+/// The assignments outside every loop, of a value with a divide in it, to a
+/// float local that a later loop reads and none writes. A local with a second
+/// writer, a literal initialiser aside, is left alone: where two values meet, V8
+/// cannot compute the result again at its use.
+pub(crate) fn settled_assigns(body: &[Statement]) -> Vec<(String, Expr)> {
+    let mut floats = BTreeSet::new();
+    real_locals(body, &mut floats);
+    let mut events = Vec::new();
+    scope_events(body, false, &mut events);
+    let consts = constant_locals(body);
+    let stepped: BTreeSet<String> = events
+        .iter()
+        .filter_map(|e| if let ScopeEvent::Loop(l) = e { Some(crate::streaming::assigned_in(std::slice::from_ref(*l))) } else { None })
+        .flatten()
+        .collect();
+    let mut out: Vec<(String, Expr)> = Vec::new();
+    for (i, ev) in events.iter().enumerate() {
+        let ScopeEvent::Assign(x, value, _) = ev else { continue };
+        let mut divides = false;
+        crate::streaming::walk_expr(value, &mut |e| divides |= matches!(e, Expr::BinOp(_, BinOp::Div, _)));
+        let writers = events.iter().filter(|e| matches!(e, ScopeEvent::Assign(v, ..) | ScopeEvent::Write(v) if v == x)).count();
+        if !floats.contains(*x) || stepped.contains(*x) || !divides || writers > 1 || constant_expr(value, &consts) {
+            continue;
+        }
+        let read = events[i + 1..].iter().any(|e| {
+            let ScopeEvent::Loop(l) = e else { return false };
+            let mut names = BTreeSet::new();
+            crate::streaming::stmt_var_names(l, &mut names);
+            names.contains(*x)
+        });
+        if read {
+            out.push(((*x).to_string(), (*value).clone()));
+        }
+    }
+    out
+}
+
 enum ScopeEvent<'a> {
     Assign(&'a str, &'a Expr, bool),
     Write(&'a str),

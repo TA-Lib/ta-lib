@@ -184,7 +184,7 @@ impl Core {
         a1p = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
         // The high-pass row: a (1, -1) numerator, so its DC gain is 0 and the line
         // is centred on zero rather than on price.
-        c0 = 1.0 - a1p / 2.0;
+        c0 = settled!(1.0 - a1p / 2.0);
         a1 = reload!(1.0 - a1p);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a

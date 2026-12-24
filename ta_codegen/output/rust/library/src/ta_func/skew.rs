@@ -173,8 +173,8 @@ impl Core {
         // M3. The n-2 is why the range starts at 3, and the n-1 lookback hands the
         // estimator a full window at the first emitted bar.
         dPeriod = optInTimePeriod as f64;
-        coef = dPeriod * (dPeriod - 1.0).sqrt() / (dPeriod - 2.0);
-        invPeriod = 1.0 / dPeriod;
+        coef = settled!(dPeriod * (dPeriod - 1.0).sqrt() / (dPeriod - 2.0));
+        invPeriod = settled!(1.0 / dPeriod);
         // Deviations are measured against a shift near the window, and the
         // central sums are recovered from them below. The periodic rebuild bounds
         // the rounding the slide accumulates, and is the only way out of a NaN or

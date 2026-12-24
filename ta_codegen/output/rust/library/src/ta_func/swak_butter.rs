@@ -180,7 +180,7 @@ impl Core {
         // at Nyquist, which is what the (1, 2, 1) numerator is. The quarter in c0
         // keeps the DC gain at 1 against that numerator's weight of 4.
         om = 1.0 - a2p;
-        c0 = a2p * a2p / 4.0;
+        c0 = settled!(a2p * a2p / 4.0);
         a1 = reload!(2.0 * om);
         a2 = -(om * om);
         today = startIdx - lookbackTotal;

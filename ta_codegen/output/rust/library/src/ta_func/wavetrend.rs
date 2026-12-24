@@ -288,7 +288,7 @@ impl Core {
             guard_arm!();
             beta1 = 1.0 - k1;
         }
-        beta2 = ((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64);
+        beta2 = settled!(((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64));
         k2 = reload!(1.0 - beta2);
         devScale = 0.015 * k1;
         esa = 0.0;

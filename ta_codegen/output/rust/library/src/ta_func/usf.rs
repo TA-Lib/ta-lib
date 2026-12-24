@@ -192,7 +192,7 @@ impl Core {
         s = (1.414 * 3.141592653589793 / (2.0 * (optInTimePeriod as f64))).sin();
         c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
         c3 = -(a1 * a1);
-        c1 = (1.0 + c2 - c3) / 4.0;
+        c1 = settled!((1.0 + c2 - c3) / 4.0);
         // The output is the price over the first three bars of the history, so the
         // high-pass starts at 0.
         today = startIdx - lookbackTotal;

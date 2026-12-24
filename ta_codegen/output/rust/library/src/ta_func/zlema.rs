@@ -159,7 +159,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         emaBeta2 = emaBeta * emaBeta;
         emaBackK = 1.0 - emaBeta2;
-        emaK = emaBackK / (1.0 + emaBeta);
+        emaK = settled!(emaBackK / (1.0 + emaBeta));
         emaBackK = emaBackK - emaK;
         lag = ((optInTimePeriod - 1) / 2) as usize;
         lookbackTotal = self.zlema_lookback(optInTimePeriod).unwrap_or(usize::MAX);

@@ -96,4 +96,6 @@ fn native_carry_expands_to_the_unmarked_tokens() {
     let carry = arms(&src, native, "carry");
     assert_eq!(carry.len(), 2);
     assert!(carry.iter().all(|(_, body)| body.is_empty()), "native carry! expands to something");
+    let settled = arms(&src, native, "settled");
+    assert_eq!(settled, [(vec!["$v:expr".to_string()], "$v".to_string())], "native settled! is not its argument");
 }

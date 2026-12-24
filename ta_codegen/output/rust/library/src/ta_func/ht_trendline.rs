@@ -206,7 +206,7 @@ impl Core {
         iTrend1 = iTrend2;
         // Constant
         tempReal = (1_f64).atan();
-        rad2Deg = 45.0 / tempReal;
+        rad2Deg = settled!(45.0 / tempReal);
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = self.ht_trendline_lookback().unwrap_or(usize::MAX);

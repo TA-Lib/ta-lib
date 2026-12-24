@@ -149,7 +149,7 @@ impl Core {
         highestIdx = -1;
         lowest = 0.0;
         highest = 0.0;
-        factor = (100.0 as f64) / (optInTimePeriod as f64);
+        factor = settled!((100.0 as f64) / (optInTimePeriod as f64));
         while today <= endIdx {
             // Keep track of the lowestIdx
             tmp = inLow[today];

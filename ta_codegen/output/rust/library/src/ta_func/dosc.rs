@@ -303,7 +303,7 @@ impl Core {
         sum2 = 0.0;
         sumSignal = 0.0;
         nRsi = 0;
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         rsiBar = today + (optInTimePeriod as usize);
         prevValue = inReal[today];

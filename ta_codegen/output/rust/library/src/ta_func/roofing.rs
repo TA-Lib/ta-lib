@@ -217,7 +217,7 @@ impl Core {
         ch = h.cos();
         alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
         om = 1.0 - alpha1;
-        c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+        c0 = settled!((1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0));
         a1 = reload!(2.0 * om);
         a2 = -(om * om);
         // The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414

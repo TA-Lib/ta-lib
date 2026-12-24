@@ -177,7 +177,7 @@ impl Core {
         // seed sums accumulate from 0.0 in production order (0.0+x is not
         // x for x=-0.0). In-place safe: outReal[outIdx] is written after
         // inReal[startIdx+outIdx] was read.
-        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+        emaBeta = settled!(((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64));
         optInK_1 = 1.0 - emaBeta;
         // The first-bar seed does not move with startIdx: EMA1 starts on
         // inReal[0], each later EMA on the first value of the one feeding it.

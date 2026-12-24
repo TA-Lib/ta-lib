@@ -203,7 +203,7 @@ impl Core {
         // Triangle divider in double: the int product w*(w+1) overflows int32 at
         // w >= 46341 (#142), exactly as in TA_WMA.
         newestWeight = optInWMAPeriod as f64;
-        divider = (optInWMAPeriod as f64) * ((optInWMAPeriod + 1) as f64) / 2.0;
+        divider = settled!((optInWMAPeriod as f64) * (((optInWMAPeriod + 1)) as f64) / 2.0);
         outIdx = 0;
         // The S value computed at bar t expires optInWMAPeriod-1 bars later, so a
         // single-cursor ring of optInWMAPeriod-1 slots is enough: read the

@@ -228,7 +228,7 @@ impl Core {
         //
         // In-place (inReal == outReal) is supported: outReal[outIdx]
         // is written only after inReal[startIdx+outIdx] was read.
-        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+        emaBeta = settled!(((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64));
         optInK_1 = 1.0 - emaBeta;
         weight1 = 3.0 * (optInK_1 as f64);
         weight2 = weight1 * (optInK_1 as f64);

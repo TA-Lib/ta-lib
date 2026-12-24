@@ -192,7 +192,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         emaBeta2 = emaBeta * emaBeta;
         emaBackK = 1.0 - emaBeta2;
-        emaK = emaBackK / (1.0 + emaBeta);
+        emaK = settled!(emaBackK / (1.0 + emaBeta));
         emaBackK = emaBackK - emaK;
         *outBegIdx = startIdx;
         if self.ema_variation == EMAVariation::FirstBarSeed {

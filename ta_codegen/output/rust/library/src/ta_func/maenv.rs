@@ -163,8 +163,8 @@ impl Core {
         let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
-        upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
-        dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
+        upFactor = settled!(1.0 + ((optInPercentUp) as f64) / 100.0);
+        dnFactor = settled!(1.0 - ((optInPercentDn) as f64) / 100.0);
         i = 0;
         if i < *outNBElement {
             let _wn: usize = *outNBElement - i;

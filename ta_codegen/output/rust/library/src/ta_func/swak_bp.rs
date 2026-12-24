@@ -208,7 +208,7 @@ impl Core {
         // The numerator (1, 0, -1) is zero both on a constant and on a Nyquist
         // alternation, so this row answers 0 at DC and at Nyquist, and exactly 1
         // with zero phase at the centre period itself.
-        c0 = (1.0 - abp) / 2.0;
+        c0 = settled!((1.0 - abp) / 2.0);
         a1 = beta * (1.0 + abp);
         a2 = -abp;
         today = startIdx - lookbackTotal;

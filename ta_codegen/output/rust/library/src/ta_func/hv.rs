@@ -147,7 +147,7 @@ impl Core {
         }
         let inReal = &inReal[..=endIdx];
         dPeriod = optInTimePeriod as f64;
-        invPeriod = 1.0 / dPeriod;
+        invPeriod = settled!(1.0 / dPeriod);
         sqrtAnnual = optInAnnualization.sqrt();
         trailingIdx = startIdx - (optInTimePeriod as usize);
         prevPrice = inReal[trailingIdx];

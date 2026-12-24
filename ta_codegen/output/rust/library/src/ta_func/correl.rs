@@ -145,7 +145,7 @@ impl Core {
         // One reciprocal instead of three divisions per bar, as TA_VAR does. The
         // extra rounding it costs is invisible next to what the shift recovers, and
         // it is what keeps this form cheaper than the one it replaces.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         lookbackTotal = (optInTimePeriod - 1) as usize;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;

@@ -143,6 +143,24 @@ macro_rules! reload {
 }
 pub(crate) use reload;
 
+/// `v` through memory on WASM. V8 moves a value it can compute again next to its
+/// use, and into a loop where an exit comes before that use: a coefficient's
+/// divide then runs on every pass. Everywhere else the expansion is `v` itself;
+/// keep it so, or native code moves.
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! settled {
+    ($v:expr) => {
+        core::hint::black_box($v)
+    };
+}
+#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+macro_rules! settled {
+    ($v:expr) => {
+        $v
+    };
+}
+pub(crate) use settled;
+
 /// The weight of a counted pair's second condition, so that both hold is one
 /// compare and one branch. x86-64 LLVM folds the plain count into an `and` and
 /// branches once per condition, so x86-64 alone weights it; on AArch64 the

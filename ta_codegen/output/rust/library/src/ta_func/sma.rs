@@ -197,7 +197,7 @@ impl Core {
         // total, and the total is never -0.0: it starts at +0.0. TS and Go keep
         // the divide: TS's fma is software, and Go's tests the CPU at every call
         // (GOAMD64=v1) and spills the loop's state around its fallback.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         negPeriod = -(optInTimePeriod as f64);
         resumInterval = 4096;
         while resumInterval < 32 * (optInTimePeriod as usize) {

@@ -182,6 +182,9 @@ pub struct RustRenderCtx {
     pub function_scope: bool,
     /// The assignments rendered through `reload!`, in function scope only.
     pub reload_assigns: Vec<(String, Expr)>,
+    /// The assignments rendered through `settled!`, likewise. Set for batch bodies
+    /// only: the WASM module holds nothing else.
+    pub settled_assigns: Vec<(String, Expr)>,
     /// The float locals the loop being rendered carries for `fmadd!`'s WASM arm.
     pub carried: Vec<String>,
     /// That loop's body, by address.
@@ -310,6 +313,7 @@ impl RustRenderCtx {
             one_path_open: false,
             function_scope: false,
             reload_assigns: Vec::new(),
+            settled_assigns: Vec::new(),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -796,6 +800,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         one_path_open: false,
         function_scope: true,
         reload_assigns: super::common::reload_coefficient_assigns(&body_func.body),
+        settled_assigns: super::common::settled_assigns(&body_func.body),
         carried: Vec::new(),
         carry_loop: 0,
         carry_site: None,
@@ -1239,6 +1244,7 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            settled_assigns: super::common::settled_assigns(&func.body),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -1354,6 +1360,7 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            settled_assigns: super::common::settled_assigns(&func.body),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -3289,6 +3296,11 @@ impl RustStmt<'_, '_> {
         self.ctx.function_scope && !compound && self.ctx.reload_assigns.iter().any(|(n, v)| n == x && v == value)
     }
 
+    fn is_settled_assign(&self, target: &Expr, value: &Expr, compound: bool) -> bool {
+        let Expr::Var(x) = target else { return false };
+        self.ctx.function_scope && !compound && self.ctx.settled_assigns.iter().any(|(n, v)| n == x && v == value)
+    }
+
     /// The float locals loop L carries in a WASM `v128` (`c_math.rs`'s `fmadd!`). `v` is
     /// carried when a statement in L's own body (any `if` arm, no nested loop) is `v = e`,
     /// `e` fusing with `v` exactly one multiplicand and nowhere else among the operands.
@@ -4329,6 +4341,7 @@ impl StatementEmitter for RustStmt<'_, '_> {
         }
         let target_str = render_assign_target(target, self.ctx, self.opt_real_params, self.registry, self.helpers);
         let reload = self.is_reload_assign(target, value, compound);
+        let settled = self.is_settled_assign(target, value, compound);
         let carried = match target {
             Expr::Var(v) if self.ctx.carried.contains(v) => Some(v),
             _ => None,
@@ -4341,6 +4354,7 @@ impl StatementEmitter for RustStmt<'_, '_> {
             }
             None => self.stored_value(target, &new_value),
         };
+        let value = if settled { format!("settled!({value})") } else { value };
         let value = if reload { format!("reload!({value})") } else { value };
         out.push_str(&format!("{pad}{target_str} = {value};\n"));
         // Any write to a carried local but its marked step re-splats the twin.

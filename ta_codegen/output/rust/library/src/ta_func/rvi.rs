@@ -195,7 +195,7 @@ impl Core {
         // wAlpha is derived FROM wBeta, never the reverse (rma.c): only that order
         // makes the pair sum to exactly 1, and TA_RMA over this function's two legs
         // has to be bit for bit what the fused step below computes.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         // The per-bar sigma is var.c's step transcribed unchanged -- shifted running
         // sums against a near-window anchor, the reseed trigger, its floor, and the
@@ -203,7 +203,7 @@ impl Core {
         // different double, and the reference this is differenced against is
         // TA_STDDEV anchored at this call's own start.
         nbInitialElementNeeded = (optInStdDevPeriod - 1) as usize;
-        invPeriod = 1.0 / (optInStdDevPeriod as f64);
+        invPeriod = settled!(1.0 / (optInStdDevPeriod as f64));
         anchorIdx = startIdx - lookbackTotal;
         trailingIdx = anchorIdx;
         shift = inReal[anchorIdx];

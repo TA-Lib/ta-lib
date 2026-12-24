@@ -145,7 +145,7 @@ impl Core {
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
         // Index into the output.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         // Accumulate Wilder's "Average Gain" and "Average Loss"
         // among the initial period.
         today = startIdx - lookbackTotal;

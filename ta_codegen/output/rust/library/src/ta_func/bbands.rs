@@ -297,7 +297,7 @@ impl Core {
                 *outNBElement = 0;
                 return RetCode::Success;
             }
-            _invPeriod = 1.0 / (optInTimePeriod as f64);
+            _invPeriod = settled!(1.0 / (optInTimePeriod as f64));
             _trailingIdx = startIdx - _lookbackTotal;
             shift = inReal[_trailingIdx];
             maTotal = 0.0;

@@ -160,7 +160,7 @@ impl Core {
         // Weighted denominator 1+2+...+n = n(n+1)/2. Computed in double: the
         // int product n*(n+1) overflows int32 at n>=46341 (#142).
         newestWeight = optInTimePeriod as f64;
-        divider = (optInTimePeriod as f64) * ((optInTimePeriod + 1) as f64) / 2.0;
+        divider = settled!((optInTimePeriod as f64) * (((optInTimePeriod + 1)) as f64) / 2.0);
         // periodSum is the weighted sum (oldest bar 1, newest bar optInTimePeriod)
         // and periodSub the plain sum of the same window. One bar forward, every
         // weight drops by one, which takes periodSub off periodSum, and the new bar

@@ -169,7 +169,7 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         sqrtAnnual = optInAnnualization.sqrt();
         // The window holds the returns of the bars after trailingIdx up to i; a
         // bar's return reads the price before it. A return needs a non-zero base

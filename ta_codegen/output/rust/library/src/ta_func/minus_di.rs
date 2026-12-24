@@ -304,7 +304,7 @@ impl Core {
         // and that place is load-bearing: a layout that lets Update load it paired
         // with a field the previous bar stored stalls every call. Re-measure Update
         // in C and Rust before reordering those declarations.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         // Process the initial DM and TR
         today = startIdx;
         *outBegIdx = today;

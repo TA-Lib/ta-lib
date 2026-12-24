@@ -227,7 +227,7 @@ impl Core {
         }
         *outBegIdx = startIdx;
         today = startIdx - lookbackTotal;
-        k = 2.0 / ((optInTimePeriod as f64) + 1.0);
+        k = settled!(2.0 / (((optInTimePeriod) as f64) + 1.0));
         one_minus_k = reload!(1.0 - k);
         // Initialize e1
         tempReal = inReal[{ let _v = today; today += 1; _v }];

@@ -195,7 +195,7 @@ impl Core {
         // circular buffer already declared
         // Constant
         tempReal = (1_f64).atan();
-        rad2Deg = 45.0 / tempReal;
+        rad2Deg = settled!(45.0 / tempReal);
         constDeg2RadBy360 = tempReal * 8.0;
         // Identify the minimum number of price bar needed
         // to calculate at least one output.

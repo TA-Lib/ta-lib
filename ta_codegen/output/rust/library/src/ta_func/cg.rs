@@ -184,7 +184,7 @@ impl Core {
         while weightTotal < periodDouble * (periodDouble + 1.0) * 0.5 {
             weightTotal *= 2.0;
         }
-        width2 = 9.007199254740992e15 / weightTotal;
+        width2 = settled!(9.007199254740992e15 / weightTotal);
         ylim2 = 0.25 * width2 * width2;
         width3 = width2;
         if width3 > 67108864.0 {

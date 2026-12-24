@@ -154,7 +154,7 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         // Measure deviations against a shift near the window: the running sums
         // periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
         // stay at variance scale, so variance = periodTotal2/period - mean^2 no longer

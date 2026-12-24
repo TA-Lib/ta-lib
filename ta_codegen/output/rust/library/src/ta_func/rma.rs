@@ -161,7 +161,7 @@ impl Core {
         // at nearly every period. The order is a gated contract, not a preference:
         // TA_RMA(TA_TRANGE(h,l,c),n) must equal TA_ATR(n) bit for bit.
         // The pair is exactly (1, 0) at period 1 -- hence no period-1 arm.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         // The arithmetic order is the rest of that contract: the seed accumulates
         // from 0.0 in input order, and the smoothing step stays ONE statement --

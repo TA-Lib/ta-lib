@@ -196,7 +196,7 @@ impl Core {
         // swapping it reddens the frozen-release comparison, and breaks the
         // bit-for-bit identity TA_RMA(TA_TRANGE(h,l,c),n) == TA_ATR(n).
         // The pair is exactly (1, 0) at period 1 -- hence no period-1 arm.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         // The True Range of each bar is computed inline in a single
         // pass. No temporary buffer is needed.
