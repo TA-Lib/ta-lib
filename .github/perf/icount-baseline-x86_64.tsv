@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	2236bd2a6dec2afb72c686d305c01a589b7306a0
-#generated	2026-12-23T16:56:38Z
+#commit	4a901f5d1a40ce6351bf5be2963bd93b48572427
+#generated	2026-12-24T12:02:21Z
 AC	batch	0	625190
 AC	open	0	564093
 AC	openfill	0	604575
@@ -133,9 +133,9 @@ BOP	open	0	163
 BOP	openfill	0	55198
 BOP	peek	0	50189
 BOP	update	0	59407
-CCI	batch	0	2937704
-CCI	open	0	3024942
-CCI	openfill	0	3030649
+CCI	batch	0	2904883
+CCI	open	0	2940732
+CCI	openfill	0	2970723
 CCI	peek	0	182287
 CCI	update	0	210663
 CDL2CROWS	batch	0	719763
