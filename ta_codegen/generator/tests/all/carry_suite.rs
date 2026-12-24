@@ -99,3 +99,15 @@ fn native_carry_expands_to_the_unmarked_tokens() {
     let settled = arms(&src, native, "settled");
     assert_eq!(settled, [(vec!["$v:expr".to_string()], "$v".to_string())], "native settled! is not its argument");
 }
+
+/// Lost or out of order, the nested arm costs time on ARM64 and no value.
+#[test]
+fn wasm_fmadd_takes_a_nested_one_before_any_other() {
+    let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/rust/c_math.rs")).unwrap();
+    let wasm = "#[cfg(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\"))]";
+    let at = src.find(&format!("{wasm}\nmacro_rules! fmadd {{")).expect("the WASM fmadd!");
+    let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+    let nested = body.find("($a:expr, $b:expr, fmadd!($($inner:tt)+)) =>").expect("the nested arm");
+    let plain = body.find("($a:expr, $b:expr, $c:expr) =>").expect("the plain arm");
+    assert!(nested < plain && body[nested..plain].contains("fmadd_wide!("), "{body}");
+}

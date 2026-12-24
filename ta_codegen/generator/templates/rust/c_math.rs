@@ -80,6 +80,9 @@ macro_rules! fmadd {
         );
         core::arch::wasm32::f64x2_extract_lane::<0>($vc)
     }};
+    ($a:expr, $b:expr, fmadd!($($inner:tt)+)) => {
+        core::arch::wasm32::f64x2_extract_lane::<0>(fmadd_wide!($a, $b, fmadd!($($inner)+)))
+    };
     ($a:expr, $b:expr, $c:expr) => {
         core::arch::wasm32::f64x2_extract_lane::<0>(core::arch::wasm32::f64x2_relaxed_madd(
             core::arch::wasm32::f64x2_splat($a),
@@ -97,6 +100,27 @@ macro_rules! carry {
         $vc = core::arch::wasm32::f64x2_splat($v);
     };
 }
+/// A nested `fmadd!`'s result, both lanes, so that no lane is extracted only to be
+/// splatted again: on ARM64 V8 does that with two inserts.
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! fmadd_wide {
+    ($a:expr, $b:expr, fmadd!($($inner:tt)+)) => {
+        core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            core::arch::wasm32::f64x2_splat($b),
+            fmadd_wide!($($inner)+),
+        )
+    };
+    ($a:expr, $b:expr, $c:expr) => {
+        core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            core::arch::wasm32::f64x2_splat($b),
+            core::arch::wasm32::f64x2_splat($c),
+        )
+    };
+}
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+pub(crate) use fmadd_wide;
 pub(crate) use carry;
 pub(crate) use fmadd;
 
