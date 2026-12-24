@@ -1,7 +1,7 @@
 /* What a frozen-release serve adds to the generated transport: seeded inputs
- * and hashed outputs on abstract_call, the member's waiver hook, the ref_*
- * methods that hand the member's data to the driver, and a refusal of every
- * function the release lacks. #included by ta_abstract_serve.c under
+ * and hashed outputs on abstract_call, the member's waiver hook and adapters,
+ * the ref_* methods that hand the member's data to the driver, and a refusal
+ * of every function the release lacks. #included by ta_abstract_serve.c under
  * -DTA_REF_SERVE, after the transport's globals.
  *
  * Nothing here may read TA_Globals: the frozen library's layout of it is not
@@ -138,12 +138,14 @@ static int ta_ref_handle( const char *json, const char *method, int methodLen,
       pos = json_appendf( resp, resp_size, 0,
                "{\"version\":\"%s\",\"commit\":\"%s\",\"libVersion\":\"%s.%s.%s\","
                "\"nbFunctions\":%d,\"intFloor\":%d,\"maTypeMax\":%d,"
-               "\"nbExcluded\":%d,\"nbTol\":%d,\"nbWaivers\":%d,\"metastock\":%d}",
+               "\"nbExcluded\":%d,\"nbTol\":%d,\"nbWaivers\":%d,\"nbAdapters\":%d,"
+               "\"metastock\":%d}",
                TA_REF_VERSION, m->commit ? m->commit : "",
                TA_GetVersionMajor(), TA_GetVersionMinor(), TA_GetVersionPatch(),
                m->nbFunctions, m->intFloor, TA_REF_MATYPE_MAX,
                ta_ref_count_excluded(), m->tol ? m->nbTol : 0,
-               m->waivers ? m->nbWaivers : 0, m->metastock );
+               m->waivers ? m->nbWaivers : 0, m->adapters ? m->nbAdapters : 0,
+               m->metastock );
       (void)pos;
       return 1;
    }
@@ -185,6 +187,20 @@ static int ta_ref_handle( const char *json, const char *method, int methodLen,
          pos = json_appendf( resp, resp_size, pos, ",\"why\":" );
          pos = ta_ref_json_string( resp, resp_size, pos, m->waivers[i].why );
          json_appendf( resp, resp_size, pos, ",\"maxFraction\":%.17g}", m->waivers[i].maxFraction );
+      }
+      return 1;
+   }
+   if( methodLen == 11 && strncmp( method, "ref_adapter", 11 ) == 0 )
+   {
+      if( !m->adapters || i < 0 || i >= m->nbAdapters )
+         snprintf( resp, resp_size, "{\"error\":\"index out of range\"}" );
+      else
+      {
+         pos = json_appendf( resp, resp_size, 0, "{\"id\":" );
+         pos = ta_ref_json_string( resp, resp_size, pos, m->adapters[i].id );
+         pos = json_appendf( resp, resp_size, pos, ",\"why\":" );
+         pos = ta_ref_json_string( resp, resp_size, pos, m->adapters[i].why );
+         json_appendf( resp, resp_size, pos, "}" );
       }
       return 1;
    }
@@ -264,18 +280,15 @@ static void ta_ref_reset_unstable( const char *func, int set )
             TA_SetUnstablePeriod( (TA_FuncUnstId)ta_ref_unst[i].ids[j], 0 );
 }
 
-/* The member's verdict on a seeded case, or -1 to compare it. */
-static int ta_ref_waived( const char *json, const TA_FuncHandle *handle, const TA_FuncInfo *fi,
-                          TA_ParamHolder *params, int startIdx, int endIdx )
+/* The seeded case as the member's hooks see it. */
+static void ta_ref_case( const char *json, const TA_FuncHandle *handle, const TA_FuncInfo *fi,
+                         TA_ParamHolder *params, int startIdx, int endIdx, TaRefCase *c )
 {
    static const char *names[TA_REF_MAXOPT];
    static double values[TA_REF_MAXOPT];
-   TaRefCase c;
    TA_Integer lookback = 0;
    unsigned int i;
-   int w;
 
-   if( !ta_ref_member.waive ) return -1;
    for( i = 0; i < fi->nbOptInput && i < TA_REF_MAXOPT; i++ )
    {
       const TA_OptInputParameterInfo *oi;
@@ -287,19 +300,42 @@ static int ta_ref_waived( const char *json, const TA_FuncHandle *handle, const T
                   ? oi->defaultValue
                   : (double)json_find_int( json, oi->paramName );
    }
-   c.func     = fi->name;
-   c.open     = g_refGen[0]; c.high = g_refGen[1]; c.low = g_refGen[2];
-   c.close    = g_refGen[3]; c.volume = g_refGen[4];
-   c.n        = g_refGenN;
-   c.startIdx = startIdx;
-   c.endIdx   = endIdx;
-   c.lookback = (TA_GetLookback( params, &lookback ) == TA_SUCCESS) ? (int)lookback : -1;
-   c.metastock = g_refMetastock;
-   c.nbOpt    = (int)i;
-   c.optName  = names;
-   c.optValue = values;
-   w = ta_ref_member.waive( &c );
+   c->func     = fi->name;
+   c->open     = g_refGen[0]; c->high = g_refGen[1]; c->low = g_refGen[2];
+   c->close    = g_refGen[3]; c->volume = g_refGen[4];
+   c->n        = g_refGenN;
+   c->startIdx = startIdx;
+   c->endIdx   = endIdx;
+   c->lookback = (TA_GetLookback( params, &lookback ) == TA_SUCCESS) ? (int)lookback : -1;
+   c->metastock = g_refMetastock;
+   c->nbOpt    = (int)i;
+   c->optName  = names;
+   c->optValue = values;
+}
+
+/* The member's verdict on a seeded case, or -1 to compare it. */
+static int ta_ref_waived( const TaRefCase *c )
+{
+   int w;
+
+   if( !ta_ref_member.waive ) return -1;
+   w = ta_ref_member.waive( c );
    return (w >= 0 && w < ta_ref_member.nbWaivers) ? w : -1;
+}
+
+/* Appends "adapted<i>":k only for an adapter that rewrote k > 0 elements. */
+static int ta_ref_adapt( char *resp, int resp_size, int pos, const TaRefCase *c,
+                         int outBegIdx, int outNBElement )
+{
+   int i, k;
+
+   for( i = 0; ta_ref_member.adapters && i < ta_ref_member.nbAdapters; i++ )
+   {
+      k = ta_ref_member.adapters[i].adapt( c, outBegIdx, outNBElement, g_outBufV );
+      if( k > 0 )
+         pos = json_appendf( resp, resp_size, pos, ",\"adapted%d\":%d", i, k );
+   }
+   return pos;
 }
 
 /* Appends the 64-bit digest of the raw outputs, in logical output order, and

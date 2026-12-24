@@ -367,8 +367,10 @@ static void handle_abstract_call(const char *json, char *resp, int resp_size) {
       snprintf(resp, resp_size, "{\"error\":\"%s has no unstable period\"}", fi->name);
       return;
    }
+   TaRefCase refCase;
    if( refGen ) {
-      int waived = ta_ref_waived(json, handle, fi, params, startIdx, endIdx);
+      ta_ref_case(json, handle, fi, params, startIdx, endIdx, &refCase);
+      int waived = ta_ref_waived(&refCase);
       if( waived >= 0 ) {
          ta_ref_reset_unstable(fi->name, refUnst);
          TA_ParamHolderFree(params);
@@ -397,6 +399,8 @@ static void handle_abstract_call(const char *json, char *resp, int resp_size) {
       (int)rc, outBegIdx, outNBElement, (int)lookback);
 
 #ifdef TA_REF_SERVE
+   if( refGen && rc == TA_SUCCESS )
+      pos = ta_ref_adapt(resp, resp_size, pos, &refCase, outBegIdx, outNBElement);
    if( refGen && !json_find_int(json, "full_output") ) {
       ta_ref_append_hash(resp, resp_size, pos, fi, outputIsInteger, rc, outNBElement);
       return;

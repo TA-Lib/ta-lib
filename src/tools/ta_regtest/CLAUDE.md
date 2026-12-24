@@ -725,8 +725,8 @@ member (`--versions=` narrows); the nightly runs them all, and
 
 - **Member:** `ta_ref/ta_ref_<X_Y_Z>.c`, one file per release, carrying
   everything specific to it with its reason: the pinned commit, the release's
-  function count, the integer floor, exclusions, tolerance rows and waivers.
-  `ta_ref/ta_ref.h` is the contract. Deleting the file removes the member
+  function count, the integer floor, exclusions, tolerance rows, waivers and
+  adapters. `ta_ref/ta_ref.h` is the contract. Deleting the file removes the member
   everywhere; `ta_regtest` refuses a version whose file is gone even when `bin/`
   still holds its serve. Which releases are members, and when one is pruned, is
   a human decision.
@@ -765,8 +765,8 @@ Asserted:
   produce output;
 - at least half the functions with an integer period produce output at
   default+50;
-- on an unfiltered run every row and every waiver absorbs something; a dead one
-  is deleted.
+- on an unfiltered run every row, waiver and adapter absorbs something; a dead
+  one is deleted.
 
 ## `--xlang-hash` — cross-language BITWISE parity gate
 

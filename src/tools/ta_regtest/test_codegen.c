@@ -6449,8 +6449,8 @@ static void write_markdown_report(const char *filepath, const char *languageFilt
 /* --ref=<X_Y_Z>: differential fuzz of the current library vs a frozen release,
  * served by bin/ta_ref_<X_Y_Z>_serve. Seed-generated inputs (fuzz_data.h),
  * outputs compared by hash. Everything specific to the release -- tolerance
- * rows, waivers, exclusions, the period floor -- comes from the serve, which
- * compiles the member ta_ref/ta_ref_<X_Y_Z>.c.
+ * rows, waivers, adapters, exclusions, the period floor -- comes from the
+ * serve, which compiles the member ta_ref/ta_ref_<X_Y_Z>.c.
  * Full spec: src/tools/ta_regtest/CLAUDE.md (--ref). */
 
 #define FUZZ_MAXN     256   /* bars per config (<= MAX_NB_TEST_ELEMENT) */
@@ -6478,6 +6478,7 @@ static TA_Integer g_fzRefInt[MAX_OUTPUTS][MAX_NB_TEST_ELEMENT];
 
 #define REF_MAX_TOL      64
 #define REF_MAX_WAIVERS  16
+#define REF_MAX_ADAPTERS 8
 #define REF_MAX_EXCLUDED 16
 
 /* Same order as ta_ref.h's TaRefTolMode; the wire carries the names. */
@@ -6499,6 +6500,12 @@ typedef struct {
 } RefWaiver;
 
 typedef struct {
+    char      id[48];
+    char      why[256];
+    long long elements, cases, funcElements;
+} RefAdapter;
+
+typedef struct {
     char      version[16];
     char      commit[48];
     char      libVersion[32];
@@ -6509,6 +6516,8 @@ typedef struct {
     int       nbTol;
     RefWaiver waiver[REF_MAX_WAIVERS];
     int       nbWaivers;
+    RefAdapter adapter[REF_MAX_ADAPTERS];
+    int       nbAdapters;
 } RefMember;
 
 typedef struct {
@@ -6867,6 +6876,7 @@ static int ref_load(CodegenPipe *cp, char *req, char *resp, const char *version,
     m->nbExcluded  = json_get_int(resp, "nbExcluded");
     m->nbTol       = json_get_int(resp, "nbTol");
     m->nbWaivers   = json_get_int(resp, "nbWaivers");
+    m->nbAdapters  = json_get_int(resp, "nbAdapters");
     m->metastock   = json_get_int(resp, "metastock");
 
     snprintf(expectLib, sizeof(expectLib), "%s", version);
@@ -6880,11 +6890,12 @@ static int ref_load(CodegenPipe *cp, char *req, char *resp, const char *version,
     if( m->nbExcluded < 0 || m->nbExcluded > REF_MAX_EXCLUDED
         || m->nbTol < 0 || m->nbTol > REF_MAX_TOL
         || m->nbWaivers < 0 || m->nbWaivers > REF_MAX_WAIVERS
+        || m->nbAdapters < 0 || m->nbAdapters > REF_MAX_ADAPTERS
         || m->nbFunctions <= 0 )
     {
         printf("FAILED: member %s's tables exceed the driver's (%d excluded, %d rows, "
-               "%d waivers, %d functions)\n", version, m->nbExcluded, m->nbTol,
-               m->nbWaivers, m->nbFunctions);
+               "%d waivers, %d adapters, %d functions)\n", version, m->nbExcluded, m->nbTol,
+               m->nbWaivers, m->nbAdapters, m->nbFunctions);
         return 0;
     }
     for( i = 0; i < m->nbExcluded; i++ )
@@ -6917,6 +6928,13 @@ static int ref_load(CodegenPipe *cp, char *req, char *resp, const char *version,
             return 0;
         ref_get_string(resp, "why", m->waiver[i].why, sizeof(m->waiver[i].why));
         m->waiver[i].maxFraction = ref_get_double(resp, "maxFraction");
+    }
+    for( i = 0; i < m->nbAdapters; i++ )
+    {
+        if( !ref_query(cp, req, resp, "ref_adapter", i)
+            || !ref_get_string(resp, "id", m->adapter[i].id, sizeof(m->adapter[i].id)) )
+            return 0;
+        ref_get_string(resp, "why", m->adapter[i].why, sizeof(m->adapter[i].why));
     }
     return 1;
 }
@@ -7203,6 +7221,7 @@ static void fuzz_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
     int hasIntRange = 0;
     for( i = 0; i < (unsigned int)m->nbTol; i++ ) m->tol[i].funcCases = 0;
     for( w = 0; w < m->nbWaivers; w++ ) m->waiver[w].funcCases = 0;
+    for( w = 0; w < m->nbAdapters; w++ ) m->adapter[w].funcElements = 0;
     for( i = 0; i < funcInfo->nbOptInput; i++ )
     {
         const TA_OptInputParameterInfo *oi;
@@ -7317,6 +7336,16 @@ static void fuzz_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                 int refNb  = json_get_int(ctx->respBuf, "outNBElement");
                 int refLb  = json_get_int(ctx->respBuf, "lookback");
                 unsigned long long refHash = fuzz_parse_hash(ctx->respBuf);
+                for( w = 0; w < m->nbAdapters; w++ )
+                {
+                    char key[24];
+                    snprintf(key, sizeof(key), "adapted%d", w);
+                    int adapted = json_get_int(ctx->respBuf, key);
+                    if( adapted <= 0 ) continue;
+                    m->adapter[w].elements += adapted;
+                    m->adapter[w].funcElements += adapted;
+                    m->adapter[w].cases++;
+                }
 
                 TA_Integer curBeg = 0, curNb = 0;
                 for( unsigned int o = 0; o < funcInfo->nbOutput; o++ )
@@ -7465,6 +7494,10 @@ static void fuzz_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
             fuzz_print_bound(&m->tol[i]);
             printf(" of %s (row %s)\n", m->libVersion, m->tol[i].func);
         }
+    for( w = 0; w < m->nbAdapters; w++ )
+        if( m->adapter[w].funcElements > 0 )
+            printf("  ADAPTED TA_%s: %lld element(s) of %s by %s\n", funcInfo->name,
+                   m->adapter[w].funcElements, m->libVersion, m->adapter[w].id);
     if( ctx->benign > benignBefore )
     {
         ctx->funcsBenign++;
@@ -7596,6 +7629,9 @@ ErrorNumber fuzz_ref(const char *version, const char *functionFilter)
     for( i = 0; i < member.nbWaivers; i++ )
         printf("waived %s: %lld case(s): %s\n",
                member.waiver[i].id, member.waiver[i].cases, member.waiver[i].why);
+    for( i = 0; i < member.nbAdapters; i++ )
+        printf("adapted %s: %lld element(s) in %lld case(s): %s\n", member.adapter[i].id,
+               member.adapter[i].elements, member.adapter[i].cases, member.adapter[i].why);
     for( i = 0; i < member.nbTol; i++ )
         if( member.tol[i].cases > 0 )
             printf("row %s: %lld case(s), max observed %.3g\n",
@@ -7609,8 +7645,9 @@ ErrorNumber fuzz_ref(const char *version, const char *functionFilter)
     if( ctx.serverRestarts )
         printf("oracle restarts (recovered crashes): %d\n", ctx.serverRestarts);
 
-    /* Dead rows and waivers are refused only on a full run: a filter narrows
-     * the functions they apply to. The fuzz is deterministic, so zero is exact. */
+    /* Dead rows, waivers and adapters are refused only on a full run: a filter
+     * narrows the functions they apply to. The fuzz is deterministic, so zero is
+     * exact. */
     if( !functionFilter || !*functionFilter )
     {
         /* default+50/+51 outruns the shortest series by design, and a function
@@ -7633,6 +7670,13 @@ ErrorNumber fuzz_ref(const char *version, const char *functionFilter)
             {
                 printf("FAIL: member %s's waiver %s waived nothing; delete it\n",
                        version, member.waiver[i].id);
+                ctx.failures++;
+            }
+        for( i = 0; i < member.nbAdapters; i++ )
+            if( member.adapter[i].elements == 0 )
+            {
+                printf("FAIL: member %s's adapter %s rewrote nothing; delete it\n",
+                       version, member.adapter[i].id);
                 ctx.failures++;
             }
         for( i = 0; member.metastock && i < REF_MS_NB_ORACLE; i++ )
@@ -7666,7 +7710,7 @@ ErrorNumber fuzz_ref(const char *version, const char *functionFilter)
     if( ctx.failures == 0 && ctx.error == TA_TEST_PASS )
     {
         printf("PASS: the current library matches %s, apart from signed zeros and the "
-               "member's rows and waivers.\n", member.libVersion);
+               "member's rows, waivers and adapters.\n", member.libVersion);
         return TA_TEST_PASS;
     }
     printf("FAIL: %lld failure(s) across %d function(s).\n",
