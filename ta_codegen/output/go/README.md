@@ -41,6 +41,10 @@ if err != nil {
 fmt.Printf("SMA %.3f, then %.3f\n", last, next)
 ```
 
+## NaN and ±Inf
+
+Some functions, such as `VWMA` over a window with no volume, can return NaN or ±Inf; their doc comments say so. `encoding/json` returns an error on these values, so replace them, for example with null, before encoding.
+
 ## Documentation
 
 https://ta-lib.org/api/go/, and every function's page under https://ta-lib.org/functions/.

@@ -341,7 +341,7 @@ export function cmfPositional(
  *   Its volume still counts toward the divisor.
  * - A window whose volume is entirely zero has no money flow to distribute and
  *   reports 0.0. Published references are silent here and other implementations
- *   divide by zero; TA-Lib does not return NaN from a successful call.
+ *   divide by zero; a successful CMF call never returns NaN.
  * - Bars where the low exceeds the high are malformed rather than degenerate, and
  *   also contribute zero.
  * - The default period of 20 follows the original write-up, which describes 20 or

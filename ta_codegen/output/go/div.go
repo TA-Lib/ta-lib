@@ -95,6 +95,9 @@ func (c *Core) DIVDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.DIVLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -137,6 +140,9 @@ func (c *Core) DIV(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 // DIVStream is a live DIV over a growing series: [DIVStream.Update] takes each
 // new closed bar and returns the value [Core.DIV] computes at that bar over the
 // same series. Open one with [Core.DIVOpen] or [Core.DIVOpenAndFill].
+//
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.DIV].
 //
 // A stream belongs to one goroutine; [DIVStream.Clone] forks it.
 type DIVStream struct {

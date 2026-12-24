@@ -295,6 +295,9 @@ func (c *Core) VWMADisplayShift(optInTimePeriod, outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.VWMALookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -343,6 +346,9 @@ func (c *Core) VWMA(startIdx, endIdx int, inReal, inVolume []float64, optInTimeP
 // each new closed bar and returns the value [Core.VWMA] computes at that bar
 // over the same series. Open one with [Core.VWMAOpen] or
 // [Core.VWMAOpenAndFill].
+//
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.VWMA].
 //
 // A stream belongs to one goroutine; [VWMAStream.Clone] forks it.
 type VWMAStream struct {

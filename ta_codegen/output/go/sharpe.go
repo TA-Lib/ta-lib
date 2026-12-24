@@ -279,6 +279,9 @@ func (c *Core) SHARPEDisplayShift(optInTimePeriod int, optInRiskFreeRate, optInA
 // [OutRange], and BegIdx is at least [Core.SHARPELookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -322,6 +325,9 @@ func (c *Core) SHARPE(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 // takes each new closed bar and returns the value [Core.SHARPE] computes at
 // that bar over the same series. Open one with [Core.SHARPEOpen] or
 // [Core.SHARPEOpenAndFill].
+//
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.SHARPE].
 //
 // A stream belongs to one goroutine; [SHARPEStream.Clone] forks it.
 type SHARPEStream struct {

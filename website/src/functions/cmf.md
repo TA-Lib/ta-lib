@@ -53,7 +53,7 @@ There is no seeding and no recursion, hence no unstable period. Each output depe
 - The output is the raw ratio in `[-1, +1]`, matching every published definition. Some retail platforms display it multiplied by 100; that is a presentation choice, not a different indicator.
 - Each bar's close is expected to lie within its own `[low, high]`, and its volume to be finite and non-negative. A close outside its bar makes the multiplier exceed ±1 and is passed through unclamped, exactly as [`AD`](/functions/ad.md) does.
 - A bar whose high equals its low has no range for the close to sit inside, so it contributes exactly zero money flow volume rather than dividing by zero. Its volume still counts toward the divisor.
-- A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; TA-Lib does not return NaN from a successful call.
+- A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; a successful CMF call never returns NaN.
 - Bars where the low exceeds the high are malformed rather than degenerate, and also contribute zero.
 - The default period of 20 follows the original write-up, which describes 20 or 21 bars.
 

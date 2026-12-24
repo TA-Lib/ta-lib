@@ -353,6 +353,9 @@ pub fn batch_docs(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         "Element k of each output is the value at bar BegIdx+k of the returned [OutRange], and BegIdx is at \
          least {lookback}: a range that ends before it returns NBElement 0."
     ));
+    if super::examples::allows_infinity(func) {
+        b.para("Some inputs have no finite result: an output can then be NaN or ±Inf. The function's page says when.");
+    }
     if let Some(s) = unstable_sentence(func, enums) {
         b.para(&s);
     }
@@ -550,6 +553,12 @@ pub fn stream_type_docs(func: &FuncDef) -> String {
          [Core.{1}] computes at that bar over the same series. Open one with [Core.{2}] or [Core.{3}].",
         st.stream, names.public, st.open, st.open_and_fill
     ));
+    if super::examples::allows_infinity(func) {
+        b.para(&format!(
+            "A bar that is accepted can still have no finite result: the value is then NaN or ±Inf, as in [Core.{}].",
+            names.public
+        ));
+    }
     b.para(&format!("A stream belongs to one goroutine; [{}.Clone] forks it.", st.stream));
     b.render()
 }

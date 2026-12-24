@@ -96052,7 +96052,7 @@ class Core {
         * <li>The output is the raw ratio in {@code [-1, +1]}, matching every published definition. Some retail platforms display it multiplied by 100; that is a presentation choice, not a different indicator.</li>
         * <li>Each bar's close is expected to lie within its own {@code [low, high]}, and its volume to be finite and non-negative. A close outside its bar makes the multiplier exceed ±1 and is passed through unclamped, exactly as <a href="https://ta-lib.org/functions/ad">{@code AD}</a> does.</li>
         * <li>A bar whose high equals its low has no range for the close to sit inside, so it contributes exactly zero money flow volume rather than dividing by zero. Its volume still counts toward the divisor.</li>
-        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; TA-Lib does not return NaN from a successful call.</li>
+        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; a successful CMF call never returns NaN.</li>
         * <li>Bars where the low exceeds the high are malformed rather than degenerate, and also contribute zero.</li>
         * <li>The default period of 20 follows the original write-up, which describes 20 or 21 bars.</li>
         * </ul>
@@ -96142,7 +96142,7 @@ class Core {
         * <li>The output is the raw ratio in {@code [-1, +1]}, matching every published definition. Some retail platforms display it multiplied by 100; that is a presentation choice, not a different indicator.</li>
         * <li>Each bar's close is expected to lie within its own {@code [low, high]}, and its volume to be finite and non-negative. A close outside its bar makes the multiplier exceed ±1 and is passed through unclamped, exactly as <a href="https://ta-lib.org/functions/ad">{@code AD}</a> does.</li>
         * <li>A bar whose high equals its low has no range for the close to sit inside, so it contributes exactly zero money flow volume rather than dividing by zero. Its volume still counts toward the divisor.</li>
-        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; TA-Lib does not return NaN from a successful call.</li>
+        * <li>A window whose volume is entirely zero has no money flow to distribute and reports 0.0. Published references are silent here and other implementations divide by zero; a successful CMF call never returns NaN.</li>
         * <li>Bars where the low exceeds the high are malformed rather than degenerate, and also contribute zero.</li>
         * <li>The default period of 20 follows the original write-up, which describes 20 or 21 bars.</li>
         * </ul>
@@ -275752,7 +275752,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "880e31f00364233e";
+    static final String SPLICED_GENCODE_DIGEST = "85acbe8b8f01ca5e";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

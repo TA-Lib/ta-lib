@@ -80,6 +80,9 @@ func (c *Core) LNDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.LNLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -119,6 +122,9 @@ func (c *Core) LN(startIdx, endIdx int, inReal, outReal []float64) (OutRange, er
 // LNStream is a live LN over a growing series: [LNStream.Update] takes each new
 // closed bar and returns the value [Core.LN] computes at that bar over the same
 // series. Open one with [Core.LNOpen] or [Core.LNOpenAndFill].
+//
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.LN].
 //
 // A stream belongs to one goroutine; [LNStream.Clone] forks it.
 type LNStream struct {

@@ -284,6 +284,9 @@ func (c *Core) SORTINODisplayShift(optInTimePeriod int, optInMAR, optInAnnualiza
 // [OutRange], and BegIdx is at least [Core.SORTINOLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -327,6 +330,9 @@ func (c *Core) SORTINO(startIdx, endIdx int, inReal []float64, optInTimePeriod i
 // takes each new closed bar and returns the value [Core.SORTINO] computes at
 // that bar over the same series. Open one with [Core.SORTINOOpen] or
 // [Core.SORTINOOpenAndFill].
+//
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.SORTINO].
 //
 // A stream belongs to one goroutine; [SORTINOStream.Clone] forks it.
 type SORTINOStream struct {

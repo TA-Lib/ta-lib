@@ -89,6 +89,13 @@ pub fn guarded_docs(
          in the input series' coordinates, and `count` is how many were written. A range \
          that ends before the lookback succeeds with `count == 0`.",
     );
+    if super::examples::allows_infinity(func) {
+        d.blank();
+        d.paragraph(&format!(
+            "Some inputs have no finite result: an output can then be NaN or ±Inf. The \
+             [function's page]({url}) says when."
+        ));
+    }
 
     d.blank();
     d.paragraph("# Errors");

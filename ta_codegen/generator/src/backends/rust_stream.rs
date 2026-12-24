@@ -1416,11 +1416,21 @@ fn emit_handle_struct(o: &mut String, func: &FuncDef) {
     } else {
         "/// over the same series. Open with"
     };
+    let non_finite = if crate::backends::examples::allows_infinity(func) {
+        format!(
+            "///\n\
+             /// A bar that is accepted can still have no finite result: the value is then NaN\n\
+             /// or ±Inf, as in [`Core::{sn}`].\n"
+        )
+    } else {
+        String::new()
+    };
     let _ = writeln!(
         o,
         "/// Live {n} stream: one value per closed bar, bit-identical to [`Core::{sn}`]\n\
          {last_bits} [`Core::{sn}_open`]; dropping the handle\n\
          /// closes the stream. Cloning it forks an independent stream.\n\
+         {non_finite}\
          ///\n\
          /// [`Self::out_range`] reports the bars this handle has an output for.\n\
          #[must_use = \"a stream does nothing unless updated; dropping it closes the stream\"]\n\

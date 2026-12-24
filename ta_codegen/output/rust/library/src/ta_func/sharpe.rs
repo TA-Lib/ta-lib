@@ -361,6 +361,9 @@ impl Core {
     /// series' coordinates, and `count` is how many were written. A range that ends before the
     /// lookback succeeds with `count == 0`.
     ///
+    /// Some inputs have no finite result: an output can then be NaN or ±Inf. The [function's
+    /// page](https://ta-lib.org/functions/sharpe) says when.
+    ///
     /// # Errors
     ///
     /// Returns [`Err`] carrying [`RetCode::OutOfRangeStartIndex`] when `startIdx` exceeds
@@ -456,6 +459,9 @@ impl Core {
 /// Live SHARPE stream: one value per closed bar, bit-identical to [`Core::sharpe`]
 /// over the same series. Open with [`Core::sharpe_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
+///
+/// A bar that is accepted can still have no finite result: the value is then NaN
+/// or ±Inf, as in [`Core::sharpe`].
 ///
 /// [`Self::out_range`] reports the bars this handle has an output for.
 #[must_use = "a stream does nothing unless updated; dropping it closes the stream"]
