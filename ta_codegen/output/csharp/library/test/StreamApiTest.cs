@@ -1654,26 +1654,27 @@ public static class StreamApiTest
     {
         var core = new Core();
         Core.SmaStream sma = core.SmaOpen(Closes(60), 14);
-        CountsToIndexMax(() => sma.OutRange, () => sma.Advance(), v => sma.Update(v), v => sma.Peek(v));
+        CountsToIndexMax(() => sma.OutRange, () => sma.Advance(), () => sma.Clone().Advance(), v => sma.Update(v), v => sma.Peek(v));
         /* Its Update tests one count for the ceiling and a period of 1. */
         Core.EmaStream ema = core.EmaOpen(Closes(60), 14);
-        CountsToIndexMax(() => ema.OutRange, () => ema.Advance(), v => ema.Update(v), v => ema.Peek(v));
+        CountsToIndexMax(() => ema.OutRange, () => ema.Advance(), () => ema.Clone().Advance(), v => ema.Update(v), v => ema.Peek(v));
         /* A period of 1 tells the ceiling by the count's low 31 bits. */
         Core.EmaStream copy = core.EmaOpen(Closes(60), 1);
-        CountsToIndexMax(() => copy.OutRange, () => copy.Advance(), v => copy.Update(v), v => copy.Peek(v));
+        CountsToIndexMax(() => copy.OutRange, () => copy.Advance(), () => copy.Clone().Advance(), v => copy.Update(v), v => copy.Peek(v));
         Console.WriteLine($"  Index-domain ceiling gate (rU4, absolute): {_u4Ceilings} "
             + $"ceiling(s) reached, {_u4Rejects} refusal set(s), {_u4Holds} unmoved range(s)");
         Check(_u4Ceilings >= 3 && _u4Rejects >= 3 && _u4Holds >= 3,
               "the index-domain ceiling gate ran fewer checks than it was written with");
     }
 
-    private static void CountsToIndexMax(Func<OutRange> range, Action advance, Action<double> update, Func<double, double> peek)
+    private static void CountsToIndexMax(Func<OutRange> range, Action advance, Action advanceClone, Action<double> update, Func<double, double> peek)
     {
         OutRange at = range();
         for (int i = at.BegIdx + at.Count; i < Core.IndexMax; i++)
         {
             advance();
         }
+        advanceClone();
         update(1.0);
         OutRange full = range();
         Check(full.BegIdx == at.BegIdx && full.BegIdx + full.Count == Core.IndexMax + 1,

@@ -390,13 +390,16 @@ test('the last bar a stream counts is INDEX_MAX: past it advance and update refu
   ];
   for (const [fn, s, bar] of cases) {
     const at = s.outRange();
-    for (let i = at.begIdx + at.count; i <= Core.INDEX_MAX; i++) s.advance();
+    for (let i = at.begIdx + at.count; i < Core.INDEX_MAX; i++) s.advance();
+    s.clone().advance();
+    assert.ok(Object.is(s.peek(...bar), s.update(...bar)), `${fn}: the update that counts the last bar`);
     const full = s.outRange();
     assert.equal(full.begIdx, at.begIdx, fn);
     assert.equal(full.begIdx + full.count, Core.INDEX_MAX + 1, `${fn}: the last bar counted`);
     const held = s.value();
     rejects(() => s.advance(), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} advance`, `${fn} advance: outRange() has reached Core.INDEX_MAX`);
-    rejects(() => s.update(...bar), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} update`, `${fn} update: outRange() has reached Core.INDEX_MAX`);
+    // Another bar: at a period of 1 the value is the bar.
+    rejects(() => s.update(...bar.map((x) => x + 1)), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} update`, `${fn} update: outRange() has reached Core.INDEX_MAX`);
     rejects(() => s.advance(), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} advance again`, `${fn} advance: outRange() has reached Core.INDEX_MAX`);
     assert.ok(Number.isFinite(s.peek(...bar)), `${fn}: peek counts no bar`);
     assert.deepEqual(s.outRange(), full, `${fn}: a refused call moved the range`);

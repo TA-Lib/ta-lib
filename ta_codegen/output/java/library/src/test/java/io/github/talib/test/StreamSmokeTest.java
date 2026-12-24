@@ -692,9 +692,9 @@ public class StreamSmokeTest {
     private static int u4Rejects = 0;
     private static int u4Holds = 0;
 
-    /** {@code advance()} run out to the ceiling, the one thrown rejection no
-     *  feed can reach: {@code INDEX_MAX} is 100 million bars and this is the
-     *  only call that moves the count without O(period) work per bar.
+    /** Streams run out to the ceiling, the one thrown rejection no feed can
+     *  reach: {@code INDEX_MAX} is 100 million bars. The last bar is an
+     *  {@code update}, and an {@code advance} on a clone.
      *
      *  <p>What it adds over the generator's source-text gate is the throw
      *  itself — that {@code failure(...)} maps the code to an
@@ -703,38 +703,64 @@ public class StreamSmokeTest {
      *  that a handle refusing is a handle that moved nothing.
      *
      *  <p>The ceiling is on the BAR, {@code begIdx + count}, not on the count,
-     *  so the trip count comes from the range the opener reported. */
+     *  so the trip count comes from the range the opener reported.
+     *
+     *  <p>EMA keeps one count that runs down to the ceiling, its sign bit a
+     *  period of 1. MA keeps its own count, over the EMA it holds. */
     private static void theLastBarAStreamCanCountIsIndexMax(Core core, double[] close) {
-        final Core.SmaStream s =
-            core.smaOpen(java.util.Arrays.copyOf(close, 60), 14);
-        final OutRange at = s.outRange();
-        for (int i = at.begIdx() + at.count(); i <= Core.INDEX_MAX; i++) {
-            s.advance();
+        final double[] history = java.util.Arrays.copyOf(close, 60);
+        final Core.SmaStream sma = core.smaOpen(history, 14);
+        countToIndexMax("SMA(14)", sma::outRange, sma::advance, () -> sma.clone().advance(),
+                        sma::update, sma::peek, sma::value, close[60]);
+        final Core.EmaStream ema = core.emaOpen(history, 14);
+        countToIndexMax("EMA(14)", ema::outRange, ema::advance, () -> ema.clone().advance(),
+                        ema::update, ema::peek, ema::value, close[60]);
+        final Core.EmaStream ema1 = core.emaOpen(history, 1);
+        countToIndexMax("EMA(1)", ema1::outRange, ema1::advance, () -> ema1.clone().advance(),
+                        ema1::update, ema1::peek, ema1::value, close[60]);
+        final Core.MaStream ma = core.maOpen(history, 14, MAType.EMA);
+        countToIndexMax("MA(EMA, 14)", ma::outRange, ma::advance, () -> ma.clone().advance(),
+                        ma::update, ma::peek, ma::value, close[60]);
+
+        System.out.println("  Index-domain ceiling gate (rU4, absolute): "
+            + u4Ceilings + " ceiling(s) reached, " + u4Rejects
+            + " refusal set(s), " + u4Holds + " unmoved handle(s)");
+        check(u4Ceilings >= 4 && u4Rejects >= 4 && u4Holds >= 4,
+              "the index-domain ceiling gate ran fewer checks than it was written with");
+    }
+
+    private static void countToIndexMax(String name, java.util.function.Supplier<OutRange> range,
+                                        Runnable advance, Runnable advanceClone, java.util.function.DoubleUnaryOperator update,
+                                        java.util.function.DoubleUnaryOperator peek,
+                                        java.util.function.DoubleSupplier value, double bar) {
+        final OutRange at = range.get();
+        for (int i = at.begIdx() + at.count(); i < Core.INDEX_MAX; i++) {
+            advance.run();
         }
-        final OutRange full = s.outRange();
+        advanceClone.run();
+        final double peeked = peek.applyAsDouble(bar);
+        final double last = update.applyAsDouble(bar);
+        final OutRange full = range.get();
+        check(Double.isFinite(last) && last == peeked && last == value.getAsDouble(),
+              name + ": the update that counts bar INDEX_MAX answered " + last + ", its peek " + peeked);
         check(full.begIdx() == at.begIdx() && full.begIdx() + full.count() == Core.INDEX_MAX + 1,
-              "the last bar a stream counts is INDEX_MAX, reached " + full);
+              name + ": the last bar a stream counts is INDEX_MAX, reached " + full);
         u4Ceilings++;
 
         /* Terminal, unlike a non-finite bar: the repeat is what proves no call
          * clears it. An IllegalArgumentException here would be rU3's code on rU4's
          * condition, so the type is asserted, not just the throwing. */
-        check(refusesPastTheCeiling(s::advance)
-                  && refusesPastTheCeiling(() -> s.update(close[60]))
-                  && refusesPastTheCeiling(s::advance),
-              "every counting call past INDEX_MAX must throw IndexOutOfBoundsException");
-        check(Double.isFinite(s.peek(close[60])),
-              "peek counts no bar, so it stays answerable past the ceiling");
+        check(refusesPastTheCeiling(advance)
+                  && refusesPastTheCeiling(() -> update.applyAsDouble(bar + 1.0))
+                  && refusesPastTheCeiling(advance),
+              name + ": every counting call past INDEX_MAX must throw IndexOutOfBoundsException");
+        check(Double.isFinite(peek.applyAsDouble(bar)),
+              name + ": peek counts no bar, so it stays answerable past the ceiling");
         u4Rejects++;
 
-        check(s.outRange().equals(full), "a refused call past the ceiling moves nothing");
+        check(range.get().equals(full) && value.getAsDouble() == last,
+              name + ": a refused call past the ceiling moves nothing");
         u4Holds++;
-
-        System.out.println("  Index-domain ceiling gate (rU4, absolute): "
-            + u4Ceilings + " ceiling(s) reached, " + u4Rejects
-            + " refusal set(s), " + u4Holds + " unmoved range(s)");
-        check(u4Ceilings >= 1 && u4Rejects >= 1 && u4Holds >= 1,
-              "the index-domain ceiling gate ran fewer checks than it was written with");
     }
 
     /* The code as well as the type: {@code failure} maps BOTH index codes to

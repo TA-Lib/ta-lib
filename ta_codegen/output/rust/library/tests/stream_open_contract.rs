@@ -112,13 +112,16 @@ fn a_stream_refuses_the_bar_past_the_index_domain() {
         ($($open:expr),+ $(,)?) => {$({
             let mut s = $open.unwrap().0;
             let at = s.out_range();
-            for _ in at.beg_idx + at.count..=Core::INDEX_MAX {
+            for _ in at.beg_idx + at.count..Core::INDEX_MAX {
                 s.advance().unwrap();
             }
+            s.clone().advance().unwrap();
+            assert_eq!(s.peek(101.0), s.update(101.0));
             let (full, held) = (s.out_range(), s.value());
             assert_eq!(full.beg_idx + full.count, Core::INDEX_MAX + 1);
             assert_eq!(s.advance().err(), Some(RetCode::OutOfRangeEndIndex));
-            assert_eq!(s.update(101.0).err(), Some(RetCode::OutOfRangeEndIndex));
+            // Another bar: at a period of 1 the value is the bar.
+            assert_eq!(s.update(102.0).err(), Some(RetCode::OutOfRangeEndIndex));
             assert!(s.peek(101.0).is_ok());
             assert_eq!((s.out_range(), s.value()), (full, held));
         })+};

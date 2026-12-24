@@ -469,6 +469,109 @@ static int sfAdvCeilingHolds;  /* and the refusals moving nothing */
       }                                                                       \
    } while( 0 )
 
+/* Rule rU4, which no feed reaches: TA_INDEX_MAX is 100 million bars. The last
+ * bar is an Update, and an Advance on a clone.
+ *
+ * The ceiling is on the BAR -- outRangeBegIdx + outRangeCount -- not on the
+ * count, so the trip count comes from the range the opener reported.
+ *
+ * Past it, every call that would count a bar answers the same code. Terminal,
+ * unlike the non-finite rejection: the repeat proves no call clears it. Peek is
+ * exempt and must still answer. The refused output has its own compare, not
+ * SF_ADV_HELD's: that one feeds rU3's floor, and a new axis borrowing an old
+ * counter lets the old axis shrink by one. */
+#define SF_ADV_CEILING( NAME, fname, open )                                   \
+   do {                                                                       \
+      TA_##NAME##_Stream *s = NULL, *c = NULL;                                \
+      double seed = 0.0, last = 0.0, peek = 0.0, v = SF_ADV_CANARY;           \
+      int b0, n0, b1, n1;                                                     \
+      TA_RetCode rc1, rc2, rc3;                                               \
+      if( (sfOpenRc = (open)) != TA_SUCCESS )                                 \
+         SF_SETUP_FAILED( fname, TA_STREAM_ADVANCE_SETUP_FAILED );            \
+      SF_ADV_READ( NAME, fname, s, b0, n0 );                                  \
+      for( k = b0 + n0; k < TA_INDEX_MAX; k++ )                               \
+      {                                                                       \
+         if( TA_##NAME##_Advance( s ) != TA_SUCCESS )                         \
+         {                                                                    \
+            printf( "  %s: Advance refused bar %d, inside the domain\n", fname, k ); \
+            TA_##NAME##_Close( s );                                           \
+            return TA_STREAM_ADVANCE_WRONG_COUNT;                             \
+         }                                                                    \
+      }                                                                       \
+      if( TA_##NAME##_Clone( s, &c ) != TA_SUCCESS )                          \
+      {                                                                       \
+         printf( "  %s: Clone failed\n", fname );                             \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_SETUP_FAILED;                               \
+      }                                                                       \
+      rc1 = TA_##NAME##_Advance( c );                                         \
+      rc2 = TA_##NAME##_Value( c, &v );                                       \
+      TA_##NAME##_Close( c );                                                 \
+      if( rc1 != TA_SUCCESS || rc2 != TA_SUCCESS ||                           \
+          memcmp( &v, &seed, sizeof(double) ) != 0 )                          \
+      {                                                                       \
+         printf( "  %s: Advance on the last bar: %d, value %.17g, held %.17g\n",\
+                 fname, (int)rc1, v, seed );                                  \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_WRONG_COUNT;                                \
+      }                                                                       \
+      v = SF_ADV_CANARY;                                                      \
+      rc1 = TA_##NAME##_Peek( s, sfClose[warm], &peek );                      \
+      rc2 = TA_##NAME##_Update( s, sfClose[warm], &last );                    \
+      SF_ADV_READ( NAME, fname, s, b1, n1 );                                  \
+      if( rc1 != TA_SUCCESS || rc2 != TA_SUCCESS || b1 != b0 ||               \
+          b1 + n1 != TA_INDEX_MAX + 1 ||                                      \
+          memcmp( &last, &peek, sizeof(double) ) != 0 )                       \
+      {                                                                       \
+         printf( "  %s: the last bar: Peek %d, Update %d, bar %d, expected %d, " \
+                 "%.17g peeked %.17g\n", fname, (int)rc1, (int)rc2, b1 + n1 - 1, \
+                 TA_INDEX_MAX, last, peek );                                  \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_WRONG_COUNT;                                \
+      }                                                                       \
+      sfAdvCeilings++;                                                        \
+      rc1 = TA_##NAME##_Advance( s );                                         \
+      rc2 = TA_##NAME##_Update( s, sfClose[warm], &v );                       \
+      rc3 = TA_##NAME##_Advance( s );                                         \
+      if( rc1 != TA_OUT_OF_RANGE_END_INDEX || rc2 != TA_OUT_OF_RANGE_END_INDEX || \
+          rc3 != TA_OUT_OF_RANGE_END_INDEX )                                  \
+      {                                                                       \
+         printf( "  %s: a call past TA_INDEX_MAX was not refused: Advance %d, " \
+                 "Update %d, Advance %d\n", fname, (int)rc1, (int)rc2, (int)rc3 ); \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_NOT_REJECTED;                               \
+      }                                                                       \
+      if( v != SF_ADV_CANARY )                                                \
+      {                                                                       \
+         printf( "  %s: a refused Update wrote %.17g into the output\n", fname, v ); \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_VALUE_MOVED;                                \
+      }                                                                       \
+      if( TA_##NAME##_Peek( s, sfClose[warm], &v ) != TA_SUCCESS )            \
+      {                                                                       \
+         printf( "  %s: Peek was refused; it counts no bar\n", fname );       \
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_NOT_REJECTED;                               \
+      }                                                                       \
+      if( TA_##NAME##_Value( s, &v ) != TA_SUCCESS ||                         \
+          memcmp( &v, &last, sizeof(double) ) != 0 )                          \
+      {                                                                       \
+         printf( "  %s: a refused call moved the value %.17g -> %.17g\n", fname, last, v );\
+         TA_##NAME##_Close( s );                                              \
+         return TA_STREAM_ADVANCE_VALUE_MOVED;                                \
+      }                                                                       \
+      sfAdvCeilingRejects++;                                                  \
+      SF_ADV_READ( NAME, fname, s, b0, n0 );                                  \
+      TA_##NAME##_Close( s );                                                 \
+      if( b0 != b1 || n0 != n1 )                                              \
+      {                                                                       \
+         printf( "  %s: a refused call moved (%d,%d) -> (%d,%d)\n",           \
+                 fname, b1, n1, b0, n0 );                                     \
+         return TA_STREAM_ADVANCE_WRONG_COUNT;                                \
+      }                                                                       \
+      sfAdvCeilingHolds++;                                                    \
+   } while( 0 )
+
 #define SF_ADV_REJECT( NAME, fname, h, call )                                 \
    do {                                                                       \
       int b0_, n0_, b1_, n1_;                                                 \
@@ -899,10 +1002,8 @@ static ErrorNumber sf_advance( void )
       }
    }
 
-   /* The two arms the tier loop above cannot reach. One handle covers the
-    * corpus: every Advance body comes from one emitter, and
-    * out_range_advance_suite pins the NULL rejection and the ceiling in all of
-    * them. */
+   /* One handle covers the corpus: every Advance body comes from one emitter,
+    * and out_range_advance_suite pins the NULL rejection in all of them. */
    if( TA_SMA_Advance( NULL ) != TA_BAD_PARAM )
    {
       printf( "  TA_SMA_Advance(NULL) was not TA_BAD_PARAM\n" );
@@ -910,77 +1011,12 @@ static ErrorNumber sf_advance( void )
    }
    sfAdvNullRejects++;
 
-   /* Rule rU4, which no feed reaches: TA_INDEX_MAX is 100 million bars, and
-    * Advance is the only call that moves the count without O(period) work.
-    *
-    * The ceiling is on the BAR -- outRangeBegIdx + outRangeCount -- not on the
-    * count, so the trip count comes from the range the opener reported. An
-    * Advance that refuses early fails inside the loop; one that never refuses
-    * fails right after it. */
-   {
-      TA_SMA_Stream *s = NULL;
-      double seed = 0.0, v = SF_ADV_CANARY;
-      int b0, n0, b1, n1;
-      if( (sfOpenRc = TA_SMA_Open( &s, sfClose, warm, 10, &seed )) != TA_SUCCESS )
-         SF_SETUP_FAILED( "SMA(ceiling)", TA_STREAM_ADVANCE_SETUP_FAILED );
-      SF_ADV_READ( SMA, "SMA(ceiling)", s, b0, n0 );
-      for( k = b0 + n0; k <= TA_INDEX_MAX; k++ )
-      {
-         if( TA_SMA_Advance( s ) != TA_SUCCESS )
-         {
-            printf( "  SMA(ceiling): Advance refused bar %d, inside the domain\n", k );
-            TA_SMA_Close( s );
-            return TA_STREAM_ADVANCE_WRONG_COUNT;
-         }
-      }
-      SF_ADV_READ( SMA, "SMA(ceiling)", s, b1, n1 );
-      if( b1 != b0 || b1 + n1 != TA_INDEX_MAX + 1 )
-      {
-         printf( "  SMA(ceiling): the last bar counted was %d, expected %d\n",
-                 b1 + n1 - 1, TA_INDEX_MAX );
-         TA_SMA_Close( s );
-         return TA_STREAM_ADVANCE_WRONG_COUNT;
-      }
-      sfAdvCeilings++;
-
-      /* Past it, every call that would count a bar answers the same code.
-       * Terminal, unlike the non-finite rejection above: the repeat proves no
-       * call clears it. Peek is exempt and must still answer. */
-      if( TA_SMA_Advance( s ) != TA_OUT_OF_RANGE_END_INDEX ||
-          TA_SMA_Update( s, sfClose[warm], &v ) != TA_OUT_OF_RANGE_END_INDEX ||
-          TA_SMA_Advance( s ) != TA_OUT_OF_RANGE_END_INDEX )
-      {
-         printf( "  SMA(ceiling): a call past TA_INDEX_MAX was not refused\n" );
-         TA_SMA_Close( s );
-         return TA_STREAM_ADVANCE_NOT_REJECTED;
-      }
-      /* Its own compare, not SF_ADV_HELD's: that one feeds rU3's floor, and a new
-       * axis borrowing an old counter lets the old axis shrink by one. Read
-       * before the Peek below, which legitimately writes the slot. */
-      if( v != SF_ADV_CANARY )
-      {
-         printf( "  SMA(ceiling): a refused Update wrote %.17g into the output\n", v );
-         TA_SMA_Close( s );
-         return TA_STREAM_ADVANCE_VALUE_MOVED;
-      }
-      if( TA_SMA_Peek( s, sfClose[warm], &v ) != TA_SUCCESS )
-      {
-         printf( "  SMA(ceiling): Peek was refused; it counts no bar\n" );
-         TA_SMA_Close( s );
-         return TA_STREAM_ADVANCE_NOT_REJECTED;
-      }
-      sfAdvCeilingRejects++;
-
-      SF_ADV_READ( SMA, "SMA(ceiling)", s, b0, n0 );
-      TA_SMA_Close( s );
-      if( b0 != b1 || n0 != n1 )
-      {
-         printf( "  SMA(ceiling): a refused call moved (%d,%d) -> (%d,%d)\n",
-                 b1, n1, b0, n0 );
-         return TA_STREAM_ADVANCE_WRONG_COUNT;
-      }
-      sfAdvCeilingHolds++;
-   }
+   /* EMA keeps one count that runs down to the ceiling, its sign bit a period
+    * of 1. MA keeps its own count, over the EMA it holds. */
+   SF_ADV_CEILING( SMA, "SMA(ceiling)", TA_SMA_Open( &s, sfClose, warm, 10, &seed ) );
+   SF_ADV_CEILING( EMA, "EMA(ceiling)", TA_EMA_Open( &s, sfClose, warm, 10, &seed ) );
+   SF_ADV_CEILING( EMA, "EMA(1, ceiling)", TA_EMA_Open( &s, sfClose, warm, 1, &seed ) );
+   SF_ADV_CEILING( MA, "MA(EMA, ceiling)", TA_MA_Open( &s, sfClose, warm, 10, TA_MAType_EMA, &seed ) );
    return TA_TEST_PASS;
 }
 
@@ -1149,8 +1185,8 @@ ErrorNumber test_func_stream_finite( TA_History *history )
        sfAdvValues < 33 || sfAdvPeekStills < 48 ||
        sfAdvValueHolds < 33 || sfAdvValueTracks < 33 ||
        sfAdvSkips < 24 || sfAdvSkipHolds < 33 ||
-       sfAdvNullRejects < 1 || sfAdvCeilings < 1 ||
-       sfAdvCeilingRejects < 1 || sfAdvCeilingHolds < 1 )
+       sfAdvNullRejects < 1 || sfAdvCeilings < 4 ||
+       sfAdvCeilingRejects < 4 || sfAdvCeilingHolds < 4 )
    {
       printf( "  Failed: the rejected-Update advance gate ran fewer checks "
               "than it was written with\n" );
